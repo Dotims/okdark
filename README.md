@@ -3,9 +3,10 @@
 A dark mode extension for Chrome that does not touch the page's DOM.
 
 **Status: in development, no release yet.** It runs from a build of your own (below) and darkens
-real pages. Images are not handled yet, repeat visits are not cached yet, and the script is over its
-size budget. The build plan is in [`docs/PLAN.md`](docs/PLAN.md), the current state with all numbers
-in [`docs/STATUS.md`](docs/STATUS.md).
+real pages, dark logos, icons and charts in image files too. Repeat visits are not cached yet, so
+heavy pages take their time on every visit, and the script is over its size budget. The build plan
+is in [`docs/PLAN.md`](docs/PLAN.md), the current state with all numbers in
+[`docs/STATUS.md`](docs/STATUS.md).
 
 ## Why another dark mode extension
 
@@ -40,7 +41,7 @@ folder `.output/chrome-mv3`. Switch other dark mode extensions off first: two of
 the same colours twice.
 
 `pnpm check` runs the type check, the linter, the unit tests, a build and the size check, which
-fails today. `pnpm e2e` loads the extension into a headless browser and scores 46 test pages. More
+fails today. `pnpm e2e` loads the extension into a headless browser and scores 50 test pages. More
 in [`docs/TESTING.md`](docs/TESTING.md).
 
 ## Where it comes from
