@@ -26,6 +26,7 @@
     "size": "node harness/size.mjs",
     "tune": "node harness/tune.mjs",
     "sites": "node harness/sites.mjs",
+    "live": "node harness/live.mjs",
     "check": "node harness/check.mjs"
   },
   "dependencies": {
