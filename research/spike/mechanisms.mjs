@@ -1,3 +1,5 @@
+// The mechanism checks of the reference engine, on mechanisms.html.
+// usage: [DM_ENGINE=/path/to/another/engine.js] node mechanisms.mjs     DM_ENGINE runs today's checks on an older engine
 import fs from 'fs';
 import { chromium, CHROME, SPIKE } from './_env.mjs';
 const b = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--mute-audio'] });
@@ -5,7 +7,7 @@ const ctx = await b.newContext({ viewport: { width: 900, height: 900 }, colorSch
 const page = await ctx.newPage();
 await page.goto('file://' + SPIKE + '/mechanisms.html');
 const before = await page.evaluate(() => document.documentElement.outerHTML);
-await page.evaluate(fs.readFileSync(SPIKE + '/ref-engine.js', 'utf8'));
+await page.evaluate(fs.readFileSync(process.env.DM_ENGINE || SPIKE + '/ref-engine.js', 'utf8'));
 const applied = await page.evaluate(() => window.__dmApply([]));
 const res = await page.evaluate((before) => {
   const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });

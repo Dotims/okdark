@@ -12,7 +12,10 @@
 2. **Icon.** Propose three icon directions as pictures and let the owner choose. Export the sizes
    Chrome needs (16, 32, 48, 128).
 3. **Full run.** `pnpm check`, `pnpm e2e`, `pnpm bench` on a clean clone. All thresholds and
-   budgets pass, no waiver without a reason.
+   budgets pass, no waiver without a reason. The output safety tests are part of it and have no
+   waiver at all: checks T46 to T56, the hostile fuzz and the gate fuzz (M2 task 18), fixture
+   F59. Then run `pnpm test:gate`, which is not part of `pnpm check`: the gate fuzz with 3 seeds
+   and the mutants. 0 texts broke a sheet, every mutant caught.
 4. **README.** What it is, how it differs (the table of PLAN.md section 5 with current numbers
    from the harness), install from source, how it works in one screen, limits (REWRITE-RULES.md
    section 14 in plain words), privacy statement, licence. Comparison pictures from the harness.
@@ -20,6 +23,10 @@
    requests are for style sheets a page already uses: cross-origin ones by the service worker
    without credentials, and a same-origin sheet once more from inside the page when it has lost
    shorthands. From M8 also the page's own images.
+   A security section names the two things a reviewer should read: REWRITE-RULES.md section 17
+   (how page text gets into our sheets, and how it cannot become rules of ours) and
+   ARCHITECTURE.md section 8 (what the service worker trusts and what it fetches). Before the
+   release, read both against the code once more.
 5. **Store material** (texts only, the owner submits): short and long description, the reason for
    each permission, privacy answers.
 6. **Version** 1.0.0, `pnpm zip`, tag.

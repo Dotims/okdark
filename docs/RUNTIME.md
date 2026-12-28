@@ -16,7 +16,7 @@ document_start
 gate opens
     mode off      -> remove curtain, stop everything
     mode invert   -> invert sheet, remove curtain                        section 11
-    mode smart    -> base sheet, reconcile every root                    sections 5 to 8
+    mode smart    -> output gate made, base sheet, reconcile every root  sections 5 to 8
     cache answer (M6) may arrive now or later                            section 12
 sheets load, DOM grows, page scripts add styles
     every change -> reconcile, before the next paint
@@ -204,6 +204,13 @@ readable is mirrored before the user can see it unmirrored.
 Walking a readable sheet: `walk(sheet) -> template`, `render(template, params) -> css`,
 `mirror.replaceSync(css)`. Cost in the unoptimised reference: 15 to 60 ms per 1000 style rules.
 
+**Output gate.** Every block and every declaration that a walk writes passes the writers of
+REWRITE-RULES.md R55 (**verified** in the reference engine). They need the judge of R52: one
+random name from `crypto.getRandomValues` and one scratch `CSSStyleSheet`. Both are made once per
+engine, when smart mode starts and before the first walk (**designed**). This is no write to the
+page: the scratch sheet is adopted nowhere, nothing in it loads or applies, and page script cannot
+see it. The word "gate" alone means the start-up gate of section 4 in this document.
+
 **Time slicing (designed).** A walk that is estimated to exceed 40 ms
 (`rule count * measured cost per rule`) is done in slices of at most 40 ms per frame. The sheet is
 `pending` meanwhile, so during the first load the curtain covers it. GitHub's 17 568 rules cost
@@ -258,8 +265,13 @@ such a sheet. The engine does not wait for it to load (designed):
    URL to the service worker (**verified**: the worker can read the text). The fetch runs in
    parallel with the browser's own load. The link is `pending` from that moment. Until its sheet
    object exists, the entry is keyed by the link element.
-2. Extract `@import` rules from the top of the text by pattern, fetch them the same way
-   (depth limit 5). A constructed sheet ignores `@import`.
+2. Find the `@import` rules at the top of the text and fetch them the same way (depth limit 5).
+   A constructed sheet ignores `@import`, so they are found by pattern. The pattern runs on the
+   blanked copy of the text, never on the raw text (REWRITE-RULES.md R50, kind 5): comments,
+   the inside of strings, bare `url()` bodies and escapes are blanked with every offset kept, and
+   the URL is then cut from the original text at those offsets and read as one whole string or
+   `url()` token (R54). On raw text the pattern would find an `@import` inside a comment or a
+   string.
 3. Parse the text in a scratch `new CSSStyleSheet()` with `replaceSync`, walk it with the sheet URL
    as base for `url()` (R11) and with the text as source for R25.
 4. If the text arrived first, the template waits and the mirror is attached in the `load` handler
@@ -271,6 +283,10 @@ it does not count as pending until its media matches. A link with a `crossorigin
 readable once it has loaded and is walked like a same-origin sheet. Any other sheet whose `cssRules`
 throws (a same-origin URL that redirects to another origin) takes the same steps from the moment the
 throw is seen.
+
+The worker's checks (ARCHITECTURE.md, section 8) apply to every `css.fetch`: the one at discovery,
+the one for an `@import` and the one after a throw. A text that fails them is not returned, and the
+sheet is `failed`.
 
 Why at discovery: an earlier draft started the fetch at `load`. A slow cross-origin sheet that had
 not loaded when the gate opened then met no curtain (condition 2 of section 3 was false) and
@@ -294,6 +310,15 @@ again and replace the mirror. Only sheets with `lost > 0` are fetched. Seen in t
 ## 7. Inline styles (R41) and attributes (R42)
 
 - One `inline` sheet and one `attributes` sheet per root, filled with `insertRule`.
+- The attribute text inside the selector (`[style="..."]`, `[bgcolor="..."]`) is written with
+  `cssString()` (REWRITE-RULES.md R51), never pasted. A form feed or a carriage return in the text
+  would otherwise end the string, and the rest of the attribute would become rules of ours (checks
+  T46 to T46c). A text with U+0000 or half a surrogate pair gets no rule: no selector can match
+  it.
+- Every rule goes through the output gate before `insertRule`: the rule through `wrap`, its
+  declarations through `whole` (REWRITE-RULES.md R55). That holds for the first scan and for every
+  later mutation record. An inline value that ends open is left out, and the next inline rule is
+  still written (checks T54 and T56).
 - `Map<attribute text, true>` remembers which texts already have a rule. New texts come from the
   initial scan and from mutation records (`attributeFilter` includes `style`, `bgcolor`, `text`,
   `link`, `vlink`, `alink`, `color`, `fill`, `stroke`, `stop-color`).
@@ -310,10 +335,20 @@ again and replace the mirror. Only sheets with `lost > 0` are fetched. Seen in t
 ## 8. Coverage and status
 
 Per document the engine keeps counts: sheets `ok`, `empty`, `pending`, `failed`, rules with `lost`
-longhands, `@scope` blocks without a prelude (`unscoped`, REWRITE-RULES.md limit L2), roots, mode,
-verdict, and whether Chrome's flag is on. The top frame sends them to the service worker as `status`
-whenever they change (debounced 250 ms). The popup shows them, the badge shows a mark when a
-document is degraded: `failed > 0`, `lost > 0` after the late fix-up, or `unscoped > 0`.
+longhands, `@scope` blocks without a prelude (`unscoped`, REWRITE-RULES.md limit L2), declarations
+and blocks that the output gate refused because their text is not closed (`unclosed`,
+REWRITE-RULES.md R55), questions that the output gate put to the parser (`asked`, R52), the
+summed length of the mirror texts that are adopted in the document (`mirrorChars`), roots, mode,
+verdict, and whether Chrome's flag is on. The top frame sends them to the service worker as
+`status` whenever they change (debounced 250 ms). The popup shows them, the badge shows a mark
+when a document is degraded: `failed > 0`, `lost > 0` after the late fix-up, `unscoped > 0` or
+`unclosed > 0`. `asked` degrades nothing: a text that the parser judged closed is written like any
+other. It is kept for the test report (TESTING.md section 5).
+
+`mirrorChars` (**designed**) degrades nothing either. It counts the mirrors only, each mirror once
+and with its current text. The other sheets we adopt (curtain, base, attributes, inline, invert)
+are not mirrors of a page sheet and are not counted. The harness divides it by the length of the
+page's own CSS text to get the mirror size of a page (TESTING.md section 8).
 
 ## 9. Hook script (MAIN world)
 
@@ -335,6 +370,9 @@ native, but the method name is gone. That is accepted (PITFALLS.md P32).
 Events are plain `Event` objects without data. The engine treats them as hints and looks at the
 real state itself (section 6, "Changes to a known sheet"). `okdark:sheet` and `okdark:group` on an
 owner node bubble and are composed, like `okdark:root`, so a listener on the root sees them.
+
+The hook holds no part of the output gate: no judge, no scratch sheet, no random name. Those live
+in the isolated world only (ARCHITECTURE.md section 8).
 
 Why the `disabled` setter: a page that switches themes with `sheet.disabled = true` changes no
 attribute, so no mutation record tells us. A disabled sheet has no mirror.
@@ -441,7 +479,8 @@ Where and who: ARCHITECTURE.md, section 6. Record of one origin:
 type CacheRecord = {
   v: 1;
   build: string; // extension version, a different build invalidates the record
-  at: number; // last use
+  browser: number; // major version of the browser whose parser judged the templates
+  at: number; // last use: the newest `at` of its sheets
   sheets: Record<
     string,
     {
@@ -450,13 +489,17 @@ type CacheRecord = {
       tpl: string; // template text (REWRITE-RULES.md, section 13)
       lost: number;
       checked: number; // time of the last full revalidation
+      at: number; // last use of this entry, set by the worker
     }
   >;
 };
 ```
 
 - **Request.** At document start the engine sends `cache.get` in parallel with the settings read.
-  If the answer is not there when a sheet is ready, the sheet is walked normally.
+  If the answer is not there when a sheet is ready, the sheet is walked normally. The answer is
+  the whole record of the origin, also the templates that this page does not use. What that
+  costs for a large record is not known. M6 measures it and splits the answer if it takes more
+  than 10 ms (`docs/milestones/M6-performance.md`, task 4).
 - **Fingerprint** of a readable sheet: rule count, plus a hash of the `cssText` of the first, the
   middle and the last rule, plus `decodedBodySize` from the resource timing entry when available.
   Reading three rules is cheap. A match means: render the template, adopt, no walk.
@@ -467,9 +510,40 @@ type CacheRecord = {
   template. A difference replaces the mirror and the record.
 - **Not cached**: constructed sheets, `<style>` texts shorter than 2 KB, sheets that contain one
   of the template control characters (REWRITE-RULES.md, section 13).
-- **Write.** After load, in an idle callback, the engine sends new or changed entries with
-  `cache.put`. The worker merges them into the record of `sender.origin`.
-- **Limits.** 5 MB per origin, 500 origins, oldest `at` evicted first.
+- **Judged by one parser.** A template holds only text that the output gate let through, and for
+  some of it the browser's own parser was the judge (REWRITE-RULES.md R52). Another browser
+  version may read a text differently. So a record is bound to the browser's major version the
+  way it is bound to the build: a record with another `browser` value is ignored and built again.
+  A parameter change needs no new check, because parameters change only numbers inside our own
+  text (REWRITE-RULES.md, section 13).
+- **Write and last use.** After load, in an idle callback, the engine sends one `cache.put`. It
+  carries the new or changed entries (`sheets`) and the keys of the entries that matched on this
+  page (`used`), by fingerprint or, for a blocked sheet, by URL. The worker merges the entries
+  into the record of `sender.origin` and sets the `at` of every entry that is new, changed or
+  used, with its own clock. The `at` of the record is the newest `at` of its entries. When
+  nothing is new and nothing changed, the message carries only keys. There is no extra message
+  for the last use. Like everything in `cache.put`, the keys can touch only the record of the
+  sender's origin.
+- **Limits.** Sizes are template text: the summed length of the `tpl` texts.
+  - One origin holds at most 16 MB. The largest page measured has 5217 KB of mirror text
+    (github.com, `research/README.md`, "Mirror size and parse cost"), the pages of one site share
+    most of their sheets, and 3 times the largest page leaves room for the sheets that only some
+    page types use. Over the limit the entries of that origin with the oldest `at` are dropped
+    first, until the record fits. An entry that alone is over the limit is not stored.
+  - The whole store holds at most 256 MB. Over it whole origins are dropped, the one with the
+    oldest record `at` first.
+  - The worker keeps the size of each record next to the record, so it does not read templates
+    to count.
+  - Dropping costs only time: a sheet without an entry is walked again.
+  - A template is the mirror text with slots in place of the colours, so it is expected to be
+    about the size of the mirror. That is an expectation, not a measurement. M6 measures the
+    template text of the bench pages before it builds the store, and corrects the 2 limits by a
+    plan correction if they are off (`docs/milestones/M6-performance.md`, task 4).
+  - The first numbers of this plan were 5 MB per origin and 500 origins, with one `at` per
+    origin. They dated from the time when the plan took the mirror of a page to be about a third
+    of its CSS, which was true for the first prototype only. One page could fill its origin,
+    nothing said what to drop inside an origin, and 500 origins of 5 MB allowed 2.5 GB, which
+    nobody chose (STATUS.md, "Plan corrections").
 
 ## 13. Frames
 

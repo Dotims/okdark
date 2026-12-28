@@ -11,7 +11,7 @@ all page sheets and win the cascade exactly where the original declaration won. 
 computed in JavaScript, colours that depend on variables are computed by the browser through
 relative colour syntax. Nothing is written into the DOM.
 
-Why the cascade stays correct (**verified** by the 103 checks): for a declaration W that wins for
+Why the cascade stays correct (**verified** by the 118 checks): for a declaration W that wins for
 some element and property, its mirror W' has the same origin, importance, layer and specificity,
 and comes later in order. No other mirror can beat W', because its original would have beaten W.
 This holds only if **every** declaration of a tracked property is mirrored, changed or not.
@@ -30,6 +30,7 @@ This holds only if **every** declaration of a tracked property is mirrored, chan
 |        |                           |   walker: CSSOM -> template           |
 |        | DOM events, no payload    |   renderer: template + params -> CSS  |
 |        +-------------------------->|   inline styles and attributes        |
+|                                    |   output gate: all page text checked  |
 |                                    |   native dark detector, audit         |
 +------------------------------------+-------------------+-------------------+
                                                          | messages
@@ -48,16 +49,17 @@ This holds only if **every** declaration of a tracked property is mirrored, chan
                                      +---------------------------------------+
 ```
 
-| Part           | World                  | Runs                                             | Job                                                                           |
-| -------------- | ---------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| hook script    | MAIN                   | `document_start`, all frames                     | tell the engine about style changes that no observer can see                  |
-| engine         | ISOLATED               | `document_start`, all frames                     | everything that touches the page                                              |
-| service worker | extension              | on demand                                        | privileged work: registration and injection, fetch, cache, verdicts, commands |
-| popup, options | extension              | when open                                        | settings UI                                                                   |
-| core library   | none (pure TypeScript) | bundled into the engine, also runs in Node tests | colour maths, value rewriter, declaration rules, template renderer            |
+| Part           | World                  | Runs                                             | Job                                                                                                  |
+| -------------- | ---------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| hook script    | MAIN                   | `document_start`, all frames                     | tell the engine about style changes that no observer can see                                         |
+| engine         | ISOLATED               | `document_start`, all frames                     | everything that touches the page                                                                     |
+| service worker | extension              | on demand                                        | privileged work: registration and injection, fetch, cache, verdicts, commands                        |
+| popup, options | extension              | when open                                        | settings UI                                                                                          |
+| core library   | none (pure TypeScript) | bundled into the engine, also runs in Node tests | colour maths, value rewriter, declaration rules, template renderer, the pure part of the output gate |
 
 The core library has no DOM and no `chrome` API calls. That keeps it unit testable and keeps the
-Firefox port small.
+Firefox port small. Where it needs the browser it takes a function as a parameter: the judge of
+the output gate and `CSS.supports` come from the engine (REWRITE-RULES.md R55).
 
 ## 3. Directory layout (target)
 
@@ -71,23 +73,30 @@ entrypoints/
 src/
   core/                    pure, no DOM
     color/                 parse.ts, oklch.ts, roles.ts, named.ts, css-form.ts
-    rewrite/               tokens.ts, value.ts, declarations.ts, shorthands.ts, companions.ts,
-                           lines.ts, svg-data.ts
+    rewrite/               tokens.ts, gate.ts, value.ts, declarations.ts, shorthands.ts,
+                           companions.ts, lines.ts, svg-data.ts
     template/              types.ts, render.ts
     settings/              schema.ts, defaults.ts, migrate.ts, site-match.ts
   engine/                  DOM bound
-    gate.ts  curtain.ts  roots.ts  sheets.ts  walker.ts  source-index.ts  surface-index.ts
-    inline.ts  attributes.ts  one-shot.ts  native-dark.ts  audit.ts  invert.ts  messages.ts
+    gate.ts  curtain.ts  roots.ts  sheets.ts  walker.ts  judge.ts  source-index.ts
+    surface-index.ts  inline.ts  attributes.ts  one-shot.ts  native-dark.ts  audit.ts  invert.ts
+    messages.ts
   background/              registration.ts, fetch-css.ts, cache-db.ts, verdicts.ts, commands.ts
   ui/                      shared React pieces
 tests/
   unit/                    vitest, Node
-  browser/                 vitest browser mode or Playwright component pages (colour equality, walker)
+  browser/                 vitest browser mode or Playwright component pages (colour equality,
+                           walker, gate fuzz, mutants, hostile fuzz)
   e2e/                     Playwright with the built extension
   fixtures/                static pages, one folder per fixture
 harness/                   scoring, report, baselines, bench
 docs/  research/
 ```
+
+Two files are named `gate.ts` and share only the word. `src/engine/gate.ts` is the start-up gate:
+the read of settings and verdicts (RUNTIME.md section 4). `src/core/rewrite/gate.ts` is the output
+gate: `sure()` and the writers that check page text (REWRITE-RULES.md section 17). Its judge, the
+part that asks the browser's parser, is `src/engine/judge.ts`.
 
 WXT conventions (entrypoint names, output paths) changed between versions. Read the current WXT
 docs before creating these files (see M0).
@@ -228,6 +237,16 @@ Templates are cached so that a repeat visit does no CSSOM walk.
   from the message body. A page can therefore never read or write another origin's record, even if
   its renderer is compromised (section 8).
 - The engine asks for its record at document start, in parallel with reading `settings`.
+- A record is valid for one build and one major version of the browser. Its templates were let
+  through by the output gate, and for some texts the judge was the parser of the browser that
+  built the record (section 8).
+- Every sheet entry of a record has its own last use. The `cache.put` that the engine sends after
+  load also names the entries that matched on the page (`used`), and the worker sets their time.
+  No extra message is needed for it.
+- Size limits, counted in template text: 16 MB for one origin, 256 MB for the whole store. An
+  origin over its limit loses its oldest entries first. A store over its limit loses whole
+  origins, the oldest first. The worker keeps the size of each record next to it, so it reads no
+  template to count.
 
 Record shape and validation: RUNTIME.md, "Cache".
 
@@ -238,7 +257,7 @@ All messages are objects with a `t` field. Types live in `src/engine/messages.ts
 | From               | To                 | `t`           | Payload                               | Reply                                                                                                      |
 | ------------------ | ------------------ | ------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | engine             | worker             | `cache.get`   | none                                  | record of `sender.origin` or `null`                                                                        |
-| engine             | worker             | `cache.put`   | `{ sheets }`                          | none                                                                                                       |
+| engine             | worker             | `cache.put`   | `{ sheets, used }`                    | none (`sheets`: new or changed entries, `used`: keys of the entries that matched on the page)              |
 | engine (top frame) | worker             | `verdict.put` | `{ v }`                               | none (worker keys it by the hostname of `sender.origin`)                                                   |
 | engine             | worker             | `css.fetch`   | `{ url }`                             | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                        |
 | engine             | worker             | `status`      | `{ coverage, mode, verdict, counts }` | none (worker keeps it per tab for the badge)                                                               |
@@ -274,7 +293,14 @@ equal to the one in RUNTIME.md, section 9.
     (`credentials: 'omit'`), follows redirects, returns the body only if the response
     `content-type` starts with `text/css`, and caps the size at 5 MB. A URL whose host is a private
     address (`localhost`, `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`,
-    `fc00::/7`, `*.local`) is fetched only if `sender.origin` has the same host.
+    `fc00::/7`, `*.local`) is fetched only if `sender.origin` has the same host. That rule is
+    applied to the requested URL and, after the fetch, to `response.url`, the final URL after
+    redirects: a public URL that redirects to a private host gives no body. A document on `https:`
+    never asks for an `http:` URL, and the worker refuses one that does: the browser blocks that
+    sheet, so the page does not use it. The engine asks only for the URLs of
+    `<link rel="stylesheet">` elements and `@import` rules of its own document, and it uses a
+    fetched text only for a sheet that the browser itself loaded and applied (RUNTIME.md, section
+    6: the mirror is attached in the `load` handler of the link).
   - `site.set` is accepted only from extension pages: `sender.id === chrome.runtime.id` and
     `sender.origin === 'chrome-extension://' + chrome.runtime.id`. A content script can never send
     with the extension origin. (`sender.tab` says nothing here: the options page and a popup
@@ -284,8 +310,41 @@ equal to the one in RUNTIME.md, section 9.
 - `settings` is readable and writable by the engine (Chrome gives content scripts access to
   `chrome.storage.local`). A compromised renderer could change settings. That is a nuisance, not a
   data leak, and it is the price of keeping the service worker off the page-start path.
+- **Page text in our sheets.** Every sheet we adopt covers a whole document or shadow root. If
+  page text could end a string or a block inside it, that text would become rules of ours: CSS
+  injection. The author of a style sheet gains nothing by it, but the author of one attribute or
+  one string does: a mail shown in a webmail, a post with a sanitised `style` attribute, a CSS
+  value that passed a filter. So page text is never pasted into a sheet, and every block and
+  every declaration is checked at the moment it is written (REWRITE-RULES.md, section 17). The
+  engine decides alone only where every way of reading a text agrees (`sure()`). For the rest the
+  browser's own parser is the judge: the text is put between 2 marks with a random name into a
+  scratch sheet that is adopted nowhere, and what the parser made of it is read back (`judge()`).
+  There is no hand-written model of the CSS tokenizer to trust. **Verified** in the reference
+  engine: 118 checks (T46 to T56 are the hostile ones), a fuzz test of this check against the
+  parser (750 000 texts, 0 broke a sheet), 15 mutants of it that are all caught, and a fuzz test
+  of the whole engine (24 000 cases, 0 failed). The ports of those tests belong to M2
+  (**designed**).
+- **Where the output gate lives (designed).** The gate, the judge, the scratch sheet and the
+  random name live only in the engine, so only in the isolated world. `src/core/rewrite/gate.ts`
+  is the pure part and takes the judge as a parameter. `src/engine/judge.ts` is the part that
+  asks the parser. The MAIN world hook script (DECISIONS.md D12) holds none of them, and its
+  events still carry no payload. Why: in the page's own world a script could replace
+  `CSSStyleSheet.prototype.replaceSync`, `String.prototype.startsWith` or
+  `crypto.getRandomValues`, and so steer the judge or read the name.
+  **Verified** (Chrome for Testing 161): the judge works in an isolated world, which is where a
+  content script runs. The engine was evaluated in a world made with CDP
+  `Page.createIsolatedWorld` on the check page. The scratch sheet and `crypto.getRandomValues`
+  work there, the check page ends with the same stats as in the main world (`unclosed` 4, `asked`
+  4), and the page's main world cannot see the gate or the random name. The engine also walks a
+  real page there: tailwindcss.com, 2 sheets, 1360 KB of mirror in both worlds
+  (`research/spike/bench-world.mjs`). The spike checks themselves run the engine in the main
+  world of test pages that have no script of their own.
 - Our adopted sheets are visible to page script through `document.adoptedStyleSheets` (verified).
-  A site can detect the extension. Nothing user specific is ever put into a sheet.
+  A site can detect the extension. Nothing user specific is ever put into a sheet. The cost in
+  plain words: a mirror shows page script the selectors and the colour declarations of a
+  cross-origin sheet, which `cssRules` of the original hides. What can be shown is limited by the
+  `css.fetch` rules above: `text/css` only, fetched without credentials, never a private host for
+  a page on another host. Accepted.
 - Network: the requests the extension makes are for style sheets the page already uses.
   Cross-origin ones are fetched by the service worker without credentials. A same-origin sheet is
   fetched once more from inside the page (`cache: 'force-cache'`, same-origin credentials, exactly

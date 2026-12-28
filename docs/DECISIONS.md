@@ -65,6 +65,17 @@ Measured cost of changing one root variable on a page with 6000 uses (baseline w
 With realistic sharing of variables: 22 ms without us, 29.5 ms with plain companions.
 `@function` made a full style recalc 14 to 20 times slower than literals and is not used anywhere.
 
+The price, accepted (**verified** sizes: `research/README.md`, "Mirror size and parse cost").
+Every custom property that holds a colour gets 3 companions, and a `var()` use carries its
+fallback (D5). So on pages built from CSS variables (github.com, tailwindcss.com) okdark's sheets
+are about twice the size of the page's own CSS: 2.04 and 2.12 times. A sheet of definitions alone
+grows about 6 times. That is the price of a design that needs no recalculation work at run time.
+A design that would shrink it, companions only for the roles a variable is used in, needs a pass
+over all sheets of a page. That breaks "a template is a function of one sheet's text", which is
+what the cache keys on (REWRITE-RULES.md section 13). It is not planned. The budget for the
+mirror text is set for this design: at most 2.5 times the source CSS of a page (section 9 of
+PLAN.md).
+
 ## D7. Literals are written as `rgb()`
 
 Computed colours stay in the legacy serialisation that page scripts expect (P7).
@@ -141,8 +152,19 @@ dogfooding instead.
 ## D18. Templates with open colour slots
 
 The walker's output does not contain final colours, so a parameter change or a cache hit renders
-text without touching CSSOM (REWRITE-RULES.md, section 13). Measured motivation: on a 532 KB CSS
-page the CSSOM reads cost about 86 ms, parsing the finished 188 KB mirror 8 ms.
+text without touching CSSOM (REWRITE-RULES.md, section 13). Measured motivation at the time, with
+the first prototype: on a 532 KB CSS page the CSSOM reads cost about 86 ms, parsing the finished
+188 KB mirror 8 ms.
+
+Today's numbers (**verified** with the reference engine, `research/README.md`, "Mirror size and
+parse cost"). The first prototype wrote no companions and no fallbacks, so its mirror was about a
+third of the source. The mirrors of the reference engine are 0.32 to 2.12 times the source CSS on
+the 9 real pages, and parsing them takes 0.46 to 1.31 times the parse of the page's own CSS text.
+On the github.com page the walk takes hundreds of milliseconds and the parse of the finished
+mirrors 125 ms, 1.31 times the page's own parse. So the motivation holds: a cache hit still skips
+the CSSOM walk. It is not as cheap as the first numbers said: on a page built from CSS variables a
+repeat visit costs about one more parse of the page's CSS. The render of the templates comes on
+top. It is designed, not built, so its share is not measured.
 
 ## D19. The curtain is uniform dark, not "hide the page"
 
@@ -328,6 +350,183 @@ and passes with `:where()`.
 
 Open: a page rule with `!important` and zero specificity (`*`, `:where()`) loses to ours, because
 ours comes later. Rare, accepted.
+
+## D30. Page text never reaches a sheet unserialised
+
+A mirror is one text that is parsed once. A piece of page text that ends a string or a block
+inside it turns what follows into rules of ours, in a sheet that covers a whole document or shadow
+root. The author of a style sheet gains nothing by that. The author of one attribute or one string
+does: a mail shown in a webmail, a post with a sanitised `style` attribute, a CSS value that
+passed a filter.
+
+Decided: page text is never pasted into a sheet, and every block and every declaration is checked
+at the moment it is written (REWRITE-RULES.md section 17, R50 to R55). A text that is refused is
+not written and is counted (`unclosed`), and the document is shown as degraded. Product rule 8 of
+`CLAUDE.md` forbids every other way.
+
+It took 3 steps to get there. An automatic security review runs on every commit of this
+repository. Each time its finding was first reproduced by a test, and then more holes of the same
+class were looked for.
+
+1. **Input gates.** The first review flagged 3 holes in the first reference engine, and 3 more
+   were found. The fix sorted page text into 5 kinds and gave each kind one way into a sheet:
+   strings through `cssString()`, custom property names escaped, source text found on a blanked
+   copy, and a list of raw inputs that had to pass a gate `closed()` that counted brackets. Checks
+   T46 to T51.
+2. **Check what is written.** The second review flagged 1 hole in that engine: the name of a
+   `var()` in text cut from the source was found with a split at the first comma, blind to quotes,
+   and a probe element got `rgb(1, 2, 3)`. 4 more were found: `CSSPropertyRule.name` comes
+   unescaped (an injection), a value that ends open inside `env()` swallowed the next inline rule,
+   a keyframe block whose last custom property ends open was not mirrored, and a declaration that
+   the browser had refused was recovered from the source text. The cause was the design: a list
+   of raw inputs is never complete. The fix checks what is written, every block and every
+   declaration, with a one-pass reading plus a hand-written exact reading of CSS tokens. Checks
+   T52 to T55.
+3. **The parser judges.** The third review flagged 1 hole in that engine: the exact reading
+   disagreed with the browser. The cause was the design again: a model of the tokenizer. The fix
+   has no model, and is D32. Check T56.
+
+The invariant, held by 3 tests (REWRITE-RULES.md section 17, "How it is tested"): the parsed mirror
+has exactly the rules the walker wrote, with the same selector texts, and nothing else.
+
+Evidence (**verified**): `research/spike/mechanisms.mjs`, 118 of 118. The same page on the older
+engines (`DM_ENGINE=/path/to/older/engine.js node mechanisms.mjs`): 102 on the first one, 112
+after step 1, 116 after step 2. Among the failures of the first engine are real injections, where
+an element that no page rule touches gets its colour from a rule that exists only inside page
+text: an inline style with a form feed, a lost shorthand forged from inside a string, a custom
+property name with escapes. Others are breakage: rules lost after a `url()` with an escaped
+quote, an escape cut by `trim()`, a value that ends open.
+`research/spike/fuzz-hostile.mjs` puts hostile text in 33 positions of a page: 24 000 cases, 0
+failed. With 6000 cases it fails 1058 times on the first engine and 592 times after step 1. The 9
+real pages keep every count, with `unclosed` 0. Cost: on the one page where it was measured, on a
+busy machine, the output gate adds between a fifth and a third to a first walk. It is paid once
+for each version of a sheet (D32, `research/README.md`, "Output safety", "Cost").
+
+Rejected:
+
+- building a mirror rule by rule with `insertRule`, which refuses a text that is more than one
+  rule. One parse call per rule is judged too slow for a page with 17 000 rules (not measured),
+  and text inside one rule can still add nested rules, which `insertRule` accepts;
+- a check after parsing that the mirror has as many rules as the walker wrote, dropping the mirror
+  otherwise. It is cheap, but a payload that adds one rule and swallows one passes it, and it
+  would drop a whole mirror for a harmless parser difference. Not in v1. If the tests of M2 ever
+  find a break that the writers of R55 cannot close, this is the next step.
+
+## D31. Test runners never fetch for a page
+
+The first `run-pages.mjs` (mode `poc`) and `profile-walk.mjs` asked the page for the URLs of its
+style sheets, fetched each of them from Node and handed the bodies to a function in the page's main
+world. They needed the texts for the lost shorthands (R25) and for cross-origin sheets, which the
+product gets through its service worker. A hostile page could name any URL the machine can reach
+(localhost, the home network) and replace that function to read the answers.
+
+Decided: a test tool never fetches a URL that a page names, and never hands text to page script.
+
+- The reference runners take what the browser itself loaded. `sheetBodies(page)` in
+  `research/spike/_env.mjs` keeps the bodies of the page's style sheet responses (Playwright
+  `response` events with resource type `stylesheet`, an ok status and content type `text/css`,
+  keyed by the first and the final URL). `isolatedWorld(ctx, page)` runs the engine in an isolated
+  world of the main frame through CDP (`Page.createIsolatedWorld`), like a content script. The
+  engine and the sheet texts live there, out of reach of page script.
+- In the product there is nothing to port. `pnpm sites` drives the built extension, and the
+  extension gets its texts under the checks of ARCHITECTURE.md section 8. `pnpm tune` injects the
+  engine bundle and hands it no sheet text at all, like `palette-tune.mjs`.
+
+Evidence (**verified**): all 9 real pages give the same counts with the new runner as before
+(rules, mirrored, line decisions, lost, recovered), 0 errors, 0 blocked. A walk in an isolated
+world costs about 7% more than in the main world (`research/spike/bench-world.mjs`).
+
+Rejected: the way of the first runners. It is recorded as PITFALLS.md P43.
+
+## D32. The browser's parser judges page text
+
+D30 needs one answer for every piece of page text: is it closed? Does a CSS parser that meets it
+between two tokens read it to its end and stand where it began?
+
+Decided: the engine does not model the CSS tokenizer. `sure(text)` is one pass that answers only
+when every way of reading the text agrees that it is closed. For the rest the browser's own parser
+is the judge: `judge(text, strict)` writes the text between 2 marks into one declaration of a
+scratch `CSSStyleSheet` that is adopted nowhere, with a second rule behind it, and reads back
+whether the value still ends at the second mark and the second rule is still there. The marks
+carry a random name that is made once per engine start. Details and the browser facts behind
+them: REWRITE-RULES.md R52. The writers that use it: R55.
+
+Evidence (**verified**, Chrome for Testing 161):
+
+- `research/spike/fuzz-gate.mjs` builds a sheet around random text the way the engine does, in 15
+  contexts. Whenever the gate lets a text be written, the sheet must hold exactly the rules and
+  declarations written around it. 750 000 texts (seeds 1, 2 and 3), half of them built around
+  `url(`: 0 broke the sheet.
+- `research/spike/fuzz-gate-mutants.mjs` takes one part out of the gate at a time: 15 mutants, 15
+  caught.
+- The parser is asked seldom. On the 9 real pages `asked` is 0. On the check page it is 4. In the
+  hostile mix of the gate fuzz `sure()` answers about 9.6% of the texts alone.
+- One question costs about 13 microseconds. On 24 saved github.com sheets the mirror text of the
+  final engine is byte for byte the text of step 2, and no question is asked.
+- The judge works in an isolated world, which is where a content script runs. The engine was
+  evaluated in a world made with CDP `Page.createIsolatedWorld` on the check page: the same stats
+  as in the main world (`unclosed` 4, `asked` 4), and the page's main world cannot see the gate or
+  the random name. It also walks a real page there: tailwindcss.com, 2 sheets, 1360 KB of mirror
+  in both worlds (`research/spike/bench-world.mjs`).
+
+Rejected, each with what showed it:
+
+- **A list of raw inputs that must pass a gate** (step 1 of D30). The list is never complete. The
+  second review and the search after it found 5 holes that it did not cover: `env()`, the
+  `cssText` of a keyframe, `CSSPropertyRule.name`, the name of a `var()`, a refused declaration
+  recovered from the source (PITFALLS.md P44 and P45).
+- **A hand-written exact reading of CSS tokens** (step 2 of D30). It disagreed with the browser 5
+  times: `<!--` before `url(`, CR LF after a hex escape, `#url(`, a selector that starts with
+  `@media`, U+0000 before `URL(`. A generator aimed at `url(` broke the sheet with 74 of 60 000
+  texts in every context (PITFALLS.md P46).
+- **Refuse everything `sure()` cannot decide.** It is safe and it drops real CSS. Before `sure()`
+  let a lone `<` through, it left 47 media queries of 2 of the 9 pages undecided (39 on
+  github.com, 8 on tailwindcss.com, such as `(width <= calc(-0.02px + 48rem))`), and it never
+  decides a value with a `{}` block or a comment. With the judge behind it those are written.
+- **Parse the text alone, or ask `CSS.supports`.** Neither can see text that ends open: the end of
+  the file closes every string and bracket, so `CSS.supports('background', 'var(--x, "open')` is
+  true (PITFALLS.md P48).
+- **A fixed sentinel.** With a constant mark the text `x var(--kb)}k{}/*` passes the judge: the
+  page writes the mark and the second rule itself (PITFALLS.md P47). A last backslash had to be
+  refused for a like reason (P49).
+
+Consequences (**designed**):
+
+- The gate, the judge, the scratch sheet and the random name live only in the engine, so only in
+  the isolated world. In the page's own world a script could replace `replaceSync`, `startsWith`
+  or `crypto.getRandomValues` (ARCHITECTURE.md section 8).
+- `src/core` stays free of the DOM: the gate takes the judge as a parameter, and the Node tests
+  pass `() => false` (M2 task 1).
+- A cached template was judged by the parser of the browser that built it, so a cache record is
+  bound to the browser's major version as well as to the build (RUNTIME.md section 12).
+- A port that "simplifies" the judge or makes the marks fixed reopens a hole. `pnpm test:gate`
+  runs the gate fuzz and the mutants whenever the gate or the judge changes (TESTING.md).
+
+Cost (**verified**, but only as a band: one page, a busy machine, `research/README.md`, "Output
+safety", "Cost"). This gate was chosen for correctness, not for speed: the hand-written reader of
+step 2 disagreed with the browser 5 times. On a github.com page with 17 556 rules the output gate
+adds between a fifth and a third to a cold walk (+18.6%, +33.5% and +34.8% in 3 runs of
+`research/spike/bench-gate.mjs`) and about a third to a warm one. The gate of step 2 was in the
+same band (+19.0%, +21.5%, +30.9%). In 6 of 8 cold comparisons the walk of the final engine was
+11 to 23% slower than the walk of step 2, and in 2 they were equal. So this gate may cost more
+than the one it replaced on a first walk. It is not the parser: that page asks 0 questions. The
+cost is paid once for each version of a sheet, because a cached template and a parameter change
+need no new check (REWRITE-RULES.md section 13). On a calmer machine, measured in another way,
+the whole first walk took 12.6 ms per 1000 rules with the first engine and 18.6 ms with the final
+one. That is more than the band, and above the budget of PLAN.md section 9. M6 has to win that
+back, and the budget does not move.
+
+Open:
+
+- The test that the second rule is still there is not proven needed. With it taken out the gate
+  fuzz still finds no text that breaks a sheet, so it is not one of the 15 mutants. It is kept as
+  a direct statement of what is asked.
+- Why the walk of the final engine is slower than the walk of step 2 on most cold runs is not
+  known.
+- A memo of the answers of `sure()` by text took about half of the gate's cost away in 3 of 4
+  runs. It is safe, because `sure()` is a pure function of its text. It is not in the reference
+  engine. M6 builds it and keeps it only if a measurement on a quiet machine shows the gain
+  (`docs/milestones/M6-performance.md`, task 2, PITFALLS.md P53).
 
 ## Later (not planned in detail)
 

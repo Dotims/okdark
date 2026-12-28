@@ -5,8 +5,8 @@ sheets, CSS-in-JS, cross-origin style sheets, frames, inline styles, presentatio
 SVG.
 
 **Read first.** `docs/RUNTIME.md` sections 3, 5 to 9 and 13, `docs/REWRITE-RULES.md` sections 10,
-11, 14 and 16, `docs/ARCHITECTURE.md` sections 7 and 8, `docs/PITFALLS.md` P18 to P23, P32 and P36,
-`docs/DECISIONS.md` D26, D28 and D29.
+11, 14, 16 and 17, `docs/ARCHITECTURE.md` sections 7 and 8, `docs/PITFALLS.md` P18 to P23, P32,
+P36, P38, P39 and P44, `docs/DECISIONS.md` D26, D28, D29 and D30.
 
 **Branches.** One per task group: `feature/m4-hook`, `feature/m4-shadow`, `feature/m4-cssom`,
 `feature/m4-cross-origin`, `feature/m4-inline`, `feature/m4-frames`.
@@ -39,16 +39,22 @@ SVG.
    that gives a bubble its background after the rule of its arrow was walked, and compares the
    mirror with a fresh walk of the same sheet.
 5. **Cross-origin sheets**: `css.fetch` in the service worker with every check of ARCHITECTURE.md
-   section 8 (unit tests for the validation function: scheme, private hosts, content type, size),
-   `@import` extraction, state handling, curtain condition 2. The fetch starts when the `<link>`
-   is seen, not at `load`, and the link is `pending` from that moment (RUNTIME.md section 6). The
-   entry is keyed by the link element until its sheet exists. An unreadable `@import` inside a
-   readable sheet is fetched the same way and walked in place. The curtain may come back until
-   first contentful paint (RUNTIME.md section 3).
+   section 8, `@import` extraction, state handling, curtain condition 2. Unit tests for the worker's
+   validation, each of which must give no body: a wrong content type, a scheme that is not `http:`
+   or `https:`, a private host asked for by a page on another host, a public URL that redirects to a
+   private host (the check on `response.url`), an `http:` URL asked for by an `https:` page, a body
+   over 5 MB. The fetch starts when the `<link>` is seen, not at `load`, and the link is `pending`
+   from that moment (RUNTIME.md section 6). The entry is keyed by the link element until its sheet
+   exists. An unreadable `@import` inside a readable sheet is fetched the same way and walked in
+   place. The curtain may come back until first contentful paint (RUNTIME.md section 3).
 6. **Inline styles** (R41) and **attributes** (R42) with the caps of RUNTIME.md section 7: the
    one-shot functions of M2 task 12 become incremental. The inline rule is
-   `:where([style="..."])` (pitfall P36), and check T14c is a probe in F40. An inline block has no
-   selector: its line colours are judged by the block's own facts only (R48).
+   `:where([style="..."])` (pitfall P36), and check T14c is a probe in F40. The attribute text
+   inside the selector is written with `cssString` (R51, pitfall P38), also on the incremental
+   path. A value with U+0000 or half a surrogate pair gets no rule. Every rule is written through
+   `gate.wrap` and its declarations pass `gate.whole`, as in M2 (R55, pitfalls P39 and P44): the
+   incremental path has no shorter way into a sheet. An inline block has no selector: its line
+   colours are judged by the block's own facts only (R48).
 7. **SVG**: F26 has three cases: an icon set, a chart with a white background rect and dark
    bars, a multi-colour illustration. Probes assert that icons follow the text colour and that
    shapes keep a contrast of at least 3 against what is behind them. The plain rules pass the
@@ -58,8 +64,9 @@ SVG.
    frames (each runs its own engine).
 9. **Page tricks**: `<base href>` (R11), `document.write`, `document.open` after load, a
    single page app route change.
-10. **Fixtures**: F06, F26, F40 to F45, F47 to F49, F52, F56, F57. F41 records limit L15 with a
-    waived probe.
+10. **Fixtures**: F06, F26, F40 to F45, F47 to F49, F52, F56, F57, F59. F41 records limit L15
+    with a waived probe. F59 is the hostile text page (TESTING.md, "F59 in detail"): it has no
+    waiver.
 
 ## Acceptance
 
@@ -75,7 +82,11 @@ SVG.
   fetch. Case (b) of F56: `flashFrames` is recorded in `docs/STATUS.md`, not enforced (RUNTIME.md
   section 14).
 - `css.fetch` refuses: `file:`, `chrome-extension:`, a private address from a public page, a
+  public URL that redirects to a private address, an `http:` URL from an `https:` page, a
   response that is not `text/css`, a body over 5 MB.
+- F59 (hostile text): every probe passes with the real extension. No probe element has
+  `rgb(1, 2, 3)`, and the document reports `unclosed` 4 (the open texts of T51, T54, T55 and T56)
+  and nothing else degraded.
 - Engine at most 30 KB, hook at most 2 KB.
 
 ## Dogfood

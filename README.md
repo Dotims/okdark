@@ -26,8 +26,9 @@ Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
 
 ## What exists today
 
-`research/` holds the spike that the plan is built on: a reference engine, 103 mechanism checks,
-colour test vectors, performance measurements and comparison pictures.
+`research/` holds the spike that the plan is built on: a reference engine, 118 mechanism checks,
+2 fuzz tests of its output safety, colour test vectors, performance measurements and comparison
+pictures.
 
 ![Original, Dark Reader, Chrome's built-in flag, reference engine](research/evidence/wikipedia-4way.jpg)
 

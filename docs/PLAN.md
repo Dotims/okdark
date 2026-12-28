@@ -36,7 +36,10 @@ sites with their own dark theme get darkened twice, "Access Denied" on some site
 - **P2. Dark stays as it is.** Colours that are already dark backgrounds or already light text come out
   bit-identical. A natively dark page must look the same with the extension on.
 - **P3. No DOM writes.** No added nodes, no added attributes, no edits of the page's style sheets.
-  All output lives in constructed style sheets that we adopt.
+  All output lives in constructed style sheets that we adopt. Page text gets into those sheets
+  serialised and checked, never pasted, so it cannot become rules of ours. What is safe is not
+  decided by a reading of CSS of our own: the browser's parser is asked (REWRITE-RULES.md
+  section 17).
 - **P4. No per-site fix list.** A wrong page is a bug in a general rule or a missing general rule.
   (A user may still set a mode per site.)
 - **P5. Pay only for what changes.** No timers or frame loops on an idle page. Sites that are switched
@@ -104,7 +107,7 @@ acceptance check in its file passes and STATUS.md says so.
 | --- | ------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------- |
 | M0  | Foundation          | repo tooling, fixture server, harness that scores a build, baseline numbers                 | `milestones/M0-foundation.md`      |
 | M1  | Colour core         | parsing, OKLCH, role transforms, CSS forms, all vectors pass                                | `milestones/M1-color-core.md`      |
-| M2  | Rewriter and walker | CSSOM to mirror template, 103 mechanism checks pass                                         | `milestones/M2-rewriter-walker.md` |
+| M2  | Rewriter and walker | CSSOM to mirror template, 118 mechanism checks pass                                         | `milestones/M2-rewriter-walker.md` |
 | M3  | Runtime v1          | extension darkens ordinary pages with no flash, toggle per site, first dogfood build        | `milestones/M3-runtime.md`         |
 | M4  | Full coverage       | shadow DOM, adopted sheets, CSS-in-JS, iframes, cross-origin CSS, inline styles, attributes | `milestones/M4-coverage.md`        |
 | M5  | Product shell       | settings, popup, options, site lists, invert mode, Dark Reader import, hotkeys              | `milestones/M5-product-shell.md`   |
@@ -131,17 +134,25 @@ tinted themes, sync of settings between machines. Notes are in DECISIONS.md, sec
 
 Numbers come from the spike (see `research/README.md`). They are limits, not hopes.
 
-| Budget                                            | Limit                      | Spike reference                                                               |
-| ------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------- |
-| Engine content script, minified                   | 30 KB                      | Dark Reader: 377 KB                                                           |
-| MAIN world hook script, minified                  | 2 KB                       | spike: about 0.6 KB                                                           |
-| Script run on a site that is switched off         | 0                          | script not registered                                                         |
-| First walk of a sheet (no cache)                  | 15 ms per 1000 style rules | unoptimised reference: 15 to 60 ms                                            |
-| Cached sheet (render + adopt)                     | 3 ms per 1000 source rules | parse of a 188 KB mirror: 8 ms                                                |
-| Full style recalc with mirrors, vs the page alone | 1.5x                       | measured 1.0x with literal mirrors, 1.34x with a relative colour at every use |
-| Mirror text size                                  | 50% of the source CSS      | measured 35% (188 KB for 532 KB)                                              |
-| Work on an idle page                              | none                       | no timers, no frame loop                                                      |
-| DOM nodes or attributes added                     | 0                          | verified                                                                      |
+| Budget                                            | Limit                                                   | Spike reference                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Engine content script, minified                   | 30 KB                                                   | Dark Reader: 377 KB                                                                                  |
+| MAIN world hook script, minified                  | 2 KB                                                    | spike: about 0.6 KB                                                                                  |
+| Script run on a site that is switched off         | 0                                                       | script not registered                                                                                |
+| First walk of a sheet (no cache)                  | 15 ms per 1000 style rules                              | unoptimised reference: 15 to 60 ms. One page, cold: 12.6 ms without the output gate, 18.6 ms with it |
+| Cached page (render + adopt of its templates)     | 2 times the parse of the page's own CSS text, same run  | adopt alone: 0.46 to 1.31 times on the 9 real pages. Render is designed, not measured                |
+| Full style recalc with mirrors, vs the page alone | 1.5x                                                    | measured 1.0x with literal mirrors, 1.34x with a relative colour at every use                        |
+| Mirror text of a page                             | 2.5 times its source CSS, summed over the page's sheets | 0.32 to 2.12 times on the 9 real pages                                                               |
+| Work on an idle page                              | none                                                    | no timers, no frame loop                                                                             |
+| DOM nodes or attributes added                     | 0                                                       | verified                                                                                             |
+
+The limits for the cached page and for the mirror text were corrected on 28.12.2026 (STATUS.md,
+"Plan corrections"). The first ones, 3 ms per 1000 source rules and 50% of the source CSS, were
+numbers of the first prototype, which wrote no companions and no fallbacks (PITFALLS.md P54). Both
+are ratios of one page, never of one sheet: a sheet of custom property definitions alone grows
+about 6 times. How each is measured: TESTING.md section 8. On a page built from CSS variables our
+sheets are about twice the size of the page's own CSS. That is accepted, and why is in
+DECISIONS.md D6.
 
 ## 10. Glossary
 
@@ -163,6 +174,19 @@ Numbers come from the spike (see `research/README.md`). They are limits, not hop
   hold something that does not fit. It then behaves like `unset`.
 - **Gate**: the one asynchronous read of settings and stored verdicts at document start. Nothing is
   decided before it resolves. The cache answer is not waited for.
+- **Closed text**: page text that a CSS parser, meeting it between two tokens, reads to its end
+  and is left where it began: nothing open, nothing closed, no `;` at the top level. Only closed
+  text is written into a mirror (REWRITE-RULES.md, section 17).
+- **Output gate**: the check that every block and every declaration passes at the moment it is
+  written. It is not the gate above. Its parts: `sure()`, `judge()` and the writers `fits`, `wrap`
+  and `whole`.
+- **`sure()`**: one pass over a text that answers "closed" only when every way of reading the text
+  agrees. Everything else it leaves undecided.
+- **`judge()`**: the question to the browser's own parser about a text that `sure()` left
+  undecided. The text is written between 2 marks into a scratch sheet that is adopted nowhere,
+  and the result is read back.
+- **Mark**: one of the 2 `var()` tokens that the judge writes before and after a text. They carry
+  a random name that is made once per engine start, so a page cannot write a mark itself.
 - **Curtain**: the few rules that are active before the gate resolves and while a sheet is pending,
   so that nothing flashes white. Once removed it may return only until first contentful paint.
 - **Template**: a mirror sheet stored without the colour parameters applied, so that a parameter
@@ -175,7 +199,9 @@ Numbers come from the spike (see `research/README.md`). They are limits, not hop
 - Read `CLAUDE.md` in the repo root first. It has the git rules and the machine rules.
 - Before a milestone: read its file, then the docs it lists under "Read first". Not the whole tree.
 - The reference engine `research/spike/ref-engine.js` is a working answer key for M1 and M2. Port
-  its behaviour, do not copy its style: it is one untyped file written for a spike.
+  its behaviour, do not copy its style: it is one untyped file written for a spike. One part is
+  ported condition by condition: the output gate (`sure`, `judge`, `fits`, `wrap`, `whole`). Each
+  of its conditions closes a hole that a test found (M2 tasks 1, 11 and 18).
 - When a rule in the docs and the reference engine disagree, the passing checks in
   `research/spike/mechanisms.mjs` decide. Then fix the doc.
 - When something here turns out to be wrong, say so in STATUS.md under "Plan corrections" with the

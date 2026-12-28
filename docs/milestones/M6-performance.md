@@ -3,22 +3,37 @@
 **Goal.** Meet every budget of PLAN.md section 9, and make repeat visits skip the CSSOM walk.
 
 **Read first.** `docs/PLAN.md` section 9, `docs/RUNTIME.md` sections 6 and 12,
-`docs/ARCHITECTURE.md` sections 6 and 8, `docs/DECISIONS.md` D6, D11, D18,
-`research/README.md` (the measurements), `research/spike/profile-walk.mjs`, `bench-*.mjs`.
+`docs/ARCHITECTURE.md` sections 6 and 8, `docs/REWRITE-RULES.md` sections 13 and 17,
+`docs/DECISIONS.md` D6, D11, D18 and D32, `docs/PITFALLS.md` P28 and P51 to P54,
+`research/README.md` (the measurements, among them "Mirror size and parse cost", and "Cost" under
+"Output safety"), `research/spike/profile-walk.mjs`, `bench-gate.mjs`, `bench-mirror.mjs` and the
+other `bench-*.mjs`.
 
 **Branches.** `feature/m6-bench`, `feature/m6-walk-speed`, `feature/m6-cache`.
 
 ## Tasks
 
 1. **Bench suite** (TESTING.md section 8): walk, cached, recalc, mirror size, idle, sizes. Median
-   of 5. Fixtures F54 (20 000 rules) and F55 (animated inline colour). Record the numbers **before**
-   any optimisation in `docs/STATUS.md`.
+   of 5. Fixtures F54 (20 000 rules, with custom property definitions and their uses mixed the way
+   a page has them) and F55 (animated inline colour). Record the numbers **before** any
+   optimisation in `docs/STATUS.md`. Among them, for every bench page, the 2 page ratios: mirror
+   text against source CSS, and the parse of the finished mirrors against the parse of the page's
+   own CSS text. `research/spike/bench-mirror.mjs` prints both for the reference engine: 0.32 to
+   2.12 and 0.46 to 1.31 on the 9 real pages (**verified**).
+
+   The size of the mirrors is not a task of this milestone. On a page built from CSS variables
+   the mirrors are about twice the page's own CSS, because every colour variable gets 3
+   companions and every `var()` use carries its fallback. That is decided and accepted
+   (DECISIONS.md D6). A companion or a fallback that a rule can read is never left out to make a
+   mirror smaller. The budget is 2.5 times the source CSS of a page, never of one sheet.
+
 2. **Walk speed.** Profile first (`profile-walk.mjs` shows where the reference spent its time:
    reading `selectorText`, `style.cssText` and each longhand costs more than our own logic). Then,
    one at a time, measuring each:
    - memo for value rewrites keyed by role, mode and value text;
    - skip blocks without any tracked property using one cheap test per rule;
-   - avoid reading a value twice, avoid string concatenation in loops.
+   - avoid reading a value twice, avoid string concatenation in loops;
+   - the output gate: a memo of the answers of `sure()` ("The output gate" below).
 
    Stop when the budget of 15 ms per 1000 style rules is met.
 
@@ -33,27 +48,131 @@
    - a companion whose only change is a recoloured `data:` URL has the same text for all three
      roles. Emit it once, as `--x--dmbg`: only `background-image` reads it (R14).
 
+   Two facts about the reference numbers (**verified**, `research/README.md`, "Output safety"):
+
+   - every other walk time in `research/README.md` and in these docs was measured in the page's
+     main world. The product runs in an isolated world, where the same walk costs about 7% more.
+     `pnpm bench` measures in the extension, so its numbers include that;
+   - the blanked copy of R25 is cheap (57 ms for 3.5 MB of dense CSS in the reference), and the
+     scan runs only for sheets that have lost shorthands (RUNTIME.md, "Late fix-up").
+     `CSS.supports` is asked per entry at the point of use, not per hit of the scan (pitfall
+     P52).
+
+   **The output gate** (REWRITE-RULES.md section 17) puts the reference engine above the budget
+   on the one page where its cost was measured. The numbers are **verified** only as a band: one
+   github.com page (24 sheets, 17 556 rules), a busy machine, runs that disagree by up to 15
+   percentage points (`research/README.md`, "Output safety", "Cost"):
+
+   - the gate adds between a fifth and a third to a cold walk (+18.6%, +33.5% and +34.8% in 3
+     runs of `research/spike/bench-gate.mjs`) and about a third to a warm one. The gate of step 2
+     was in the same band. Step 1 alone cost about 10% on a quiet machine;
+   - the budget. On a calmer machine the whole cold walk took 12.6 ms per 1000 rules with the
+     first engine, which has no gate, and 18.6 ms with the final one. So on this page the
+     reference engine is above the 15 ms of PLAN.md section 9 with the gate, and was below it
+     without. M6 has to win that back. The budget does not move. That pair is nearly a half
+     apart, which is more than the band above: it was measured in another way (the best whole
+     walk of 25 rounds), so the 2 are not mixed, and what a quiet machine says is not known yet;
+   - the parser is not the cost. It is asked 0 times on this page and on the 9 real pages
+     (`asked`). The time goes into `sure()` and into the strings it reads: about 40% of the
+     gate's time is spent before any check, because V8 keeps a concatenated string as a tree and
+     makes it flat when its first character is read, and every declaration the engine writes is
+     such a string;
+   - the cost is paid once for each version of a sheet. A cached template and a parameter change
+     need no new check (REWRITE-RULES.md section 13), so the cache of task 4 and the re-render of
+     task 5 pay nothing for the gate.
+
+   Work on the gate (**designed**), each step measured alone:
+
+   - **Memo of `sure()`.** Keep the answer of `sure()` by text in a `Map`. One walk of that page
+     sends 42 034 texts through `sure()`, and only 17 837 of them are distinct. It is safe,
+     because `sure()` is a pure function of its text. It is not in the reference engine:
+     `bench-gate.mjs` makes it in memory as its engine `memo`. On the busy machine it took about
+     half of the gate's cost away in 3 of 4 runs and gave no gain in 1. The memo lives for one
+     walk, or it has a bound, so a page that lives long cannot grow it without limit. Keep it
+     only if `bench-gate.mjs` on a quiet machine shows the gain, in more than one run;
+   - **A lead to test, not a fact.** In one run an engine that called `sure()` at start-up,
+     before the walk, with one text of every kind measured +13.7%, where the reference measured
+     +18.6%. The idea behind it: on a cold walk the JavaScript engine compiles `sure()` before
+     its rare branches have run, and compiles it again when one of them is first reached. One
+     run proves nothing (pitfall P53). Test it the same way as the memo, and drop it if the gain
+     does not repeat.
+
+   Not known: why the walk of the final engine is slower than the walk of step 2 on most cold
+   runs (6 of 8 comparisons, by 11 to 23%). A profile may show it.
+
+   How to measure it: pitfall P53. Alternate the variants inside one run, keep the best time of
+   each sheet over the rounds and add those up, compare only inside one run, repeat the run, and
+   write "not known" when the runs disagree. Use a quiet machine, and on the laptop never
+   minutes 50 to 59 (P28).
+
+   The rules for this work. Never skip a serialiser or the output gate for text that holds page
+   text (product rule 8). A declaration that holds no page text at all is written without a
+   check already (R55: a literal colour, `color-scheme`, the companions of a single literal
+   colour), so nothing is left to win there. Allowed: the memo, and letting `sure()` decide more
+   texts alone, because a text that `sure()` accepts costs no parse. Every change to
+   `src/core/rewrite/gate.ts` or `src/engine/judge.ts` runs `pnpm test:gate`, and a new case in
+   `sure()` comes with a fixed row and a mutant (TESTING.md section 2).
+
 3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine.
 4. **Cache** (RUNTIME.md section 12, ARCHITECTURE.md section 6): IndexedDB store in the service
    worker, `cache.get` and `cache.put` keyed by `sender.origin`, fingerprints, template render
-   from cache, blocked sheets from cache without curtain, revalidation in idle slices, eviction,
-   invalidation by build. The record holds no verdict: stored verdicts are a key of
-   `chrome.storage.local` (RUNTIME.md section 10).
+   from cache, blocked sheets from cache without curtain, revalidation in idle slices, the last
+   use of every entry (the `used` keys of `cache.put`), the 2 size limits with their eviction,
+   invalidation by build and by the browser's major version (a template was judged by the parser
+   of the browser that built it, REWRITE-RULES.md section 13). The record holds no verdict:
+   stored verdicts are a key of `chrome.storage.local` (RUNTIME.md section 10).
    Security tests: a `cache.put` whose payload names another origin is stored under the sender's
-   origin only; a record from another build is ignored.
+   origin only; a record from another build or from another major version of the browser is
+   ignored.
+   Eviction tests: when one origin goes over its limit, its entries with the oldest `at` go and
+   the newest stay, and an entry that alone is over the limit is not stored; when the whole store
+   goes over its limit, whole origins go, the one with the oldest record `at` first. The store
+   takes its 2 limits as parameters, so the tests run with small ones.
+
+   What a cached visit costs. It skips the CSSOM walk and pays render + adopt. Adopt alone, the
+   parse of the finished mirrors, takes 0.46 to 1.31 times the parse of the page's own CSS text
+   on the 9 real pages (**verified**), so on a page built from variables a repeat visit costs
+   about one more parse of the page's CSS. Render is **designed**, not built: its share is not
+   measured. The budget is render + adopt at most 2 times the parse of the page's own CSS text,
+   both timed in the same run (TESTING.md section 8). If that cannot be met on a real page, stop:
+   it is a plan correction for the owner, because it changes a budget. Do not weaken the check.
+
+   The limits are settled (RUNTIME.md section 12, **designed**): 16 MB of template text for one
+   origin, which then loses its oldest entries first, and 256 MB for the whole store, which then
+   loses whole origins, the oldest first. They rest on one expectation that is not measured: a
+   template is about the size of its mirror. So before building the store, measure the template
+   text of the bench pages. If the 2 limits are off, correct them by a plan correction in
+   `docs/STATUS.md`. This is a check of settled numbers, not an open design.
+
+   A measured decision (**designed**, cost not known). `cache.get` hands the whole record of the
+   origin to every document of that origin at document start, including the templates that the
+   page does not use. Build that simple form first. Then measure the time of `cache.get`, from
+   the send to the answer in the engine, for a record of 5 MB and for one of 16 MB. If it is
+   more than 10 ms, split the answer: `cache.get` returns only the keys with their fingerprints,
+   and the engine asks for the templates of the entries that match, in one batched message.
+   Write the numbers and the decision into `docs/STATUS.md`, and the new message into
+   ARCHITECTURE.md section 7 if the answer is split.
+
 5. **Parameter change** re-renders templates without a walk (assert with the probe counter).
 6. **Idle check**: on a loaded fixture, 5 seconds without input: 0 engine callbacks.
 7. **Real pages.** Run `pnpm sites` (it exists since M3) on the owner's list before and after,
-   record walk time and cached time per page.
+   record walk time and cached time per page. Its report gains the 2 page ratios of TESTING.md
+   section 8 here.
 
 ## Acceptance
 
 - `pnpm bench` passes all budgets:
-  first walk at most 15 ms per 1000 style rules; cached at most 3 ms per 1000 source rules; recalc
-  at most 1.5 times; mirror text at most 50% of the source; engine 30 KB; hook 2 KB; idle 0.
+  first walk at most 15 ms per 1000 style rules; cached, which is render + adopt of a page's
+  templates, at most 2 times the parse of the page's own CSS text in the same run; recalc at most
+  1.5 times; mirror text of a page at most 2.5 times its source CSS; engine 30 KB; hook 2 KB;
+  idle 0. The 2 page ratios are checked on F03, F04, F05 and F54.
+- The memo of `sure()`: `research/spike/bench-gate.mjs` was run on a quiet machine, more than
+  once, and `docs/STATUS.md` holds its numbers. The memo is in the product if they show the gain,
+  and it is left out with that reason written down if they do not. Either way the first walk
+  budget is met on the bench pages, and `pnpm test:gate` passes.
 - F49 (cross-origin CSS) on a second visit: no curtain frame at all.
-- F54 first visit: curtain shown, no engine frame above 50 ms. Second visit: under 60 ms of engine
-  time in total.
+- F54 first visit: curtain shown, no engine frame above 50 ms. Second visit: no CSSOM walk (probe
+  counter), and render + adopt inside the cached budget above.
 - All earlier fixtures still pass.
 
 ## Report to the owner

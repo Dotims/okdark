@@ -21,10 +21,10 @@ redesign it. If something in the plan is wrong, follow "When the plan is wrong" 
 | `docs/STATUS.md`        | current state, numbers, open questions, plan corrections              |
 | `docs/ARCHITECTURE.md`  | parts, manifest, settings, messages, trust model                      |
 | `docs/COLOR.md`         | colour maths, parameters, invariants, vectors                         |
-| `docs/REWRITE-RULES.md` | rule by rule: how CSS is mirrored (ids R1 to R49, limits L1 to L15)   |
+| `docs/REWRITE-RULES.md` | rule by rule: how CSS is mirrored (ids R1 to R55, limits L1 to L15)   |
 | `docs/RUNTIME.md`       | what the engine does in a page, in time order                         |
 | `docs/TESTING.md`       | test layers, fixtures, metrics, thresholds, machine rules             |
-| `docs/PITFALLS.md`      | traps already hit, with the fix                                       |
+| `docs/PITFALLS.md`      | traps already hit, with the fix (ids P1 to P54)                       |
 | `docs/DECISIONS.md`     | why things are the way they are, with measurements                    |
 | `docs/milestones/`      | M0 to M9: tasks and acceptance checks                                 |
 | `research/`             | the spike: reference engine, experiments, evidence. Read-only history |
@@ -40,6 +40,9 @@ redesign it. If something in the plan is wrong, follow "When the plan is wrong" 
    ones by the service worker without credentials, and a same-origin sheet once more from inside
    the page when it has lost shorthands. From M8 also the page's own images.
 7. The engine never uses `innerHTML`, `eval` or inline script (pages with Trusted Types must work).
+8. Page text reaches our sheets only through the serialisers and the output gate of
+   `docs/REWRITE-RULES.md` section 17. Never build a selector or a value by pasting page text into
+   CSS. Never write your own reading of CSS tokens to decide what is safe: the parser is asked.
 
 Also never: mirror a shorthand property, skip a tracked declaration because its value did not
 change, use CSS `@function`, register companion properties with `@property`. The reasons are in
@@ -54,8 +57,9 @@ change, use CSS `@function`, register companion properties with `@property`. The
 - **Push, merge, PR.** Commit locally when a task is done and verified. Do not push, do not merge
   into `main`, and do not open a pull request until the owner says so.
 - **Verify before saying "done".** `pnpm check` (typecheck, lint, format check, unit tests, build,
-  size). If the change can affect a page: `pnpm e2e`. Read the diff against the task and remove
-  anything outside it. Search for references to anything you renamed.
+  size). If the change can affect a page: `pnpm e2e`. If it touches the output gate or its judge:
+  `pnpm test:gate`. Read the diff against the task and remove anything outside it. Search for
+  references to anything you renamed.
 - **Prove a bug before fixing it.** Reproduce it in a test or a fixture first. A plausible guess is
   not proof.
 - **Never make a check pass by weakening it.** No raised thresholds, no skipped tests, no waiver
@@ -106,7 +110,8 @@ Defined by M0. Until then only the spike scripts run (see `research/README.md`).
 | ------------------------ | ----------------------------------------------------------------------------- |
 | `pnpm check`             | typecheck, lint, format check, unit tests, build, size check                  |
 | `pnpm test`              | unit tests                                                                    |
-| `pnpm test:browser`      | tests against a real CSSOM                                                    |
+| `pnpm test:browser`      | tests against a real CSSOM, with the hostile fuzz and a short gate fuzz       |
+| `pnpm test:gate`         | gate fuzz (3 seeds) and its mutants: after a change to the output gate        |
 | `pnpm e2e`               | builds, loads the extension headless, scores every fixture, writes the report |
 | `pnpm bench`             | performance budgets                                                           |
 | `pnpm tune <page>`       | compare colour parameter sets                                                 |

@@ -5,8 +5,8 @@ with no light frame, can be switched off per site, and is good enough for the ow
 on simple sites. This is the first dogfood build.
 
 **Read first.** `docs/RUNTIME.md` sections 1 to 6, 8 and 14, `docs/ARCHITECTURE.md` sections 4, 5
-and 7, `docs/TESTING.md` sections 9 and 10, `docs/PITFALLS.md` P12, P15 to P18, P23, P31 and P33,
-`research/spike/extension-mechanics/`.
+and 7, `docs/TESTING.md` sections 9 and 10, `docs/PITFALLS.md` P12, P15 to P18, P23, P31, P33 and
+P43, `research/spike/extension-mechanics/`.
 
 **Branches.** `feature/m3-engine-start` (gate, curtain, base), `feature/m3-sheets` (reconcile),
 `feature/m3-toggle` (settings, registration, popup).
@@ -70,14 +70,19 @@ Shadow roots, hook script, CSS-in-JS, cross-origin sheets without CORS (they are
     the built extension. Variants `none` and `okdark`, optional `flag` and `darkreader`, a wait of
     1.5 s after `load` (pitfall P12), one side by side picture per URL and the table in
     `harness/out/sites/`. Report only, no thresholds. Until the owner gives his list (STATUS.md,
-    open question 4), try it on a few pages of `research/README.md`.
+    open question 4), try it on a few pages of `research/README.md`. The tool drives the built
+    extension and nothing else: it never fetches a URL itself and never hands text to page script
+    (pitfall P43, DECISIONS.md D31). The extension gets every style sheet text the way it does
+    for a user. Do not port `sheetBodies` or `isolatedWorld` of `research/spike/_env.mjs`: they
+    exist only because the reference engine runs without an extension.
 16. **Tuning pass 1.** Run `pnpm tune` on F10 and on the form fixtures. Confirm the default
     parameters or change them by the rules of COLOR.md section 10. Record the tables.
 
 ## Acceptance (all through `pnpm e2e`, with the real extension)
 
 - Every fixture tagged M3 passes its thresholds: `lightShare`, `below3`, `worse`, `probes`,
-  `consoleErrors`, `failed`, `lost` and `unscoped` at 0 unless waived with a reason.
+  `consoleErrors`, `failed`, `lost`, `unscoped` and `unclosed` at 0 unless waived with a reason.
+  `asked` is reported per fixture and has no threshold (TESTING.md section 5).
 - `domDiff` is identical on every fixture.
 - `flashFrames` is 0 on F51, F58 and F03 with a 300 ms CSS delay.
 - F11 (native dark): all `same` probes pass. `identity` is reported only until M7 (TESTING.md
