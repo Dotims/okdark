@@ -44,4 +44,11 @@ interface Window {
     fits(head: string, text: string): boolean;
     whole(declaration: string): boolean;
   };
+  /** inject-live.ts: random edits of a sheet, the kept mirror against a fresh walk. */
+  __dmLive(
+    seed: number,
+    sheets: number,
+    steps: number,
+    isBroken?: boolean,
+  ): { steps: number; rewritten: number; walked: number; rules: number; wrong: string[] };
 }

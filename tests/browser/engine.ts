@@ -42,7 +42,8 @@ function replaceText({ name, file, from, to }: Mutant): Plugin {
   };
 }
 
-async function bundle(entry: string, mutant?: Mutant): Promise<string> {
+/** One script for the page from an entry file, with one text replaced for a mutant. */
+export async function bundle(entry: string, mutant?: Mutant): Promise<string> {
   if (!fs.existsSync(path.resolve(ROOT, entry))) {
     throw new Error(
       `${entry} does not exist, so there is no product engine to test (M2 task 13). OKDARK_ENGINE=ref runs the reference engine.`,
