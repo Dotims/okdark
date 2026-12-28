@@ -89,7 +89,7 @@
   const SYSTEM = ['canvas', 'canvastext', 'linktext', 'visitedtext', 'activetext', 'buttonface', 'buttontext', 'buttonborder', 'field', 'fieldtext', 'highlight', 'highlighttext', 'selecteditem', 'selecteditemtext', 'mark', 'marktext', 'graytext', 'accentcolor', 'accentcolortext'];
   const CSSWIDE = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
   const KEEP = new Set([...CSSWIDE, 'none', 'auto', 'transparent', 'currentcolor', ...SYSTEM]);
-  const stats = { literal: 0, dynamic: 0, rules: 0, mirrored: 0, companions: 0, lost: 0, recovered: 0, lineBg: 0, lineFg: 0, lineKeep: 0, unscoped: 0, unclosed: 0 };
+  const stats = { literal: 0, dynamic: 0, rules: 0, mirrored: 0, companions: 0, lost: 0, recovered: 0, lineBg: 0, lineFg: 0, lineKeep: 0, unscoped: 0, unclosed: 0, asked: 0 };
   const memo = new Map();
   function literalOut(src, role) { // colour text -> transformed rgb()/rgba() text, or null
     const key = role + src; if (memo.has(key)) return memo.get(key);
@@ -108,65 +108,75 @@
   const uncomment = (t) => (t.includes('/*') ? t.replace(COMMENTS, (m) => (m.charCodeAt(0) === 47 ? ' ' : m)) : t); // comments out of value text; strings, escapes and unquoted urls are left alone
   const VAR_NAME = /^--(?:[\w-]|[^\x00-\x7f]|\\(?:[0-9a-fA-F]{1,6}[ \t]?|[^\n\r\f0-9a-fA-F]))+$/; // a whole custom property name, escapes allowed
   const topComma = (t) => { let d = 0; for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === '\\') i++; else if (c === '"' || c === "'") { for (i++; i < t.length && t[i] !== c; i++) if (t[i] === '\\') i++; } else if (c === '(' || c === '[' || c === '{') d++; else if (c === ')' || c === ']' || c === '}') d--; else if (c === ',' && d === 0) return i; } return -1; }; // first comma outside strings and brackets
-  // What may be written. A piece of text is closed when a CSS tokenizer that reads it alone ends with nothing open:
-  // no open or broken string, url or comment, every bracket matched in order, no top-level ';', no lone backslash.
-  // Rules are put together from closed pieces only, so a mirror holds the rules the walker wrote and no others.
-  const HOT = /["'\\()[\]{};@]|\/\*/g; // the only places where something can open or close
-  const STR = /"(?:[^"\\\n\r\f]|\\[\s\S])*"|'(?:[^'\\\n\r\f]|\\[\s\S])*'/y;
-  const ESC = /\\(?:[0-9a-fA-F]{1,6}[ \t\n\r\f]?|[^\n\r\f0-9a-fA-F])/y;
-  const URL_BODY = /[ \t\n\r\f]*(?:(["'])|(?:[^"'()\\\s\u0000-\u0008\u000b\u000e-\u001f\u007f]|\\[^\n\r\f])*[ \t\n\r\f]*\))/y; // after "url(": a quote, or a whole unquoted url
-  const isName = (c) => c === '-' || c === '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '\u0000' || c >= '\u0080'; // U+0000 is read as U+FFFD
-  const nameFrom = (t, i, floor) => { while (i > floor && isName(t[i - 1])) i--; return i; }; // where the run of name characters that ends at i starts
-  const isUrl = (id) => (id.length === 3 ? /^url$/i.test(id) : id.includes('\\') && cssUnescape(id).toLowerCase() === 'url');
-  // The usual text has only brackets and plain strings: one pass answers. Anything rarer goes to the exact reading below.
-  const KIND = new Uint8Array(128); for (const ch of '([') KIND[ch.charCodeAt(0)] = 1; for (const ch of ')]') KIND[ch.charCodeAt(0)] = 2; for (const ch of '"\'') KIND[ch.charCodeAt(0)] = 3; for (const ch of '\\{};@*') KIND[ch.charCodeAt(0)] = 4;
+  // What may be written. Page text is closed when a CSS parser that meets it between two tokens reads it to its end and is
+  // left where it began: nothing open, nothing closed, no ';' at the top level. Rules are put together from closed pieces
+  // only, so a mirror holds the rules the walker wrote and no others. The engine does not model the parser: sure() answers
+  // when every way of reading the text agrees, and for the rest the browser's own parser is the judge.
+  const KIND = new Uint8Array(128); // 0 means nothing here, 1 ( [, 2 ) ], 3 a quote, 4 a backslash, 5 not decided here
+  for (const ch of '([') KIND[ch.charCodeAt(0)] = 1; for (const ch of ')]') KIND[ch.charCodeAt(0)] = 2; for (const ch of '"\'') KIND[ch.charCodeAt(0)] = 3; KIND[92] = 4; for (const ch of '{};@<*') KIND[ch.charCodeAt(0)] = 5;
+  const PLAIN = new Uint8Array(128); // means the same inside url( ) and inside a function
+  for (const ch of 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~:/?#&=%+,;@!$*-') PLAIN[ch.charCodeAt(0)] = 1;
   const DEPTH = new Uint8Array(64);
-  function closed(t, strict) { // strict (everything but a custom property): a top-level {} block or @ is refused too
-    const n = t.length; let d = 0;
+  const isHex = (c) => (c >= 48 && c <= 57) || ((c | 32) >= 97 && (c | 32) <= 102);
+  const inName = (c) => c > 127 || c === 45 || c === 95 || c === 0 || (c >= 48 && c <= 57) || ((c | 32) >= 97 && (c | 32) <= 122);
+  const lineEnd = (c) => c === 10 || c === 13 || c === 12;
+  function sure(t) { // true: closed, with no { } ; @ <!-- and no comment outside strings. false: not decided here
+    const n = t.length; let d = 0; let esc = -1;
     for (let i = 0; i < n; i++) {
       const c = t.charCodeAt(i); if (c > 127) continue;
       const k = KIND[c]; if (k === 0) continue;
-      if (k === 1) { // ( [
-        if (d === 64) return closedExact(t, strict);
-        if (c === 40 && i > 2 && (t.charCodeAt(i - 1) | 32) === 108 && (t.charCodeAt(i - 2) | 32) === 114 && (t.charCodeAt(i - 3) | 32) === 117) { let j = i + 1; let q = t.charCodeAt(j); while (q === 32 || q === 9 || q === 10 || q === 13 || q === 12) q = t.charCodeAt(++j); if (q !== 34 && q !== 39) return closedExact(t, strict); } // url( without a quote
+      if (k === 1) {
+        if (d === 64) return false;
+        if (c === 40) {
+          if (esc >= 0) { let j = i; while (j > esc && inName(t.charCodeAt(j - 1))) j--; if (j === esc) return false; } // an escape in the name before "(": it may spell url
+          if (i > 2 && (t.charCodeAt(i - 1) | 32) === 108 && (t.charCodeAt(i - 2) | 32) === 114 && (t.charCodeAt(i - 3) | 32) === 117) { // "url(": one token up to ")" or a function, the name before it decides
+            let j = i + 1; let q = t.charCodeAt(j); while (q === 32 || q === 9 || q === 10) q = t.charCodeAt(++j);
+            if (q !== 34 && q !== 39) { for (j = i + 1; j < n; j++) { const e = t.charCodeAt(j); if (e === 41) break; if (e > 127 || !PLAIN[e] || (e === 42 && t.charCodeAt(j - 1) === 47)) return false; } if (j >= n) return false; i = j; continue; }
+          }
+        }
         DEPTH[d++] = c;
       } else if (k === 2) { if (d === 0 || DEPTH[--d] !== (c === 41 ? 40 : 91)) return false; } // ) ] in the order they were opened
-      else if (k === 3) { let j = i + 1; for (; j < n; j++) { const e = t.charCodeAt(j); if (e === c) break; if (e === 92 || e === 10 || e === 13 || e === 12) return closedExact(t, strict); } if (j >= n) return false; i = j; }
-      else if (c !== 42 || (i > 0 && t.charCodeAt(i - 1) === 47)) return closedExact(t, strict); // a backslash, a brace, a semicolon, an @, a comment
+      else if (k === 3) { let j = i + 1; for (; j < n; j++) { const e = t.charCodeAt(j); if (e === c) break; if (e === 92) { const x = t.charCodeAt(++j); if (!(x >= 0) || lineEnd(x)) return false; } else if (lineEnd(e)) return false; } if (j >= n) return false; i = j; }
+      else if (k === 4) { // an escape: the backslash and all it takes
+        const x = t.charCodeAt(i + 1); if (!(x >= 0) || lineEnd(x)) return false;
+        if (isHex(x)) { let j = i + 2; const stop = Math.min(n, i + 7); while (j < stop && isHex(t.charCodeAt(j))) j++; const w = t.charCodeAt(j); if (w === 13 || w === 12) return false; i = w === 32 || w === 9 || w === 10 ? j : j - 1; } else i++;
+        esc = i + 1;
+      } else if (c === 60) { if (t.charCodeAt(i + 1) === 33 && t.charCodeAt(i + 2) === 45 && t.charCodeAt(i + 3) === 45) return false; } // "<" alone is a comparison in a media query, "<!--" is one token
+      else if (c !== 42 || (i > 0 && t.charCodeAt(i - 1) === 47)) return false; // a brace, a semicolon, an @, a comment
     }
     return d === 0;
   }
-  function closedExact(t, strict) {
-    const st = []; let escFrom = 0; let escTo = 0; let m; HOT.lastIndex = 0;
-    while ((m = HOT.exec(t))) {
-      const i = m.index; const c = t[i];
-      if (c === '"' || c === "'") { STR.lastIndex = i; if (!STR.test(t)) return false; HOT.lastIndex = STR.lastIndex; } // a string that ends, without a raw line break
-      else if (c === '\\') { ESC.lastIndex = i; if (!ESC.test(t)) return false; const from = nameFrom(t, i, escTo); if (from !== escTo) escFrom = from; escTo = HOT.lastIndex = ESC.lastIndex; } // an escape belongs to the name around it
-      else if (c === '/') { const e = t.indexOf('*/', i + 2); if (e < 0) return false; HOT.lastIndex = e + 2; }
-      else if (c === '(') {
-        let from = nameFrom(t, i, escTo); if (from === escTo && escTo) from = escFrom;
-        if (t[from - 1] !== '#' && t[from - 1] !== '@' && isUrl(t.slice(from, i))) { URL_BODY.lastIndex = i + 1; const u = URL_BODY.exec(t); if (!u) return false; if (!u[1]) { HOT.lastIndex = URL_BODY.lastIndex; continue; } } // an unquoted url is one token, whatever is in it
-        st.push(')');
-      } else if (c === '[') st.push(']');
-      else if (c === '{') { if (strict && !st.length) return false; st.push('}'); }
-      else if (c === '@') { if (strict && !st.length) return false; } // text that starts a rule must not start an at-rule
-      else if (c === ';') { if (!st.length) return false; }
-      else if (st.pop() !== c) return false; // ) ] } in the order they were opened
-    }
-    return !st.length;
+  const MARK = 'k' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (x) => x.toString(36)).join(''); // the page cannot know it, so it cannot write the marks below
+  const lab = new CSSStyleSheet(); // adopted nowhere: only read
+  function judge(t, strict) { // the text sits whole between two marks in the value of one declaration, and the rule after it is still there
+    let k = 0; while (t.charCodeAt(t.length - 1 - k) === 92) k++; if (k & 1) return false; // a last backslash would take the character written after the text
+    stats.asked++;
+    const prop = strict ? 'color' : `--${MARK}`; // a property that is not custom refuses a {} block next to other text
+    try {
+      lab.replaceSync(`a{${prop}:var(--${MARK}a) ${t} var(--${MARK}b)}${MARK}{}`);
+      const r = lab.cssRules; if (r.length !== 2 || r[1].selectorText !== MARK) return false;
+      const v = r[0].style.getPropertyValue(prop);
+      return v.startsWith(`var(--${MARK}a)`) && v.endsWith(`var(--${MARK}b)`);
+    } catch { return false; }
   }
-  const wrap = (head, text, inner) => { if (!closed(text, true)) { stats.unclosed++; return ''; } return `${head}${text}{${inner}}`; }; // every block the engine writes: its own keyword, the page's text, the content
-  const whole = (list, from) => { for (let k = from; k < list.length; k++) if (!closed(list[k], list[k].charCodeAt(0) !== 45 || list[k].charCodeAt(1) !== 45)) return false; return true; }; // declarations, from index `from`
+  const closed = (t, strict) => sure(t) || judge(t, strict); // strict (everything but a custom property): a top-level {} block is refused too
+  // A prelude. Without a keyword of ours in front, the text must not begin an at-rule, nor a custom property (inside a style rule "--x:y{}" is a declaration)
+  const fits = (head, text) => (head || !/^\s*[-\\/@]/.test(text)) && (sure(text) || ((head || !text.includes('@')) && judge(text, true)));
+  const wrap = (head, text, inner) => { if (fits(head, text)) return `${head}${text}{${inner}}`; stats.unclosed++; return ''; }; // every block the engine writes: its own keyword, the page's text, the content
+  const whole = (list, from) => { // declarations, from index `from`: each one closed, our own !important apart
+    for (let k = from; k < list.length; k++) { const d = list[k]; if (sure(d)) continue; if (!judge(d.endsWith('!important') ? d.slice(0, -10) : d, d.charCodeAt(0) !== 45 || d.charCodeAt(1) !== 45)) return false; }
+    return true;
+  };
   const propName = (p) => (/^[\w-]+$/.test(p) ? p : CSS.escape(p)); // CSSOM gives a custom property name unescaped
-  function declList(text) { // a declaration block as the browser serialises it -> its declarations
-    const out = []; let depth = 0; let start = 0; let m; HOT.lastIndex = 0;
-    while ((m = HOT.exec(text))) { const i = m.index; const c = text[i];
-      if (c === '"' || c === "'") { STR.lastIndex = i; if (STR.test(text)) HOT.lastIndex = STR.lastIndex; }
-      else if (c === '\\') HOT.lastIndex = i + 2;
-      else if (c === '/') { const e = text.indexOf('*/', i + 2); HOT.lastIndex = e < 0 ? text.length : e + 2; }
+  function declList(text) { // a declaration block as the browser serialises it -> its declarations. A piece cut in the wrong place is not closed, and is refused when it is written
+    const out = []; let depth = 0; let start = 0;
+    for (let i = 0; i < text.length; i++) { const c = text[i];
+      if (c === '\\') i++;
+      else if (c === '"' || c === "'") { for (i++; i < text.length && text[i] !== c; i++) if (text[i] === '\\') i++; }
+      else if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); i = e < 0 ? text.length : e + 1; }
       else if (c === '(' || c === '[' || c === '{') depth++; else if (c === ')' || c === ']' || c === '}') depth--;
       else if (c === ';' && depth <= 0) { out.push(text.slice(start, i)); start = i + 1; } }
-    out.push(text.slice(start)); return out.map((d) => d.trim()).filter(Boolean);
+    out.push(text.slice(start)); return out.map(tidy).filter(Boolean);
   }
   function matchParen(t, open) { let d = 0, q = null; for (let j = open; j < t.length; j++) { const c = t[j]; if (c === '\\') { j++; continue; } if (q) { if (c === q) q = null; continue; } if (c === '"' || c === "'") q = c; else if (c === '(') d++; else if (c === ')' && --d === 0) return j; } return t.length - 1; }
   function splitTop(v, sep) { // split at depth 0, sep ',' or ' '
@@ -234,7 +244,7 @@
   }
   // url("data:image/svg+xml,...") icons (select arrows, check marks): paints inside the SVG text are ink
   const SVG_PAINT = /((?:fill|stroke|stop-color|color)\s*(?:=\s*["']?|:\s*))(#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z])|(?:rgb|hsl)a?\([^()]*\)|[a-zA-Z]+)/g;
-  const cssUnescape = (t) => t.replace(/\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|(\r\n|[\n\r\f])|([\s\S]))/g, (m, hex, nl, ch) => { if (nl) return ''; if (ch) return ch; const n = parseInt(hex, 16); return n === 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? '\ufffd' : String.fromCodePoint(n); });
+  const cssUnescape = (t) => t.replace(/\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\n\r\f])?|(\r\n|[\n\r\f])|([\s\S]))/g, (m, hex, nl, ch) => { if (nl) return ''; if (ch) return ch; const n = parseInt(hex, 16); return n === 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? '\ufffd' : String.fromCodePoint(n); });
   function svgData(full) {
     if (full.length > 16384) return null;
     const m = /^url\(\s*(["']?)(data:image\/svg\+xml((?:;[^,]*)?),)([\s\S]*)\1\s*\)$/i.exec(full); if (!m) return null;
@@ -524,7 +534,7 @@
   window.__dmSource = (sheet, text) => text ?? (sheet.ownerNode && sheet.ownerNode.tagName === 'STYLE' ? sheet.ownerNode.textContent : sourceText.get(sheet.href));
   window.__dmWalk = (sheet, base, text) => { const pre = []; const body = walkRules(sheet.cssRules, absFor(base || sheet.href || location.href), pre, lostIndex(window.__dmSource(sheet, text)), contextIndex(sheet.cssRules)); return pre.join('\n') + body; };
   window.__dmStats = stats; window.__dmLiteral = literalOut; window.__dmRCS = RCS; window.__dmParse = parseColor; window.__dmRole = ROLE; window.__dmParams = P;
-  window.__dmOklch2rgb = oklch2rgb; window.__dmClosed = closed;
+  window.__dmOklch2rgb = oklch2rgb; window.__dmGate = { closed, sure, fits, whole: (d) => whole([d], 0) };
 
   // inline style="" attributes -> attribute-selector rules (no DOM writes)
   const attrSel = (attr, v) => `[${attr}=${cssString(v)}]`;
