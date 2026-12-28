@@ -13,6 +13,7 @@ import {
   type SurfaceLookup,
   TURN,
 } from './lines.ts';
+import { maskOf, maskPair } from './masks.ts';
 import { otherPaints, PAINTS } from './paints.ts';
 import { expandShorthand, type LostEntry, readableShorthands } from './shorthands.ts';
 import { escapeIdent, stripComments } from './tokens.ts';
@@ -75,6 +76,8 @@ export type BlockContext = {
   /** Makes the URL of a whole url() token absolute. */
   absolutize?: ((token: string) => string) | undefined;
   surfaces?: (() => SurfaceLookup) | undefined;
+  /** The block of a keyframe: a helper property would jump there instead of changing smoothly. */
+  isFrame?: boolean;
   /** Shorthands of a rule that only the source text still knows (R25). */
   lost?: ((owner: StyleOwner) => LostEntry[]) | undefined;
 };
@@ -121,6 +124,11 @@ function rewrite(
     );
   }
   const color = role && parseColor(value);
+  if (kind === 'surface' && role !== 'fg') {
+    const pair = maskPair(rewriteColor(value, 'fg'), role ? rewriteColor(value, role) : value);
+    const texts = pair.map(([name, text]) => `${name}:${text}${important}`);
+    return color ? texts : checked(...texts);
+  }
   if (!color) return checked(declare(role ? rewriteColor(value, role) : value));
   const helper = PAINTS.get(property);
   if (!helper) return [declare(literalSlot(role, value))];
@@ -179,15 +187,16 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
   // every access goes through the browser: nothing is read twice
   for (let i = 0, n = style.length; i < n; i++) {
     const property = style[i]!;
-    const kind = kindOf(property);
+    let kind = kindOf(property);
     if (kind === undefined) continue;
+    if (kind === 'surface' && ctx.isFrame) kind = 'bg';
     if (typeof kind === 'number') has |= kind;
     else {
       names.push(property);
       how.push(kind);
     }
   }
-  if (!names.length) return NOTHING;
+  if (!names.length && (ctx.isFrame || !(has & MASK))) return NOTHING;
   if (names.includes('color')) has |= INK;
 
   const out: string[] = [];
@@ -195,6 +204,7 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
   let known: BlockFacts | undefined;
   const facts = () => (known ??= blockFacts(style, owner, ctx.surfaces, has));
   let clip = false;
+  const mask = has & MASK ? maskOf(style) : null;
   // the 4 sides of a border mostly have one colour
   let line = '';
   let lineIs: Role | null = null;
@@ -226,9 +236,8 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
     else if (kind === 'bd') {
       if (value !== line) lineIs = lineRole((line = value), facts(), false);
       role = lineIs;
-    } else if (kind === 'surface') {
-      // painted through a mask it is the ink (R46). An empty value is a mask shorthand with var().
-      if (has & MASK && style.getPropertyValue('mask-image') !== 'none') role = 'fg';
+    } else if (property === 'background-color') {
+      if (mask?.isInk) role = 'fg';
       else if (has & SIZE && facts().thin) role = lineRole(value, facts(), true);
     }
     for (const text of rewritten(property, kind, role, value, important, ctx)) out.push(text);
@@ -239,6 +248,7 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
   pending.delete('color-scheme');
   if (pending.size) explain(style, pending, facts, out, ctx, owner);
   if (clip) out.push('--dm--clip:');
+  if (mask && !ctx.isFrame) out.push(mask.text);
   return out;
 }
 

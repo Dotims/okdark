@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeGate } from '../../../src/core/rewrite/gate.ts';
-import { block, context, css, literal, mirror } from './helpers.ts';
+import { block, context, css, literal, mirror, surface } from './helpers.ts';
 import { mirrorBlock } from '../../../src/core/rewrite/declarations.ts';
 
 const WHITE = literal('#fff', 'bg');
+const WHITE_SURFACE = surface(WHITE, literal('#fff', 'fg'));
 const mask = 'url(m.svg)';
 
 describe('plain longhands (R2, R3)', () => {
@@ -19,7 +20,7 @@ describe('plain longhands (R2, R3)', () => {
         width: '10px',
       }),
     ).toEqual({
-      'background-color': WHITE,
+      ...WHITE_SURFACE,
       color: literal('#222', 'fg'),
       'border-top-color': literal('#ddd', 'bd'),
       'outline-color': literal('#ddd', 'bd'),
@@ -73,25 +74,53 @@ describe('special cases', () => {
   });
 
   it('a background colour behind a mask is ink (R46)', () => {
-    const ink = { 'background-color': literal('#333', 'fg') };
+    const ink = { '--dm--mask': '', 'background-color': literal('#333', 'fg') };
+    const shorthands = { mask: 'var(--m) no-repeat' };
     expect(mirror({ 'mask-image': mask, 'background-color': '#333' })).toEqual(ink);
-    // mask: var(--m)
-    expect(mirror({ 'mask-image': '', 'background-color': '#333' })).toEqual(ink);
+    expect(mirror({ 'mask-image': '', 'background-color': '#333' }, { shorthands })).toEqual(ink);
     expect(mirror({ 'mask-image': 'none', 'background-color': '#fff' })).toEqual({
-      'background-color': WHITE,
+      '--dm--mask': 'initial',
+      ...WHITE_SURFACE,
     });
   });
 
-  it('a thin shape is a line (R49)', () => {
-    expect(mirror({ height: '1px', 'background-color': '#ddd' })).toEqual({
-      'background-color': literal('#ddd', 'bd'),
+  it('the mask may come from another rule than the colour (R46)', () => {
+    expect(mirror({ 'mask-image': `${mask} !important` })).toEqual({ '--dm--mask': '!important' });
+    expect(mirror({ 'mask-image': 'inherit' })).toEqual({ '--dm--mask': 'inherit' });
+    expect(mirror({ 'background-color': 'var(--c) !important' })).toEqual({
+      '--dm--m': `var(--dm--mask) var(--c--dmfg, ${css('fg', 'var(--c)')})!important`,
+      'background-color': `var(--dm--m, var(--c--dmbg, ${css('bg', 'var(--c)')}))!important`,
     });
+  });
+
+  it('a mask that fades or that has more than one layer cuts out no icon', () => {
+    const off = { '--dm--mask': 'initial' };
+    const fade = 'linear-gradient(to right, transparent, black 20px)';
+    expect(mirror({ 'mask-image': fade, 'background-color': '#fff' })).toEqual({
+      ...off,
+      ...WHITE_SURFACE,
+    });
+    expect(mirror({ 'mask-image': 'url(a.svg), url(b.svg)' })).toEqual(off);
+    const shorthands = { mask: 'var(--from), var(--to)' };
+    expect(mirror({ 'mask-image': '' }, { shorthands })).toEqual(off);
+  });
+
+  it('a keyframe has no helper: it would jump there', () => {
+    const ctx = context({ isFrame: true });
+    expect(mirror({ 'mask-image': mask }, { ctx })).toEqual({});
+    expect(mirror({ 'background-color': '#fff' }, { ctx })).toEqual({ 'background-color': WHITE });
+  });
+
+  it('a thin shape is a line (R49)', () => {
+    expect(mirror({ height: '1px', 'background-color': '#ddd' })).toEqual(
+      surface(literal('#ddd', 'bd'), literal('#ddd', 'fg')),
+    );
     expect(
       mirror(
         { height: '1px', 'background-color': '#fff' },
         { selector: '.a .b', surfaces: { '.a': '#000' } },
       ),
-    ).toEqual({ 'background-color': '#fff' });
+    ).toEqual(surface('#fff', literal('#fff', 'fg')));
   });
 
   it('gradients carry an ink variant for clipped text (R27)', () => {
@@ -112,7 +141,7 @@ describe('special cases', () => {
   it('a faint highlight stays, but not in a gradient or a shadow', () => {
     const faint = 'rgba(255, 255, 255, 0.1)';
     expect(mirror({ 'background-color': faint, 'border-top-color': faint })).toEqual({
-      'background-color': 'rgba(255, 255, 255, 0.1)',
+      ...surface('rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0.1)'),
       'border-top-color': 'rgba(255, 255, 255, 0.1)',
     });
     expect(mirror({ 'box-shadow': `0 0 2px ${faint}` })).toEqual({
@@ -135,7 +164,10 @@ describe('shorthands with var() (R20 to R24)', () => {
 
   it('background: one var()', () => {
     expect(mirror(back, { shorthands: { background: 'var(--b)' } })).toEqual({
-      'background-color': `var(--b--dmbgc, var(--b--dmbg, ${css('bg', 'var(--b)')}))`,
+      ...surface(
+        `var(--b--dmbgc, var(--b--dmbg, ${css('bg', 'var(--b)')}))`,
+        `var(--b--dmfg, ${css('fg', 'var(--b)')})`,
+      ),
       'background-image': 'var(--b--dmbgi, var(--b--dmbg, var(--b)))',
     });
   });
@@ -144,14 +176,17 @@ describe('shorthands with var() (R20 to R24)', () => {
     expect(
       mirror(back, { shorthands: { background: 'linear-gradient(var(--a), #fff), #fff' } }),
     ).toEqual({
-      'background-color': WHITE,
+      ...WHITE_SURFACE,
       'background-image': `linear-gradient(var(--a--dmbg, var(--a)), ${WHITE}), none`,
     });
   });
 
   it('background: an image we know nothing about stays (R22)', () => {
     expect(mirror(back, { shorthands: { background: 'var(--img) no-repeat' } })).toEqual({
-      'background-color': `var(--img--dmbg, ${css('bg', 'var(--img)')})`,
+      ...surface(
+        `var(--img--dmbg, ${css('bg', 'var(--img)')})`,
+        `var(--img--dmfg, ${css('fg', 'var(--img)')})`,
+      ),
       'background-image': 'var(--img--dmbgi, var(--img--dmbg, var(--img)))',
     });
     for (const background of [

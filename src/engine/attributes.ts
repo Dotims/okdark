@@ -2,17 +2,18 @@ import { KEEP, parseColor } from '../core/color/parse.ts';
 import { legacyColor } from '../core/color/legacy.ts';
 import type { Role } from '../core/color/roles.ts';
 import { type BlockContext, declarationsFor, mirrorBlock } from '../core/rewrite/declarations.ts';
+import { MASK_HELPERS } from '../core/rewrite/masks.ts';
 import { HELPERS, PAINTS } from '../core/rewrite/paints.ts';
 import { cssString, isColorToken, isVarToken } from '../core/rewrite/tokens.ts';
 import type { StyleBlock } from '../core/rewrite/types.ts';
 
 /** First of our sheets in a document (docs/REWRITE-RULES.md section 10). */
 export const BASE = `:root{color-scheme:dark!important}
-${['--dm--clip', '--dm--g', ...HELPERS].map((name) => `@property ${name}{syntax:'*';inherits:false}`).join('\n')}
+${['--dm--clip', '--dm--g', ...MASK_HELPERS, ...HELPERS].map((name) => `@property ${name}{syntax:'*';inherits:false}`).join('\n')}
 :where(:root){fill:currentColor}`;
 
 const MAX_STYLE = 2000;
-const TRACKED = /color|background|border|outline|fill|stroke|shadow|--/i;
+const TRACKED = /color|background|border|outline|fill|stroke|shadow|mask|--/i;
 
 // CSS text cannot hold U+0000 or half a surrogate pair: no selector matches such a value
 const isSelectable = (value: string) => value.isWellFormed() && !value.includes('\0');

@@ -22,7 +22,10 @@
     { "name": "radio dot (data URI SVG) on blue", "pair": ["#rdi", "#rdi"], "props": ["svg:fill", "background-color"], "min": 3, "relative": true },
     { "name": "close icon (data URI SVG)", "pair": ["#x", "body"], "props": ["svg:fill", "background-color"], "min": 3, "relative": true },
     { "name": "mask icon, colour in the same block", "pair": ["#mk", "body"], "props": ["background-color", "background-color"], "min": 3, "relative": true },
-    { "name": "mask icon, colour in another class", "pair": ["#mk2", "body"], "props": ["background-color", "background-color"], "min": 3, "relative": true, "waive": "limit L11: the mask and its colour sit in different rules" },
+    { "name": "mask icon, colour in another class", "pair": ["#mk2", "body"], "props": ["background-color", "background-color"], "min": 3, "relative": true },
+    { "name": "white mask icon on a vivid button", "sel": "#onmk", "prop": "background-color", "is": "same" },
+    { "name": "mask in the style attribute, colour in a class", "pair": ["#star", "body"], "props": ["background-color", "background-color"], "min": 3, "relative": true },
+    { "name": "text on a surface that a mask fades out", "pair": ["#fade", "#fade"], "props": ["color", "background-color"], "min": 7 },
     { "name": "field text on field", "pair": ["#fc", "#fc"], "props": ["color", "background-color"], "min": 3, "relative": true },
     { "name": "disabled field text on field", "pair": ["#fcd", "#fcd"], "props": ["color", "background-color"], "min": 3, "relative": true }
   ]

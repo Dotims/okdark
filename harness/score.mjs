@@ -71,7 +71,9 @@ async function captureAll(fixtures, variants, dir, log) {
       try {
         chromium = chromiumVersion(browser);
         for (const fixture of fixtures) {
-          const flash = !CANNOT[variant] && (fixture.flash || browser.engine || !!browser.pause);
+          // where the engine stays out, a light frame says how long the page took and nothing else
+          const isOurs = fixture.engine !== false && !CANNOT[variant];
+          const flash = isOurs && (fixture.flash || browser.engine || !!browser.pause);
           captures.get(fixture.id)[variant] = await capture(browser, fixture, servers.a, {
             flash,
           }).catch((error) => ({ problem: error.message.split('\n')[0] }));
@@ -120,7 +122,8 @@ function scoreFixture(fixture, shots, { judged, absent, milestone, baseline }) {
   if (shots[judged]?.problem) {
     rows = [{ metric: 'page', status: 'fail', note: shots[judged].problem }];
   } else if (columns[judged]) {
-    const cannot = [...(CANNOT[judged] ?? []), ...(fixture.engine === false ? COUNTERS : [])];
+    const absentIn = fixture.engine === false ? [...COUNTERS, 'flashFrames'] : [];
+    const cannot = [...(CANNOT[judged] ?? []), ...absentIn];
     rows = judge(fixture, columns[judged], baseline[fixture.id]?.[judged], cannot);
   }
   return {

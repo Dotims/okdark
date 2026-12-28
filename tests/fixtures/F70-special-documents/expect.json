@@ -13,7 +13,7 @@
     "image": {
       "url": "/F70-special-documents/sea.png",
       "engine": false,
-      "thresholds": { "identity": 0.001, "flashFrames": null },
+      "thresholds": { "identity": 0.001 },
       "probes": [{ "name": "the viewer of the browser stays as it is", "sel": "body", "prop": "background-color", "is": "same" }]
     }
   }

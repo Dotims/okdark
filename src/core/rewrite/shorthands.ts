@@ -2,6 +2,7 @@ import type { Role } from '../color/roles.ts';
 import { dynamicSlot } from '../template/slots.ts';
 import type { Gate } from './gate.ts';
 import { type BlockFacts, isOnInk, lineRole } from './lines.ts';
+import { maskPair } from './masks.ts';
 import {
   isColorToken,
   isImageToken,
@@ -94,7 +95,10 @@ export function expandShorthand(
   if (property === 'background') {
     const layers = splitTop(value, ',').map((layer) => splitTop(layer, ' '));
     if (targets.includes('background-color')) {
-      add('background-color', lastColor(layers.at(-1)!, 'bg', 'bgc', ctx));
+      const tokens = layers.at(-1)!;
+      const surface = lastColor(tokens, 'bg', 'bgc', ctx);
+      const ink = lastColor(tokens, 'fg', null, ctx);
+      if (surface && ink) for (const [name, text] of maskPair(ink, surface)) add(name, text);
     }
     if (targets.includes('background-image')) add('background-image', images(layers, ctx));
     return out;

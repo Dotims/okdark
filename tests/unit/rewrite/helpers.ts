@@ -11,6 +11,12 @@ export const literal = (color: string, role: Role, params: Params = DEFAULTS) =>
   literalOut(color, role, params)!;
 export const css = (role: Role, expression: string) => cssForm(role, expression, DEFAULTS);
 
+/** The declarations of a background: another colour of it is ink behind a mask of another rule. */
+export const surface = (color: string, ink: string) => ({
+  '--dm--m': `var(--dm--mask) ${ink}`,
+  'background-color': `var(--dm--m, ${color})`,
+});
+
 /**
  * A declaration block for Node. Values are written the way CSSOM reports them: a longhand of a
  * var() shorthand is listed with an empty value, and the shorthand itself is not listed.

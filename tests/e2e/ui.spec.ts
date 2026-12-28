@@ -388,7 +388,9 @@ test.describe('popup', () => {
     await popup.keyboard.press('Tab');
     await popup.keyboard.press('End');
     await willStore('params', { A: 0 });
-    for (let i = 0; i < 3; i++) await popup.keyboard.press('Tab');
+    // no check of the page in invert mode: that button is left out
+    for (let i = 0; i < 2; i++) await popup.keyboard.press('Tab');
+    await expect(popup.getByRole('button', { name: 'Options' })).toBeFocused();
     const opened = kit.context.waitForEvent('page');
     await popup.keyboard.press('Enter');
     await expect.poll(async () => (await opened).url()).toContain('/options.html');

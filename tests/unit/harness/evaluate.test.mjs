@@ -241,6 +241,13 @@ describe('thresholds', () => {
     });
   });
 
+  it('does not compare the light frames of a page that is meant to be light', () => {
+    const metrics = { ...good, flashFrames: 3 };
+    const rows = judge(fixture({ thresholds: { flashFrames: null } }), { metrics }, good);
+    expect(status(rows, 'flashFrames')).toBe('info');
+    expect(status(judge(fixture(), { metrics }, good), 'flashFrames')).toBe('fail');
+  });
+
   it('fails a metric that is worse than the baseline, also under the threshold or a waiver', () => {
     const file = { thresholds: { below45: null }, waive: { worse: 'known' } };
     const rows = judge(

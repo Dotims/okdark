@@ -207,6 +207,8 @@ export function judge(fixture, { metrics, details = {} }, baseline = {}, cannot 
         return { ...row, status: silent ? 'none' : 'fail', note: silent ? '' : 'not measured' };
       }
       if (metric === 'asked') return { ...row, status: 'info', note: askedNote(value, details) };
+      // a page that is meant to be light: how many frames it paints is chance
+      if (metric === 'flashFrames' && limit === null) return { ...row, status: 'info' };
       if (value > (baseline[metric] ?? value) + (TOLERANCE[metric] ?? 0)) {
         return { ...row, status: 'fail', note: 'worse than the baseline' };
       }

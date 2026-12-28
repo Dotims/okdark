@@ -216,7 +216,7 @@
   "F70/image": {
     "none": {"lightShare":0,"consoleErrors":0,"samples":0,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
-    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0,"flashFrames":9}
+    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0}
   },
   "F70/json": {
     "none": {"lightShare":0.9999,"consoleErrors":0,"samples":1,"under45":0,"under3":0},

@@ -49,6 +49,10 @@ h2{font-size:12px;margin:12px 0 6px;color:#6c757d;font-weight:600}
 .mk{display:inline-block;width:20px;height:20px;background-color:#212529;-webkit-mask:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z'/%3e%3c/svg%3e") center/contain no-repeat;mask:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z'/%3e%3c/svg%3e") center/contain no-repeat}
 .mk2{display:inline-block;width:20px;height:20px;-webkit-mask:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z'/%3e%3c/svg%3e") center/contain no-repeat;mask:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z'/%3e%3c/svg%3e") center/contain no-repeat}
 .ink{background-color:#212529}
+.star{display:inline-block;width:20px;height:20px;background:var(--star)}
+.on{background-color:#0d6efd;padding:8px;border-radius:6px;display:inline-flex}
+.on .mk2{background-color:#fff}
+.fade{display:inline-block;width:150px;padding:6px 0;background-color:#f1f3f5;color:#212529;-webkit-mask-image:linear-gradient(to right,#000 70%,transparent);mask-image:linear-gradient(to right,#000 70%,transparent)}
 .pic{display:inline-block;width:60px;height:40px;background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40'%3e%3crect width='60' height='40' fill='%23ffffff'/%3e%3crect width='20' height='40' fill='%23002395'/%3e%3crect x='40' width='20' height='40' fill='%23ed2939'/%3e%3ccircle cx='30' cy='20' r='6' fill='%23222222'/%3e%3ccircle cx='30' cy='20' r='3' fill='%23ffcc00'/%3e%3c/svg%3e")}
 /* styled text fields */
 .fc{display:inline-block;width:150px;padding:6px 12px;border:1px solid #ced4da;border-radius:4px;background-color:#fff;color:#495057;box-sizing:border-box;font:inherit}
@@ -68,7 +72,7 @@ input[type=range].rg::-webkit-slider-thumb{-webkit-appearance:none;width:16px;he
 <div class=row><span class=tip id=tip>tooltip</span><span class="tip g" id=tipg>tooltip</span><span class=pop id=pop>popover</span>
 <span>Menu <span class=caret id=caret></span></span><span class=nav id=nav>Menu <span class=caret id=caretw></span></span><span>Pick <span class=s2 id=s2></span></span><span class=spin id=spin></span></div>
 <h2>images written into the style sheet</h2>
-<div class=row><span class=sel id=sel>Choose</span><span class=chk id=chk></span><span class=rdi id=rdi></span><span class=swi id=swi></span><span class=x id=x></span><span class=mk id=mk></span><span class="mk2 ink" id=mk2></span><span class=pic id=pic></span></div>
+<div class=row><span class=sel id=sel>Choose</span><span class=chk id=chk></span><span class=rdi id=rdi></span><span class=swi id=swi></span><span class=x id=x></span><span class=mk id=mk></span><span class="mk2 ink" id=mk2></span><span class=on id=on><span class=mk2 id=onmk></span></span><span class=star id=star style="--star:#7a1f2b;-webkit-mask:url(&quot;data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z'/%3e%3c/svg%3e&quot;) center/contain no-repeat;mask:url(&quot;data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z'/%3e%3c/svg%3e&quot;) center/contain no-repeat"></span><span class=fade id=fade>fades out here</span><span class=pic id=pic></span></div>
 <h2>styled fields</h2>
 <div class=row><input class=fc id=fc value="value"><input class=fc placeholder="placeholder"><input class=fc disabled value="disabled" id=fcd><input class="fc ok" value="valid"><input class="fc bad" value="invalid"><input class="fc focus" value="focus ring"><input type=range class=rg></div>
 <h2>native controls</h2>

@@ -142,7 +142,6 @@ const PROBES: Probe[] = [
     kind: 'ink',
     mark: ['#mk2', '', 'background-color'],
     behind: PAGE,
-    poor: true,
   },
   {
     name: 'field text on field',
@@ -202,7 +201,7 @@ const measure = (probes: Probe[]) => {
 const isGood = (kind: Probe['kind'], before: number, after: number) =>
   kind === 'match' ? after <= 1.1 : kind === 'shape' ? after >= 1.25 : after >= Math.min(3, before);
 
-test('23 controls drawn with CSS: 21 acceptable, 2 known poor', async ({ page }) => {
+test('23 controls drawn with CSS: 22 acceptable, 1 known poor', async ({ page }) => {
   await page.goto(pageUrl('controls.html'));
   const before = await page.evaluate(measure, PROBES);
   const applied = await applyTo(page, 'controls.html', await engineSource());

@@ -287,7 +287,7 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
   let hasColor = false;
   let inner = '';
   for (const { style, keyText } of rule.cssRules as unknown as CSSKeyframeRule[]) {
-    const mirrored = mirrorBlock(style, env);
+    const mirrored = mirrorBlock(style, { ...env, isFrame: true });
     if (mirrored.length) hasColor = true;
     const own = declList(style.cssText).filter((text) => {
       if (gate.whole(text)) return true;
