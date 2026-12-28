@@ -78,6 +78,7 @@ describe('registration against the rules', () => {
     const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const hosts = ['com', 'a.com', 'b.com', 'x.a.com', 'y.a.com', 'z.x.a.com', 'q.z.x.a.com'];
     const modes: Mode[] = ['smart', 'invert', 'off', 'off'];
+    const wrong: string[] = [];
     let coarser = 0;
     for (let i = 0; i < 5_000; i++) {
       const listed = hosts.filter(() => next(3) === 0);
@@ -91,18 +92,18 @@ describe('registration against the rules', () => {
         const runs =
           matches.some((p) => hits(p, host)) && !excludeMatches.some((p) => hits(p, host));
         const wanted = modeFor(given, host) !== 'off';
-        if (wanted) expect(runs, `${host} in ${JSON.stringify(given.sites)}`).toBe(true);
-        if (!runs || wanted) continue;
-        coarser++;
+        if (runs === wanted) continue;
+        if (runs) coarser++;
         const alone = listed.some(
           (up) =>
             isOff(up) &&
             host.endsWith(`.${up}`) &&
             listed.some((on) => !isOff(on) && on.endsWith(`.${up}`)),
         );
-        expect(alone, `${host} in ${JSON.stringify(given.sites)}`).toBe(true);
+        if (!runs || !alone) wrong.push(`${host} in ${JSON.stringify(given.sites)}`);
       }
     }
+    expect(wrong).toEqual([]);
     expect(coarser).toBeGreaterThan(100);
   });
 });

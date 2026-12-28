@@ -81,6 +81,7 @@ describe('toHost', () => {
       ...['a', 'com', 'x-1', '_b', '-', '0', '1', '08', '255', '256', '0x1', '0xg', '1e3', ''],
       ...['::', ':', '[', ']', 'ffff', '10', 'A', '%', ' '],
     ];
+    const wrong: string[] = [];
     let kept = 0;
     for (let i = 0; i < 40_000; i++) {
       const parts = Array.from({ length: 1 + next(5) }, () => pieces[next(pieces.length)]);
@@ -90,8 +91,9 @@ describe('toHost', () => {
       kept++;
       // IPv6 may be written longer than needed. Everything else is already what a page reports.
       const url = new URL(`https://${host}/`);
-      expect(host.startsWith('[') || url.hostname === host, `${raw} gave ${host}`).toBe(true);
+      if (!host.startsWith('[') && url.hostname !== host) wrong.push(`${raw} gave ${host}`);
     }
+    expect(wrong).toEqual([]);
     expect(kept).toBeGreaterThan(1000);
   });
 });

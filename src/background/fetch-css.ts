@@ -20,11 +20,12 @@ export function isPrivateHost(hostname: string): boolean {
   if (host.startsWith('[')) {
     const groups = ipv6Groups(host.slice(1, -1));
     if (!groups) return true;
-    const [a = 0, b = 0] = groups;
-    const zeros = groups.slice(0, 5).every((g) => g === 0) && [0, 0xffff].includes(groups[5]!);
-    // An IPv4 address inside: "::ffff:a.b.c.d", "::a.b.c.d" (with "::1" and "::"), and NAT64.
-    if (zeros || (a === 0x64 && b === 0xff9b))
-      return isPrivateIpv4(groups[6]! >> 8, groups[6]! & 255);
+    const [a = 0, b = 0, , , , f, high = 0] = groups;
+    const isInside = isPrivateIpv4(high >> 8, high & 255);
+    // An IPv4 address inside: "::a.b.c.d" (with "::1" and "::") and "::ffff:a.b.c.d".
+    if (!groups.slice(0, 5).some(Boolean) && (!f || f === 0xffff)) return isInside;
+    // NAT64: every prefix but the well-known one belongs to a network (RFC 8215).
+    if (a === 0x64 && b === 0xff9b) return groups.slice(2, 6).some(Boolean) || isInside;
     return (a & 0xfe00) === 0xfc00 || (a & 0xff80) === 0xfe80;
   }
   const ipv4 = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
@@ -86,22 +87,22 @@ export async function fetchCss(
   const stop = new AbortController();
   try {
     const response = await fetch(target, {
+      // The checks above say nothing about where a redirect leads. The page can follow it itself.
+      redirect: 'manual',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       // The worker runs in the normal profile: its HTTP cache must not learn what incognito visits.
       cache: incognito ? 'no-store' : 'default',
       signal: AbortSignal.any([stop.signal, AbortSignal.timeout(timeout)]),
     });
-    // The final URL after redirects gets the same checks.
-    const moved = refusal(response.url, origin);
-    if (moved) return no(moved);
+    if (response.type === 'opaqueredirect') return no('redirect');
     if (!response.ok) return no(`http ${response.status}`);
     const type = response.headers.get('content-type') ?? '';
     if (!/^text\/css\s*(;|$)/i.test(type)) return no('not text/css');
     if (Number(response.headers.get('content-length')) > limit) return no('too large');
     const bytes = await read(response.body, limit);
     if (!bytes) return no('too large');
-    return { ok: true, text: decode(bytes, type), finalUrl: response.url };
+    return { ok: true, text: decode(bytes, type), finalUrl: target };
   } catch (error) {
     return no(error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network');
   } finally {

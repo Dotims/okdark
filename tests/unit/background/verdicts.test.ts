@@ -21,11 +21,12 @@ describe('withVerdict', () => {
   });
 
   it('holds 500 hosts', () => {
-    let verdicts = {};
-    for (let i = 0; i < 510; i++) verdicts = withVerdict(verdicts, `h${i}.com`, 'dark', i);
-    expect(Object.keys(verdicts)).toHaveLength(500);
-    expect(verdicts).not.toHaveProperty(['h9.com']);
-    expect(verdicts).toHaveProperty(['h10.com']);
+    const known = Array.from({ length: 505 }, (_, at) => [`h${at}.com`, { v: 'dark', at }]);
+    const hosts = Object.keys(withVerdict(Object.fromEntries(known), 'new.com', 'dark', 505));
+    expect(hosts).toHaveLength(500);
+    expect(hosts).toContain('new.com');
+    expect(hosts).not.toContain('h5.com');
+    expect(hosts).toContain('h6.com');
   });
 
   it('drops junk, and a time from the future is now', () => {

@@ -45,6 +45,9 @@ describe('isPrivateHost', () => {
     '[::ffff:10.0.0.1]',
     '[::127.0.0.1]',
     '[64:ff9b::192.168.1.1]',
+    // A translator of the network's own (RFC 8215).
+    '[64:ff9b:1::808:808]',
+    '[64:ff9b::1:808:808]',
     '[fc00::1]',
     '[fdff:ffff::1]',
     '[fe80::1]',
@@ -78,7 +81,12 @@ describe('isPrivateHost', () => {
     '[2001:4860:4860::8888]',
     '[::ffff:8.8.8.8]',
     '[64:ff9b::8.8.8.8]',
+    '[64:1::7f00:1]',
+    '[65:ff9b::7f00:1]',
     '[1::ffff:7f00:1]',
+    '[1::7f00:1]',
+    '[0:0:0:0:1:0:7f00:1]',
+    '[::1:7f00:1]',
     '[fbff::1]',
     '[fe00::1]',
     '[fe7f::1]',
@@ -144,17 +152,16 @@ describe('fetchCss', () => {
   const page = 'https://example.com';
   const target = 'https://cdn.example.net/a.css';
 
-  type Given = { body?: BodyInit | null; type?: string | null; status?: number; url?: string };
+  type Given = { body?: BodyInit | null; type?: string | null; status?: number; length?: number };
 
-  function serve({ body = 'a{color:red}', type = 'text/css', status = 200, url }: Given = {}) {
+  function serve({ body = 'a{color:red}', type = 'text/css', status = 200, length }: Given = {}) {
     const calls: { url: string; init: RequestInit }[] = [];
     vi.stubGlobal('fetch', async (request: string, init: RequestInit) => {
       calls.push({ url: request, init });
       const headers = new Headers();
       if (type !== null) headers.set('content-type', type);
-      const response = new Response(body, { status, headers });
-      Object.defineProperty(response, 'url', { value: url ?? request });
-      return response;
+      if (length !== undefined) headers.set('content-length', String(length));
+      return new Response(body, { status, headers });
     });
     return calls;
   }
@@ -163,12 +170,12 @@ describe('fetchCss', () => {
     vi.unstubAllGlobals();
   });
 
-  it('gives the text and the final URL', async () => {
-    serve({ url: 'https://cdn.example.net/v2/a.css' });
+  it('gives the text and the URL', async () => {
+    serve();
     expect(await fetchCss(target, page)).toEqual({
       ok: true,
       text: 'a{color:red}',
-      finalUrl: 'https://cdn.example.net/v2/a.css',
+      finalUrl: target,
     });
   });
 
@@ -197,14 +204,26 @@ describe('fetchCss', () => {
     expect(calls).toEqual([]);
   });
 
-  it.each([
-    ['http://192.168.1.1/a.css', 'http://example.com', 'private host'],
-    ['https://[::1]/a.css', page, 'private host'],
-    ['http://cdn.example.net/a.css', page, 'insecure'],
-  ])('gives no body when a redirect ends at %s', async (url, origin, reason) => {
-    serve({ url });
-    expect(await fetchCss(target, origin)).toEqual({ ok: false, reason });
-  });
+  it.each(['http://192.168.1.1/a.css', 'https://cdn.example.org/a.css'])(
+    'asks nothing at %s when a redirect leads there',
+    async (location) => {
+      const asked: string[] = [];
+      // Does with a redirect what the browser does with it.
+      const network = async (url: string, init: RequestInit): Promise<Response> => {
+        asked.push(url);
+        if (url !== target) return new Response('a{}', { headers: { 'content-type': 'text/css' } });
+        if (init.redirect !== 'manual') return network(location, init);
+        const opaque = { type: 'opaqueredirect', status: 0, ok: false };
+        return Object.defineProperties(
+          new Response(null),
+          Object.fromEntries(Object.entries(opaque).map(([name, value]) => [name, { value }])),
+        );
+      };
+      vi.stubGlobal('fetch', network);
+      expect(await fetchCss(target, page)).toEqual({ ok: false, reason: 'redirect' });
+      expect(asked).toEqual([target]);
+    },
+  );
 
   it.each(['text/css', 'TEXT/CSS', 'text/css; charset=utf-8', 'text/css ;charset=utf-8'])(
     'takes the content type "%s"',
@@ -252,12 +271,9 @@ describe('fetchCss', () => {
   });
 
   it('believes a content-length that is over the limit', async () => {
-    vi.stubGlobal('fetch', async () => {
-      const headers = { 'content-type': 'text/css', 'content-length': '101' };
-      const response = new Response('short', { headers });
-      Object.defineProperty(response, 'url', { value: target });
-      return response;
-    });
+    serve({ length: 100 });
+    expect(await fetchCss(target, page, { limit: 100 })).toMatchObject({ ok: true });
+    serve({ length: 101 });
     expect(await fetchCss(target, page, { limit: 100 })).toEqual({
       ok: false,
       reason: 'too large',

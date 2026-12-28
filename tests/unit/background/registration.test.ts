@@ -52,6 +52,15 @@ describe('sync', () => {
     for (const script of scripts) expect(script).toHaveProperty('persistAcrossSessions', true);
   });
 
+  it('sees that only the sites of the "on" list have changed', async () => {
+    const smart = { mode: 'smart' } as const;
+    await save({ listMode: 'on-list', sites: { 'a.com': smart } });
+    await sync();
+    await save({ listMode: 'on-list', sites: { 'a.com': smart, 'b.com': smart } });
+    await sync();
+    expect(patterns()).toEqual(twice(['*://*.a.com/*', '*://*.b.com/*'], []));
+  });
+
   it('changes nothing when Chrome has it already, in whatever order', async () => {
     await save({ sites: { 'a.com': { mode: 'off' }, 'b.com': { mode: 'off' } } });
     await sync();

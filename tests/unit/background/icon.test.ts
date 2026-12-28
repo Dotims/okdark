@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iconRules } from '../../../src/background/icon.ts';
+import { iconRules, type IconRule } from '../../../src/background/icon.ts';
 import { DEFAULT_SETTINGS, type Mode, type Settings } from '../../../src/core/settings/schema.ts';
 import { isOn } from '../../../src/core/settings/site-match.ts';
 
@@ -10,14 +10,11 @@ const settings = (modes: Record<string, Mode>, over: Partial<Settings> = {}): Se
 });
 
 /** The icon Chrome shows: of the rules that match, the one with the highest priority. */
-function shown(given: Settings, host: string): boolean {
-  const matching = iconRules(given).filter(
-    ({ hosts }) => !hosts.length || hosts.some((name) => `.${host}`.endsWith(`.${name}`)),
-  );
-  const top = Math.max(0, ...matching.map(({ priority }) => priority));
-  const winners = matching.filter(({ priority }) => priority === top);
-  expect(winners.length).toBeLessThan(2);
-  return winners[0]?.on ?? true;
+function shown(rules: IconRule[], host: string): boolean | 'a tie' {
+  const [first, second] = rules
+    .filter(({ hosts }) => !hosts.length || hosts.some((name) => `.${host}`.endsWith(`.${name}`)))
+    .sort((a, b) => b.priority - a.priority);
+  return first && first.priority === second?.priority ? 'a tie' : (first?.on ?? true);
 }
 
 describe('iconRules', () => {
@@ -43,26 +40,22 @@ describe('iconRules', () => {
   it('shows what the site list says, on every host', () => {
     let seed = 5;
     const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-    const hosts = [
-      'com',
-      'a.com',
-      'b.com',
-      'x.a.com',
-      'y.a.com',
-      'z.x.a.com',
-      '127.0.0.1',
-      '[::1]',
-    ];
+    const hosts = ['com', 'a.com', 'b.com', 'x.a.com', 'y.a.com', 'z.x.a.com', '1.2.3.4', '[::1]'];
+    const visited = [...hosts, 'other.org', 'nota.com', 'q.b.com'];
     const modes: Mode[] = ['smart', 'invert', 'off', 'off'];
+    const wrong: string[] = [];
     for (let i = 0; i < 3_000; i++) {
       const listed = hosts.filter(() => next(2) === 0);
       const given = settings(Object.fromEntries(listed.map((host) => [host, modes[next(4)]!])), {
         listMode: next(2) ? 'on-list' : 'off-list',
         enabled: next(10) > 0,
       });
-      for (const host of [...hosts, 'other.org', 'nota.com', 'q.b.com']) {
-        expect(shown(given, host), `${host} in ${JSON.stringify(given)}`).toBe(isOn(given, host));
+      const rules = iconRules(given);
+      for (const host of visited) {
+        const icon = shown(rules, host);
+        if (icon !== isOn(given, host)) wrong.push(`${host}: ${icon} in ${JSON.stringify(given)}`);
       }
     }
+    expect(wrong).toEqual([]);
   });
 });
