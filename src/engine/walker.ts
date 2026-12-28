@@ -49,6 +49,8 @@ export type Template = {
 type Env = BlockContext & {
   options: WalkOptions;
   base: string;
+  /** URLs of this sheet and of the ones it is imported by. */
+  chain: string[];
   head: string[];
   source: () => SourceIndex;
 };
@@ -66,7 +68,7 @@ const supports = (property: string, value: string) => CSS.supports(property, val
 
 function environment(
   content: Content,
-  shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head'>,
+  shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head' | 'chain'>,
   surfaces: SurfaceLookup = surfaceIndex(content.rules),
 ): Env {
   let index: SourceIndex | undefined;
@@ -76,6 +78,7 @@ function environment(
     supports,
     surfaces,
     base: content.base,
+    chain: [...shared.chain, content.base],
     absolutize: absolutizer(content.base),
     source: () => (index ??= sourceIndex(content.source?.(), shared.gate)),
   };
@@ -140,7 +143,8 @@ export function startWalk(content: Content, options: WalkOptions, track?: Track)
   const gate = makeGate(options.judge);
   const stats = newStats();
   const head: string[] = [];
-  const env = environment(content, { gate, stats, options, head }, track && recorder(track));
+  const shared = { gate, stats, options, head, chain: [] };
+  const env = environment(content, shared, track && recorder(track));
   const stack = [frame(Array.from(content.rules), env)];
   const count = () => {
     stats.unclosed = gate.unclosed;
@@ -272,7 +276,8 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
 function imported(rule: CSSImportRule, env: Env, stack: Frame[]): string | null {
   const media = rule.media.mediaText;
   const content = isPrintOnly(media) ? null : env.options.open(rule, env.base);
-  if (!content) return '';
+  // sheets that import each other: the browser does not load the second one again either
+  if (!content || env.chain.includes(content.base)) return '';
   const { gate } = env;
   const { supportsText, layerName } = rule;
   const close = (inner: string) => {

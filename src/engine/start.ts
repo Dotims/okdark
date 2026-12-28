@@ -1,19 +1,28 @@
 import { decide, type Decision } from '../core/settings/decide.ts';
 import { DEFAULT_SETTINGS, type Verdicts } from '../core/settings/schema.ts';
 import { marks, onFlush, rest, smart, start } from './engine.ts';
+import { errors, guard } from './guard.ts';
 import { INVERT } from './invert.ts';
 import type { Request, Status } from './messages.ts';
+import { groundKey, look, measure, NATIVE } from './native.ts';
 import { ownSheet } from './own.ts';
 import { work } from './sheets.ts';
-import { status } from './status.ts';
+import { counts } from './status.ts';
 import { send } from './texts.ts';
 
-// The start-up gate (docs/RUNTIME.md sections 2 and 4): should the engine run here, and how.
+// The start-up gate (docs/RUNTIME.md sections 2, 4 and 10): should the engine run here, and how.
 
 const isTop = window === window.top;
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 let decision: Decision | null = null;
 let chromeFlag = false;
+
+/** What the last look at the page has found, and the colours that it had then. */
+let verdict: Status['verdict'] = null;
+let ground = '';
+/** The page is left as it is because it is dark by itself. */
+let isNative = false;
+let isKnownDark = false;
 
 /** Chrome's own viewers of pictures, films and PDF files are left alone. */
 const isPicture = () => /^(?:image|video|audio)\/|\/pdf$/.test(document.contentType);
@@ -37,18 +46,96 @@ function topHost(): string {
   return URL.parse(top)?.hostname ?? '';
 }
 
+function apply(native: boolean) {
+  const { mode, params } = decision!;
+  isNative = native;
+  if (chromeFlag || mode === 'off') rest(null);
+  else if (mode === 'invert') rest(ownSheet(INVERT));
+  else if (native) rest(ownSheet(NATIVE));
+  else smart(params);
+}
+
 async function readSettings() {
   const stored = await chrome.storage.local.get(['settings', 'verdicts']);
   if (__PROBE__) marks.gate ??= performance.now();
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings as object) };
-  decision = decide(settings, (stored.verdicts ?? {}) as Verdicts, topHost(), systemDark.matches);
-  if (chromeFlag || decision.mode === 'off') rest(null);
-  else if (decision.mode === 'invert') rest(ownSheet(INVERT));
-  else smart(decision.params);
+  // a stored verdict speaks for the page of the top frame, a frame inside looks for itself
+  const verdicts = (isTop ? (stored.verdicts ?? {}) : {}) as Verdicts;
+  const next = decide(settings, verdicts, topHost(), systemDark.matches);
+  if (JSON.stringify(next) === JSON.stringify(decision)) return;
+  if (!decision) isKnownDark = verdicts[location.hostname]?.v === 'dark';
+  decision = next;
+  apply(next.detect && verdict ? verdict === 'dark' : next.native);
+  check();
 }
 
-const currentStatus = (): Status =>
-  status(decision ?? { mode: 'off', native: false, params: {} as Decision['params'] }, chromeFlag);
+// ---- pages that are dark by themselves ----
+
+/** Looks at the page without us, and steps back or comes back. */
+function check() {
+  if (!decision?.detect || chromeFlag || !document.body || document.readyState === 'loading') {
+    return;
+  }
+  verdict = measure();
+  const native = verdict === 'dark';
+  if (native !== isNative) apply(native);
+  ground = groundKey();
+  if (!isTop || native === isKnownDark) return;
+  isKnownDark = native;
+  send<'verdict.put'>({ t: 'verdict.put', v: native ? 'dark' : 'light' }).catch(() => {});
+}
+
+/** Looks again only if the page may have changed its theme. */
+const checkAgain = guard(() => {
+  if (!decision?.detect || verdict === null) return;
+  if (isNative ? look() !== 'dark' : verdict === 'mixed' || groundKey() !== ground) check();
+});
+
+let timer = 0;
+function soon(delay: number, look: () => void = checkAgain) {
+  clearTimeout(timer);
+  timer = window.setTimeout(look, delay);
+}
+
+/** A theme switch sets an attribute of html or body. */
+const onTheme = guard((records: MutationRecord[]) => {
+  if (!decision?.detect || verdict === null) return;
+  // script writes numbers into this one all the time
+  if (records.every(({ attributeName }) => attributeName === 'style')) soon(200);
+  else if (groundKey() !== ground) check();
+});
+
+function watchTheme() {
+  const observer = new MutationObserver(onTheme);
+  const observe = guard(() => {
+    observer.observe(document.documentElement, { attributes: true });
+    if (document.body) observer.observe(document.body, { attributes: true });
+    check();
+  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', observe, { once: true });
+  } else observe();
+  if (document.readyState !== 'complete') addEventListener('load', checkAgain, { once: true });
+  // in a dark page any click can lead to a light one without a new document
+  const later = () => isNative && soon(300);
+  addEventListener('click', later, { capture: true, passive: true });
+  navigation.addEventListener('navigatesuccess', later);
+}
+
+// ---- status ----
+
+const currentStatus = (): Status => {
+  const now = counts();
+  return {
+    mode: decision?.mode ?? 'off',
+    native: isNative,
+    verdict,
+    chromeFlag,
+    degraded: now.failed + now.lost + now.unscoped + now.unclosed + now.errors > 0,
+    gaveUp: errors.gaveUp,
+    counts: now,
+  };
+};
 
 let sent = false;
 let isReportQueued = false;
@@ -70,34 +157,46 @@ function report() {
   }, 250);
 }
 
-type World = typeof globalThis & { okdark?: () => void };
+// ---- start ----
+
+// not a plain name: an element with that id would be found under it
+const INSTANCE = Symbol.for('okdark');
 
 export function run() {
-  const world = globalThis as World;
+  const world = globalThis as { [INSTANCE]?: () => void };
   // a second injection into the same document only reads the settings again
-  if (world.okdark) {
-    world.okdark();
+  if (world[INSTANCE]) {
+    world[INSTANCE]();
     return;
   }
   if (isPicture() || matchMedia('(forced-colors: active)').matches) return;
-  const again = () => void readSettings().catch(() => rest(null));
-  world.okdark = again;
+  const stop = () => {
+    decision = null;
+    rest(null);
+  };
+  const again = () => void readSettings().catch(stop);
+  world[INSTANCE] = again;
 
   // an engine of an older version of the extension has lost its connection: it makes room
   document.dispatchEvent(new Event('okdark:start'));
   document.addEventListener('okdark:start', () => {
-    if (!chrome.runtime?.id) rest(null);
+    if (!chrome.runtime?.id) stop();
   });
 
   chromeFlag = hasChromeFlag();
   onFlush(report);
   start(!chromeFlag && document.readyState === 'loading');
   again();
+  watchTheme();
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.settings) again();
   });
-  systemDark.addEventListener('change', again);
+  systemDark.addEventListener('change', () => {
+    again();
+    // our own dark scheme hides the change from a comparison
+    soon(100, guard(check));
+  });
   addEventListener('pageshow', (event) => {
     if (event.persisted) again();
   });

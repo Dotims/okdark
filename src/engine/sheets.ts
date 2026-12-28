@@ -37,6 +37,7 @@ let version = 0;
 let until = 0;
 let render: Render;
 let changed: () => void;
+let failed: (error: unknown) => void;
 let options: WalkOptions;
 export const work = { walks: 0, rules: 0, renders: 0, edits: 0 };
 
@@ -47,10 +48,15 @@ export function setParams(params: Params) {
   options = { ...options, render };
 }
 
-/** `onChange` runs when a sheet that was pending is ready. */
-export function startSheets(params: Params, onChange: () => void, onError: () => void) {
+/** `onChange` runs when a sheet that was pending is ready, `onFail` when work on one has failed. */
+export function startSheets(
+  params: Params,
+  onChange: () => void,
+  onFail: (error: unknown) => void,
+) {
   changed = onChange;
-  options = { judge: makeJudge(), render, open: openImport, onError };
+  failed = onFail;
+  options = { judge: makeJudge(), render, open: openImport };
   setParams(params);
 }
 
@@ -121,16 +127,17 @@ function openImport(rule: CSSImportRule, base: string): Content | null {
   return isText(content) ? null : content;
 }
 
-/** Texts of imported sheets that have to arrive before the walk. */
-function missingImports({ rules, base }: Content, entry: Entry, depth = 0): Promise<void>[] {
+/** Texts of imported sheets that have to arrive before the walk. `chain`: see Env. */
+function missingImports(content: Content, entry: Entry, chain: string[] = []): Promise<void>[] {
   const waiting: Promise<void>[] = [];
-  for (const rule of rules) {
+  const path = [...chain, content.base];
+  for (const rule of content.rules) {
     if (rule instanceof CSSImportRule) {
-      if (depth === MAX_IMPORT_DEPTH || isPrintOnly(rule.media.mediaText)) continue;
-      const content = importContent(rule, base);
-      if (isText(content)) waiting.push(content.ready);
-      else if (content) waiting.push(...missingImports(content, entry, depth + 1));
-      else entry.missing++;
+      if (path.length > MAX_IMPORT_DEPTH || isPrintOnly(rule.media.mediaText)) continue;
+      const next = importContent(rule, content.base);
+      if (isText(next)) waiting.push(next.ready);
+      else if (!next) entry.missing++;
+      else if (!path.includes(next.base)) waiting.push(...missingImports(next, entry, path));
     } else if (!(rule instanceof CSSLayerStatementRule)) break;
   }
   return waiting;
@@ -182,13 +189,14 @@ function later(entry: Entry, ready: Promise<unknown>, next: () => void) {
   const started = entries;
   entry.state = 'pending';
   hold(entry);
-  void ready.then(() => {
+  const go = () => {
     release(entry);
     if (started !== entries) return;
     startSlice();
     next();
     changed();
-  });
+  };
+  ready.then(go).catch(failed);
 }
 
 /** Fetches the text of a linked sheet that has lost shorthands, and walks it again (R25). */
@@ -198,12 +206,13 @@ function recover(entry: Entry, sheet: CSSStyleSheet) {
   const text = textOf(url);
   sources.set(url, text);
   const started = entries;
-  void text.ready.then(() => {
+  const again = () => {
     if (text.text === null || started !== entries) return;
     startSlice();
     fill(entry, sheet);
     changed();
-  });
+  };
+  text.ready.then(again).catch(failed);
 }
 
 /** Length of the text of a mirror, for the test report. */
@@ -242,7 +251,7 @@ function shareKey(sheet: CSSStyleSheet, media: string): string {
   if (!(owner instanceof HTMLStyleElement) || touched.has(sheet)) return '';
   if (owner.getRootNode() === document) return '';
   const text = owner.textContent;
-  return text && !text.includes('@import') ? `${media}|${text}` : '';
+  return text && !text.includes('@import') ? `${media}|${sheet.cssRules.length}|${text}` : '';
 }
 
 /** The mirror of a sheet of the page as it stands now, or null. */

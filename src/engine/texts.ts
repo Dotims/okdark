@@ -16,20 +16,26 @@ const texts = new Map<string, SheetText>();
 export const send = <T extends MessageType>(message: Request<T>): Promise<Reply<T>> =>
   chrome.runtime.sendMessage(message);
 
+/** Asks for a text with the rights of the page. */
+async function ask(entry: SheetText, url: string, how: RequestInit): Promise<boolean> {
+  const reply = await fetch(url, { cache: 'force-cache', ...how });
+  if (!reply.ok || !reply.headers.get('content-type')?.startsWith('text/css')) return false;
+  entry.text = await reply.text();
+  entry.url = reply.url;
+  return true;
+}
+
 async function load(entry: SheetText, url: string) {
   try {
-    if (new URL(url).origin === self.origin) {
-      const reply = await fetch(url, { credentials: 'same-origin', cache: 'force-cache' });
-      if (reply.ok) {
-        entry.text = await reply.text();
-        entry.url = reply.url;
-        return;
-      }
-    }
+    const isOwn = new URL(url).origin === self.origin;
+    if (isOwn && (await ask(entry, url, { credentials: 'same-origin' }))) return;
     const reply = await send<'css.fetch'>({ t: 'css.fetch', url });
     if (reply.ok) {
       entry.text = reply.text;
       entry.url = reply.finalUrl;
+    } else if (reply.reason === 'redirect') {
+      // the worker follows no redirect: only the page's own rules say where it may lead
+      await ask(entry, url, { credentials: 'omit' });
     }
   } catch {
     // no text: the sheet counts as failed

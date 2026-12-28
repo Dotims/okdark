@@ -1,6 +1,6 @@
-import type { Decision } from '../core/settings/decide.ts';
-import { allRoots, context, errors } from './engine.ts';
-import type { Counts, Status } from './messages.ts';
+import { allRoots, context } from './engine.ts';
+import { errors } from './guard.ts';
+import type { Counts } from './messages.ts';
 import { isOurs } from './own.ts';
 import { type Entry, entryOf, mirrorChars } from './sheets.ts';
 
@@ -35,23 +35,12 @@ export function counts(): Counts {
       sum[entry.state]++;
       sum.failed += entry.missing;
       if (__PROBE__) sum.mirrorChars += mirrorChars(entry);
-      if (entry.template) add(entry.template.stats);
+      if (!entry.template) continue;
+      add(entry.template.stats);
+      sum.errors += entry.template.stats.errors;
     }
   }
   if (context)
     add({ ...context.stats, unclosed: context.gate.unclosed, asked: context.gate.asked });
   return sum;
-}
-
-export function status({ mode, native }: Decision, chromeFlag: boolean): Status {
-  const now = counts();
-  return {
-    mode,
-    native,
-    verdict: null,
-    chromeFlag,
-    degraded: now.failed + now.lost + now.unscoped + now.unclosed + now.errors > 0,
-    gaveUp: false,
-    counts: now,
-  };
 }

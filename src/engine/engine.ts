@@ -12,6 +12,8 @@ import {
   presentedRules,
 } from './attributes.ts';
 import { CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
+import { real } from './form.ts';
+import { errors, fail, guard, onGiveUp } from './guard.ts';
 import { isOurs, ownSheet } from './own.ts';
 import { addRule, newRuleList, type RuleList, sheetOf } from './rule-list.ts';
 import {
@@ -61,7 +63,6 @@ const edits = new Map<CSSStyleSheet, boolean>();
 let constructed: { groups: boolean } | null = null;
 let isQueued = false;
 
-export const errors = { count: 0 };
 export const marks: Record<string, number> = {};
 const mark = (name: string) => {
   if (__PROBE__) marks[name] ??= performance.now();
@@ -104,7 +105,7 @@ function reconcile(root: Root) {
 }
 
 /** Handles everything that was reported, before the next paint. */
-function flush() {
+const flush = guard(() => {
   isQueued = false;
   startSlice();
   if (constructed) {
@@ -123,7 +124,7 @@ function flush() {
   for (const root of list) reconcile(root);
   mark('flushed');
   afterFlush();
-}
+});
 
 let afterFlush = () => {};
 export const onFlush = (listener: () => void) => (afterFlush = listener);
@@ -149,12 +150,12 @@ const OBSERVED: MutationObserverInit = {
   attributes: true,
   attributeFilter: ['style', 'media', 'disabled', 'href', 'rel', ...ATTRIBUTES],
 };
-const observer = new MutationObserver(onMutations);
+const observer = new MutationObserver(guard(onMutations));
 
 const isStyle = (node: Node | null): node is HTMLStyleElement | SVGStyleElement =>
   node instanceof HTMLStyleElement || node instanceof SVGStyleElement;
 
-const rootOf = (node: Node) => roots.get(node.getRootNode());
+const rootOf = (node: Node) => roots.get(real(node).getRootNode());
 
 function onMutations(records: MutationRecord[]) {
   const added = new Set<Element>();
@@ -175,7 +176,7 @@ function onMutations(records: MutationRecord[]) {
   }
   for (const element of added) {
     // the subtree of an added parent is scanned with it
-    if (added.has(element.parentNode as Element)) continue;
+    if (added.has(real(element).parentNode as Element)) continue;
     const root = rootOf(element);
     if (root) scan(element, root);
   }
@@ -188,8 +189,8 @@ function onAttribute(element: Element, name: string, root: Root) {
     watch(element);
     touch(root);
   } else if (isStyle(element) && name !== 'style') touch(root);
-  if (name === 'style') addInline(element, root);
-  else if (ATTRIBUTES.includes(name)) addPresented(element, root);
+  if (name === 'style') addInline(real(element), root);
+  else if (ATTRIBUTES.includes(name)) addPresented(real(element), root);
 }
 
 function grew(list: RuleList, root: Root) {
@@ -199,8 +200,8 @@ function grew(list: RuleList, root: Root) {
 }
 
 function addInline(element: Element, root: Root) {
-  const text = element.getAttribute('style');
   const { style } = element as HTMLElement;
+  const text = element.getAttribute('style');
   if (!text || !style || root.inline.rules.has(text) || !isTrackedStyle(text)) return;
   addRule(root.inline, text, inlineRule(text, style, context!));
   grew(root.inline, root);
@@ -220,12 +221,13 @@ function scan(node: Element | Document | ShadowRoot, root: Root) {
   const look = (element: Element) => {
     if (element instanceof HTMLLinkElement) watch(element);
     else if (isStyle(element)) observer.observe(element, { characterData: true, subtree: true });
-    addInline(element, root);
-    addPresented(element, root);
+    const plain = real(element);
+    addInline(plain, root);
+    addPresented(plain, root);
   };
-  if (node instanceof Element && node.matches(INTERESTING)) look(node);
-  if (node.firstElementChild)
-    for (const element of node.querySelectorAll(INTERESTING)) look(element);
+  const plain = real(node);
+  if (plain instanceof Element && plain.matches(INTERESTING)) look(node as Element);
+  if (plain.firstElementChild) plain.querySelectorAll(INTERESTING).forEach(look);
   // XPath takes no shadow root
   for (const from of node instanceof ShadowRoot ? node.children : [node]) {
     const found = customElements.evaluate(from, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE);
@@ -273,7 +275,7 @@ function watch(link: HTMLLinkElement) {
   if (link.sheet || loading.has(link) || !isSheetLink(link)) return;
   loading.add(link);
   patientUntil = performance.now() + PATIENCE;
-  if (!isLooping) requestAnimationFrame(look);
+  if (!isLooping) requestAnimationFrame(lookAtLinks);
   isLooping = true;
   const url = new URL(link.href);
   // its rules are not readable: the text is fetched in parallel with the browser's own load
@@ -281,15 +283,16 @@ function watch(link: HTMLLinkElement) {
     const text = textOf(link.href);
     if (text.done || !matchMedia(link.media || 'all').matches) return;
     hold(link);
-    void text.ready.then(() => {
+    const go = () => {
       release(link);
       touch(main);
-    });
+    };
+    text.ready.then(go).catch(fail);
   }
 }
 
 /** Runs on every frame while a link is loading: its sheet can be there before its load event. */
-function look() {
+const lookAtLinks = guard(() => {
   for (const link of loading) {
     if (link.isConnected && !link.sheet && isSheetLink(link)) continue;
     loading.delete(link);
@@ -298,21 +301,21 @@ function look() {
   }
   if (isQueued) flush();
   isLooping = state === 'smart' && loading.size > 0 && performance.now() < patientUntil;
-  if (isLooping) requestAnimationFrame(look);
-}
+  if (isLooping) requestAnimationFrame(lookAtLinks);
+});
 
-function onLoad({ target }: Event) {
+const onLoad = guard(({ target }: Event) => {
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
   const owner = target as HTMLLinkElement;
   loading.delete(owner);
   if (owner.sheet && hasImports(owner.sheet)) forget(owner.sheet);
   const root = rootOf(owner);
   if (root) touch(root);
-}
+});
 
 // ---- hints of the hook script ----
 
-function onHint(event: Event) {
+const onHint = guard((event: Event) => {
   event.stopPropagation();
   // an event from inside a closed root that is not known yet shows only the host
   const target = event.composedPath()[0] as Node;
@@ -326,7 +329,7 @@ function onHint(event: Event) {
   if (sheet) edits.set(sheet, groups || !!edits.get(sheet));
   const root = sheet ? rootOf(target) : addHost(target, true);
   if (root) touch(root);
-}
+});
 
 /** Listens on a root. Safe to call again. */
 function listen(node: Document | ShadowRoot) {
@@ -345,7 +348,10 @@ export function start(covered: boolean) {
   if (covered) reconcile(main);
 }
 
+onGiveUp(() => rest(null));
+
 export function smart(params: Params) {
+  if (errors.gaveUp) return;
   if (state === 'smart') {
     setParams(params);
     context = { ...context!, render: currentRender() };
@@ -354,7 +360,7 @@ export function smart(params: Params) {
   }
   state = 'smart';
   extra = null;
-  startSheets(params, touchAll, () => errors.count++);
+  startSheets(params, touchAll, fail);
   base ??= ownSheet(BASE);
   context = {
     gate: makeGate(currentJudge()),

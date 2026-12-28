@@ -6,6 +6,8 @@ export type Decision = {
   mode: Mode;
   /** Smart mode, but the site is dark by itself: start in the native state (docs/RUNTIME.md section 10). */
   native: boolean;
+  /** Look whether the page is dark by itself. */
+  detect: boolean;
   params: Params;
 };
 
@@ -24,7 +26,9 @@ export function decide(
   const params = paramsFor(settings, rule);
   const off = !settings.enabled || (settings.onlyWhenSystemDark && !systemDark);
   const mode = off ? 'off' : (rule?.mode ?? (settings.listMode === 'on-list' ? 'off' : 'smart'));
-  const known = settings.detectNativeDark && verdicts[topHost]?.v === 'dark';
-  const native = mode === 'smart' && !rule?.forceSmart && (rule?.leaveNative === true || known);
-  return { mode, native, params };
+  const isOpen = mode === 'smart' && !rule?.forceSmart;
+  const leave = isOpen && rule?.leaveNative === true;
+  const detect = isOpen && !leave && settings.detectNativeDark;
+  const native = leave || (detect && verdicts[topHost]?.v === 'dark');
+  return { mode, native, detect, params };
 }
