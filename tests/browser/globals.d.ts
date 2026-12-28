@@ -1,0 +1,47 @@
+type DmRole = 'bg' | 'fg' | 'bd';
+
+type DmStats = Record<
+  | 'rules'
+  | 'mirrored'
+  | 'literal'
+  | 'dynamic'
+  | 'companions'
+  | 'lost'
+  | 'recovered'
+  | 'lineBg'
+  | 'lineFg'
+  | 'lineKeep'
+  | 'unscoped'
+  | 'unclosed'
+  | 'asked',
+  number
+>;
+
+type DmApplied = {
+  roots: number;
+  sheets: number;
+  stats: DmStats;
+  blocked: string[];
+  errors: string[];
+};
+
+/** What an engine script puts on the page. inject.ts and the reference engine share these names. */
+interface Window {
+  /** Read once, before the engine is evaluated. */
+  __dmParamOverride?: Partial<import('../../src/core/color/roles.ts').Params>;
+  __dmApply(extra?: { href: string; css: string }[]): DmApplied;
+  __dmWalk(sheet: CSSStyleSheet, base?: string, text?: string): string;
+  __dmStats: DmStats;
+  __dmMirrorTexts: string[];
+  __dmErrors: string[];
+  __dmBlocked: string[];
+  __dmLiteral(text: string, role: DmRole): string | null;
+  __dmRCS: Record<DmRole, (expression: string) => string>;
+  __dmParse(text: string): [L: number, C: number, h: number, alpha: number] | null;
+  __dmGate: {
+    closed(text: string, strict?: boolean): boolean;
+    sure(text: string): boolean;
+    fits(head: string, text: string): boolean;
+    whole(declaration: string): boolean;
+  };
+}

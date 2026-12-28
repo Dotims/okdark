@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Unusual palettes</title>
+<style>
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: #333; background: #fff; }
+  section { padding: 10px 16px; }
+  h2 { margin: 0 0 6px; font-size: 16px; }
+  p { margin: 0 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row > * { padding: 5px 10px; border-radius: 4px; }
+  /* 1 pastel (solarized light) */
+  .solar { background: #fdf6e3; color: #586e75; }
+  .solar h2 { color: #cb4b16; } .solar a { color: #268bd2; } .solar code { background: #eee8d5; color: #657b83; padding: 1px 4px; }
+  /* 2 loud retro */
+  .retro { background: #ffff00; color: #000080; } .retro a { color: #ff0000; }
+  .banner-red { background: #ff0000; color: #000; } .banner-red b { color: #fff; }
+  .magenta { background: #ff00ff; color: #333; }
+  .lime { background: #07e508; color: #930710; }
+  /* 3 brand buttons */
+  .b-primary { background-color: #0d6efd; color: #fff; } .b-secondary { background-color: #6c757d; color: #fff; }
+  .b-success { background-color: #198754; color: #fff; } .b-danger { background-color: #dc3545; color: #fff; }
+  .b-warning { background-color: #ffc107; color: #000; } .b-info { background-color: #0dcaf0; color: #000; }
+  .b-light { background-color: #f8f9fa; color: #000; } .b-dark { background-color: #212529; color: #fff; }
+  .b4-success { background-color: #28a745; color: #fff; } .b4-info { background-color: #17a2b8; color: #fff; }
+  .b-orange { background-color: #ff8800; color: #fff; } .b-purple { background-color: #6f42c1; color: #fff; }
+  /* 4 alerts */
+  .a-warning { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; }
+  .a-danger { background: #f8d7da; color: #58151c; border: 1px solid #f1aeb5; }
+  .a-success { background: #d1e7dd; color: #0a3622; border: 1px solid #a3cfbb; }
+  .a-info { background: #cff4fc; color: #055160; border: 1px solid #9eeaf9; }
+  /* 5 labels */
+  .l-blue { background: #ddf4ff; color: #0550ae; } .l-green { background: #dafbe1; color: #116329; }
+  .l-mid { background: #8bc34a; color: #1b3a0a; } .l-coral { background: #ff7f50; color: #4a1500; }
+  .l-violet { background: #b39ddb; color: #311b92; } .l-gold { background: #ffd700; color: #5c4400; }
+  /* 6 sepia */
+  .sepia { background: #f4ecd8; color: #5b4636; } .sepia a { color: #8b4513; }
+  /* 7 mint + teal header */
+  .mint { background: #e0f2f1; color: #004d40; } .teal { background: #009688; color: #fff; }
+  /* 8 native dark island */
+  .island { background: #1e1e2e; color: #cdd6f4; border: 1px solid #333; } .island small { color: #999; } .island a { color: #89b4fa; }
+  /* 9 inherited text over vivid sections (no pair in one rule) */
+  .pink { background: #e91e63; } .pink a { color: #ffeb3b; }
+  .sky { background: #03a9f4; } .grass { background: #4caf50; } .amber { background: #ffb300; }
+  /* 10 mid greys */
+  .g1 { background: #888; color: #000; } .g2 { background: #bbb; color: #444; } .g3 { background: #666; color: #fff; }
+  /* 11 highlights */
+  .hl { background: yellow; } .hl2 { background: #ffeb3b; color: #000; } .hl3 { background: #b2ff59; }
+  /* 12 table */
+  table { border-collapse: collapse; } td, th { border: 1px solid #ddd; padding: 3px 10px; }
+  th { background: #4caf50; color: #fff; } tr:nth-child(odd) td { background: #f2f2f2; }
+  /* 13 form */
+  input.f { border: 1px solid #ced4da; background: #fff; color: #212529; padding: 5px 8px; border-radius: 4px; }
+  input.f::placeholder { color: #6c757d; }
+  .muted { color: #6c757d; } .faint { color: #999; }
+</style>
+<section><h2>Plain</h2><p>Body text <a href="#">default link</a> <span class="muted">muted text</span> <span class="faint">faint text</span> <span class="hl">yellow highlight</span> <span class="hl2">amber highlight</span> <span class="hl3">lime highlight</span></p>
+  <p><input class="f" placeholder="Placeholder"> <input class="f" value="Value"> <input type="checkbox" checked> <input type="radio" checked> <select><option>Select</option></select> <button>Native button</button></p></section>
+<section class="solar"><h2>Pastel palette</h2><p>Paragraph with a <a href="#">link</a> and <code>inline code</code>.</p></section>
+<section class="retro"><h2>Retro yellow</h2><p>Navy text with a <a href="#">red link</a>.</p></section>
+<section class="banner-red"><p>Black text on pure red, <b>white bold</b>.</p></section>
+<section class="magenta"><p>Dark grey text on magenta.</p></section>
+<section class="lime"><p>Dark red text on lime.</p></section>
+<section><h2>Buttons</h2><div class="row"><span class="b-primary">Primary</span><span class="b-secondary">Secondary</span><span class="b-success">Success</span><span class="b-danger">Danger</span><span class="b-warning">Warning</span><span class="b-info">Info</span><span class="b-light">Light</span><span class="b-dark">Dark</span><span class="b4-success">Success v4</span><span class="b4-info">Info v4</span><span class="b-orange">Orange</span><span class="b-purple">Purple</span></div></section>
+<section><h2>Alerts and labels</h2><div class="row"><span class="a-warning">Warning alert</span><span class="a-danger">Danger alert</span><span class="a-success">Success alert</span><span class="a-info">Info alert</span><span class="l-blue">blue label</span><span class="l-green">green label</span><span class="l-mid">mid green</span><span class="l-coral">coral</span><span class="l-violet">violet</span><span class="l-gold">gold</span></div></section>
+<section class="sepia"><h2>Sepia</h2><p>Brown text and a <a href="#">saddle link</a>.</p></section>
+<section class="mint"><h2>Mint</h2><p>Dark teal text.</p><div class="row"><span class="teal">Teal header</span></div></section>
+<section class="island"><h2>Native dark island</h2><p>Light text <small>grey small text</small> <a href="#">link</a></p></section>
+<section class="pink"><p>Inherited dark text on pink with a <a href="#">yellow link</a>.</p></section>
+<section class="sky"><p>Inherited dark text on sky blue.</p></section>
+<section class="grass"><p>Inherited dark text on green.</p></section>
+<section class="amber"><p>Inherited dark text on amber.</p></section>
+<section><div class="row"><span class="g1">black on grey</span><span class="g2">grey on light grey</span><span class="g3">white on dark grey</span></div></section>
+<section><table><tr><th>Head</th><th>Head</th></tr><tr><td>odd row</td><td>cell</td></tr><tr><td>even row</td><td>cell</td></tr></table></section>
+</html>
