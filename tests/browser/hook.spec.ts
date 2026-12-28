@@ -183,6 +183,28 @@ test('sends a plain event without data, after the change is made', async ({ page
   expect(events).toEqual([plain, ['a { color: red; }'], plain, ['b { color: red; }']]);
 });
 
+test('waits for the promise of replace', async ({ page }) => {
+  await open(page, {
+    // Chrome changes the rules at once, the standard only by the time the promise resolves.
+    before: () => {
+      const { replace } = CSSStyleSheet.prototype;
+      CSSStyleSheet.prototype.replace = async function (text) {
+        await new Promise((done) => setTimeout(done));
+        return replace.call(this, text);
+      };
+    },
+  });
+  const found = await page.evaluate(async () => {
+    const found: number[] = [];
+    const sheet = new CSSStyleSheet();
+    document.addEventListener('okdark:sheet', () => found.push(sheet.cssRules.length));
+    await sheet.replace('a{}b{}');
+    await 0;
+    return found;
+  });
+  expect(found).toEqual([2]);
+});
+
 test('its events leave open and closed shadow roots', async ({ page }) => {
   await open(page, {});
   const paths = await page.evaluate(async () => {
@@ -635,6 +657,8 @@ test('a push into adoptedStyleSheets is one event, and the engine finds the shee
     const [ofDocument, ofRoot] = (globalThis as unknown as { natives: (() => object[])[] }).natives;
     const root = host.attachShadow({ mode: 'open' });
     const detached = document.createElement('x-a').attachShadow({ mode: 'open' });
+    let wasted = 0;
+    detached.host.addEventListener('okdark:sheet', () => wasted++);
     await 0;
     seen.length = 0;
     const found: number[][] = [];
@@ -647,9 +671,10 @@ test('a push into adoptedStyleSheets is one event, and the engine finds the shee
     root.adoptedStyleSheets.push(new CSSStyleSheet(), new CSSStyleSheet());
     detached.adoptedStyleSheets.push(new CSSStyleSheet());
     await new Promise((done) => setTimeout(done));
-    return { seen, found };
+    return { seen, found, wasted };
   });
   expect(result).toEqual({
+    wasted: 0,
     seen: [
       ['sheet', 'host'],
       ['sheet', 'document'],
