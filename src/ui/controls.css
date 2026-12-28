@@ -218,7 +218,8 @@
   height: 28px;
 }
 
-.slider:has(input:active) .thumb {
+/* Under the hand or the arrow keys the thumb is where the value is. */
+.slider:has(input:active, :focus-visible) .thumb {
   transition: background-color 140ms ease;
 }
 
@@ -364,6 +365,16 @@
   .btn.lit:hover {
     background: var(--lit-up);
   }
+}
+
+.host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Two labels in one cell: the wider one gives the width, so a changing label moves nothing. */

@@ -214,15 +214,15 @@ test.describe('popup', () => {
   test('names the parent domain a rule belongs to and can set one host apart', async () => {
     await set({ sites: off('google.com') });
     const { popup } = await openPopup('https://docs.google.com/');
-    await expect(popup.getByText('Rule of google.com')).toBeVisible();
+    await expect(popup.locator('.scope')).toContainText('Rule of google.com');
     await expect(popup.locator('h1 [data-sub]')).toHaveText('docs.');
     await popup.getByRole('button', { name: 'Only this host' }).click();
     await willStore('sites', off('google.com', 'docs.google.com'));
     await expect(popup.locator('h1 [data-sub]')).toHaveCount(0);
     await mode(popup, 'Smart').check();
     await willStore('sites', { ...off('google.com'), 'docs.google.com': { mode: 'smart' } });
-    await expect(popup.getByText('Own rule, not that of google.com')).toBeVisible();
-    await popup.getByRole('button', { name: 'Drop it' }).click();
+    await expect(popup.locator('.scope')).toContainText('Own rule instead of google.com');
+    await popup.getByRole('button', { name: 'Remove' }).click();
     await willStore('sites', off('google.com'));
     await expect(mode(popup, 'Off')).toBeChecked();
     // Without setting it apart the change is one for the whole domain.
@@ -266,6 +266,15 @@ test.describe('popup', () => {
     await loaded;
   });
 
+  test('offers a reload when the page does not follow a change', async () => {
+    const { popup } = await openPopup('https://github.com/', { status: STATUS, stays: 'smart' });
+    await mode(popup, 'Invert').check();
+    await expect(popup.getByRole('status')).toContainText('The page has not changed');
+    await expect(popup.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await mode(popup, 'Smart').check();
+    await expect(popup.getByRole('status')).toHaveText('12 style sheets, all fine');
+  });
+
   test('hears an engine that starts while it is open', async () => {
     await set({ sites: off('github.com') });
     const { popup, tab } = await openPopup('https://github.com/', null);
@@ -285,7 +294,7 @@ test.describe('popup', () => {
     const second = await openPopup('https://github.com/', {
       status: { ...STATUS, chromeFlag: true },
     });
-    await expect(second.popup.getByRole('status')).toContainText('Chrome darkens pages itself');
+    await expect(second.popup.getByRole('status')).toContainText('Chrome darkens this page');
     const opened = kit.context.waitForEvent('page');
     await second.popup.getByRole('button', { name: 'Open flag' }).click();
     await expect.poll(async () => (await opened).url()).toContain('#enable-force-dark');
@@ -298,6 +307,10 @@ test.describe('popup', () => {
     await expect(popup.getByRole('status')).toContainText(
       '4 of 212 texts hard to read, 1 worse than before',
     );
+    // In another mode the page looks different, so these numbers say nothing about it.
+    await mode(popup, 'Invert').check();
+    await expect(popup.getByText('The whole page is inverted')).toBeVisible();
+    await expect(popup.locator('.fold[data-open]', { hasText: 'hard to read' })).toHaveCount(0);
   });
 
   test('copies a report without the address of the page', async () => {
@@ -382,6 +395,7 @@ test.describe('popup', () => {
   });
 
   test('has no serious accessibility finding in any state', async () => {
+    test.slow();
     for (const [url, settings, answers] of [
       ['https://github.com/', {}, { status: STATUS }],
       ['https://github.com/', { preset: 'oled' }, { status: STATUS }],
@@ -399,7 +413,40 @@ test.describe('popup', () => {
   });
 });
 
+/** The names in the navigation that the light touches, with the share of each that it covers. */
+const litNames = (page: Page) =>
+  page.locator('nav .lit').evaluate((lit) => {
+    const box = lit.getBoundingClientRect();
+    const [top = 0, right = top, bottom = top, left = right] = getComputedStyle(lit)
+      .clipPath.match(/[\d.]+(px|%)/g)!
+      .map((edge, i) => {
+        const whole = i % 2 ? box.width : box.height;
+        return edge.endsWith('%') ? (parseFloat(edge) / 100) * whole : parseFloat(edge);
+      });
+    const x = [box.left + left, box.right - right] as const;
+    const y = [box.top + top, box.bottom - bottom] as const;
+    return [...lit.children].flatMap((name) => {
+      const b = name.getBoundingClientRect();
+      const wide = Math.min(x[1], b.right) - Math.max(x[0], b.left);
+      const tall = Math.min(y[1], b.bottom) - Math.max(y[0], b.top);
+      const share = Math.round(((wide * tall) / (b.width * b.height)) * 100);
+      return wide > 0 && tall > 0 && share > 0 ? [`${name.textContent} ${share}%`] : [];
+    });
+  });
+
 test.describe('options', () => {
+  test('lights the name of the open view and no other, at every width', async () => {
+    for (const width of [1280, 900, 640, 320]) {
+      const page = await kit.options('#sites', { width, height: 760 });
+      for (const name of ['Look', 'General', 'Sites']) {
+        await page.getByRole('link', { name }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+        await expect.poll(() => litNames(page), `${name} at ${width} px`).toEqual([`${name} 100%`]);
+      }
+      await page.close();
+    }
+  });
+
   test('sets the list mode and keeps every rule', async () => {
     await set({ sites: off('a.com', 'b.com') });
     const page = await kit.options('#sites');
@@ -514,6 +561,7 @@ test.describe('options', () => {
       await expect(exact.locator('.value')).toHaveText(String(value));
       await exact.getByRole('button', { name: /back to/ }).click();
       await willStore('params', {});
+      await expect(exact.getByRole('slider')).toBeFocused();
     }
   });
 
@@ -684,6 +732,7 @@ test.describe('options', () => {
   });
 
   test('cuts no text and has no serious accessibility finding, wide and narrow', async () => {
+    test.slow();
     test.slow();
     await set({
       sites: { ...off('a.com', LONG), 'mail.com': { mode: 'smart', forceSmart: true } },

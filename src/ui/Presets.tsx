@@ -7,8 +7,7 @@ import { PRESET_ORDER, withPreset } from './look.ts';
 
 type Props = { settings: Settings; onPick: (preset: PresetName) => void };
 
-/** Every choice is drawn in the colours it gives to a white page with dark text. Picking the current
-    one again takes back what was changed by hand. */
+/** Every choice is drawn in the colours it gives to a white page with dark text. */
 export function Presets({ settings, onPick }: Props) {
   const name = useId();
   const at = PRESET_ORDER.findIndex(({ value }) => value === settings.preset);
@@ -34,6 +33,7 @@ export function Presets({ settings, onPick }: Props) {
               name={name}
               checked={value === settings.preset}
               onChange={() => onPick(value)}
+              // The current one again takes back what was changed by hand.
               onClick={() => value === settings.preset && onPick(value)}
             />
             {label}

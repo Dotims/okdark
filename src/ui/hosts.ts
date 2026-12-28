@@ -13,17 +13,19 @@ export function pageOf(url: string | undefined): Page {
   return /^https?:$/.test(at.protocol) ? { kind: 'site', host: at.hostname } : { kind: 'closed' };
 }
 
-/** The host in what a person types or pastes: "https://Example.com/a" is example.com. */
+/** The host in what a person types or pastes. One word is a host only in an address: "http://nas". */
 export function parseHost(text: string): string | null {
   const typed = text.trim().replace(/^\*?\.(?=[^.])/, '');
   if (!typed || /[\s\\*]/.test(typed)) return null;
-  const at = URL.parse(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `http://${typed}`);
+  const whole = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed);
+  const at = URL.parse(whole ? typed : `http://${typed}`);
   if (!at || !/^https?:$/.test(at.protocol)) return null;
   const host = at.hostname.replace(/\.$/, '');
   // The URL parser reads a bare number as an address: "1" would be 0.0.0.1.
   if (/^[\d.]+$/.test(host) && !typed.includes(host)) return null;
-  const named = /^[a-z0-9_-]+(\.[a-z0-9_-]+)+$/.test(host) || host === 'localhost';
-  return named || host.startsWith('[') ? host : null;
+  if (host.startsWith('[')) return host;
+  if (!/^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(host) || host === '__proto__') return null;
+  return whole || host.includes('.') || host === 'localhost' ? host : null;
 }
 
 /** The end of a long host says whose site it is, so the start is what goes. */

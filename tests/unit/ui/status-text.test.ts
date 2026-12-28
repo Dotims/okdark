@@ -76,6 +76,12 @@ describe('statusLine', () => {
     expect(line({ status: undefined }).tone).toBe('busy');
     expect(line({ status: status({}, { pending: 3 }) }).text).toBe('Reading 3 of 15 style sheets');
     expect(line({ mode: 'invert' }).text).toBe('Switching over');
+    expect(line({ mode: 'invert', stuck: true })).toEqual({
+      tone: 'alert',
+      text: 'The page has not changed',
+      action: 'reload',
+    });
+    expect(line({ stuck: true }).tone).toBe('ok');
   });
 
   it('tells the modes apart', () => {
@@ -120,6 +126,16 @@ describe('auditLine', () => {
     expect(auditLine({ samples: 0, below3: 0, worse: 0 }).tone).toBe('idle');
     expect(auditLine(null).tone).toBe('alert');
   });
+});
+
+it('separates the thousands of every number', () => {
+  const failed = status({}, { ok: 1285, empty: 0, failed: 1012 });
+  expect(line({ status: failed }).text).toBe('1,012 of 2,297 style sheets could not be read');
+  const pending = status({}, { ok: 1285, empty: 0, pending: 1012 });
+  expect(line({ status: pending }).text).toBe('Reading 1,012 of 2,297 style sheets');
+  expect(auditLine({ samples: 12840, below3: 1204, worse: 1018 }).text).toBe(
+    '1,204 of 12,840 texts hard to read, 1,018 worse than before',
+  );
 });
 
 it('count agrees with its noun', () => {

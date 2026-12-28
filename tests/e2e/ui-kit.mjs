@@ -1,5 +1,4 @@
-// What the UI tests and the UI pictures share: a browser with the built extension, made-up sites and
-// a stand-in for the engine that answers the popup's messages.
+// What the UI tests and pictures share: a browser with the build, made-up sites and a fake engine.
 /* global chrome */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +14,7 @@ const COMMANDS = {
   },
   'toggle-global': {
     suggested_key: { default: 'Alt+Shift+D' },
-    description: 'Switch okdark on or off',
+    description: 'Switch okdark on or off everywhere',
   },
 };
 
@@ -55,10 +54,7 @@ function extensionCopy(root) {
   return copy;
 }
 
-/**
- * minimumFont is the setting of chrome://settings/fonts, which the owner has at 14.
- * @param {{ minimumFont?: number, scale?: number, colorScheme?: 'light' | 'dark' }} [options]
- */
+/** @param {{ minimumFont?: number, scale?: number, colorScheme?: 'light' | 'dark' }} [options] */
 export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) {
   if (!fs.existsSync(path.join(BUILD, 'manifest.json'))) throw new Error(`no build in ${BUILD}`);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'okdark-ui-'));
@@ -116,6 +112,7 @@ export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) 
       });
       return { page, tab };
     },
+    /** answers: status, audit, and stays for a page that keeps this mode whatever is stored. */
     engine: (tab, answers) => worker.evaluate(startEngine, { tab, answers }),
     /** before runs in the page ahead of its own scripts. */
     async popup(tab, before = () => {}) {
@@ -162,7 +159,7 @@ async function startEngine({ tab, answers }) {
       };
       chrome.runtime.onMessage.addListener((message, _sender, reply) => {
         if (message.t === 'status.get' && fake.status) {
-          void modeNow().then((mode) => reply({ ...fake.status, mode }));
+          void modeNow().then((mode) => reply({ ...fake.status, mode: fake.stays ?? mode }));
           return true;
         }
         if (message.t === 'audit.run' && fake.audit) reply(fake.audit);

@@ -1,11 +1,13 @@
 import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import { decide, paramsFor } from '../../src/core/settings/decide.ts';
 import type { Mode, Settings, SiteRule } from '../../src/core/settings/schema.ts';
-import type { AuditReply, Status } from '../../src/engine/messages.ts';
+import type { Status } from '../../src/engine/messages.ts';
 import * as api from '../../src/ui/api.ts';
+import { Button } from '../../src/ui/Button.tsx';
 import { Darkness } from '../../src/ui/Darkness.tsx';
 import { Fold } from '../../src/ui/Fold.tsx';
-import { useGround, useStore, useSystemDark } from '../../src/ui/hooks.ts';
+import { useGround, useSteady, useStore, useSystemDark } from '../../src/ui/hooks.ts';
+import { HostLine } from '../../src/ui/HostLine.tsx';
 import { coverOf, pageOf, shortHost } from '../../src/ui/hosts.ts';
 import type { Page } from '../../src/ui/hosts.ts';
 import { Icon } from '../../src/ui/Icon.tsx';
@@ -70,6 +72,7 @@ export function App({ store, tab: firstTab, status: firstStatus }: Props) {
   // A change reaches the page through the storage: ask until the engine has followed, or give up.
   const behind = page.kind !== 'closed' && mode !== 'off' && status?.mode !== mode;
   const waiting = behind && status !== null;
+  const [stuckIn, setStuckIn] = useState<Mode | null>(null);
   useEffect(() => {
     if (tabId === undefined || !waiting) return;
     let live = true;
@@ -82,14 +85,21 @@ export function App({ store, tab: firstTab, status: firstStatus }: Props) {
         if (answer?.mode === mode) break;
       }
       setStatus(answer);
+      setStuckIn(answer?.mode === mode ? null : mode);
     })();
     return () => {
       live = false;
     };
   }, [tabId, mode, waiting]);
 
+  const stuck = stuckIn === mode;
+  const line = useSteady(statusLine({ page, settings, mode, systemDark, status, stuck }));
+
   // The engine may be started by this change, so "nothing answers" is open again.
-  const expectAnswer = () => setStatus((answer) => answer ?? undefined);
+  function expectAnswer() {
+    setStatus((answer) => answer ?? undefined);
+    setStuckIn(null);
+  }
 
   return (
     <div className="popup">
@@ -124,13 +134,7 @@ export function App({ store, tab: firstTab, status: firstStatus }: Props) {
           <Darkness store={store} settings={settings} />
         </section>
       </main>
-      <Foot
-        tabId={tabId}
-        page={page}
-        mode={mode}
-        status={status}
-        line={statusLine({ page, settings, mode, systemDark, status })}
-      />
+      <Foot tab={tab} page={page} mode={mode} status={status} line={line} />
     </div>
   );
 }
@@ -189,17 +193,13 @@ function Site({ page, settings, status, onRule }: SiteProps) {
         <div className="row scope">
           {parent ? (
             <>
-              <span title={parent.host}>Own rule, not that of {parent.host}</span>
-              <button className="btn" onClick={() => onRule(host, null)}>
-                Drop it
-              </button>
+              Own rule instead of <HostLine host={parent.host} />
+              <Button onClick={() => onRule(host, null)}>Remove</Button>
             </>
           ) : (
             <>
-              <span title={owner}>Rule of {owner}</span>
-              <button className="btn" onClick={() => onRule(host, { ...rule, mode })}>
-                Only this host
-              </button>
+              Rule of <HostLine host={owner} />
+              <Button onClick={() => onRule(host, { ...rule, mode })}>Only this host</Button>
             </>
           )}
         </div>
@@ -225,22 +225,27 @@ function Host({ host, owner }: { host: string; owner: string }) {
 }
 
 type FootProps = {
-  tabId: number | undefined;
+  tab: api.Tab | null;
   page: Page;
   mode: Mode;
   status: Answer;
   line: Line;
 };
 
-function Foot({ tabId, page, mode, status, line }: FootProps) {
-  const [audit, setAudit] = useState<{ line: Line } | 'busy' | null>(null);
+function Foot({ tab, page, mode, status, line }: FootProps) {
+  const [checking, setChecking] = useState(false);
+  const [audit, setAudit] = useState<{ of: string; line: Line } | null>(null);
   const [copied, setCopied] = useState(false);
-  const running = tabId !== undefined && Boolean(status) && mode !== 'off';
+  const running = Boolean(status) && mode !== 'off';
+  // The numbers hold for the page and the mode they were counted in.
+  const of = `${mode} ${tab?.url}`;
+  const result = !checking && audit?.of === of ? audit : null;
 
   async function check() {
-    if (tabId === undefined) return;
-    setAudit('busy');
-    setAudit({ line: auditLine((await api.runAudit(tabId)) as AuditReply | null) });
+    if (!tab) return;
+    setChecking(true);
+    setAudit({ of, line: auditLine(await api.runAudit(tab.id)) });
+    setChecking(false);
   }
 
   async function copy() {
@@ -252,34 +257,31 @@ function Foot({ tabId, page, mode, status, line }: FootProps) {
   }
 
   const act = {
-    reload: { label: 'Reload', run: () => tabId !== undefined && api.reloadTab(tabId) },
+    reload: { label: 'Reload', run: () => tab && api.reloadTab(tab.id) },
     flag: { label: 'Open flag', run: () => api.openTab(FLAG_PAGE) },
   };
   const action = line.action && act[line.action];
-  const result = audit === 'busy' ? null : audit;
 
   return (
     <footer>
       <div role="status">
         <StatusRow line={line}>
           {action && (
-            <button className="btn solid" onClick={action.run}>
+            <Button tone="solid" onClick={action.run}>
               {action.label}
-            </button>
+            </Button>
           )}
         </StatusRow>
         <Fold open={result !== null}>{result && <StatusRow line={result.line} />}</Fold>
       </div>
       <nav>
-        <button className="btn" disabled={!running} onClick={check}>
-          <Swap labels={['Check this page', 'Checking']} at={audit === 'busy' ? 1 : 0} />
-        </button>
-        <button className="btn" onClick={copy}>
+        <Button disabled={!running} onClick={check}>
+          <Swap labels={['Check this page', 'Checking']} at={checking ? 1 : 0} />
+        </Button>
+        <Button onClick={copy}>
           <Swap labels={['Copy report', 'Copied']} at={copied ? 1 : 0} />
-        </button>
-        <button className="btn" onClick={() => api.openOptions()}>
-          Options
-        </button>
+        </Button>
+        <Button onClick={() => api.openOptions()}>Options</Button>
       </nav>
     </footer>
   );

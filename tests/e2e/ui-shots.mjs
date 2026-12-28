@@ -1,5 +1,4 @@
-// Pictures of the popup and the options page in every state, for the owner and for review.
-// usage: OKDARK_PROBE=1 pnpm build && node tests/e2e/ui-shots.mjs [out folder] [only names that contain this]
+// Pictures of every state of the UI, from the test build: node tests/e2e/ui-shots.mjs [folder] [name]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,7 +29,7 @@ const SITES = {
 const LONG = 'release-candidate-4711.customer-portal.eu-west-1.compute.internal.example.com';
 const counts = (change) => ({ ...STATUS, degraded: true, counts: { ...COUNTS, ...change } });
 
-/** name: [url, settings, status or null, what to do before the picture, page options] */
+/** name: [url, settings, status or null, what to do before the picture, mode the page stays in] */
 const POPUPS = {
   smart: ['https://github.com/', {}, STATUS],
   invert: ['https://www.rossmann.pl/', { sites: SITES }, STATUS],
@@ -47,6 +46,7 @@ const POPUPS = {
   'degraded-more': ['https://github.com/', {}, counts({ failed: 2, lost: 31 })],
   'chrome-dark-flag': ['https://github.com/', {}, { ...STATUS, chromeFlag: true }],
   stopped: ['https://github.com/', {}, { ...STATUS, gaveUp: true }],
+  'not-changed': ['https://www.rossmann.pl/', { sites: SITES }, STATUS, null, 'smart'],
   'no-engine-yet': ['https://github.com/', {}, null],
   'chrome-page': ['chrome://version/', {}, null],
   'off-everywhere': ['https://github.com/', { enabled: false }, STATUS],
@@ -108,6 +108,12 @@ const OPTIONS = {
     {},
     (page) => page.locator('.buttons').getByRole('button', { name: 'Reset' }).click(),
   ],
+  'half-window-look': [
+    '#look',
+    {},
+    (page) => page.getByRole('button', { name: 'Advanced' }).click(),
+    { width: 960, height: 1000 },
+  ],
   'narrow-sites': ['#sites', { sites: SITES }, null, { width: 480, height: 860 }],
   'narrow-look': ['#look', {}, null, { width: 480, height: 860 }],
 };
@@ -115,7 +121,11 @@ const OPTIONS = {
 /** Runs in the page: keys as a user has them. Chrome gives a test profile none of these two. */
 const withKeys = () => {
   chrome.commands.getAll = async () => [
-    { name: 'toggle-global', description: 'Switch okdark on or off', shortcut: 'Alt+Shift+D' },
+    {
+      name: 'toggle-global',
+      description: 'Switch okdark on or off everywhere',
+      shortcut: 'Alt+Shift+D',
+    },
     { name: 'toggle-site', description: 'Switch this site on or off', shortcut: 'Alt+Shift+A' },
   ];
 };
@@ -129,13 +139,14 @@ async function shoot(folder, minimumFont) {
   const kit = await launchUi({ scale: 2, minimumFont, colorScheme: 'light' });
   fs.mkdirSync(folder, { recursive: true });
   try {
-    for (const [name, [url, settings, status, act]] of Object.entries(POPUPS)) {
+    for (const [name, [url, settings, status, act, stays]] of Object.entries(POPUPS)) {
       if (!`popup-${name}`.includes(only)) continue;
       await kit.settings({ ...BASE, ...settings });
       const { page, tab } = await kit.site(url);
-      if (status) await kit.engine(tab, { status, audit: { samples: 212, below3: 4, worse: 1 } });
+      const audit = { samples: 212, below3: 4, worse: 1 };
+      if (status) await kit.engine(tab, { status, audit, stays });
       const popup = await kit.popup(tab);
-      await popup.waitForTimeout(status || url.startsWith('chrome') ? 150 : 1500);
+      await popup.waitForTimeout(stays || (!status && url.startsWith('https')) ? 2000 : 150);
       await act?.(popup);
       await popup.waitForTimeout(350);
       await popup.locator('.popup').screenshot({ path: path.join(folder, `popup-${name}.png`) });

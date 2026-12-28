@@ -37,9 +37,17 @@ function readRule(value: unknown): SiteRule | null {
   return rule;
 }
 
-/** Dark Reader keeps its site lists under these names, old versions under the last one. */
+/** What Dark Reader calls its site lists and their mode, now and in old versions. */
+const DARK_READER = [
+  'enabledByDefault',
+  'enabledFor',
+  'disabledFor',
+  'siteList',
+  'applyToListedOnly',
+];
+
 export const isDarkReaderFile = (json: unknown) =>
-  isObject(json) && ['enabledFor', 'disabledFor', 'siteList'].some((name) => name in json);
+  isObject(json) && DARK_READER.some((name) => name in json);
 
 /** Settings from an exported file, field by field. null: this is not a settings file. */
 export function readSettingsFile(json: unknown): SettingsFile | null {
@@ -49,9 +57,9 @@ export function readSettingsFile(json: unknown): SettingsFile | null {
   const sites: Settings['sites'] = {};
   const skipped: Skipped[] = [];
   for (const [pattern, value] of Object.entries(json.sites)) {
-    const host = parseHost(pattern);
+    const host = parseHost(pattern.includes('://') ? pattern : `http://${pattern}`);
     const rule = readRule(value);
-    if (!host) skipped.push({ pattern, reason: 'not a host name' });
+    if (!host) skipped.push({ pattern, reason: 'not a hostname' });
     else if (!rule) skipped.push({ pattern, reason: 'no mode' });
     else sites[host] = rule;
   }

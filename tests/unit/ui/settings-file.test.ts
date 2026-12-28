@@ -15,6 +15,7 @@ const FULL: Settings = {
     'docs.google.com': { mode: 'off' },
     localhost: { mode: 'smart', forceSmart: true, params: { A: 0.1 } },
     '192.168.0.1': { mode: 'smart', leaveNative: true },
+    nas: { mode: 'off' },
     'rossmann.pl': { mode: 'invert' },
   },
   preset: 'oled',
@@ -58,7 +59,7 @@ describe('settings file', () => {
     const file = readSettingsFile({ v: 1, sites });
     expect(file?.settings.sites).toEqual({ 'example.com': { mode: 'off' } });
     expect(file?.skipped).toEqual([
-      { pattern: '__proto__', reason: 'not a host name' },
+      { pattern: '__proto__', reason: 'not a hostname' },
       { pattern: 'a.com', reason: 'no mode' },
       { pattern: 'b.com', reason: 'no mode' },
     ]);
@@ -68,6 +69,7 @@ describe('settings file', () => {
 it('tells a Dark Reader file by its site lists', () => {
   expect(isDarkReaderFile({ enabledFor: [], disabledFor: [] })).toBe(true);
   expect(isDarkReaderFile({ siteList: [] })).toBe(true);
+  expect(isDarkReaderFile({ applyToListedOnly: true })).toBe(true);
   expect(isDarkReaderFile(FULL)).toBe(false);
   expect(isDarkReaderFile(null)).toBe(false);
 });

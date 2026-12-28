@@ -8,8 +8,7 @@
 :root {
   color-scheme: dark;
 
-  /* Soot in the light of one warm lamp. The ground is the setting itself: drag the darkness and the
-     interface goes with the pages. */
+  /* Soot in the light of one warm lamp. The ground is the setting itself, so both darken as one. */
   --ground: oklch(var(--a) 0.015 28);
   --well: oklch(calc(0.185 + 0.42 * var(--a)) 0.016 28);
   --well-up: oklch(calc(0.225 + 0.42 * var(--a)) 0.017 28);

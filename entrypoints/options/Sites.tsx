@@ -1,5 +1,7 @@
 import { type CSSProperties, type SubmitEvent, memo, useMemo, useRef, useState } from 'react';
 import type { ListMode, Mode, Settings, SiteRule } from '../../src/core/settings/schema.ts';
+import { Button } from '../../src/ui/Button.tsx';
+import { HostLine } from '../../src/ui/HostLine.tsx';
 import { parseHost } from '../../src/ui/hosts.ts';
 import { Icon } from '../../src/ui/Icon.tsx';
 import { MODES, defaultMode, listedMode } from '../../src/ui/modes.ts';
@@ -15,8 +17,7 @@ type Props = { store: Store; settings: Settings };
 export function Sites({ store, settings }: Props) {
   const { sites, listMode } = settings;
   const [query, setQuery] = useState('');
-  // A row that was used here stays until the page is opened again: a removed site with its rule, so
-  // that it can come back, and one that got the default mode does not vanish under the pointer.
+  // Rows that were used here stay in the list: null, or the rule a removed site can come back with.
   const [kept, setKept] = useState<Record<string, SiteRule | null>>({});
   const [added, setAdded] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -54,6 +55,7 @@ export function Sites({ store, settings }: Props) {
     remove(host) {
       const rule = store.get().sites[host];
       setKept(({ [host]: _row, ...others }) => (rule ? { ...others, [host]: rule } : others));
+      setAdded((added) => (added === host ? null : added));
       store.setSite(host, null);
     },
   }));
@@ -92,12 +94,13 @@ export function Sites({ store, settings }: Props) {
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
-        <button
-          className={!canAdd ? 'btn' : rows.length > 0 ? 'btn solid' : 'btn lit'}
+        <Button
+          type="submit"
+          tone={!canAdd ? undefined : rows.length > 0 ? 'solid' : 'lit'}
           disabled={!canAdd}
         >
           Add
-        </button>
+        </Button>
       </form>
       {rows.length > 0 ? (
         <>
@@ -161,14 +164,11 @@ const Row = memo(function Row({ host, mode, note, was, fresh, actions }: RowProp
   return (
     <li data-host={host} data-gone={was ? '' : undefined} data-fresh={fresh || undefined}>
       <div className="who">
-        <span className="host" title={host}>
-          <bdi>{host}</bdi>
-        </span>
+        <HostLine host={host} />
         {note && <span className="note">{note}</span>}
       </div>
       {was ? (
-        <button
-          className="btn"
+        <Button
           aria-label={`Undo removing ${host}`}
           autoFocus
           onClick={() => {
@@ -178,7 +178,7 @@ const Row = memo(function Row({ host, mode, note, was, fresh, actions }: RowProp
         >
           <Icon name="undo" />
           Undo
-        </button>
+        </Button>
       ) : (
         <>
           <div
@@ -200,14 +200,14 @@ const Row = memo(function Row({ host, mode, note, was, fresh, actions }: RowProp
             ))}
             <span className="bead" aria-hidden="true" />
           </div>
-          <button
-            className="btn remove"
+          <Button
+            className="remove"
             aria-label={`Remove ${host}`}
             autoFocus={back}
             onClick={() => actions.remove(host)}
           >
             <Icon name="close" />
-          </button>
+          </Button>
         </>
       )}
     </li>

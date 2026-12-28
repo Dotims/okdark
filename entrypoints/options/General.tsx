@@ -1,7 +1,9 @@
-import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, KeyboardEvent } from 'react';
 import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
 import type { Settings } from '../../src/core/settings/schema.ts';
 import * as api from '../../src/ui/api.ts';
+import { Button } from '../../src/ui/Button.tsx';
 import { importDarkReader } from '../../src/ui/dark-reader.ts';
 import { Fold } from '../../src/ui/Fold.tsx';
 import { Icon } from '../../src/ui/Icon.tsx';
@@ -11,7 +13,7 @@ import {
   settingsFileText,
 } from '../../src/ui/settings-file.ts';
 import type { Skipped } from '../../src/ui/settings-file.ts';
-import { count } from '../../src/ui/status-text.ts';
+import { count, num } from '../../src/ui/status-text.ts';
 import type { Store } from '../../src/ui/store.ts';
 import { Switch } from '../../src/ui/Switch.tsx';
 
@@ -65,10 +67,10 @@ function Shortcuts() {
           {keys ? <kbd>{keys}</kbd> : <span className="muted">Not set</span>}
         </p>
       ))}
-      <button className="btn solid" onClick={() => api.openTab(SHORTCUTS_PAGE)}>
+      <Button tone="solid" onClick={() => api.openTab(SHORTCUTS_PAGE)}>
         Change in Chrome
         <Icon name="out" size={14} />
-      </button>
+      </Button>
     </section>
   );
 }
@@ -98,8 +100,13 @@ function SettingsFile({ store }: { store: Store }) {
       return setNotice({ text: 'That file is not JSON', bad: true });
     }
     if (isDarkReaderFile(json)) {
-      const { settings, imported, skipped } = importDarkReader(json, store.get());
-      return replace(settings, `${count(imported, 'site')} from Dark Reader`, skipped);
+      const now = store.get();
+      const { changes, imported, skipped } = importDarkReader(json);
+      return replace(
+        { ...now, ...changes, sites: { ...now.sites, ...changes.sites } },
+        `${count(imported.length, 'site')} from Dark Reader`,
+        skipped,
+      );
     }
     const file = readSettingsFile(json);
     if (!file) return setNotice({ text: 'That file holds no settings', bad: true });
@@ -119,22 +126,23 @@ function SettingsFile({ store }: { store: Store }) {
   }
 
   const skipped = notice?.skipped ?? [];
+  const reasons = Object.entries(Object.groupBy(skipped, ({ reason }) => reason));
   return (
     <section>
       <h2>Settings</h2>
       <div className="buttons">
-        <button
-          className="btn solid"
+        <Button
+          tone="solid"
           onClick={() => api.saveFile('okdark-settings.json', settingsFileText(store.get()))}
         >
           Export
-        </button>
-        <button className="btn solid" onClick={() => input.current?.click()}>
+        </Button>
+        <Button tone="solid" onClick={() => input.current?.click()}>
           Import
-        </button>
-        <button className="btn solid" onClick={() => input.current?.click()}>
+        </Button>
+        <Button tone="solid" onClick={() => input.current?.click()}>
           Import from Dark Reader
-        </button>
+        </Button>
         <input
           ref={input}
           className="hidden"
@@ -144,14 +152,9 @@ function SettingsFile({ store }: { store: Store }) {
           tabIndex={-1}
           onChange={load}
         />
-        <button
-          ref={reset}
-          className="btn solid"
-          aria-expanded={asking}
-          onClick={() => setAsking(!asking)}
-        >
+        <Button ref={reset} tone="solid" aria-expanded={asking} onClick={() => setAsking(!asking)}>
           Reset
-        </button>
+        </Button>
       </div>
       <Fold open={asking}>
         <div
@@ -161,18 +164,18 @@ function SettingsFile({ store }: { store: Store }) {
           onKeyDown={(event: KeyboardEvent) => event.key === 'Escape' && stopAsking()}
         >
           <span>Remove every site and go back to the defaults?</span>
-          <button className="btn solid" onClick={stopAsking}>
+          <Button tone="solid" onClick={stopAsking}>
             Keep
-          </button>
-          <button
-            className="btn lit"
+          </Button>
+          <Button
+            tone="lit"
             onClick={() => {
               replace(DEFAULT_SETTINGS, 'Everything is back to the defaults');
               stopAsking();
             }}
           >
             Reset
-          </button>
+          </Button>
         </div>
       </Fold>
       <div role="status">
@@ -183,24 +186,20 @@ function SettingsFile({ store }: { store: Store }) {
                 <Icon name={notice.bad ? 'alert' : 'check'} />
                 <span>
                   {notice.text}
-                  {skipped.length > 0 && `, ${skipped.length} skipped`}
+                  {skipped.length > 0 && `, ${num(skipped.length)} skipped`}
                 </span>
-                {notice.before && (
-                  <button className="btn" onClick={undo}>
-                    Undo
-                  </button>
-                )}
+                {notice.before && <Button onClick={undo}>Undo</Button>}
               </p>
-              {skipped.length > 0 && (
-                <ul>
-                  {skipped.map(({ pattern, reason }, i) => (
-                    <li key={i}>
-                      <span title={pattern}>{pattern}</span>
-                      <span>{reason}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {reasons.map(([reason, sites = []]) => (
+                <Fragment key={reason}>
+                  <h3>{reason}</h3>
+                  <ul>
+                    {sites.map(({ pattern }, i) => (
+                      <li key={i}>{pattern}</li>
+                    ))}
+                  </ul>
+                </Fragment>
+              ))}
             </div>
           )}
         </Fold>

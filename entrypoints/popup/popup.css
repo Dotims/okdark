@@ -1,5 +1,15 @@
+/* The window of the popup grows with the page: no bar may push the content while it does. */
+html {
+  scrollbar-width: none;
+}
+
 body {
   width: 340px;
+}
+
+/* Every step of a height is a resize of that window, so here there is only one. */
+.popup .fold {
+  transition-property: opacity;
 }
 
 .popup {
@@ -58,20 +68,14 @@ body {
 .scope {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  margin-bottom: -6px;
   color: var(--muted);
-}
-
-.scope span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .scope .btn {
-  margin-right: -10px;
+  margin: 0 -10px 0 4px;
 }
 
 .look {
@@ -100,11 +104,13 @@ body {
   align-items: center;
   gap: 8px;
   min-height: 32px;
+  padding: 4px 0;
   color: var(--muted);
 }
 
 .status span span {
   display: inline-block;
+  text-wrap: balance;
 }
 
 .status b {

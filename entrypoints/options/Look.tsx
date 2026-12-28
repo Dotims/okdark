@@ -2,6 +2,7 @@ import { type CSSProperties, useId, useState } from 'react';
 import { PRESETS } from '../../src/core/color/roles.ts';
 import { paramsFor } from '../../src/core/settings/decide.ts';
 import type { Settings } from '../../src/core/settings/schema.ts';
+import { Button } from '../../src/ui/Button.tsx';
 import { Darkness } from '../../src/ui/Darkness.tsx';
 import { Fold } from '../../src/ui/Fold.tsx';
 import { Icon } from '../../src/ui/Icon.tsx';
@@ -16,7 +17,7 @@ type Props = { store: Store; settings: Settings };
 
 export function Look({ store, settings }: Props) {
   const [open, setOpen] = useState(false);
-  // Between the columns of the sample, so that the line crosses few words.
+  // Between the columns of the table, so that the line crosses few words.
   const [cut, setCut] = useState(23.5);
   const id = useId();
   return (
@@ -28,15 +29,15 @@ export function Look({ store, settings }: Props) {
           onPick={(preset) => store.update((s) => withPreset(s, preset))}
         />
         <Darkness store={store} settings={settings} />
-        <button
-          className="btn more"
+        <Button
+          className="more"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen(!open)}
         >
           Advanced
           <Icon name="down" />
-        </button>
+        </Button>
         <div id={id}>
           <Fold open={open}>
             {DIALS.map(({ title, dials }) => (
@@ -83,13 +84,17 @@ function DialRow({ dial, store, settings }: { dial: Dial } & Props) {
     <div className="dial" data-changed={value !== own || undefined}>
       <p>
         {label} <small>{name}</small>
-        <button
-          className="btn back"
+        <Button
+          className="back"
           aria-label={`${label}: back to ${own}`}
-          onClick={() => put(own)}
+          onClick={(event) => {
+            put(own);
+            // This button is gone now, the focus must not be.
+            event.currentTarget.closest('.dial')?.querySelector('input')?.focus();
+          }}
         >
           <Icon name="undo" size={14} />
-        </button>
+        </Button>
         <span className="value">{value}</span>
       </p>
       <Slider

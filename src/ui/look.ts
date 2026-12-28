@@ -62,8 +62,8 @@ export const DIALS: readonly { title: string; dials: readonly Dial[] }[] = [
   {
     title: 'Text',
     dials: [
-      { name: 'T', label: 'Brightness', min: 0.7, max: 1, step: 0.005 },
-      { name: 'S', label: 'Grey text dimmer', min: 0, max: 0.6, step: 0.01 },
+      { name: 'T', label: 'Brightness', min: 0.75, max: 1, step: 0.005 },
+      { name: 'S', label: 'Grey text dimmer', min: 0, max: 0.5, step: 0.01 },
       { name: 'FC', label: 'Colour limit', min: 0, max: 0.4, step: 0.005 },
       { name: 'FU', label: 'Limit release', min: 0, max: 20, step: 0.5 },
     ],
@@ -71,8 +71,8 @@ export const DIALS: readonly { title: string; dials: readonly Dial[] }[] = [
   {
     title: 'Borders',
     dials: [
-      { name: 'B0', label: 'Dark lines', min: 0.3, max: 0.9, step: 0.01 },
-      { name: 'B1', label: 'Light lines dimmer', min: 0, max: 0.6, step: 0.01 },
+      { name: 'B0', label: 'Dark lines', min: 0.4, max: 1, step: 0.01 },
+      { name: 'B1', label: 'Light lines dimmer', min: 0, max: 0.4, step: 0.01 },
       { name: 'DC', label: 'Colour kept', min: 0, max: 1, step: 0.01 },
       { name: 'BW', label: 'Vivid lines', min: 0, max: 20, step: 0.5 },
     ],
