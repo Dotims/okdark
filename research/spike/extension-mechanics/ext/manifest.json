@@ -1,0 +1,6 @@
+{ "manifest_version": 3, "name": "dm-spike", "version": "0.0.1",
+  "permissions": ["storage", "unlimitedStorage"], "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "sw.js" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["main.js"], "run_at": "document_start", "world": "MAIN", "all_frames": true },
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_start", "all_frames": true, "match_about_blank": true, "match_origin_as_fallback": true } ] }

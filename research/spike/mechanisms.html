@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset=utf-8><title>mechanism checks</title>
+<style>
+:root{--bg:#fff;--ink:#111;--grad:linear-gradient(#fff,#eee);--mix:#fff url("data:image/gif;base64,R0lGODlhAQABAAAAACw=") no-repeat;--img:url("data:image/gif;base64,R0lGODlhAQABAAAAACw=") no-repeat;--rgb:255 255 255;--bc:#ddd;--alias:var(--bg);--bdr:1px solid #ddd;--shadow:0 0 0 30px #fff}
+body{margin:0;background:#fff;color:#000}
+div{min-height:4px}
+.t1{background:#fff;color:#000;border:1px solid #ddd}
+.t2{background-color:var(--bg);color:var(--ink)}
+.t3{background:var(--bg)}
+.t3b{background:var(--grad)}
+.t4{background:var(--mix)}
+.t5{background:var(--img)}
+.t6{background:url("data:image/gif;base64,R0lGODlhAQABAAAAACw=") no-repeat}
+.t6b{background-position:-20px 0}
+.t7{background-image:linear-gradient(var(--bg), transparent)}
+.t8{background-color:rgb(var(--rgb) / .5)}
+.t9{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity))}
+.t10{box-shadow:inset 0 0 0 30px #fff}
+.t10b{box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.t10c{box-shadow:var(--shadow)}
+@keyframes k{from{background-color:#fff;transform:scale(1)}to{background-color:#eee;transform:scale(2)}}
+.t11{animation:k 10s linear infinite paused;animation-delay:-5s}
+@layer base,theme;
+@layer theme{.t12{background-color:#ff0}}
+@layer base{.t12{background-color:#fff}}
+.t13{background-color:#fff!important}
+.t13.t13{background-color:#000}
+.t17{background-image:linear-gradient(#111,#555)}
+.clip{-webkit-background-clip:text;background-clip:text;color:transparent}
+input.t18{color-scheme:light}
+@media print{.t19{background:#fff}}
+.t20{background:#101418;color:#e6e6e6}
+.t21{&.x{background-color:#fff}}
+@supports (display:grid){@container (min-width:0px){.t21b{color:#000}}}
+@property --reg{syntax:'<color>';inherits:false;initial-value:#fff}
+.t22{background-color:var(--reg)}
+.t23{border:1px solid var(--bc)}
+.t23b{border:var(--bdr)}
+.t24{background-color:transparent;color:currentColor}
+.t25{background-color:var(--alias)}
+.t26{background:var(--bg) no-repeat}
+.w{fill:#ff0000}
+.t27{color:oklch(0.2 0.1 250);background-color:hsl(210 40% 98%)}
+.t28{background-color:color-mix(in srgb, var(--bg) 50%, #000)}
+.t29{background-color:var(--undefined-anywhere, #fff)}
+.t32::after{content:"x";display:block;background:linear-gradient(rgba(255,255,255,0),var(--bg,#fff));background-repeat:no-repeat}
+.t33{border:1px solid var(--bc);border-top-width:2px}
+.t34{background:var(--bg) no-repeat;background-size:cover}
+.t35{border:1px solid var(--bc);border-bottom-color:#000}
+.t36{background:#fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") no-repeat right center/16px 12px}
+.t36b{background-color:#0d6efd;background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e")}
+:root{--arrow:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA0IDQnPjxwYXRoIGZpbGw9JyMzNDNhNDAnIGQ9J00wIDBoNHY0eicvPjwvc3ZnPg==")}
+.t36c{background-image:var(--arrow)}
+.t37{width:16px;height:16px;background-color:#222;-webkit-mask:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3e%3cpath d='M0 0h4v4z'/%3e%3c/svg%3e") center/contain no-repeat;mask:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3e%3cpath d='M0 0h4v4z'/%3e%3c/svg%3e") center/contain no-repeat}
+.t37b{background-color:#222}
+.t36d{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 40'%3e%3crect width='60' height='40' fill='%23ffffff'/%3e%3crect width='20' height='40' fill='%23002395'/%3e%3crect x='40' width='20' height='40' fill='%23ed2939'/%3e%3ccircle cx='30' cy='20' r='6' fill='%23222222'/%3e%3c/svg%3e")}
+.t38{background-color:#212529;border:1px solid #212529}
+.t38b{color:#343a40;border:1px solid #343a40}
+.t38c{background-color:#212529;border:1px solid #fff}
+.t39{border:solid #333;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.t39b{border:solid #333;border-width:0 2px 2px 0}
+.t40{background-color:#000} .t40::after{content:"";border:5px solid transparent;border-top-color:#000}
+.t40b{background-color:#fff} .t40b::after{content:"";border:5px solid transparent;border-top-color:#fff}
+.t41{background-color:#212529} .t41 .line{border-top:1px solid #fff} .t41 .dot{width:8px;height:8px;background-color:#fff}
+.t41b{background-color:#f8f9fa} .t41b .line{border-top:1px solid #fff}
+.t42{height:2px;background-color:#333} .t42b{height:20px;background-color:#333}
+.t43{border:2px solid #0d6efd}
+:root{--tip-bg:#000;--line:#000} .t44{border-top:5px solid var(--tip-bg)} .t44b{border-top:5px solid var(--line)}
+.t39c{background-color:#fff;border:1px solid #ddd;transform:rotate(45deg)}
+.t42c{height:1px;color:#ccc;background-color:#ccc}
+.t40c{background-color:#000} .t40c:not(.x)::after{content:"";border:5px solid transparent;border-top-color:#000}
+.t41c{background-color:#212529} @media (max-width:1px){.t41c{background-color:#fff}} .t41c .line{border-top:1px solid #fff}
+.t36e{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M2 5l6 6 6-6'/%3e%3c/svg%3e")}
+.t36f{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='currentColor'%3e%3cpath d='M2 5l6 6 6-6'/%3e%3c/svg%3e")}
+.t36g{background:var(--bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23343a40' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e") no-repeat right center/16px 12px}
+.t36h{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320'%3e%3cpath fill='%23212529' d='M0 96l1440 64v160H0z'/%3e%3c/svg%3e")}
+.t38d{border:1px solid #fff} .t38d{background-color:#212529}
+.t36i{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3ccircle cx='8' cy='8' r='8' fill='%23212529'/%3e%3cpath fill='%23fff' d='M4 8l3 3 5-6'/%3e%3c/svg%3e")}
+.t36j{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3ccircle cx='8' cy='8' r='8' fill='rgba(0,0,0,.2)'/%3e%3cpath fill='%23fff' d='M4 8l3 3 5-6'/%3e%3c/svg%3e")}
+.t36k{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3crect width='16' height='16' fill='%23fff'/%3e%3cpath d='M2 5l6 6 6-6'/%3e%3c/svg%3e")}
+.t36l{background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cmask id='m'%3e%3crect width='16' height='16' fill='%23fff'/%3e%3ccircle cx='8' cy='8' r='3' fill='%23000'/%3e%3c/mask%3e%3crect width='16' height='16' fill='%23343a40' mask='url(%23m)'/%3e%3c/svg%3e")}
+.t14c{color:#ff0000!important}
+@media not print{.t19b{background-color:#fff}}
+@media print, (min-width:1px){.t19c{background-color:#fff}}
+@media only print{.t19d{background-color:#fff}}
+.t18a{color-scheme:light} .t18b{color-scheme:inherit}
+@scope (.t45s){.t45{background-color:#fff}}
+</style></head><body>
+<div class=t1 id=t1>x</div><div class=t2 id=t2>x</div><div class=t3 id=t3>x</div><div class=t3b id=t3b>x</div>
+<div class=t4 id=t4>x</div><div class=t5 id=t5>x</div><div class="t6 t6b" id=t6>x</div><div class=t7 id=t7>x</div>
+<div class=t8 id=t8>x</div><div class=t9 id=t9>x</div><div class=t10 id=t10>x</div><div class=t10b id=t10b>x</div><div class=t10c id=t10c>x</div>
+<div class=t11 id=t11>x</div><div class=t12 id=t12>x</div><div class=t13 id=t13>x</div>
+<div style="background:#fff;color:#000" id=t14>inline</div>
+<table bgcolor="#ffffff" id=t15><tr><td>x</td></tr></table>
+<svg width=20 height=20 id=s1><path id=p1 d="M0 0h10v10z"/></svg>
+<svg width=20 height=20 fill="none" stroke="currentColor" id=s2><path id=p2 d="M0 0h10v10z"/></svg>
+<span class=w><svg width=20 height=20><path id=p3 d="M0 0h10v10z"/></svg></span>
+<svg width=20 height=20><path id=p4 fill="#000000" d="M0 0h10v10z"/><rect id=p5 fill="#ffffff" width=5 height=5 /></svg>
+<div class="t17 clip" id=t17>grad text</div><div class="t17" id=t17b>x</div>
+<div class="t17 clip"><div class="t17" id=t17c>child</div></div>
+<input class=t18 id=t18><div class=t19 id=t19>x</div><div class=t20 id=t20>x</div><div class="t21 x" id=t21>x</div>
+<div style="container-type:inline-size"><div class=t21b id=t21b>x</div></div>
+<div class=t22 id=t22>x</div><div class=t23 id=t23>x</div><div class=t23b id=t23b>x</div><div class=t24 id=t24>x</div>
+<div class=t25 id=t25>x</div><div class=t26 id=t26>x</div><div class=t27 id=t27>x</div><div class=t28 id=t28>x</div><div class=t29 id=t29>x</div><div class=t32 id=t32>x</div><div class=t33 id=t33>x</div><div class=t34 id=t34>x</div><div class=t35 id=t35>x</div>
+<div class=t36 id=t36>x</div><div class=t36b id=t36b>x</div><div class=t36c id=t36c>x</div><div class=t37 id=t37></div><div class=t37b id=t37b>x</div>
+<div class=t36d id=t36d>x</div><div class=t38 id=t38>x</div><div class=t38b id=t38b>x</div><div class=t38c id=t38c>x</div><div class=t39 id=t39>x</div><div class=t39b id=t39b>x</div><div class=t40 id=t40>x</div><div class=t40b id=t40b>x</div>
+<div class=t41><div class=line id=t41>x</div><div class=dot id=t41d></div></div><div class=t41b><div class=line id=t41b>x</div></div><div class=t42 id=t42></div><div class=t42b id=t42b>x</div><div class=t43 id=t43>x</div><div class=t44 id=t44>x</div><div class=t44b id=t44b>x</div>
+<div class=t39c id=t39c>x</div><div class=t42c id=t42c></div>
+<div class=t40c id=t40c>x</div><div class=t41c><div class=line id=t41c>x</div></div>
+<div class=t36e id=t36e>x</div><div class=t36f id=t36f>x</div><div class=t36g id=t36g>x</div><div class=t36h id=t36h>x</div><div class=t38d id=t38d>x</div>
+<div class=t36i id=t36i>x</div><div class=t36j id=t36j>x</div><div class=t36k id=t36k>x</div><div class=t36l id=t36l>x</div>
+<div class=t14c id=t14c style="color:#0000ff">x</div><div class=t19b id=t19b>x</div><div class=t19c id=t19c>x</div><div class=t19d id=t19d>x</div>
+<div class="t18a t18b" id=t18b>x</div><div class=t45s><div class=t45 id=t45>x</div></div>
+<div><style>@scope{.t45b{background-color:#fff}}</style><div class=t45b id=t45b>x</div></div>
+</body></html>

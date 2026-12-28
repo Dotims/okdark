@@ -1,0 +1,2 @@
+chrome.runtime.onInstalled.addListener(async () => { await chrome.storage.local.set({ big: 'x'.repeat(200 * 1024), small: { on: true } }); });
+chrome.runtime.onMessage.addListener((msg, sender, reply) => { if (msg.t === 'fetch') { fetch(msg.url, { credentials: 'omit' }).then(r => r.text()).then(t => reply({ ok: true, len: t.length, head: t.slice(0, 40) })).catch(e => reply({ ok: false, err: String(e) })); return true; } if (msg.t === 'ping') reply({ pong: performance.now() }); });

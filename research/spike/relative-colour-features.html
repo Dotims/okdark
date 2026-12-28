@@ -1,0 +1,48 @@
+<!doctype html><html><head><meta charset=utf-8>
+<style id=defs>
+@function --dm-bg(--c <color>) returns <color> { result: oklch(from var(--c) min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c) calc(c * 0.8) h / alpha); }
+@function --dm-fg(--c <color>) returns <color> { result: oklch(from var(--c) max(l, 0.93 - 0.45 * l) min(c, 0.17) h / alpha); }
+@function --dm-bd(--c <color>) returns <color> { result: oklch(from var(--c) calc(0.62 - 0.34 * l) calc(c * 0.8) h / alpha); }
+@function --dm-raw(--c) { result: oklch(from var(--c) min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c) calc(c * 0.8) h / alpha); }
+:root{ --white:#fff; --triplet: 0 0% 100%; --o: .5; --img: url(x.png); --grad: linear-gradient(#fff,#eee); --len: 12px; --p-a:0.2; --p-k:0.6; --p-m:0.8;
+  --white--dmbg: --dm-bg(#fff); }
+.t{width:10px;height:10px;color:#111}
+#a1{background-color: oklch(from #fff min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c) calc(c * 0.8) h / alpha)}
+#a2{background-color: oklch(from #fff calc(min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c)) calc(c * 0.8) h / alpha)}
+#a3{background-color: oklch(from var(--white) min(l, var(--p-a) + var(--p-k) * (1 - l) + var(--p-m) * c) calc(c * 0.8) h / alpha)}
+#a4{background-color: oklch(from hsl(var(--triplet)) min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c) calc(c * 0.8) h / alpha)}
+#a5{background-color: oklch(from rgb(255 255 255 / var(--o)) min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c) calc(c * 0.8) h / alpha)}
+#a6{color:#123456; background-color: oklch(from currentColor min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c) calc(c * 0.8) h / alpha)}
+#a7{background-color: oklch(from transparent min(l, 0.2 + 0.6 * (1 - l) + 0.8 * c) calc(c * 0.8) h / alpha)}
+#a8{background: #abc; background-color: oklch(from var(--img) min(l, 0.2) c h / alpha)}
+#a9{background: var(--img); background-color: oklch(from var(--img) min(l, 0.2) c h / alpha)}
+#b1{background-color: --dm-bg(#fff)}
+#b2{background-color: --dm-bg(var(--white))}
+#b3{background-color: --dm-bg(#fff) !important}
+#b4{background-color: --dm-bg(hsl(var(--triplet)))}
+#b5{background-color: --dm-bg(var(--len))}
+#b6{background-color: --dm-bg(var(--img))}
+#b7{background-color: var(--white--dmbg, var(--white))}
+#b8{background-color: var(--nope--dmbg, var(--white))}
+#b9{background-image: linear-gradient(--dm-bg(#fff), --dm-bg(var(--white)))}
+#c1{color: --dm-fg(#000)} #c2{color: --dm-fg(#0000ee)} #c3{color: --dm-fg(#fff)} #c4{color:--dm-fg(currentColor)}
+#c5{border: 1px solid #e5e7eb; border-color: --dm-bd(#e5e7eb)}
+#c6{border: 1px solid; border-color: var(--len--dmbd, var(--len))}
+#c7{background-color: --dm-bg(color-mix(in srgb, var(--white) 50%, red))}
+#c8{color-scheme: dark; background-color: --dm-bg(Canvas); color: --dm-fg(CanvasText)}
+#c9{color-scheme: dark; background-color: --dm-bg(light-dark(#fff, #222))}
+#d1{background-color: --dm-raw(#fff)}
+#d2{background-color: --dm-raw(var(--len))}
+#d3{background-color: --dm-bg(#ffff00)} #d4{background-color: --dm-bg(#2563eb)} #d5{background-color: --dm-bg(#22c55e)} #d6{background-color: --dm-bg(#333)} #d7{background-color:--dm-bg(#808080)} #d8{background-color:--dm-bg(rgba(255,255,255,.5))}
+#d9{background-color: --dm-bg(inherit)}
+</style></head><body>
+<div id=host></div>
+<script>
+const ids=['a1','a2','a3','a4','a5','a6','a7','a8','a9','b1','b2','b3','b4','b5','b6','b7','b8','b9','c1','c2','c3','c4','c5','c6','c7','c8','c9','d1','d2','d3','d4','d5','d6','d7','d8','d9'];
+for(const id of ids){const d=document.createElement('div');d.id=id;d.className='t';document.body.append(d);}
+const host=document.getElementById('host');const sr=host.attachShadow({mode:'open'});
+sr.innerHTML='<style>#s1{background-color:--dm-bg(#fff)} #s2{background-color: oklch(from #fff min(l,0.2) c h)}</style><div id=s1>x</div><div id=s2>y</div>';
+window.__r=()=>{const o={};for(const id of ids){const cs=getComputedStyle(document.getElementById(id));const p=id==='b9'?'backgroundImage':(/^c[1-4]$/.test(id)?'color':(/^c[56]$/.test(id)?'borderTopColor':'backgroundColor'));o[id]=cs[p]+(id==='a9'?' | img='+cs.backgroundImage:'')+(id==='c8'?' | color='+cs.color:'');}
+o.s1=getComputedStyle(sr.getElementById('s1')).backgroundColor;o.s2=getComputedStyle(sr.getElementById('s2')).backgroundColor;
+o.supportsFn=CSS.supports('background-color','--dm-bg(#fff)');o.supportsRcs=CSS.supports('color','oklch(from red l c h)');o.ua=navigator.userAgent;return o;};
+</script></body></html>
