@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest';
+import { answer, type Handlers, type Sender } from '../../../src/background/messages.ts';
+
+const ID = 'abcdefghijklmnopabcdefghijklmnop';
+
+const engine = (over: Record<string, unknown> = {}, tab: Record<string, unknown> = {}) =>
+  ({
+    id: ID,
+    origin: 'https://example.com',
+    frameId: 0,
+    tab: { id: 7, incognito: false, ...tab },
+    ...over,
+  }) as unknown as Sender;
+
+const page = (over: Record<string, unknown> = {}) =>
+  ({ id: ID, origin: `chrome-extension://${ID}`, ...over }) as unknown as Sender;
+
+/** Runs one message. Gives the handler calls, or null when the message was ignored. */
+async function send(message: unknown, sender: Sender) {
+  const calls: unknown[][] = [];
+  const note =
+    (name: string) =>
+    async (...args: unknown[]) => {
+      calls.push([name, ...args]);
+      return name;
+    };
+  const names = ['getCache', 'putCache', 'putVerdict', 'fetchCss', 'showStatus', 'setSite'];
+  const handlers = Object.fromEntries(names.map((name) => [name, note(name)])) as never as Handlers;
+  const result = answer(message, sender, ID, handlers);
+  return result ? { calls, reply: await result } : null;
+}
+
+const STATUS = {
+  mode: 'smart',
+  native: false,
+  verdict: null,
+  chromeFlag: false,
+  degraded: true,
+  gaveUp: false,
+  counts: { ok: 3, failed: 1 },
+};
+
+describe('who may send', () => {
+  const set = { t: 'site.set', host: 'a.com', rule: null };
+  const css = { t: 'css.fetch', url: 'https://cdn.example.net/a.css' };
+
+  it('nobody but this extension', async () => {
+    expect(await send(set, page({ id: 'other' }))).toBeNull();
+    expect(await send(css, engine({ id: 'other' }))).toBeNull();
+    expect(await send(css, engine({ id: undefined }))).toBeNull();
+  });
+
+  it('site.set: only a page of the extension, with or without a tab', async () => {
+    expect(await send(set, page())).toMatchObject({ calls: [['setSite', 'a.com', null]] });
+    expect(await send(set, page({ tab: { id: 1 } }))).not.toBeNull();
+    for (const origin of [
+      'https://example.com',
+      'null',
+      undefined,
+      'chrome-extension://other',
+      `chrome-extension://${ID}.example.com`,
+      `https://${ID}`,
+    ]) {
+      expect(await send(set, engine({ origin }))).toBeNull();
+    }
+    // What the message says about its sender counts for nothing.
+    const forged = { ...set, id: ID, origin: `chrome-extension://${ID}`, sender: page() };
+    expect(await send(forged, engine())).toBeNull();
+  });
+
+  it('engine messages: only from a tab', async () => {
+    const messages = [
+      css,
+      { t: 'cache.get' },
+      { t: 'cache.put', sheets: {}, used: [] },
+      { t: 'verdict.put', v: 'dark' },
+      { t: 'status', status: STATUS },
+    ];
+    for (const message of messages) {
+      expect(await send(message, engine()), message.t).not.toBeNull();
+      expect(await send(message, engine({ tab: undefined })), message.t).toBeNull();
+      expect(await send(message, page({ tab: { id: 1 }, frameId: 0 })), message.t).toBeNull();
+    }
+  });
+});
+
+describe('unknown shapes', () => {
+  it.each([
+    null,
+    undefined,
+    1,
+    'site.set',
+    [],
+    {},
+    { t: 'unknown' },
+    { t: 'constructor' },
+    { t: ['site.set'], host: 'a.com', rule: null },
+    { t: 'status.get' },
+  ])('%j is ignored', async (message) => {
+    expect(await send(message, engine())).toBeNull();
+    expect(await send(message, page())).toBeNull();
+  });
+
+  it.each([
+    { host: 'a.com' },
+    { host: 'a.com', rule: 'off' },
+    { host: 'a.com', rule: [] },
+    { host: 'a b', rule: null },
+    { host: '*', rule: null },
+    { host: '__proto__', rule: { mode: 'off' } },
+    { host: 5, rule: null },
+    { rule: null },
+  ])('site.set %j is ignored', async (fields) => {
+    expect(await send({ t: 'site.set', ...fields }, page())).toBeNull();
+  });
+
+  it.each([{}, { url: 5 }, { url: null }, { url: ['https://a.com'] }])(
+    'css.fetch %j is ignored',
+    async (fields) => {
+      expect(await send({ t: 'css.fetch', ...fields }, engine())).toBeNull();
+    },
+  );
+
+  it.each([{}, { v: 'mixed' }, { v: true }, { v: ['dark'] }])(
+    'verdict.put %j is ignored',
+    async (fields) => {
+      expect(await send({ t: 'verdict.put', ...fields }, engine())).toBeNull();
+    },
+  );
+
+  it.each([
+    {},
+    { sheets: {} },
+    { used: [] },
+    { sheets: null, used: [] },
+    { sheets: 'x', used: [] },
+  ])('cache.put %j is ignored', async (fields) => {
+    expect(await send({ t: 'cache.put', ...fields }, engine())).toBeNull();
+  });
+
+  it.each([
+    null,
+    {},
+    { ...STATUS, counts: null },
+    { ...STATUS, mode: 'dark' },
+    { ...STATUS, verdict: 'grey' },
+    { ...STATUS, degraded: 1 },
+    { ...STATUS, gaveUp: undefined },
+    { ...STATUS, counts: { ['x'.repeat(2_000)]: 1 } },
+  ])('status %j is ignored', async (status) => {
+    expect(await send({ t: 'status', status }, engine())).toBeNull();
+  });
+});
+
+describe('what the handlers get', () => {
+  it('site.set: a clean host and a clean rule', async () => {
+    const message = { t: 'site.set', host: 'Example.COM.', rule: { mode: 'off', junk: 1 } };
+    expect(await send(message, page())).toEqual({
+      calls: [['setSite', 'example.com', { mode: 'off' }]],
+      reply: 'setSite',
+    });
+  });
+
+  it('css.fetch: the origin of the sender', async () => {
+    const message = { t: 'css.fetch', url: 'https://a.com/', origin: 'https://a.com' };
+    expect((await send(message, engine()))?.calls).toEqual([
+      ['fetchCss', 'https://a.com/', 'https://example.com', false],
+    ]);
+    expect(
+      (await send(message, engine({ origin: undefined }, { incognito: true })))?.calls,
+    ).toEqual([['fetchCss', 'https://a.com/', 'null', true]]);
+  });
+
+  it('status: a small copy without anything unknown, from the top frame', async () => {
+    const status = { ...STATUS, junk: 'x', counts: { ok: 3, failed: 1, note: 'text' } };
+    expect((await send({ t: 'status', status, tab: 1 }, engine()))?.calls).toEqual([
+      ['showStatus', 7, STATUS],
+    ]);
+    expect(await send({ t: 'status', status }, engine({ frameId: 3 }))).toBeNull();
+    expect(await send({ t: 'status', status }, engine({}, { id: undefined }))).toBeNull();
+  });
+
+  it('verdict.put: the hostname of the sender, from the top frame', async () => {
+    const message = { t: 'verdict.put', v: 'dark', host: 'bank.example' };
+    const sender = engine({ origin: 'http://a.example.com:8080' });
+    expect((await send(message, sender))?.calls).toEqual([['putVerdict', 'a.example.com', 'dark']]);
+    expect(await send(message, engine({ frameId: 2 }))).toBeNull();
+  });
+
+  it('cache.put: entries of the right shape under the origin of the sender', async () => {
+    const good = { fp: 'f', tpl: 't', lost: 0, checked: 1 };
+    const message = {
+      t: 'cache.put',
+      origin: 'https://bank.example',
+      sheets: {
+        good: { ...good, at: 9, extra: 1 },
+        late: { ...good, checked: Number.MAX_SAFE_INTEGER },
+        a: null,
+        b: { ...good, fp: 1 },
+        c: { ...good, tpl: null },
+        d: { ...good, lost: '0' },
+        e: { ...good, checked: undefined },
+      },
+      used: ['x', 5, null, 'y'],
+    };
+    const [call] = (await send(message, engine()))!.calls;
+    expect(call?.slice(0, 2)).toEqual(['putCache', 'https://example.com']);
+    const [, , entries, used] = call as [string, string, [string, { checked: number }][], string[]];
+    expect(entries[0]).toEqual(['good', good]);
+    expect(entries.map(([key]) => key)).toEqual(['good', 'late']);
+    expect(entries[1]![1].checked).toBeLessThanOrEqual(Date.now());
+    expect(used).toEqual(['x', 'y']);
+  });
+
+  it('nothing is stored for incognito tabs and for origins that are no website', async () => {
+    const senders = [
+      engine({}, { incognito: true }),
+      engine({ origin: 'null' }),
+      engine({ origin: undefined }),
+      engine({ origin: 'file://' }),
+    ];
+    for (const sender of senders) {
+      expect(await send({ t: 'cache.get' }, sender)).toEqual({ calls: [], reply: null });
+      expect(await send({ t: 'cache.put', sheets: {}, used: [] }, sender)).toBeNull();
+      expect(await send({ t: 'verdict.put', v: 'dark' }, sender)).toBeNull();
+    }
+    expect((await send({ t: 'cache.get' }, engine()))?.calls).toEqual([
+      ['getCache', 'https://example.com'],
+    ]);
+  });
+});

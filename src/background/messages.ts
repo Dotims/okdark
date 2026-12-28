@@ -1,0 +1,91 @@
+import type { Browser } from 'wxt/browser';
+import { toHost } from '../core/settings/host.ts';
+import { toRule } from '../core/settings/migrate.ts';
+import type { SiteRule, Verdict } from '../core/settings/schema.ts';
+import type { CacheEntry, CacheRecord, FetchReply, Status } from '../engine/messages.ts';
+
+export type Sender = Browser.runtime.MessageSender;
+
+export type Handlers = {
+  getCache(origin: string): Promise<CacheRecord | null>;
+  putCache(origin: string, entries: [string, CacheEntry][], used: string[]): Promise<void>;
+  putVerdict(host: string, verdict: Verdict): Promise<void>;
+  fetchCss(url: string, origin: string, incognito: boolean): Promise<FetchReply>;
+  showStatus(tabId: number, status: Status): Promise<void>;
+  setSite(host: string, rule: SiteRule | null): Promise<void>;
+};
+
+type Fields = Record<string, unknown>;
+
+const isObject = (raw: unknown): raw is Fields => typeof raw === 'object' && raw !== null;
+const isOneOf = (raw: unknown, values: readonly unknown[]) => values.includes(raw);
+
+function toEntries(raw: unknown, now: number): [string, CacheEntry][] | null {
+  if (!isObject(raw)) return null;
+  return Object.entries(raw).flatMap(([key, entry]): [string, CacheEntry][] => {
+    if (!isObject(entry)) return [];
+    const { fp, tpl, lost, checked } = entry;
+    if (typeof fp !== 'string' || typeof tpl !== 'string') return [];
+    if (typeof lost !== 'number' || typeof checked !== 'number') return [];
+    return [[key, { fp, tpl, lost, checked: Math.min(checked, now) }]];
+  });
+}
+
+function toStatus(raw: unknown): Status | null {
+  if (!isObject(raw) || !isObject(raw.counts)) return null;
+  const { mode, native, verdict, chromeFlag, degraded, gaveUp } = raw;
+  const flags = { native, chromeFlag, degraded, gaveUp };
+  if (!isOneOf(mode, ['smart', 'invert', 'off'])) return null;
+  if (!isOneOf(verdict, ['dark', 'light', 'mixed', null])) return null;
+  if (!Object.values(flags).every((flag) => typeof flag === 'boolean')) return null;
+  const counts = Object.entries(raw.counts).filter(([, count]) => typeof count === 'number');
+  const status = { mode, verdict, ...flags, counts: Object.fromEntries(counts) };
+  // Kept per tab, so it has to stay small.
+  return JSON.stringify(status).length < 2_000 ? (status as unknown as Status) : null;
+}
+
+/** The answer, or undefined for a message that is not ours. Only `sender` tells who sent it. */
+export function answer(
+  message: unknown,
+  sender: Sender,
+  id: string,
+  handlers: Handlers,
+): Promise<unknown> | undefined {
+  if (sender.id !== id || !isObject(message)) return;
+  const origin = sender.origin ?? 'null';
+
+  if (message.t === 'site.set') {
+    if (origin !== `chrome-extension://${id}`) return;
+    const host = toHost(message.host);
+    const rule = toRule(message.rule);
+    return host && (rule || message.rule === null) ? handlers.setSite(host, rule) : undefined;
+  }
+
+  // Everything else comes from the engine in a tab.
+  const tab = sender.tab;
+  if (!tab || origin.startsWith('chrome-extension:')) return;
+  if (message.t === 'css.fetch') {
+    if (typeof message.url !== 'string') return;
+    return handlers.fetchCss(message.url, origin, tab.incognito);
+  }
+  if (message.t === 'status') {
+    const status = toStatus(message.status);
+    if (!status || sender.frameId !== 0 || tab.id === undefined) return;
+    return handlers.showStatus(tab.id, status);
+  }
+
+  // The rest is stored per origin. Nothing of an incognito tab is, and it is told nothing either.
+  const site = /^https?:/.test(origin) && !tab.incognito ? URL.parse(origin) : null;
+  if (message.t === 'cache.get') return site ? handlers.getCache(origin) : Promise.resolve(null);
+  if (!site) return;
+  if (message.t === 'cache.put') {
+    const entries = toEntries(message.sheets, Date.now());
+    if (!entries || !Array.isArray(message.used)) return;
+    const used = message.used.filter((key) => typeof key === 'string');
+    return handlers.putCache(origin, entries, used);
+  }
+  if (message.t === 'verdict.put' && sender.frameId === 0) {
+    if (message.v !== 'dark' && message.v !== 'light') return;
+    return handlers.putVerdict(site.hostname, message.v);
+  }
+}

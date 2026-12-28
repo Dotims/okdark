@@ -19,6 +19,10 @@ export function modeFor(settings: Settings, host: string): Mode {
   return match ? match.rule.mode : settings.listMode === 'on-list' ? 'off' : 'smart';
 }
 
+/** False where nothing of ours runs, whatever the OS theme is. */
+export const isOn = (settings: Settings, host: string): boolean =>
+  settings.enabled && modeFor(settings, host) !== 'off';
+
 /** True when a rule says nothing that its absence would not say. */
 const isEmpty = (settings: Settings, host: string, rule: SiteRule) => {
   if (rule.mode !== 'smart' || rule.leaveNative || rule.forceSmart) return false;

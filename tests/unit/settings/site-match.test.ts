@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/core/settings/schema.ts';
-import { modeFor, ruleFor, withRule } from '../../../src/core/settings/site-match.ts';
+import { isOn, modeFor, ruleFor, withRule } from '../../../src/core/settings/site-match.ts';
 
 const settings = (over: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...over });
 
@@ -40,6 +40,16 @@ describe('modeFor', () => {
   it('without a rule follows the list mode', () => {
     expect(modeFor(settings({ listMode: 'off-list' }), 'a.com')).toBe('smart');
     expect(modeFor(settings({ listMode: 'on-list' }), 'a.com')).toBe('off');
+  });
+});
+
+describe('isOn', () => {
+  it('is false for a site that is off and for every site when okdark is', () => {
+    const sites = { 'a.com': { mode: 'off' }, 'b.com': { mode: 'invert' } } as const;
+    expect(isOn(settings({ sites }), 'a.com')).toBe(false);
+    expect(isOn(settings({ sites }), 'b.com')).toBe(true);
+    expect(isOn(settings({ sites, enabled: false }), 'b.com')).toBe(false);
+    expect(isOn(settings({ onlyWhenSystemDark: true }), 'b.com')).toBe(true);
   });
 });
 
