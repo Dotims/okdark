@@ -6,7 +6,6 @@ import {
   lineRole,
   surfaceOf,
 } from '../../../src/core/rewrite/lines.ts';
-import { newStats } from '../../../src/core/rewrite/types.ts';
 import { block } from './helpers.ts';
 
 const index = (surfaces: Record<string, string>) => new Map(Object.entries(surfaces));
@@ -118,7 +117,14 @@ describe('lineRole (R47)', () => {
     style: Record<string, string> = {},
     surfaces: Record<string, string> = {},
     isShape = false,
-  ) => lineRole(value, blockFacts(block(style), '.s .x', index(surfaces)), isShape, newStats());
+  ) => {
+    const owner = { selectorText: '.s .x' };
+    return lineRole(
+      value,
+      blockFacts(block(style), owner, () => index(surfaces)),
+      isShape,
+    );
+  };
 
   it('1: a keyword is copied', () => expect(role('transparent')).toBe('bd'));
 
@@ -152,11 +158,4 @@ describe('lineRole (R47)', () => {
   });
 
   it('6: anything else is a border', () => expect(role('#ddd')).toBe('bd'));
-
-  it('counts its decisions', () => {
-    const stats = newStats();
-    const facts = blockFacts(block({ 'background-color': '#000', color: '#0f0' }));
-    for (const value of ['#000', '#0f0', '#fff', 'inherit']) lineRole(value, facts, false, stats);
-    expect(stats).toMatchObject({ lineBg: 1, lineFg: 1, lineKeep: 1 });
-  });
 });

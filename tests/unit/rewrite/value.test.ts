@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { newStats } from '../../../src/core/rewrite/types.ts';
 import { type Rewrite, rewriteColor, rewriteValue } from '../../../src/core/rewrite/value.ts';
 import { css, literal, render } from './helpers.ts';
 
 const run = (text: string, more: Partial<Rewrite> = {}) => {
-  const ctx: Rewrite = { role: 'bg', mode: 'struct', stats: newStats(), ...more };
-  return { text: render(rewriteValue(text, ctx)), changed: !!ctx.changed, stats: ctx.stats };
+  const ctx: Rewrite = { role: 'bg', mode: 'struct', ...more };
+  return { text: render(rewriteValue(text, ctx)), changed: !!ctx.changed };
 };
 const WHITE = literal('#fff', 'bg');
 const BLACK_INK = literal('#000', 'fg');
@@ -131,10 +130,8 @@ describe('unusual input', () => {
 
 describe('rewriteColor', () => {
   it('copies a keyword and transforms the rest', () => {
-    const stats = newStats();
-    expect(rewriteColor('inherit', 'fg', stats)).toBe('inherit');
-    expect(rewriteColor('currentColor', 'fg', stats)).toBe('currentColor');
-    expect(render(rewriteColor('#000', 'fg', stats))).toBe(BLACK_INK);
-    expect(stats).toMatchObject({ literal: 1, dynamic: 0 });
+    expect(rewriteColor('inherit', 'fg')).toBe('inherit');
+    expect(rewriteColor('currentColor', 'fg')).toBe('currentColor');
+    expect(render(rewriteColor('#000', 'fg'))).toBe(BLACK_INK);
   });
 });

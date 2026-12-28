@@ -3,17 +3,25 @@ import type { Role } from '../color/roles.ts';
 import { literalSlot, type Render } from '../template/slots.ts';
 import { companions } from './companions.ts';
 import type { Gate } from './gate.ts';
-import { type BlockFacts, blockFacts, lineRole, type SurfaceLookup } from './lines.ts';
+import {
+  type BlockFacts,
+  blockFacts,
+  INK,
+  lineRole,
+  SIZE,
+  type SurfaceLookup,
+  TURN,
+} from './lines.ts';
 import { expandShorthand, type LostEntry, readableShorthands } from './shorthands.ts';
 import { escapeIdent, stripComments } from './tokens.ts';
-import type { Stats, StyleBlock } from './types.ts';
+import type { Stats, StyleBlock, StyleOwner } from './types.ts';
 import { type Rewrite, rewriteColor, rewriteValue } from './value.ts';
 
 /** How a property is mirrored: a role for one colour, or one of the special cases. */
-type Kind = Role | 'surface' | 'struct' | 'image' | 'clip' | 'scheme';
+type Kind = Role | 'surface' | 'struct' | 'image' | 'clip' | 'scheme' | 'custom';
 
-const KINDS = new Map<string, Kind>();
-const kinds = (kind: Kind, properties: string) => {
+const KINDS = new Map<string, Kind | number>();
+const kinds = (kind: Kind | number, properties: string) => {
   for (const property of properties.split(' ')) KINDS.set(property, kind);
 };
 kinds('surface', 'background-color');
@@ -33,6 +41,21 @@ kinds('struct', 'box-shadow text-shadow scrollbar-color');
 kinds('image', 'background-image');
 kinds('clip', 'background-clip -webkit-background-clip');
 kinds('scheme', 'color-scheme');
+// not mirrored, but the role of a line depends on them
+const MASK = 8;
+kinds(SIZE, 'width height');
+kinds(TURN, 'transform rotate');
+kinds(MASK, 'mask-image');
+
+const kindOf = (property: string) => (property.startsWith('--') ? 'custom' : KINDS.get(property));
+
+/** What one declaration becomes, and how much of it the gate has refused. */
+type Made = { texts: string[]; unclosed: number };
+/** By property and role, then by value: a style sheet says the same thing many times. */
+export type Memo = { tables: Map<string, Map<string, Made>>; size: number };
+
+const MEMO_LIMIT = 20_000;
+export const newMemo = (): Memo => ({ tables: new Map(), size: 0 });
 
 export type BlockContext = {
   gate: Gate;
@@ -41,108 +64,177 @@ export type BlockContext = {
   /** Does the browser accept this text as this declaration? */
   supports: (property: string, value: string) => boolean;
   stats: Stats;
+  memo: Memo;
   /** Makes the URL of a whole url() token absolute. */
   absolutize?: ((token: string) => string) | undefined;
-  surfaces?: SurfaceLookup | undefined;
+  surfaces?: (() => SurfaceLookup) | undefined;
+  /** Shorthands of a rule that only the source text still knows (R25). */
+  lost?: ((owner: StyleOwner) => LostEntry[]) | undefined;
 };
 
-/** An element painted through a mask: its background colour is the ink (R46). */
-function isMasked(style: StyleBlock): boolean {
-  const image =
-    style.getPropertyValue('mask-image') || style.getPropertyValue('-webkit-mask-image');
-  return image ? image !== 'none' : !!style.getPropertyValue('mask');
+const NOTHING: string[] = [];
+
+/** The declarations for one declaration of the page, whole or not at all. */
+function rewrite(
+  property: string,
+  kind: Kind,
+  role: Role | null,
+  value: string,
+  important: string,
+  ctx: BlockContext,
+): string[] {
+  const { gate, absolutize } = ctx;
+  const checked = (...texts: string[]) => {
+    if (texts.every((text) => gate.whole(ctx.render(text)))) return texts;
+    gate.unclosed++;
+    return NOTHING;
+  };
+  if (kind === 'custom') {
+    const { declarations, ours } = companions(escapeIdent(property), value, important, absolutize);
+    return ours ? declarations : checked(...declarations);
+  }
+  const declare = (text: string) => `${property}:${text}${important}`;
+  const word = value.toLowerCase();
+  if (KEEP.has(word)) return [declare(word)];
+  if (kind === 'struct' || kind === 'image') {
+    const as = (role: Role): [string, boolean] => {
+      const how: Rewrite = { role, mode: 'struct', absolutize, image: kind === 'image' };
+      return [rewriteValue(value, how), !!how.changed];
+    };
+    const [text, changed] = as('bg');
+    if (kind === 'struct' || !changed || !/gradient\(/i.test(value)) return checked(declare(text));
+    // an element with background-clip: text gets the ink variant (R27)
+    return checked(
+      `--dm--g:var(--dm--clip) ${as('fg')[0]}${important}`,
+      declare(`var(--dm--g, ${text})`),
+    );
+  }
+  if (role && parseColor(value)) return [declare(literalSlot(role, value))];
+  return checked(declare(role ? rewriteColor(value, role) : value));
 }
 
-/**
- * The mirror of one declaration block, as template text per declaration.
- * `lost` gives the shorthands of this block that only the source text still knows (R25).
- */
-export function mirrorBlock(
-  style: StyleBlock,
+/** The same, answered from the memo when this declaration was seen before. */
+function rewritten(
+  property: string,
+  kind: Kind,
+  role: Role | null,
+  value: string,
+  important: string,
   ctx: BlockContext,
-  selectors?: string,
-  lost?: () => LostEntry[],
 ): string[] {
-  const { gate, stats, absolutize } = ctx;
+  const { gate, memo } = ctx;
+  const slot = role === kind ? property + important : `${property}|${role}${important}`;
+  let table = memo.tables.get(slot);
+  if (!table) memo.tables.set(slot, (table = new Map()));
+  let made = table.get(value);
+  if (made) {
+    gate.unclosed += made.unclosed;
+    return made.texts;
+  }
+  const before = gate.unclosed;
+  const texts = rewrite(property, kind, role, value, important, ctx);
+  made = { texts, unclosed: gate.unclosed - before };
+  // the same relative url means another file in another sheet
+  if (/url\(/i.test(value)) return texts;
+  if (memo.size++ >= MEMO_LIMIT) {
+    memo.tables.clear();
+    memo.size = 0;
+  } else table.set(value, made);
+  return texts;
+}
+
+/** The mirror of one declaration block, as template text per declaration. */
+export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleOwner): string[] {
+  const names: string[] = [];
+  const how: Kind[] = [];
+  let has = 0;
+  // every access goes through the browser: nothing is read twice
+  for (let i = 0, n = style.length; i < n; i++) {
+    const property = style[i]!;
+    const kind = kindOf(property);
+    if (kind === undefined) continue;
+    if (typeof kind === 'number') has |= kind;
+    else {
+      names.push(property);
+      how.push(kind);
+    }
+  }
+  if (!names.length) return NOTHING;
+  if (names.includes('color')) has |= INK;
+
   const out: string[] = [];
   const pending = new Set<string>();
   let known: BlockFacts | undefined;
-  const facts = () => (known ??= blockFacts(style, selectors, ctx.surfaces));
-  // what one page declaration adds is written whole or not at all
-  const add = (...declarations: string[]) => {
-    if (declarations.every((text) => gate.whole(ctx.render(text)))) out.push(...declarations);
-    else gate.unclosed++;
-  };
+  const facts = () => (known ??= blockFacts(style, owner, ctx.surfaces, has));
   let clip = false;
+  // the 4 sides of a border mostly have one colour
+  let line = '';
+  let lineIs: Role | null = null;
 
-  for (let i = 0; i < style.length; i++) {
-    const property = style[i]!;
-    const isCustom = property.startsWith('--');
-    const kind = isCustom ? null : KINDS.get(property);
-    if (kind === undefined) continue;
+  for (let i = 0; i < names.length; i++) {
+    const property = names[i]!;
+    const kind = how[i]!;
     const value = stripComments(style.getPropertyValue(property));
-    const important = style.getPropertyPriority(property) ? '!important' : '';
-    const declare = (text: string) => `${property}:${text}${important}`;
-
-    if (kind === null) {
-      const made = companions(escapeIdent(property), value, important, stats, absolutize);
-      if (made.ours) out.push(...made.declarations);
-      else if (made.declarations.length) add(...made.declarations);
-    } else if (value === '') {
+    if (value === '' && kind !== 'custom') {
       pending.add(property);
-    } else if (kind === 'clip') {
-      clip ||= /\btext\b/.test(value);
-    } else if (kind === 'scheme') {
-      // a CSS-wide keyword is copied: it must still beat the mirror of an earlier rule (R30)
-      out.push(declare(CSS_WIDE.has(value) ? value : 'dark'));
-    } else if (KEEP.has(value.toLowerCase())) {
-      out.push(declare(value.toLowerCase()));
-    } else if (kind === 'struct' || kind === 'image') {
-      const rewrite = (role: Role): [string, boolean] => {
-        const how: Rewrite = { role, mode: 'struct', stats, absolutize, image: kind === 'image' };
-        return [rewriteValue(value, how), !!how.changed];
-      };
-      const [text, changed] = rewrite('bg');
-      if (kind === 'image' && changed && /gradient\(/i.test(value)) {
-        // an element with background-clip: text gets the ink variant (R27)
-        const [ink] = rewrite('fg');
-        add(
-          `--dm--g:var(--dm--clip) ${ink}${important}`,
-          `${property}:var(--dm--g, ${text})${important}`,
-        );
-      } else add(declare(text));
-    } else {
-      let role: Role | null;
-      if (kind === 'surface') {
-        role = isMasked(style) ? 'fg' : facts().thin ? lineRole(value, facts(), true, stats) : 'bg';
-      } else role = kind === 'bd' ? lineRole(value, facts(), false, stats) : kind;
-      if (role && parseColor(value)) {
-        stats.literal++;
-        out.push(declare(literalSlot(role, value)));
-      } else add(declare(role ? rewriteColor(value, role, stats) : value));
+      continue;
     }
+    if (kind === 'clip') {
+      clip ||= /\btext\b/.test(value);
+      continue;
+    }
+    const important = style.getPropertyPriority(property) ? '!important' : '';
+    if (kind === 'scheme') {
+      // a CSS-wide keyword is copied: it must still beat the mirror of an earlier rule (R30)
+      out.push(`${property}:${CSS_WIDE.has(value) ? value : 'dark'}${important}`);
+      continue;
+    }
+    let role: Role | null = 'bg';
+    if (kind === 'fg') role = 'fg';
+    else if (kind === 'bd') {
+      if (value !== line) lineIs = lineRole((line = value), facts(), false);
+      role = lineIs;
+    } else if (kind === 'surface') {
+      // painted through a mask it is the ink (R46). An empty value is a mask shorthand with var().
+      if (has & MASK && style.getPropertyValue('mask-image') !== 'none') role = 'fg';
+      else if (has & SIZE && facts().thin) role = lineRole(value, facts(), true);
+    }
+    for (const text of rewritten(property, kind, role, value, important, ctx)) out.push(text);
   }
 
   // a longhand that no shorthand explains may only be known from the source text
   pending.delete('background-clip');
   pending.delete('color-scheme');
-  if (pending.size) {
-    for (const shorthand of readableShorthands(style, gate)) {
-      for (const text of expandShorthand(shorthand, pending, { stats, facts, absolutize }))
-        add(text);
-    }
-    const entries = pending.size && lost ? lost() : [];
-    // the last one in the block wins
-    for (const entry of entries.toReversed()) {
-      if (!pending.size) break;
-      if (!(entry.ok ??= ctx.supports(entry.property, entry.value))) continue;
-      const before = pending.size;
-      const texts = expandShorthand(entry, pending, { stats, facts, absolutize });
-      if (pending.size < before) stats.recovered++;
-      for (const text of texts) add(text);
-    }
-    if (pending.size) stats.lost++;
-  }
+  if (pending.size) explain(style, pending, facts, out, ctx, owner);
   if (clip) out.push('--dm--clip:');
   return out;
+}
+
+/** Declarations for the longhands whose value sits in a shorthand with var(). */
+function explain(
+  style: StyleBlock,
+  pending: Set<string>,
+  facts: () => BlockFacts,
+  out: string[],
+  ctx: BlockContext,
+  owner?: StyleOwner,
+) {
+  const { gate, absolutize } = ctx;
+  const add = (texts: string[]) => {
+    for (const text of texts) {
+      if (gate.whole(ctx.render(text))) out.push(text);
+      else gate.unclosed++;
+    }
+  };
+  for (const shorthand of readableShorthands(style, gate, pending)) {
+    add(expandShorthand(shorthand, pending, { facts, absolutize }));
+  }
+  const entries = pending.size && owner && ctx.lost ? ctx.lost(owner) : [];
+  // the last one in the block wins
+  for (const entry of entries.toReversed()) {
+    if (!pending.size) break;
+    if (!(entry.ok ??= ctx.supports(entry.property, entry.value))) continue;
+    add(expandShorthand(entry, pending, { facts, absolutize }));
+  }
+  if (pending.size) ctx.stats.lost++;
 }

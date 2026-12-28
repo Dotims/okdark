@@ -18,6 +18,7 @@ import { isOurs, ownSheet } from './own.ts';
 import { addRule, newRuleList, type RuleList, sheetOf } from './rule-list.ts';
 import {
   currentJudge,
+  currentMemo,
   currentRender,
   edited,
   forget,
@@ -367,6 +368,7 @@ export function smart(params: Params) {
     render: currentRender(),
     supports: (property, value) => CSS.supports(property, value),
     stats: newStats(),
+    memo: currentMemo(),
     absolutize: absolutizer(document.baseURI),
   };
   for (const root of [...allRoots()]) follow(root);

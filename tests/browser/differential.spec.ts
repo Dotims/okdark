@@ -42,7 +42,6 @@ type Recording = {
   /** Index into `values`, by element, pseudo-element and property. */
   cells: number[];
   values: Value[];
-  lines: Pick<DmStats, 'lineBg' | 'lineFg' | 'lineKeep'>;
   errors: string[];
 };
 
@@ -94,10 +93,9 @@ const snapshot = ({ props, pseudos }: { props: string[]; pseudos: string[] }) =>
 };
 
 async function record(page: Page, file: string, engine: string): Promise<Recording> {
-  const { stats, errors } = await applyTo(page, file, engine);
-  const { lineBg, lineFg, lineKeep } = stats;
+  const { errors } = await applyTo(page, file, engine);
   const shot = await page.evaluate(snapshot, { props: TRACKED, pseudos: PSEUDOS });
-  return { ...shot, lines: { lineBg, lineFg, lineKeep }, errors };
+  return { ...shot, errors };
 }
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -141,22 +139,19 @@ for (const file of ['mechanisms.html', 'palettes.html', 'controls.html']) {
     const found = differences(wanted, got);
     console.log(
       `${wanted.elements.length} elements, ${wanted.cells.length} values, ${wanted.values.length} distinct, ${found.length} differ`,
-      got.lines,
     );
     expect(report(found).slice(0, 20), `${found.length} values differ`).toEqual([]);
-    expect(got.lines).toEqual(wanted.lines);
     expect({ wanted: wanted.errors, got: got.errors }).toEqual({ wanted: [], got: [] });
   });
 }
 
-const CHANGED: (Mutant & { inPseudo: boolean; lines: boolean })[] = [
+const CHANGED: (Mutant & { inPseudo: boolean })[] = [
   {
     name: 'a border lightness of 0.63 in place of 0.62',
     file: 'research/spike/ref-engine.js',
     from: 'B0: 0.62',
     to: 'B0: 0.63',
     inPseudo: false,
-    lines: false,
   },
   {
     name: 'no surface from the originating element of ::before and ::after (R48)',
@@ -164,7 +159,6 @@ const CHANGED: (Mutant & { inPseudo: boolean; lines: boolean })[] = [
     from: "let s = sel.replace(/::?(?:before|after)$/i, '');",
     to: 'let s = sel;',
     inPseudo: true,
-    lines: true,
   },
 ];
 
@@ -176,6 +170,5 @@ for (const change of CHANGED) {
     console.log(`${found.length} values differ, first: ${report(found)[0]}`);
     expect(found.length).toBeGreaterThan(0);
     expect(found.every(({ where }) => where.includes('::'))).toBe(change.inPseudo);
-    expect(JSON.stringify(got.lines) !== JSON.stringify(wanted.lines)).toBe(change.lines);
   });
 }

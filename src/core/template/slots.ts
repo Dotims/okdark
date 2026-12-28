@@ -4,8 +4,6 @@ import { literalOut, type Params, type Role } from '../color/roles.ts';
 // A slot is a colour left open in mirror text: \x01 kind role \x02 source [\x02 alpha] \x03
 // (docs/REWRITE-RULES.md section 13).
 const CODE = { bg: 'b', fg: 'f', bd: 'd' } as const satisfies Record<Role, string>;
-const ROLE = { b: 'bg', f: 'fg', d: 'bd' } as const;
-const SLOT = /\x01([LADU])([bfd])\x02([^\x01-\x03]*)(?:\x02([^\x01-\x03]*))?\x03/g;
 const MEMO_LIMIT = 4096;
 
 /** A literal colour. */
@@ -26,27 +24,47 @@ export type Render = (template: string) => string;
 
 /** Turns template text into CSS text for one set of parameters. */
 export function makeRender(params: Params): Render {
-  const memo = new Map<string, string>();
-  const tail = {
-    b: cssTail('bg', params),
-    f: cssTail('fg', params),
-    d: cssTail('bd', params),
+  const maker = (role: Role) => {
+    const memo = new Map<string, string>();
+    const literal = (color: string) => {
+      let out = memo.get(color);
+      if (out === undefined) {
+        if (memo.size >= MEMO_LIMIT) memo.clear();
+        memo.set(color, (out = literalOut(color, role, params) ?? color));
+      }
+      return out;
+    };
+    return { literal, tail: cssTail(role, params) };
   };
-  const literal = (code: keyof typeof ROLE, color: string) => {
-    const key = code + color;
-    let out = memo.get(key);
-    if (out === undefined) {
-      if (memo.size >= MEMO_LIMIT) memo.clear();
-      memo.set(key, (out = literalOut(color, ROLE[code], params) ?? color));
+  const makers = { b: maker('bg'), f: maker('fg'), d: maker('bd') };
+
+  /** The text after a slot mark. What is no whole slot is none of ours and stays as it is. */
+  const fill = (part: string): string => {
+    const made = makers[part[1] as 'b' | 'f' | 'd'] as ReturnType<typeof maker> | undefined;
+    const end = part.indexOf('\x03');
+    if (!made || end < 0 || part[2] !== '\x02') return `\x01${part}`;
+    const body = part.slice(3, end);
+    const rest = part.slice(end + 1);
+    switch (part[0]) {
+      case 'L':
+        return made.literal(body) + rest;
+      case 'D':
+        return `oklch(from ${body} ${made.tail}${rest}`;
+      case 'U':
+        return encodeURIComponent(made.literal(body)) + rest;
+      case 'A': {
+        const [color, alpha = '1'] = body.split('\x02') as [string, string?];
+        return `${made.literal(color).slice(0, -1).replaceAll(',', '')} / ${alpha})${rest}`;
+      }
+      default:
+        return `\x01${part}`;
     }
-    return out;
   };
-  const fill = (_slot: string, kind: string, code: 'b' | 'f' | 'd', source: string, alpha = '') => {
-    if (kind === 'D') return `oklch(from ${source} ${tail[code]}`;
-    const color = literal(code, source);
-    if (kind === 'L') return color;
-    if (kind === 'U') return encodeURIComponent(color);
-    return `${color.slice(0, -1).replaceAll(',', '')} / ${alpha})`;
+  return (template) => {
+    if (!template.includes('\x01')) return template;
+    // cutting at the marks is much faster than a pattern with a callback
+    const parts = template.split('\x01');
+    for (let i = 1; i < parts.length; i++) parts[i] = fill(parts[i]!);
+    return parts.join('');
   };
-  return (template) => (template.includes('\x01') ? template.replace(SLOT, fill) : template);
 }

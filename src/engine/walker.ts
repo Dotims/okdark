@@ -1,5 +1,5 @@
 import { companions } from '../core/rewrite/companions.ts';
-import { type BlockContext, mirrorBlock } from '../core/rewrite/declarations.ts';
+import { type BlockContext, type Memo, mirrorBlock } from '../core/rewrite/declarations.ts';
 import { type Judge, makeGate } from '../core/rewrite/gate.ts';
 import { absolutizer, declList, escapeIdent, stripComments } from '../core/rewrite/tokens.ts';
 import { newStats, type Stats } from '../core/rewrite/types.ts';
@@ -23,6 +23,8 @@ export type WalkOptions = {
   judge: Judge;
   /** Renders with the current parameters: what is written is checked as it will be written. */
   render: Render;
+  /** Shared by all sheets of a document. */
+  memo: Memo;
   /** Content of an imported sheet, or null when it cannot be read. */
   open: (rule: CSSImportRule, base: string) => Content | null;
   onError?: ((error: unknown, rule: CSSRule) => void) | undefined;
@@ -52,7 +54,6 @@ type Env = BlockContext & {
   /** URLs of this sheet and of the ones it is imported by. */
   chain: string[];
   head: string[];
-  source: () => SourceIndex;
 };
 
 /** A list of rules that is being walked. `close` writes the block around the result. */
@@ -69,18 +70,20 @@ const supports = (property: string, value: string) => CSS.supports(property, val
 function environment(
   content: Content,
   shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head' | 'chain'>,
-  surfaces: SurfaceLookup = surfaceIndex(content.rules),
+  recorded?: SurfaceLookup,
 ): Env {
-  let index: SourceIndex | undefined;
+  let source: SourceIndex | undefined;
+  let index: SurfaceLookup | undefined = recorded;
   return {
     ...shared,
     render: shared.options.render,
+    memo: shared.options.memo,
     supports,
-    surfaces,
+    surfaces: () => (index ??= surfaceIndex(content.rules)),
     base: content.base,
     chain: [...shared.chain, content.base],
     absolutize: absolutizer(content.base),
-    source: () => (index ??= sourceIndex(content.source?.(), shared.gate)),
+    lost: (rule) => (source ??= sourceIndex(content.source?.(), shared.gate))(rule as CSSStyleRule),
   };
 }
 
@@ -192,18 +195,16 @@ function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
     stack.push(frame(cssRules, env, (inner) => gate.wrap(head, prelude, inner)));
     return null;
   };
+  if (rule instanceof CSSStyleRule) {
+    const { cssRules } = rule;
+    stats.rules++;
+    const own = mirrorBlock(rule.style, env, rule);
+    const nested = cssRules.length ? walkRules(cssRules, env) : '';
+    if (!own.length && !nested) return '';
+    const separator = own.length && nested ? ';' : '';
+    return gate.wrap('', rule.selectorText, own.join(';') + separator + nested);
+  }
   switch (rule.constructor.name) {
-    case 'CSSStyleRule': {
-      const { selectorText, style, cssRules } = rule as CSSStyleRule;
-      stats.rules++;
-      const own = mirrorBlock(style, env, selectorText, () => env.source()(rule as CSSStyleRule));
-      const nested = cssRules.length ? walkRules(cssRules, env) : '';
-      if (!own.length && !nested) return '';
-      const separator = own.length && nested ? ';' : '';
-      const css = gate.wrap('', selectorText, own.join(';') + separator + nested);
-      if (css) stats.mirrored++;
-      return css;
-    }
     case 'CSSNestedDeclarations': {
       const own = mirrorBlock((rule as CSSNestedDeclarations).style, env);
       return own.length ? `${own.join(';')};` : '';
@@ -243,10 +244,10 @@ function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
   return '';
 }
 
-function registeredProperty(rule: CSSPropertyRule, { gate, render, stats, absolutize }: Env) {
+function registeredProperty(rule: CSSPropertyRule, { gate, render, absolutize }: Env) {
   if (!rule.initialValue) return '';
   const value = stripComments(rule.initialValue);
-  const { declarations } = companions(escapeIdent(rule.name), value, '', stats, absolutize);
+  const { declarations } = companions(escapeIdent(rule.name), value, '', absolutize);
   if (!declarations.length) return '';
   if (declarations.every((text) => gate.whole(render(text)))) {
     return `:root,:host{${declarations.join(';')}}`;

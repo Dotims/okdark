@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { companions } from '../../../src/core/rewrite/companions.ts';
-import { newStats } from '../../../src/core/rewrite/types.ts';
 import { css, literal, render } from './helpers.ts';
 
 const run = (value: string, name = '--x', important = '') => {
-  const { declarations, ours } = companions(name, value, important, newStats());
+  const { declarations, ours } = companions(name, value, important);
   return { ours, all: declarations.map(render) };
 };
 const WHITE = { bg: literal('#fff', 'bg'), fg: literal('#fff', 'fg'), bd: literal('#fff', 'bd') };

@@ -1,4 +1,5 @@
 import { DEFAULTS } from '../../src/core/color/roles.ts';
+import { newMemo } from '../../src/core/rewrite/declarations.ts';
 import { makeRender } from '../../src/core/template/slots.ts';
 import { makeJudge } from '../../src/engine/judge.ts';
 import { startLive } from '../../src/engine/live.ts';
@@ -11,7 +12,7 @@ type Result = { steps: number; rewritten: number; walked: number; rules: number;
 
 const render = makeRender(DEFAULTS);
 const judge = makeJudge();
-const options = { judge, render, open: () => null };
+const options = { judge, render, memo: newMemo(), open: () => null };
 
 window.__dmLive = (seed: number, sheets: number, steps: number, isBroken = false): Result => {
   const random = (n: number) => {

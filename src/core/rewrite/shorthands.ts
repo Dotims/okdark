@@ -11,7 +11,7 @@ import {
   tidy,
   varName,
 } from './tokens.ts';
-import type { Stats, StyleBlock } from './types.ts';
+import type { StyleBlock } from './types.ts';
 import { rewriteColor, rewriteValue } from './value.ts';
 
 // Shorthands that hold var(): CSSOM reports their longhands as pending, with an empty value
@@ -53,20 +53,23 @@ const LONGHANDS: Record<string, string[]> = {
 export const SHORTHANDS = Object.keys(LONGHANDS);
 const INK = /^(?:text-|-webkit-)/;
 
-/** The shorthands with var() whose text the CSSOM still knows. */
-export function readableShorthands(style: StyleBlock, gate: Gate): Shorthand[] {
-  const out: Shorthand[] = [];
+/** The shorthands with var() whose text the CSSOM still knows, as long as something is pending. */
+export function* readableShorthands(
+  style: StyleBlock,
+  gate: Gate,
+  pending: ReadonlySet<string>,
+): Generator<Shorthand> {
   for (const property of SHORTHANDS) {
+    if (!pending.size) return;
+    if (!LONGHANDS[property]!.some((longhand) => pending.has(longhand))) continue;
     const text = style.getPropertyValue(property);
     if (!/var\(/i.test(text) || !gate.closed(text, true)) continue;
     const important = !!style.getPropertyPriority(property);
-    out.push({ property, value: tidy(stripComments(text)), important });
+    yield { property, value: tidy(stripComments(text)), important };
   }
-  return out;
 }
 
 export type ShorthandContext = {
-  stats: Stats;
   facts: () => BlockFacts;
   absolutize?: ((token: string) => string) | undefined;
 };
@@ -113,8 +116,8 @@ export function expandShorthand(
 }
 
 function lineColor(value: string, ctx: ShorthandContext): string {
-  const role = lineRole(value, ctx.facts(), false, ctx.stats);
-  return role ? rewriteColor(value, role, ctx.stats) : value;
+  const role = lineRole(value, ctx.facts(), false);
+  return role ? rewriteColor(value, role) : value;
 }
 
 /** The colour among the tokens of a shorthand (R21, R24), or null. */
@@ -126,13 +129,12 @@ function lastColor(
 ): string | null {
   const isLine = role === 'bd';
   const literal = tokens.findLast(isColorToken);
-  if (literal) return isLine ? lineColor(literal, ctx) : rewriteColor(literal, role, ctx.stats);
+  if (literal) return isLine ? lineColor(literal, ctx) : rewriteColor(literal, role);
   const token = tokens.findLast(isVarToken);
   const name = token && varName(token);
   if (!name) return null;
-  ctx.stats.dynamic++;
   const single = tokens.length === 1;
-  const drawn = isLine && !single ? lineRole(token, ctx.facts(), false, ctx.stats) : role;
+  const drawn = isLine && !single ? lineRole(token, ctx.facts(), false) : role;
   if (!drawn) return token;
   const color = `var(${name}--dm${drawn}, ${dynamicSlot(drawn, token)})`;
   return single && whole ? `var(${name}--dm${whole}, ${color})` : color;
@@ -148,8 +150,8 @@ function images(value: string, layers: string[][], ctx: ShorthandContext): strin
   const drawn = found.some((t) => t && /gradient\(|^url\(\s*["']?data:image\/svg\+xml/i.test(t));
   const unknown = layers.some((tokens, i) => !found[i] && tokens.some(isVarToken));
   if (!drawn || unknown) return null;
-  const { stats, absolutize } = ctx;
+  const { absolutize } = ctx;
   return found
-    .map((t) => (t ? rewriteValue(t, { role: 'bg', mode: 'struct', stats, absolutize }) : 'none'))
+    .map((t) => (t ? rewriteValue(t, { role: 'bg', mode: 'struct', absolutize }) : 'none'))
     .join(', ');
 }

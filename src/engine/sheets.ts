@@ -1,4 +1,5 @@
 import type { Params } from '../core/color/roles.ts';
+import { newMemo } from '../core/rewrite/declarations.ts';
 import { makeRender, type Render } from '../core/template/slots.ts';
 import { hold, release } from './curtain.ts';
 import { makeJudge } from './judge.ts';
@@ -56,7 +57,7 @@ export function startSheets(
 ) {
   changed = onChange;
   failed = onFail;
-  options = { judge: makeJudge(), render, open: openImport };
+  options = { judge: makeJudge(), render, memo: newMemo(), open: openImport };
   setParams(params);
 }
 
@@ -64,11 +65,13 @@ export function stopSheets() {
   version++;
   entries = new WeakMap();
   byText = new Map();
+  if (options) options.memo = newMemo();
 }
 
 export const currentRender = () => render;
 export const currentVersion = () => version;
 export const currentJudge = () => options.judge;
+export const currentMemo = () => options.memo;
 export const entryOf = (sheet: CSSStyleSheet) => entries.get(sheet);
 
 /** The time that walks may take before the browser gets a turn. */

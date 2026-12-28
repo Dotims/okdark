@@ -3,13 +3,11 @@ import type { Role } from '../color/roles.ts';
 import { alphaSlot, dynamicSlot, literalSlot } from '../template/slots.ts';
 import { recolourSvg } from './svg-data.ts';
 import { COLOR_FUNCTIONS, ESCAPE, isOurs, matchParen, nameIn, tidy, topComma } from './tokens.ts';
-import type { Stats } from './types.ts';
 
 export type Rewrite = {
   role: Role;
   /** pure: the value is one colour. struct: colours sit inside a larger value. */
   mode: 'pure' | 'struct';
-  stats: Stats;
   /** Makes the URL of a whole url() token absolute (R11). */
   absolutize?: ((token: string) => string) | undefined;
   /** The value of background-image: a top level var() may hold an image (R14). */
@@ -56,7 +54,6 @@ export function rewriteValue(text: string, ctx: Rewrite, depth = 0): string {
 function literal(color: string, ctx: Rewrite): string | null {
   if (!parseColor(color)) return null;
   ctx.changed = true;
-  ctx.stats.literal++;
   return literalSlot(ctx.role, color);
 }
 
@@ -67,7 +64,6 @@ function rewriteCall(name: string, inner: string, full: string, ctx: Rewrite, de
     const icon = recolourSvg(full);
     if (!icon) return ctx.absolutize ? ctx.absolutize(full) : full;
     ctx.changed = true;
-    ctx.stats.literal++;
     return icon;
   }
   if (!COLOR_FUNCTIONS.has(low)) return `${name}(${rewriteValue(inner, ctx, depth + 1)})`;
@@ -76,11 +72,7 @@ function rewriteCall(name: string, inner: string, full: string, ctx: Rewrite, de
   ctx.changed = true;
   const alpha = ALPHA_VAR.exec(full);
   const color = alpha && `rgb(${alpha[1]} ${alpha[2]} ${alpha[3]})`;
-  if (color && parseColor(color)) {
-    ctx.stats.literal++;
-    return alphaSlot(ctx.role, color, alpha[4]!);
-  }
-  ctx.stats.dynamic++;
+  if (color && parseColor(color)) return alphaSlot(ctx.role, color, alpha[4]!);
   return dynamicSlot(ctx.role, full);
 }
 
@@ -89,7 +81,6 @@ function rewriteVar(inner: string, ctx: Rewrite, depth: number): string {
   const name = nameIn(inner);
   if (!name || isOurs(name)) return original;
   ctx.changed = true;
-  ctx.stats.dynamic++;
   const companion = `${name}--dm${ctx.role}`;
   if (ctx.mode === 'pure' && depth === 0) {
     return `var(${companion}, ${dynamicSlot(ctx.role, original)})`;
@@ -104,5 +95,5 @@ function rewriteVar(inner: string, ctx: Rewrite, depth: number): string {
 }
 
 /** The value of a pure colour property. */
-export const rewriteColor = (value: string, role: Role, stats: Stats) =>
-  KEEP.has(value.toLowerCase()) ? value : rewriteValue(value, { role, mode: 'pure', stats });
+export const rewriteColor = (value: string, role: Role) =>
+  KEEP.has(value.toLowerCase()) ? value : rewriteValue(value, { role, mode: 'pure' });

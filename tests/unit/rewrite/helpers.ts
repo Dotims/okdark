@@ -1,8 +1,7 @@
 import { DEFAULTS, literalOut, type Params, type Role } from '../../../src/core/color/roles.ts';
 import { cssForm } from '../../../src/core/color/css-form.ts';
-import { type BlockContext, mirrorBlock } from '../../../src/core/rewrite/declarations.ts';
+import { type BlockContext, mirrorBlock, newMemo } from '../../../src/core/rewrite/declarations.ts';
 import { makeGate } from '../../../src/core/rewrite/gate.ts';
-import type { SurfaceIndex } from '../../../src/core/rewrite/lines.ts';
 import type { LostEntry } from '../../../src/core/rewrite/shorthands.ts';
 import { newStats, type StyleBlock } from '../../../src/core/rewrite/types.ts';
 import { makeRender } from '../../../src/core/template/slots.ts';
@@ -35,6 +34,7 @@ export function context(more: Partial<BlockContext> = {}): BlockContext {
     render,
     supports: () => true,
     stats: newStats(),
+    memo: newMemo(),
     ...more,
   };
 }
@@ -52,8 +52,9 @@ export function mirror(
   declarations: Record<string, string>,
   { shorthands, selector, surfaces, lost, ctx = context() }: MirrorOptions = {},
 ): Record<string, string> {
-  if (surfaces) ctx.surfaces = new Map(Object.entries(surfaces)) satisfies SurfaceIndex;
-  const out = mirrorBlock(block(declarations, shorthands), ctx, selector, () => lost ?? []);
+  if (surfaces) ctx.surfaces = () => new Map(Object.entries(surfaces));
+  ctx.lost = () => lost ?? [];
+  const out = mirrorBlock(block(declarations, shorthands), ctx, { selectorText: selector ?? '' });
   return Object.fromEntries(
     out.map(render).map((text) => {
       const colon = text.indexOf(':');

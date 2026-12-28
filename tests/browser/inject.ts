@@ -1,6 +1,7 @@
 import { cssForm } from '../../src/core/color/css-form.ts';
 import { parseColor } from '../../src/core/color/parse.ts';
 import { DEFAULTS, literalOut, type Params, type Role } from '../../src/core/color/roles.ts';
+import { newMemo } from '../../src/core/rewrite/declarations.ts';
 import { makeGate, sure } from '../../src/core/rewrite/gate.ts';
 import { absolutizer } from '../../src/core/rewrite/tokens.ts';
 import { newStats, type Stats } from '../../src/core/rewrite/types.ts';
@@ -24,6 +25,7 @@ const render = makeRender(params);
 const judge = makeJudge();
 const gate = makeGate(judge);
 const total = newStats();
+const memo = newMemo();
 const errors: string[] = [];
 const blocked: (string | null)[] = [];
 const texts: string[] = [];
@@ -54,6 +56,7 @@ function open(sheet: CSSStyleSheet, text?: string): Content | null {
 const options: WalkOptions = {
   judge,
   render,
+  memo,
   open: (rule) => rule.styleSheet && open(rule.styleSheet),
   onError: (error, rule) => errors.push(`rule ${String(error)} :: ${rule.cssText.slice(0, 120)}`),
 };
@@ -100,7 +103,7 @@ page.__dmApply = (more: Extra[] = []) => {
     const local = makeGate(judge);
     const absolutize = absolutizer(document.baseURI);
     const supports = (property: string, value: string) => CSS.supports(property, value);
-    const ctx = { gate: local, render, supports, stats, absolutize };
+    const ctx = { gate: local, render, supports, stats, memo, absolutize };
     const list: (CSSStyleSheet | null)[] = root === document ? [make(BASE)] : [];
     const presented = new Map<string, string>();
     for (const element of root.querySelectorAll(PRESENTED)) {

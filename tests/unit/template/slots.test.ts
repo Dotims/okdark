@@ -41,4 +41,16 @@ describe('makeRender', () => {
     const template = `--a:\x01Db\x02 x;color:${literalSlot('bg', '#fff')}`;
     expect(render(template)).toBe('--a:\x01Db\x02 x;color:rgb(18, 18, 18)');
   });
+
+  it('leaves marks alone that are no slot of ours', () => {
+    for (const text of [
+      '\x01',
+      '\x01\x03',
+      '\x01Lx\x02red\x03',
+      '\x01Zb\x02red\x03',
+      '\x01Lbred\x03',
+    ]) {
+      expect(render(`a${text}b`)).toBe(`a${text}b`);
+    }
+  });
 });

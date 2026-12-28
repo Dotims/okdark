@@ -10,7 +10,6 @@ import {
   tidy,
   varName,
 } from './tokens.ts';
-import type { Stats } from './types.ts';
 import { rewriteColor, rewriteValue } from './value.ts';
 
 const ROLES: Role[] = ['bg', 'fg', 'bd'];
@@ -26,7 +25,6 @@ export function companions(
   name: string,
   source: string,
   important: string,
-  stats: Stats,
   absolutize?: (token: string) => string,
 ): Companions {
   const value = tidy(source);
@@ -38,22 +36,17 @@ export function companions(
 
   if (parseColor(value)) {
     for (const role of ROLES) add(role, literalSlot(role, value));
-    stats.literal += 3;
-    stats.companions++;
     return { declarations, ours: true };
   }
 
   const texts: string[] = [];
   for (const role of ROLES) {
-    const ctx = { role, mode: 'struct' as const, stats, absolutize, changed: false };
+    const ctx = { role, mode: 'struct' as const, absolutize, changed: false };
     const text = rewriteValue(value, ctx);
     if (!ctx.changed) break;
     texts.push(text);
   }
-  if (texts.length === ROLES.length) {
-    ROLES.forEach((role, i) => add(role, texts[i]!));
-    stats.companions++;
-  }
+  if (texts.length === ROLES.length) ROLES.forEach((role, i) => add(role, texts[i]!));
 
   const layers = splitTop(value, ',');
   const last = splitTop(layers.at(-1) ?? '', ' ');
@@ -64,13 +57,13 @@ export function companions(
   }
   const images = layers.map((layer) => splitTop(layer, ' ').find(isImageToken));
   if (images.some(Boolean)) {
-    const ctx = { role: 'bg' as const, mode: 'struct' as const, stats, absolutize };
+    const ctx = { role: 'bg' as const, mode: 'struct' as const, absolutize };
     add('bgi', images.map((image) => (image ? rewriteValue(image, ctx) : 'none')).join(', '));
   }
   const color = last.findLast(isColorToken);
   if (color) {
-    add('bgc', rewriteColor(color, 'bg', stats));
-    if (layers.length === 1) add('bdc', rewriteColor(color, 'bd', stats));
+    add('bgc', rewriteColor(color, 'bg'));
+    if (layers.length === 1) add('bdc', rewriteColor(color, 'bd'));
   }
   return result;
 }

@@ -1,21 +1,6 @@
 type DmRole = 'bg' | 'fg' | 'bd';
 
-type DmStats = Record<
-  | 'rules'
-  | 'mirrored'
-  | 'literal'
-  | 'dynamic'
-  | 'companions'
-  | 'lost'
-  | 'recovered'
-  | 'lineBg'
-  | 'lineFg'
-  | 'lineKeep'
-  | 'unscoped'
-  | 'unclosed'
-  | 'asked',
-  number
->;
+type DmStats = Record<'rules' | 'lost' | 'unscoped' | 'unclosed' | 'asked', number>;
 
 type DmApplied = {
   roots: number;

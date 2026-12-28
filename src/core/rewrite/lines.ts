@@ -2,7 +2,7 @@ import { type Color, KEEP, parseColor } from '../color/parse.ts';
 import { oklchToBytes } from '../color/oklch.ts';
 import { type Role, short, stays } from '../color/roles.ts';
 import { isVarToken, splitTop, varName } from './tokens.ts';
-import type { Stats, StyleBlock } from './types.ts';
+import type { StyleBlock, StyleOwner } from './types.ts';
 
 // What a line is drawn on decides its role (docs/REWRITE-RULES.md section 16).
 
@@ -71,71 +71,69 @@ const pixels = (text: string) => {
   return m ? parseFloat(m[1]!) * (m[2] === 'rem' ? 16 : 1) : NaN;
 };
 
+/** What a block declares that facts are read from: a bit for each group. */
+export const SIZE = 1;
+export const TURN = 2;
+export const INK = 4;
+
+/** What one block says about its own surface and shape. */
 export type BlockFacts = {
   /** Own background, when it can be compared with. */
   background: string;
   /** Has a background of its own of any kind: what is below cannot be seen. */
   covered: boolean;
-  color: string;
-  rotated: boolean;
-  thin: boolean;
+  readonly color: string;
+  readonly rotated: boolean;
+  readonly thin: boolean;
   surface(own: boolean): string | null;
 };
 
-/** What one block says about its own surface and shape. */
+/** `has`: which groups of properties the block declares. The others are not read. */
 export function blockFacts(
   style: StyleBlock,
-  selectors?: string,
-  index?: SurfaceLookup,
+  owner?: StyleOwner,
+  index?: () => SurfaceLookup,
+  has = SIZE | TURN | INK,
 ): BlockFacts {
   const read = (property: string) => style.getPropertyValue(property);
   const background = read('background-color');
-  const has = !!background && !KEEP.has(background.toLowerCase());
-  const width = pixels(read('width'));
-  const height = pixels(read('height'));
+  const own = !!background && !KEEP.has(background.toLowerCase());
   return {
-    background: has && isSurface(background) ? background : '',
-    covered: has || (!background && /var\(/i.test(read('background'))),
-    color: read('color'),
-    rotated: /(?:^|[^\d.])(?:45|135|225|315)deg/.test(`${read('transform')} ${read('rotate')}`),
-    thin:
-      (height > 0 && height <= 4) ||
-      (width > 0 && width <= 4) ||
-      (width > 0 && height > 0 && width <= 12 && height <= 12),
-    surface: (own) => (selectors && index ? surfaceOf(selectors, index, own) : null),
+    background: own && isSurface(background) ? background : '',
+    covered: own || (!background && /var\(/i.test(read('background'))),
+    get color() {
+      return has & INK ? read('color') : '';
+    },
+    get rotated() {
+      if (!(has & TURN)) return false;
+      return /(?:^|[^\d.])(?:45|135|225|315)deg/.test(`${read('transform')} ${read('rotate')}`);
+    },
+    get thin() {
+      if (!(has & SIZE)) return false;
+      const width = pixels(read('width'));
+      const height = pixels(read('height'));
+      return (
+        (height > 0 && height <= 4) ||
+        (width > 0 && width <= 4) ||
+        (width > 0 && height > 0 && width <= 12 && height <= 12)
+      );
+    },
+    surface: (own) => (owner && index ? surfaceOf(owner.selectorText, index(), own) : null),
   };
 }
 
 const SURFACE_NAME = /(?:^|[-_])(?:bg|background|surface|canvas)(?:[-_]|$)/i;
 
 /** Role of a line colour, or null: the line is copied as it is (R47). */
-export function lineRole(
-  value: string,
-  facts: BlockFacts,
-  isShape: boolean,
-  stats: Stats,
-): Role | null {
+export function lineRole(value: string, facts: BlockFacts, isShape: boolean): Role | null {
   if (KEEP.has(value.toLowerCase())) return 'bd';
   const surface = isShape
     ? facts.surface(false)
     : facts.background || (facts.covered ? null : facts.surface(true));
   const named = !isShape && isVarToken(value) && SURFACE_NAME.test(varName(value));
-  if (named || sameColour(value, surface)) {
-    stats.lineBg++;
-    return 'bg';
-  }
-  if (!isShape && sameColour(value, facts.color)) {
-    stats.lineFg++;
-    return 'fg';
-  }
+  if (named || sameColour(value, surface)) return 'bg';
+  if (!isShape && sameColour(value, facts.color)) return 'fg';
   const ground = surface && parseColor(surface);
-  if (ground && stays(ground)) {
-    stats.lineKeep++;
-    return null;
-  }
-  if (!isShape && facts.rotated && !facts.covered) {
-    stats.lineFg++;
-    return 'fg';
-  }
-  return 'bd';
+  if (ground && stays(ground)) return null;
+  return !isShape && !facts.covered && facts.rotated ? 'fg' : 'bd';
 }
