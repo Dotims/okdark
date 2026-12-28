@@ -4,7 +4,8 @@ export type Match = { host: string; rule: SiteRule };
 
 /** The rule that covers a host: its own one first, then the nearest parent domain. */
 export function ruleFor(sites: Settings['sites'], host: string): Match | null {
-  for (let h = host; h; h = h.slice(h.indexOf('.') + 1)) {
+  // "example.com." is the same host, and Chrome's match patterns treat it so.
+  for (let h = host.replace(/\.$/, ''); h; h = h.slice(h.indexOf('.') + 1)) {
     const rule = Object.hasOwn(sites, h) ? sites[h] : undefined;
     if (rule) return { host: h, rule };
     if (!h.includes('.')) break;
@@ -20,8 +21,8 @@ export function modeFor(settings: Settings, host: string): Mode {
 
 /** True when a rule says nothing that its absence would not say. */
 const isEmpty = (settings: Settings, host: string, rule: SiteRule) => {
-  if (rule.mode !== 'smart' || rule.leaveNative || rule.forceSmart || rule.params) return false;
-  if (settings.listMode === 'on-list') return false;
+  if (rule.mode !== 'smart' || rule.leaveNative || rule.forceSmart) return false;
+  if (Object.keys(rule.params ?? {}).length || settings.listMode === 'on-list') return false;
   const { [host]: _own, ...others } = settings.sites;
   return ruleFor(others, host) === null;
 };
