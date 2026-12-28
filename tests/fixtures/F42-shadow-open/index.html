@@ -52,6 +52,7 @@ customElements.define('wx-card', Card);
 <wx-card id="tide" night><b slot="title">Tide</b><span slot="value">2.1</span><span slot="unit">m</span>low at 03:20</wx-card>
 <wx-list id="list"></wx-list>
 <div id="plainhost"></div>
+<div id="widget"></div>
 <div id="later"></div>
 </div>
 <p class="note" id="note">Readings every ten minutes.</p>
@@ -62,6 +63,11 @@ attach(document.getElementById('plainhost')).innerHTML = `<style>
   div { background: #fff7df; border: 1px solid #ead9a0; border-radius: 8px; padding: 10px 12px; color: #5c4700; }
   a { color: #0b57a4; }
 </style><div id="plain">Ferry at 17:40, <a href="#ferry" id="plainlink">book a seat</a></div>`;
+// a widget of another company takes nothing from the page
+attach(document.getElementById('widget')).innerHTML = `<style>
+  :host { all: initial; font: 15px/1.5 system-ui, sans-serif; }
+  div { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; }
+</style><div><span id="alone">We use cookies.</span> <input id="field" size="8" value="Lodz"></div>`;
 addEventListener('load', () => setTimeout(() => {
   // defined late: these roots appear on elements that have been in the page for a while, one inside the other
   customElements.define('wx-row', class extends HTMLElement {

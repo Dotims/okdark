@@ -1,6 +1,6 @@
 // Metrics that are read from pixels.
 import { PNG } from 'pngjs';
-import { contrast, lightness } from './colour.mjs';
+import { contrast, lightness, over } from './colour.mjs';
 import { LIGHT_L } from './config.mjs';
 
 export const decode = (png) => PNG.sync.read(png);
@@ -61,6 +61,31 @@ export function extremes({ width, height, data }, box) {
   }
   const colours = far.bright[1] ? [far.bright[1], far.dark[1]] : [];
   return { text: text(colours), colours };
+}
+
+/**
+ * Contrast of an ink on what is painted in a box: with a tenth of the ground it is worse than this.
+ * Null outside of the picture, and for an ink that is not there.
+ */
+export function contrastOn({ width, height, data }, ink, box) {
+  if (!box || !ink?.[3]) return null;
+  const grounds = new Map();
+  let all = 0;
+  const right = Math.min(width, Math.floor(box.x + box.width));
+  const bottom = Math.min(height, Math.floor(box.y + box.height));
+  for (let y = Math.max(0, Math.ceil(box.y)); y < bottom; y++) {
+    for (let x = Math.max(0, Math.ceil(box.x)); x < right; x++, all++) {
+      const p = (y * width + x) * 4;
+      const key = (data[p] << 16) | (data[p + 1] << 8) | data[p + 2];
+      grounds.set(key, (grounds.get(key) ?? 0) + 1);
+    }
+  }
+  const rows = [...grounds].map(([key, count]) => {
+    const ground = [key >> 16, (key >> 8) & 255, key & 255, 1];
+    return [contrast(over(ink, ground), ground), count];
+  });
+  let sum = 0;
+  return rows.sort(([a], [b]) => a - b).find(([, count]) => (sum += count) > all / 10)?.[0] ?? null;
 }
 
 /** Share of pixels that differ by more than 8/255 in any channel. Pictures of unequal size differ as a whole. */

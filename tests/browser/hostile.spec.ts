@@ -153,7 +153,7 @@ const checkPage = (cases: Case[]) => {
   }
 
   const OURS =
-    /^(--.*|color|background-color|background-image|accent-color|caret-color|fill|stroke|stop-color|flood-color|lighting-color|color-scheme|box-shadow|text-shadow|scrollbar-color|outline-color|column-rule-color|text-decoration-color|text-emphasis-color|-webkit-text-fill-color|-webkit-text-stroke-color|border-(top|right|bottom|left|block-start|block-end|inline-start|inline-end)-color)$/;
+    /^(--.*|color|background-color|background-image|accent-color|caret-color|fill|stroke|stop-color|flood-color|lighting-color|color-scheme|box-shadow|text-shadow|filter|mix-blend-mode|scrollbar-color|outline-color|column-rule-color|text-decoration-color|text-emphasis-color|-webkit-text-fill-color|-webkit-text-stroke-color|border-(top|right|bottom|left|block-start|block-end|inline-start|inline-end)-color)$/;
   const foreign: string[] = [];
   const isKnown = (rule: AnyRule, name: string, top: boolean) => {
     const left = have.get(name) ?? 0;
@@ -163,8 +163,9 @@ const checkPage = (cases: Case[]) => {
     }
     if (!top) return false;
     // the engine's own base sheet
-    if (/^(:root|:where\(:root\)|CSSPropertyRule:--dm--?(clip|g|mask|m|f1?|s|o))$/.test(name))
-      return true;
+    const ours =
+      /^(:root|:where\(:root\)|:where\(img(, video, canvas)?\)|CSSPropertyRule:--dm--(clip|g|mask|m|f1?|s|o|blend|own|i))$/;
+    if (ours.test(name)) return true;
     // companions of a registered property
     if (name === ':root, :host' && registered-- > 0) return true;
     // a rule for an attribute: it must be one selector that matches

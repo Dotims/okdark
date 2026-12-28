@@ -25,10 +25,16 @@ export const dynamicSlot = (role: Role, expression: string, isStop = false) =>
 /** A literal colour inside the percent-encoded SVG of a data: URL (R45). */
 export const svgSlot = (role: Role, color: string) => `\x01U${CODE[role]}\x02${color}\x03`;
 
+/** A whole url() token: another image can take its place. */
+export const pictureSlot = (token: string) => `\x01Pb\x02${token}\x03`;
+
 export type Render = (template: string) => string;
 
-/** Turns template text into CSS text for one set of parameters. */
-export function makeRender(params: Params): Render {
+/** Turns template text into CSS text for one set of parameters. `pictures`: images for url() tokens. */
+export function makeRender(
+  params: Params,
+  pictures: ReadonlyMap<string, string> = new Map(),
+): Render {
   const maker = (role: Role) => {
     const memo = new Map<string, string>();
     const literal = (color: string, isStop = false) => {
@@ -62,6 +68,8 @@ export function makeRender(params: Params): Render {
         return `oklch(from ${body} ${made.sheerTail}${rest}`;
       case 'U':
         return encodeURIComponent(made.literal(body)) + rest;
+      case 'P':
+        return (pictures.get(body) ?? body) + rest;
       case 'A': {
         const [color, alpha = '1'] = body.split('\x02') as [string, string?];
         return `${made.literal(color).slice(0, -1).replaceAll(',', '')} / ${alpha})${rest}`;

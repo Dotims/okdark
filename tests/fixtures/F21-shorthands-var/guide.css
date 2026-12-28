@@ -9,6 +9,9 @@
   --focus: #0b63ce;
   --shift: -20px;
   --paper: url("paper.svg");
+  --color-clear: transparent;
+  --ring-style: solid;
+  --ring-width: 2px;
 }
 body { margin: 0; font: 15px/1.5 Georgia, serif; background: var(--page); color: #202122; }
 h1, h2 { margin: 0 0 8px; font-weight: 400; }
@@ -31,6 +34,9 @@ main { display: grid; grid-template-columns: 1fr 250px; gap: 26px; padding: 20px
 .tag.pair { border-color: var(--strong-line) #b9c4cf; }
 .tag.side { border: 1px solid #b9c4cf; border-inline-start: 4px solid var(--under); }
 .focus { padding: 6px 10px; outline: 2px solid var(--focus); }
+/* the colour is not always the last variable */
+.link { padding: 4px 8px; outline: var(--color-clear) var(--ring-style) var(--ring-width); }
+.link.on { outline: var(--focus) var(--ring-style) var(--ring-width); }
 .picture { height: 70px; background: #f3efe4 var(--paper) repeat-x left bottom; }
 /* sprite: one image, the position picks the icon. A repeated shorthand would reset it */
 .ico { display: inline-block; width: 20px; height: 20px; margin-left: 10px; background: url("sprite.svg") no-repeat; }

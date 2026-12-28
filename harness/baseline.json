@@ -20,7 +20,7 @@
     "okdark": {"lightShare":0.0003,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F05/v3": {
-    "none": {"lightShare":0.9144,"consoleErrors":0,"samples":31,"under45":0,"under3":0},
+    "none": {"lightShare":0.9144,"consoleErrors":0,"samples":32,"under45":1,"under3":0},
     "reference": {"lightShare":0.0007,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":2,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0.0006,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
@@ -35,9 +35,9 @@
     "okdark": {"lightShare":0.0006,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F07": {
-    "none": {"lightShare":0.9678,"consoleErrors":0,"samples":16,"under45":0,"under3":0},
+    "none": {"lightShare":0.957,"consoleErrors":0,"samples":18,"under45":0,"under3":0},
     "reference": {"lightShare":0.0039,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
-    "okdark": {"lightShare":0.0039,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+    "okdark": {"lightShare":0.0044,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F10": {
     "none": {"lightShare":0.7205,"consoleErrors":0,"samples":69,"under45":15,"under3":5},
@@ -50,32 +50,32 @@
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F12": {
-    "none": {"lightShare":0.3084,"consoleErrors":0,"samples":32,"under45":0,"under3":0},
+    "none": {"lightShare":0.3084,"consoleErrors":0,"samples":35,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":1,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F20": {
-    "none": {"lightShare":0.802,"consoleErrors":0,"samples":18,"under45":0,"under3":0},
+    "none": {"lightShare":0.802,"consoleErrors":0,"samples":25,"under45":2,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":6,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F21": {
-    "none": {"lightShare":0.9771,"consoleErrors":0,"samples":14,"under45":0,"under3":0},
+    "none": {"lightShare":0.9864,"consoleErrors":0,"samples":18,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F22": {
-    "none": {"lightShare":0.9126,"consoleErrors":0,"samples":0,"under45":0,"under3":0},
+    "none": {"lightShare":0.9126,"consoleErrors":0,"samples":24,"under45":1,"under3":0},
     "reference": {"lightShare":0.004,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0.004,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F23": {
-    "none": {"lightShare":0.8016,"consoleErrors":0,"samples":18,"under45":1,"under3":0},
+    "none": {"lightShare":0.8016,"consoleErrors":0,"samples":21,"under45":1,"under3":0},
     "reference": {"lightShare":0.0001,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0.0001,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F24": {
-    "none": {"lightShare":0.9913,"consoleErrors":0,"samples":15,"under45":0,"under3":0},
+    "none": {"lightShare":0.9913,"consoleErrors":0,"samples":17,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":1,"domDiff":0,"failed":0,"lost":0,"unscoped":1,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":1,"unclosed":0,"asked":0,"flashFrames":0}
   },
@@ -90,8 +90,8 @@
     "okdark": {"lightShare":0.0185,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F26/drawings": {
-    "none": {"lightShare":0.7559,"consoleErrors":0,"samples":5,"under45":0,"under3":0},
-    "okdark": {"lightShare":0.0308,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+    "none": {"lightShare":0.7539,"consoleErrors":0,"samples":6,"under45":0,"under3":0},
+    "okdark": {"lightShare":0.0323,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F26/icons": {
     "none": {"lightShare":0.8809,"consoleErrors":0,"samples":11,"under45":0,"under3":0},
@@ -104,7 +104,7 @@
     "okdark": {"lightShare":0.0008,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F27": {
-    "none": {"lightShare":0.9051,"consoleErrors":0,"samples":22,"under45":0,"under3":0},
+    "none": {"lightShare":0.9051,"consoleErrors":0,"samples":24,"under45":0,"under3":0},
     "reference": {"lightShare":0.0004,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0.0004,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
@@ -119,14 +119,14 @@
     "okdark": {"lightShare":0.0127,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F30": {
-    "none": {"lightShare":0.9959,"consoleErrors":0,"samples":25,"under45":0,"under3":0},
+    "none": {"lightShare":0.9959,"consoleErrors":0,"samples":27,"under45":0,"under3":0},
     "reference": {"lightShare":0.9959,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0.9959,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":1}
   },
   "F40": {
-    "none": {"lightShare":0.9172,"consoleErrors":0,"samples":23,"under45":0,"under3":0},
+    "none": {"lightShare":0.9108,"consoleErrors":0,"samples":27,"under45":1,"under3":0},
     "reference": {"lightShare":0.0025,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
-    "okdark": {"lightShare":0.0025,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+    "okdark": {"lightShare":0.0022,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F41": {
     "none": {"lightShare":0.9116,"consoleErrors":0,"samples":22,"under45":1,"under3":0},
@@ -134,7 +134,7 @@
     "okdark": {"lightShare":0.0137,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F42": {
-    "none": {"lightShare":0.9155,"consoleErrors":0,"samples":21,"under45":1,"under3":1},
+    "none": {"lightShare":0.9149,"consoleErrors":0,"samples":22,"under45":1,"under3":1},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
@@ -164,7 +164,7 @@
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F49": {
-    "none": {"lightShare":0.995,"consoleErrors":0,"samples":12,"under45":0,"under3":0},
+    "none": {"lightShare":0.995,"consoleErrors":0,"samples":14,"under45":0,"under3":0},
     "reference": {"lightShare":0.2478,"consoleErrors":0,"below3":1,"below45":1,"worse":1,"probes":7,"domDiff":0,"failed":1,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
@@ -194,7 +194,7 @@
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F57/base": {
-    "none": {"lightShare":0.9991,"consoleErrors":0,"samples":4,"under45":0,"under3":0},
+    "none": {"lightShare":0.9991,"consoleErrors":0,"samples":6,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":1,"below3":0,"below45":0,"worse":0,"probes":2,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
@@ -204,7 +204,7 @@
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F58": {
-    "none": {"lightShare":0.9966,"consoleErrors":0,"samples":8,"under45":0,"under3":0},
+    "none": {"lightShare":0.9966,"consoleErrors":0,"samples":12,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
@@ -212,6 +212,22 @@
     "none": {"lightShare":0.9925,"consoleErrors":0,"samples":28,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":4,"asked":4},
     "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":4,"asked":4,"flashFrames":0}
+  },
+  "F60": {
+    "none": {"lightShare":0.8907,"consoleErrors":0,"samples":15,"under45":0,"under3":0},
+    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":2}
+  },
+  "F61/page": {
+    "none": {"lightShare":0.8806,"consoleErrors":0,"samples":18,"under45":0,"under3":0},
+    "okdark": {"lightShare":0.0008,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+  },
+  "F61/strict": {
+    "none": {"lightShare":0.9982,"consoleErrors":0,"samples":1,"under45":0,"under3":0},
+    "okdark": {"lightShare":0.001,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+  },
+  "F62": {
+    "none": {"lightShare":0.9902,"consoleErrors":0,"samples":16,"under45":0,"under3":0},
+    "okdark": {"lightShare":0.0006,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":7}
   },
   "F70/image": {
     "none": {"lightShare":0,"consoleErrors":0,"samples":0,"under45":0,"under3":0},

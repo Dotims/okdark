@@ -28,3 +28,6 @@ main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding:
 .bar { padding: 12px 24px; background-color: #ffffff; box-shadow: 0 -1px 0 #ddd5c6; }
 .pin { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; box-shadow: 0 0 0 2px; color: #b3261e; }
 .up { float: right; color: #1d4ed8; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2)); }
+.tab { display: inline-block; margin-left: 12px; padding: 2px 12px; background-color: #ffffff; filter: drop-shadow(1px 0 0 #f3f0ea) drop-shadow(-1px 0 0 #f3f0ea) drop-shadow(0 1px 0 #f3f0ea); }
+.halo { --halo: drop-shadow(0 0 2px #fbf7ee); filter: var(--halo); }
+.plain { filter: none; }

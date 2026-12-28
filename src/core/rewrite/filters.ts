@@ -1,0 +1,62 @@
+import { splitTop } from './tokens.ts';
+
+// A filter can give everything one lightness, or turn it (docs/REWRITE-RULES.md R58). The page
+// chose it for its own colours: a black icon that is turned on a dark bar is light here already.
+
+/** The switch is set on pictures: they are left alone, so what the page turns stays turned. */
+const SWITCH = '--dm--own';
+const HELPER = '--dm--i';
+export const FILTER_HELPERS = [SWITCH, HELPER];
+
+const FUNCTION = /^(brightness|contrast|invert|grayscale|sepia|saturate|hue-rotate)\(([^()]*)\)$/i;
+const LIGHTER = 'invert(1) hue-rotate(180deg)';
+
+type Effect =
+  /** Whatever it is on, it comes out in this grey or in a colour as light as it. */
+  | { grey: number }
+  /** Dark comes out light. `rest`: the filter without what changes colours. */
+  | { rest: string };
+
+/** What a filter does to lightness, or null when that is little or not known. */
+export function effectOf(filter: string): Effect | null {
+  let grey: number | null = null;
+  let turns = false;
+  const rest: string[] = [];
+  for (const token of splitTop(filter, ' ')) {
+    const [, name, text = ''] = FUNCTION.exec(token) ?? [];
+    if (!name) {
+      rest.push(token);
+      continue;
+    }
+    const amount = text.trim() ? parseFloat(text) / (text.includes('%') ? 100 : 1) : 1;
+    const is = name.toLowerCase();
+    if (is === 'brightness') {
+      if (grey !== null) grey = Math.min(1, grey * amount);
+      else if (amount === 0) grey = 0;
+    } else if (is === 'contrast' && (grey !== null || amount === 0)) {
+      grey = Math.min(1, Math.max(0, ((grey ?? 0.5) - 0.5) * amount + 0.5));
+    } else if (is === 'invert') {
+      if (grey !== null) grey += amount - 2 * grey * amount;
+      else if (Math.abs(amount - 0.5) < 0.2) grey = 0.5;
+      else if (amount > 0.5) turns = !turns;
+    }
+  }
+  if (grey !== null) return { grey };
+  return turns ? { rest: rest.join(' ') } : null;
+}
+
+/** A filter as text for a dark page, or null when it stays. `helper`: a declaration it needs. */
+export function darkFilter(
+  value: string,
+  rewrite: (rest: string) => string,
+): { helper: string; text: string } | null {
+  if (!/invert|brightness|contrast/i.test(value)) return null;
+  const effect = effectOf(value);
+  if (!effect) return null;
+  if ('grey' in effect)
+    return effect.grey < 0.5 ? { helper: '', text: `${value} ${LIGHTER}` } : null;
+  return {
+    helper: `${HELPER}:var(${SWITCH}) ${value}`,
+    text: `var(${HELPER}, ${rewrite(effect.rest)})`,
+  };
+}

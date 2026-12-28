@@ -2,7 +2,14 @@ import type { Browser } from 'wxt/browser';
 import { toHost } from '../core/settings/host.ts';
 import { toRule } from '../core/settings/migrate.ts';
 import type { SiteRule, Verdict } from '../core/settings/schema.ts';
-import type { CacheEntry, CacheRecord, FetchReply, Status } from '../engine/messages.ts';
+import type {
+  CacheEntry,
+  CacheRecord,
+  FetchReply,
+  ImageReply,
+  Status,
+} from '../engine/messages.ts';
+import type { ImageRequest, Picture } from './images.ts';
 
 export type Sender = Browser.runtime.MessageSender;
 
@@ -11,11 +18,17 @@ export type Handlers = {
   putCache(origin: string, entries: [string, CacheEntry][], used: string[]): Promise<void>;
   putVerdict(host: string, verdict: Verdict): Promise<void>;
   fetchCss(url: string, origin: string, incognito: boolean): Promise<FetchReply>;
+  getImage(request: ImageRequest): Promise<ImageReply>;
+  makeImage(request: ImageRequest, picture: Picture): Promise<ImageReply>;
   showStatus(tabId: number, status: Status): Promise<void>;
   setSite(host: string, rule: SiteRule | null): Promise<void>;
 };
 
 type Fields = Record<string, unknown>;
+
+/** In characters: more than any picture that is worth the work. */
+const MAX_IMAGE = 4 * 1024 * 1024;
+const MAX_URL = 8192;
 
 const isObject = (raw: unknown): raw is Fields => typeof raw === 'object' && raw !== null;
 const isOneOf = (raw: unknown, values: readonly unknown[]) => values.includes(raw);
@@ -29,6 +42,17 @@ function toEntries(raw: unknown, now: number): [string, CacheEntry][] | null {
     if (typeof lost !== 'number' || typeof checked !== 'number') return [];
     return [[key, { fp, tpl, lost, checked: Math.min(checked, now) }]];
   });
+}
+
+/** The file in the message, or null when there is none that can be read. */
+function toPicture({ data, svg }: Fields): Picture | null {
+  if (typeof data !== 'string' || data.length > MAX_IMAGE) return null;
+  if (svg !== undefined && (typeof svg !== 'string' || svg.length > MAX_IMAGE)) return null;
+  try {
+    return { bytes: Uint8Array.fromBase64(data), svg };
+  } catch {
+    return null;
+  }
 }
 
 function toStatus(raw: unknown): Status | null {
@@ -67,6 +91,15 @@ export function answer(
   if (message.t === 'css.fetch') {
     if (typeof message.url !== 'string') return;
     return handlers.fetchCss(message.url, origin, tab.incognito);
+  }
+  if (message.t === 'image.get' || message.t === 'image.make') {
+    const { url, logo: isLogo, ground: isGround } = message;
+    if (typeof url !== 'string' || url.length > MAX_URL) return;
+    if (typeof isLogo !== 'boolean' || typeof isGround !== 'boolean') return;
+    const request = { url, use: { isLogo, isGround }, origin, incognito: tab.incognito };
+    if (message.t === 'image.get') return handlers.getImage(request);
+    const picture = toPicture(message);
+    return picture ? handlers.makeImage(request, picture) : undefined;
   }
   if (message.t === 'status') {
     const status = toStatus(message.status);

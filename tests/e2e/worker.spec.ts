@@ -386,9 +386,9 @@ test.describe('css.fetch', () => {
     await refused('file:///etc/hostname', 'scheme');
     await refused(`chrome-extension://${ext.id}/manifest.json`, 'scheme');
     expect(oddRequests).toEqual([]);
-    await refused(at('cdn.test', 'page/index.html', servers.b), 'not text/css');
+    await refused(at('cdn.test', 'page/index.html', servers.b), 'type');
     await refused(at('cdn.test', 'page/missing.css', servers.b), 'http 404');
-    await refused(oddAt('cdn.test', 'a.css?type=text/plain'), 'not text/css');
+    await refused(oddAt('cdn.test', 'a.css?type=text/plain'), 'type');
     await refused('http://nothing-listens-here.test:1/', 'network');
   });
 

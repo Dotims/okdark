@@ -8,6 +8,8 @@ export type Decision = {
   native: boolean;
   /** Look whether the page is dark by itself. */
   detect: boolean;
+  /** Recolour the pictures of the page. */
+  images: boolean;
   params: Params;
 };
 
@@ -31,5 +33,5 @@ export function decide(
   const leave = isOpen && rule?.leaveNative === true;
   const detect = isOpen && !leave && settings.detectNativeDark;
   const native = leave || (detect && verdicts[topHost]?.v === 'dark');
-  return { mode, native, detect, params };
+  return { mode, native, detect, images: settings.processImages, params };
 }

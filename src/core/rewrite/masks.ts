@@ -10,9 +10,10 @@ const SWITCH = '--dm--mask';
 const HELPER = '--dm--m';
 export const MASK_HELPERS = [SWITCH, HELPER];
 
-/** A gradient only fades a surface out, and more than one layer is no icon. */
-const isIcon = (mask: string) =>
-  !/^none$|gradient\(/i.test(mask) && splitTop(mask, ',').length === 1;
+/** A gradient only fades a surface out, and a shape that is stretched to its box is an edge of one. */
+const SURFACE = /^none$|gradient\(|preserveAspectRatio(?:=|%3d)\\?(?:["']|%2[27])none/i;
+/** More than one layer is no icon either. */
+const isIcon = (mask: string) => !SURFACE.test(mask) && splitTop(mask, ',').length === 1;
 
 /** What the mask of a block makes of a background: in this block, and as text for all others. */
 export function maskOf(style: StyleBlock): { isInk: boolean; text: string } {

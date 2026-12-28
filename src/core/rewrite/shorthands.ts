@@ -13,7 +13,7 @@ import {
   varName,
 } from './tokens.ts';
 import type { StyleBlock } from './types.ts';
-import { rewriteColor, rewriteValue } from './value.ts';
+import { type Absolutize, rewriteColor, rewriteValue } from './value.ts';
 
 // Shorthands that hold var(): CSSOM reports their longhands as pending, with an empty value
 // (docs/REWRITE-RULES.md section 6).
@@ -72,7 +72,7 @@ export function* readableShorthands(
 
 export type ShorthandContext = {
   facts: () => BlockFacts;
-  absolutize?: ((token: string) => string) | undefined;
+  absolutize?: Absolutize | undefined;
 };
 
 /**
@@ -95,7 +95,8 @@ export function expandShorthand(
   if (property === 'background') {
     const layers = splitTop(value, ',').map((layer) => splitTop(layer, ' '));
     if (targets.includes('background-color')) {
-      const tokens = layers.at(-1)!;
+      // here the colour mostly stands in front
+      const tokens = layers.at(-1)!.toReversed();
       const surface = lastColor(tokens, 'bg', 'bgc', ctx);
       const ink = lastColor(tokens, 'fg', null, ctx);
       if (surface && ink) for (const [name, text] of maskPair(ink, surface)) add(name, text);
@@ -124,6 +125,16 @@ function lineColor(value: string, ctx: ShorthandContext): string {
   return role ? rewriteColor(value, role) : value;
 }
 
+const A_COLOR = /colou?r|clr|paint/i;
+const NO_COLOR = /width|size|style|offset|thick|weight|radius|position|repeat|image|icon|url/i;
+
+/** The variable that holds the colour: a name says it, or it is the last one. */
+function colorVariable(tokens: string[]): string | undefined {
+  const all = tokens.filter(isVarToken);
+  const rest = all.filter((token) => !NO_COLOR.test(varName(token) ?? ''));
+  return rest.findLast((token) => A_COLOR.test(varName(token)!)) ?? rest.at(-1) ?? all.at(-1);
+}
+
 /** The colour among the tokens of a shorthand (R21, R24), or null. */
 function lastColor(
   tokens: string[],
@@ -134,7 +145,7 @@ function lastColor(
   const isLine = role === 'bd';
   const literal = tokens.findLast(isColorToken);
   if (literal) return isLine ? lineColor(literal, ctx) : rewriteColor(literal, role);
-  const token = tokens.findLast(isVarToken);
+  const token = colorVariable(tokens);
   const name = token && varName(token);
   if (!name) return null;
   const single = tokens.length === 1;
@@ -154,12 +165,11 @@ function images(layers: string[][], ctx: ShorthandContext): string | null {
     const name = varName(token);
     return name && `var(${name}--dmbgi, var(${name}--dmbg, ${token}))`;
   }
-  const drawn = found.some((t) => t && /gradient\(|^url\(\s*["']?data:image\/svg\+xml/i.test(t));
+  const drawn = found.some((t) => t && /gradient\(|^url\(/i.test(t));
   const unknown = layers.some((tokens, i) => !found[i] && tokens.some(isVarToken));
   if (!drawn || unknown) return null;
   const { absolutize } = ctx;
   const onInk = isOnInk(ctx.facts());
-  return found
-    .map((t) => (t ? rewriteValue(t, { role: 'bg', mode: 'struct', absolutize, onInk }) : 'none'))
-    .join(', ');
+  const how = { role: 'bg', mode: 'struct', image: true, absolutize, onInk } as const;
+  return found.map((token) => (token ? rewriteValue(token, { ...how }) : 'none')).join(', ');
 }

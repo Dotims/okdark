@@ -1,6 +1,7 @@
 import { COLOR_WORDS, CSS_WIDE, parseColor } from '../color/parse.ts';
 import type { Role } from '../color/roles.ts';
 import { literalSlot } from '../template/slots.ts';
+import { darkFilter } from './filters.ts';
 import {
   isColorToken,
   isImageToken,
@@ -10,13 +11,15 @@ import {
   tidy,
   varName,
 } from './tokens.ts';
-import { rewriteColor, rewriteValue } from './value.ts';
+import { type Absolutize, rewriteColor, rewriteValue } from './value.ts';
 
 const ROLES: Role[] = ['bg', 'fg', 'bd'];
 /** Of a variable that holds a whole shorthand value: its background colour, image and line colour. */
 const PARTS = ['bgc', 'bgi', 'bdc'] as const;
 const LINE_STYLE = /^(?:solid|dashed|dotted|double|groove|ridge)$/i;
 const IMAGE = /(?:url|gradient|image|image-set|cross-fade)\(/i;
+/** What a relative address means is only known where the variable is used. */
+const FULL_URL = /^url\(\s*["']?https?:/i;
 
 /** Which companions a name has: none, one per role, or also those for the parts of a shorthand. */
 export type Level = 0 | 1 | 2;
@@ -29,7 +32,7 @@ export type Companions = {
 };
 
 export type CompanionContext = {
-  absolutize?: ((token: string) => string) | undefined;
+  absolutize?: Absolutize | undefined;
   /** What another definition of the name has. Without a value of its own it would be inherited. */
   known?: Level | undefined;
 };
@@ -60,6 +63,16 @@ export function companions(
     return result(1, true);
   }
 
+  // one function alone is a part of a filter: what the others do is not known
+  const filter =
+    /\)\s+[a-z-]+\(/i.test(value) &&
+    darkFilter(value, (rest) => rewriteValue(rest, { role: 'bg', mode: 'struct', absolutize }));
+  if (filter) {
+    if (filter.helper) declarations.push(filter.helper + important);
+    add('bg', filter.text);
+    return result(1, false);
+  }
+
   const texts: string[] = [];
   for (const role of ROLES) {
     const ctx = { role, mode: 'struct' as const, absolutize, changed: false };
@@ -70,13 +83,16 @@ export function companions(
   if (!texts.length) {
     // no colour in it: the companions follow, where the name has some
     if (known || COLOR_WORDS.has(value.toLowerCase())) texts.push(value, value, value);
-    else if (!/\s/.test(value) || !IMAGE.test(value)) return result(0, false);
+    else if (!FULL_URL.test(value) && !(/\s/.test(value) && IMAGE.test(value))) {
+      return result(0, false);
+    }
   }
   texts.forEach((text, i) => add(ROLES[i]!, text));
 
   const layers = splitTop(value, ',');
   const last = splitTop(layers.at(-1) ?? '', ' ');
-  if (layers.length === 1 && last.length === 1) {
+  const isOne = layers.length === 1 && last.length === 1;
+  if (isOne && !FULL_URL.test(value)) {
     const alias = isVarToken(value) && varName(value);
     if (alias) for (const part of PARTS) add(part, `var(${alias}--dm${part})`);
     return result(declarations.length ? 1 : 0, false);

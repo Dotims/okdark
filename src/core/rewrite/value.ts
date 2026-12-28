@@ -4,12 +4,14 @@ import { alphaSlot, dynamicSlot, literalSlot, stopSlot } from '../template/slots
 import { recolourSvg } from './svg-data.ts';
 import { COLOR_FUNCTIONS, ESCAPE, isOurs, matchParen, nameIn, tidy, topComma } from './tokens.ts';
 
+/** Makes the URL of a whole url() token absolute (R11). */
+export type Absolutize = (token: string) => string;
+
 export type Rewrite = {
   role: Role;
   /** pure: the value is one colour. struct: colours sit inside a larger value. */
   mode: 'pure' | 'struct';
-  /** Makes the URL of a whole url() token absolute (R11). */
-  absolutize?: ((token: string) => string) | undefined;
+  absolutize?: Absolutize | undefined;
   /** The value of background-image: a top level var() may hold an image (R14). */
   image?: boolean;
   /** Its icons lie on a surface in the colour of the text (R45). */
@@ -65,8 +67,8 @@ function rewriteCall(name: string, inner: string, full: string, ctx: Rewrite, de
   const low = name.toLowerCase();
   if (low === 'var') return rewriteVar(inner, ctx, depth);
   if (low === 'url') {
-    const icon = recolourSvg(full, ctx.onInk);
-    if (!icon) return ctx.absolutize ? ctx.absolutize(full) : full;
+    const icon = recolourSvg(full, { onInk: ctx.onInk, isGround: ctx.image });
+    if (!icon) return ctx.absolutize?.(full) ?? full;
     ctx.changed = true;
     return icon;
   }

@@ -9,7 +9,7 @@ import {
   TOLERANCE,
 } from './config.mjs';
 import { reached } from './expect.mjs';
-import { decode, differingShare, lightShare } from './pixels.mjs';
+import { contrastOn, decode, differingShare, lightShare } from './pixels.mjs';
 
 const L = (c) => lightness(c[0], c[1], c[2]);
 const visible = (colours) => colours.filter((c) => c?.[3] > 0);
@@ -21,11 +21,16 @@ export function sampleContrast({ ink, layers }) {
   return contrast(over(ink, ground), ground);
 }
 
-/** Sample keys to contrasts. Text on an image is kept apart: its background is not a colour. */
-export function audit(samples) {
+/**
+ * Sample keys to contrasts. Text on an image or a gradient is measured on `bare`, the picture of the
+ * page without letters. What cannot be measured there is kept apart.
+ */
+export function audit(samples, bare) {
   const rows = new Map();
   for (const sample of samples) {
-    rows.set(sample.key, { ...sample, contrast: sampleContrast(sample) });
+    const painted = sample.image && bare ? contrastOn(bare, sample.ink, sample.box) : null;
+    const isApart = sample.image && painted === null;
+    rows.set(sample.key, { ...sample, contrast: painted ?? sampleContrast(sample), isApart });
   }
   return rows;
 }
@@ -33,8 +38,8 @@ export function audit(samples) {
 const WORSE_BY = 0.05;
 
 export function compareAudits(before, after) {
-  const plain = [...after.values()].filter((row) => !row.image);
-  const known = plain.filter((row) => before.has(row.key));
+  const plain = [...after.values()].filter((row) => !row.isApart);
+  const known = plain.filter((row) => before.has(row.key) && !before.get(row.key).isApart);
   const was = (row) => before.get(row.key).contrast;
   const lost = (limit) => known.filter((row) => row.contrast < limit && was(row) >= limit);
   const worse = known.filter((row) => row.contrast < Math.min(was(row), 4.5) - WORSE_BY);
@@ -49,12 +54,12 @@ export function compareAudits(before, after) {
 }
 
 export const countAudit = (rows) => {
-  const plain = [...rows.values()].filter((row) => !row.image);
+  const plain = [...rows.values()].filter((row) => !row.isApart);
   return {
     samples: plain.length,
     under45: plain.filter((row) => row.contrast < 4.5).length,
     under3: plain.filter((row) => row.contrast < 3).length,
-    onImage: rows.size - plain.length,
+    apart: rows.size - plain.length,
   };
 };
 
@@ -141,9 +146,9 @@ const WORK = { walks: 'walks', engineMs: 'ms' };
 
 /** All metrics of one variant. `none` is the capture of the page as it is. */
 export function metricsOf(fixture, capture, none) {
-  const picture = decode(capture.png);
+  const [picture, bare] = [decode(capture.png), decode(capture.bare)];
   const metrics = {
-    lightShare: +lightShare(decode(capture.bare), capture.masks).toFixed(4),
+    lightShare: +lightShare(bare, capture.masks).toFixed(4),
     consoleErrors: capture.errors.length,
   };
   const details = {
@@ -156,10 +161,10 @@ export function metricsOf(fixture, capture, none) {
     details.frames = capture.frames.map((share) => +share.toFixed(3));
   }
   if (capture.computed) {
-    const rows = audit(capture.samples);
+    const rows = audit(capture.samples, bare);
     Object.assign(details, countAudit(rows));
     if (capture !== none) {
-      const { worst, ...counts } = compareAudits(audit(none.samples), rows);
+      const { worst, ...counts } = compareAudits(audit(none.samples, decode(none.bare)), rows);
       Object.assign(metrics, counts);
       details.worst = worst;
       details.probes = judgeProbes(fixture.probes, capture.readings, none.readings);

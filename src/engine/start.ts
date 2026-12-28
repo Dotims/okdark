@@ -2,6 +2,7 @@ import { decide, type Decision } from '../core/settings/decide.ts';
 import { DEFAULT_SETTINGS, type Verdicts } from '../core/settings/schema.ts';
 import { marks, onFlush, rest, smart, start } from './engine.ts';
 import { errors, guard, spent } from './guard.ts';
+import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
 import type { Request, Status } from './messages.ts';
 import { groundKey, look, measure, NATIVE } from './native.ts';
@@ -47,12 +48,12 @@ function topHost(): string {
 }
 
 function apply(native: boolean) {
-  const { mode, params } = decision!;
+  const { mode, params, images } = decision!;
   isNative = native;
   if (chromeFlag || mode === 'off') rest(null);
   else if (mode === 'invert') rest(ownSheet(INVERT));
   else if (native) rest(ownSheet(NATIVE));
-  else smart(params);
+  else smart(params, images);
 }
 
 async function readSettings() {
@@ -156,7 +157,9 @@ function report() {
   setTimeout(() => {
     isReportQueued = false;
     const now = currentStatus();
-    if (__PROBE__) writeProbe({ status: now, marks, work: { ...work, ms: spent.ms } });
+    if (__PROBE__) {
+      writeProbe({ status: now, marks, work: { ...work, ms: spent.ms, open: openJobs() } });
+    }
     const isMarked = now.degraded || now.chromeFlag || now.gaveUp;
     // the icon of the tab belongs to the page that is shown, not to one that waits for a click
     if (!isTop || isMarked === sent || (document as { prerendering?: boolean }).prerendering)

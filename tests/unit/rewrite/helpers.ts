@@ -27,7 +27,8 @@ export function block(
 ): StyleBlock {
   const names = Object.keys(declarations);
   const all: Record<string, string> = { ...declarations, ...shorthands };
-  const split = (name: string) => /^([\s\S]*?)(\s*!important)?$/.exec(all[name] ?? '')!;
+  const textOf = (name: string) => all[name] ?? (name === 'math-depth' ? all.all : undefined) ?? '';
+  const split = (name: string) => /^([\s\S]*?)(\s*!important)?$/.exec(textOf(name))!;
   return Object.assign([...names], {
     getPropertyValue: (name: string) => split(name)[1]!,
     getPropertyPriority: (name: string) => (split(name)[2] ? 'important' : ''),

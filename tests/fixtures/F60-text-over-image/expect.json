@@ -1,0 +1,17 @@
+{
+  "milestone": "M8",
+  "viewport": { "width": 900, "height": 800 },
+  "thresholds": { "flashFrames": null },
+  "probes": [
+    { "name": "heading on the photo", "sel": "#title", "prop": "color", "is": "light" },
+    { "name": "sky behind the text", "sel": "#hero", "prop": "pixel", "point": [0.9, 0.15], "is": "dark" },
+    { "name": "photo of a shorthand", "sel": "#offer", "prop": "pixel", "point": [0.9, 0.15], "is": "dark" },
+    { "name": "photo under a film of the page", "sel": "#veil", "prop": "pixel", "point": [0.9, 0.15], "is": "dark" },
+    { "name": "photo of a pseudo element", "sel": "#under", "prop": "pixel", "point": [0.9, 0.15], "is": "dark" },
+    { "name": "photo of an inline style", "sel": "#wide", "prop": "pixel", "point": [0.9, 0.15], "is": "dark" },
+    { "name": "photo of a variable", "sel": "#cover", "prop": "pixel", "point": [0.9, 0.15], "is": "dark" },
+    { "name": "dark photo stays", "sel": "#night", "prop": "background-image", "is": "same" },
+    { "name": "light text on it stays", "sel": "#nighttitle", "prop": "color", "is": "same" },
+    { "name": "photo without text stays", "sel": "#alone", "prop": "background-image", "is": "same" }
+  ]
+}

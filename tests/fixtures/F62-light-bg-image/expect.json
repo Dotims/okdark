@@ -1,0 +1,22 @@
+{
+  "milestone": "M8",
+  "viewport": { "width": 900, "height": 640 },
+  "thresholds": { "flashFrames": null },
+  "probes": [
+    { "name": "texture of the page", "sel": "#title", "prop": "pixel", "point": [0.9, 0.5], "is": "dark" },
+    { "name": "tile", "sel": "#dots", "prop": "pixel", "point": [0.9, 0.5], "is": "dark" },
+    { "name": "tile in the style sheet", "sel": "#data", "prop": "pixel", "point": [0.9, 0.5], "is": "dark" },
+    { "name": "tile as an SVG file", "sel": "#waves", "prop": "pixel", "point": [0.9, 0.5], "is": "dark" },
+    { "name": "wide light picture", "sel": "#glow", "prop": "pixel", "point": [0.02, 0.9], "is": "dark" },
+    { "name": "its other end", "sel": "#glow", "prop": "pixel", "point": [0.98, 0.9], "is": "dark" },
+    { "name": "gradient under a badge", "sel": "#layered", "prop": "pixel", "point": [0.8, 0.5], "is": "dark" },
+    { "name": "plate of the badge", "sel": "#layered", "prop": "pixel", "point": [0.937, 0.16], "is": "dark" },
+    { "name": "texture of another host", "sel": "#sheet", "prop": "pixel", "point": [0.9, 0.5], "is": "dark" },
+    { "name": "icon of a sprite", "sel": "#search", "prop": "pixels", "min": 7 },
+    { "name": "second icon", "sel": "#menu", "prop": "pixels", "min": 7 },
+    { "name": "third icon", "sel": "#warn", "prop": "pixels", "min": 7 },
+    { "name": "fourth icon", "sel": "#done", "prop": "pixels", "min": 7 },
+    { "name": "fifth icon", "sel": "#card", "prop": "pixels", "min": 7 },
+    { "name": "dark bar stays", "sel": "#bar", "prop": "background-color", "is": "same" }
+  ]
+}

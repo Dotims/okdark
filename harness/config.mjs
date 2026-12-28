@@ -1,5 +1,5 @@
 // What the harness enforces and how it looks at a page. The current milestone lives here and nowhere else.
-export const MILESTONE = 'M7';
+export const MILESTONE = 'M8';
 export const MILESTONES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9'];
 
 /** Default viewport of a fixture. A fixture that needs another one names it in expect.json. */

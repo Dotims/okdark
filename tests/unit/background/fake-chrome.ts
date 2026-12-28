@@ -18,7 +18,11 @@ function area() {
   return {
     data,
     onChanged,
-    get: async (key: string) => (key in data ? { [key]: structuredClone(data[key]) } : {}),
+    get: async (key: string | null): Promise<Fields> => {
+      if (key === null) return structuredClone(data);
+      return key in data ? { [key]: structuredClone(data[key]) } : {};
+    },
+    remove: async (keys: string[]) => keys.forEach((key) => delete data[key]),
     set: async (values: Fields) => {
       for (const [key, newValue] of Object.entries(structuredClone(values))) {
         const oldValue = data[key];

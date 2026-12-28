@@ -27,6 +27,9 @@
     { "name": "shadows of a dark section", "sel": "#night", "prop": "box-shadow", "is": "same" },
     { "name": "neon text", "sel": "#neon", "prop": "text-shadow", "is": "same" },
     { "name": "shadow without a colour follows the text", "pair": ["#pin", "#pin"], "props": ["box-shadow", "color"], "max": 1.02 },
-    { "name": "filter is not touched", "sel": "#up", "prop": "filter", "is": "same" }
+    { "name": "dark shadow of a filter", "sel": "#up", "prop": "filter", "is": "same" },
+    { "name": "light outline that a filter draws", "sel": "#tab", "prop": "filter", "is": "dark" },
+    { "name": "filter in a variable", "sel": "#halo", "prop": "filter", "is": "dark" },
+    { "name": "a later rule takes the filter away", "sel": "#plain", "prop": "filter", "is": "none" }
   ]
 }

@@ -90,7 +90,22 @@ describe('contrast audit', () => {
       sample('d', BLACK, [WHITE], { image: true }),
     ]);
     expect(rows.get('b').contrast).toBeCloseTo(5.28, 1);
-    expect(countAudit(rows)).toEqual({ samples: 3, under45: 1, under3: 1, onImage: 1 });
+    expect(countAudit(rows)).toEqual({ samples: 3, under45: 1, under3: 1, apart: 1 });
+  });
+
+  it('measures text on an image where it is painted', () => {
+    const box = { x: 0, y: 0, width: 10, height: 10 };
+    const on = (share) =>
+      decode(picture(20, 10, (x, y) => (x + y * 10 < share ? DARK : WHITE).slice(0, 3)));
+    const contrastWith = (bare, more) =>
+      audit([sample('a', BLACK, [WHITE], { image: true, box, ...more })], bare).get('a');
+    expect(contrastWith(on(0))).toMatchObject({ contrast: 21, isApart: false });
+    // a tenth of the ground may be worse
+    expect(contrastWith(on(10)).contrast).toBe(21);
+    expect(contrastWith(on(11)).contrast).toBeLessThan(1.2);
+    for (const more of [{ box: { ...box, x: 30 } }, { box: null }, { ink: [0, 0, 0, 0] }]) {
+      expect(contrastWith(on(0), more).isApart).toBe(true);
+    }
   });
 
   it('finds text that lost contrast', () => {

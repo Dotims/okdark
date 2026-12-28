@@ -23,6 +23,9 @@ p { margin: 0; }
 .quiet { background-color: transparent !important; }
 #quiet .plain { color: inherit; }
 #quiet .inherit { color: unset !important; }
+.chip { padding: 2px 8px; border: 1px solid #93b4f0; background-color: #dbeafe; color: #1e3a8a; }
+.bare { all: unset; }
+#list .fresh { all: initial; padding: 6px 12px; }
 /* a dark card inside the same family */
 .card.dark { background-color: #18212c; color: #e6edf5; }
 #dark .title { color: #f3f7fb; }

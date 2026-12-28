@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ridge walks</title>
+<style>
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #26313a; background: #ffffff; }
+section { margin: 0 0 8px; padding: 10px 24px; box-sizing: border-box; min-height: 78px; background-position: center; background-size: cover; }
+h1, h2, p { margin: 0 0 4px; }
+h1 { font-size: 28px; color: #14202b; }
+h2 { font-size: 19px; color: #14202b; }
+a { color: #0b5394; }
+.lead { color: #45525c; }
+.hero { min-height: 128px; background-image: url(morning.jpg); }
+.offer { background: #dfe9f2 url(morning.jpg) 50% 80% / cover no-repeat; }
+.veil { background-image: linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, .5)), url(morning.jpg); background-size: auto, cover; }
+.under { position: relative; z-index: 0; }
+.under::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("morning.jpg") center / cover; }
+.cover { background-image: var(--cover); }
+.night { background: #10132a url(night.jpg) center / cover; color: #e9ecff; }
+.night h2 { color: #ffffff; }
+.row { display: flex; gap: 12px; padding: 0 24px; }
+.row div { flex: 1; height: 84px; background: url(valley.jpg) center / cover; }
+</style>
+</head>
+<body>
+<section class="hero" id="hero"><h1 id="title">Ridge walks for slow mornings</h1><p class="lead" id="lead">Four routes above the clouds, none longer than three hours.</p><a href="#routes" id="link">See the routes</a></section>
+<section class="offer" id="offer"><h2 id="offertitle">The valley path</h2><p class="lead">Six kilometres, mostly flat, with a mill halfway.</p></section>
+<section class="veil" id="veil"><h2 id="veiltitle">A veil of its own</h2><p class="lead">The page has put a white film over this picture.</p></section>
+<section class="under" id="under"><h2 id="undertitle">Behind the text</h2><p class="lead">This picture belongs to a pseudo element.</p></section>
+<section id="wide" style="background-image: url('morning.jpg')"><h2>Written into the tag</h2><p class="lead">A picture from the editor of the shop.</p></section>
+<section class="cover" id="cover" style="--cover: url(http://127.0.0.1:4173/F60-text-over-image/morning.jpg)"><h2>Handed over</h2><p class="lead">The rule takes this picture from a variable.</p></section>
+<section class="night" id="night"><h2 id="nighttitle">After dark</h2><p id="nighttext">Bring a lamp, the last bus leaves at nine.</p></section>
+<div class="row"><div id="alone" data-keep></div><div data-keep></div><div data-keep></div></div>
+</body>
+</html>

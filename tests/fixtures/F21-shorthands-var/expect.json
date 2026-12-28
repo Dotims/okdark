@@ -1,6 +1,6 @@
 {
   "milestone": "M3",
-  "viewport": { "width": 900, "height": 440 },
+  "viewport": { "width": 900, "height": 470 },
   "probes": [
     { "sel": "body", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "name": "lost gradient", "sel": "#bar", "prop": "background-image", "is": "dark" },
@@ -25,6 +25,8 @@
     { "name": "border-inline-start over a literal border", "sel": "#side", "prop": "border-left-color", "is": "rgb(164, 74, 21)" },
     { "name": "literal border under border-inline-start", "sel": "#side", "prop": "border-top-color", "is": "rgb(50, 58, 65)" },
     { "name": "outline", "sel": "#focus", "prop": "outline-color", "is": "rgb(11, 99, 206)" },
+    { "name": "outline with the colour in front, no colour", "sel": "#link", "prop": "outline-color", "is": "same" },
+    { "name": "outline with the colour in front", "sel": "#linkOn", "prop": "outline-color", "is": "rgb(11, 99, 206)" },
     { "name": "colour beside an image in a variable", "sel": "#picture", "prop": "background-color", "is": "rgb(28, 26, 20)" },
     { "name": "image in a variable", "sel": "#picture", "prop": "background-image", "is": "same" },
     { "name": "position beside it", "sel": "#picture", "prop": "background-position", "is": "same" },

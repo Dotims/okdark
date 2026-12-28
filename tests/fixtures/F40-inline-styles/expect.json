@@ -1,6 +1,6 @@
 {
   "milestone": "M4",
-  "viewport": { "width": 900, "height": 560 },
+  "viewport": { "width": 900, "height": 640 },
   "probes": [
     { "name": "static background", "sel": "#hex", "prop": "background-color", "is": "rgb(25, 32, 16)" },
     { "name": "static text", "sel": "#hex", "prop": "color", "is": "rgb(175, 208, 148)" },
@@ -21,6 +21,8 @@
     { "name": "inline !important", "sel": "#limit", "prop": "border-top-color", "is": "rgb(57, 49, 77)", "waive": "limit L3: no sheet beats an inline declaration with !important" },
     { "name": "long style, first declaration", "sel": "#long", "prop": "background-color", "is": "rgb(19, 30, 29)" },
     { "name": "long style, last declaration", "sel": "#long", "prop": "border-top-color", "is": "rgb(1, 69, 65)" },
+    { "name": "style of 9000 characters, text", "sel": "#huge", "prop": "color", "is": "rgb(255, 167, 135)" },
+    { "name": "style of 9000 characters, background", "sel": "#huge", "prop": "background-color", "is": "rgb(40, 26, 19)" },
     { "name": "inline variable used as text", "sel": "#tag1", "prop": "color", "is": "rgb(255, 167, 135)" },
     { "name": "inline variable used as background", "sel": "#tag1", "prop": "background-color", "is": "rgb(40, 26, 19)" },
     { "name": "the same with spaces, text", "sel": "#tag2", "prop": "color", "is": "rgb(141, 202, 236)" },

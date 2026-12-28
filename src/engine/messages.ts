@@ -52,6 +52,18 @@ export type CacheRecord = {
 export type FetchReply =
   { ok: true; text: string; finalUrl: string } | { ok: false; reason: string };
 
+/** What a document should show instead of a picture, docs/RUNTIME.md section 15. */
+export type ImageReply =
+  /** It stays. `light`: how light its light parts are, 0 for a picture that is not light. */
+  | { as: 'same'; light: number }
+  /** A bitmap in base64, with its width in pixels. */
+  | { as: 'png'; data: string; width: number }
+  | { as: 'svg'; text: string }
+  /** The file is an SVG: only a document can draw it. */
+  | { as: 'source'; svg: string }
+  /** The document has to send the file: it may read it, the worker may not. */
+  | { as: 'ask' };
+
 /** Result of "Check this page": text samples below a contrast of 3, and samples worse than before. */
 export type AuditReply = { samples: number; below3: number; worse: number };
 
@@ -65,6 +77,23 @@ export type Messages = {
   };
   'verdict.put': { req: { t: 'verdict.put'; v: Verdict }; res: void };
   'css.fetch': { req: { t: 'css.fetch'; url: string }; res: FetchReply };
+  /** `logo`: the page calls it one. `ground`: it is a background. */
+  'image.get': {
+    req: { t: 'image.get'; url: string; logo: boolean; ground: boolean };
+    res: ImageReply;
+  };
+  /** `data`: the file in base64, or a drawing of `svg`. */
+  'image.make': {
+    req: {
+      t: 'image.make';
+      url: string;
+      logo: boolean;
+      ground: boolean;
+      data: string;
+      svg?: string;
+    };
+    res: ImageReply;
+  };
   status: { req: { t: 'status'; status: Status }; res: void };
   // popup to the engine of the top frame
   'status.get': { req: { t: 'status.get' }; res: Status };

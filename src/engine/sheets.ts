@@ -1,6 +1,9 @@
 import type { Params } from '../core/color/roles.ts';
-import { newMemo } from '../core/rewrite/declarations.ts';
-import { makeRender, type Render } from '../core/template/slots.ts';
+import { BLEND, newMemo } from '../core/rewrite/declarations.ts';
+import { FILTER_HELPERS } from '../core/rewrite/filters.ts';
+import { absolutizer } from '../core/rewrite/tokens.ts';
+import type { Absolutize } from '../core/rewrite/value.ts';
+import { makeRender, pictureSlot, type Render } from '../core/template/slots.ts';
 import { hold, release } from './curtain.ts';
 import { fail, guard, spent } from './guard.ts';
 import { makeJudge } from './judge.ts';
@@ -23,6 +26,8 @@ export type Entry = {
   version: number;
   /** Several <style> elements with the same text use this entry. */
   shared: boolean;
+  /** It has a switch in it that the base sheet sets on pictures. */
+  hasSwitch: boolean;
   /** Imported sheets that could not be read. */
   missing: number;
   /** An imported sheet was not there yet: the walk has to be done again when it is. */
@@ -44,17 +49,37 @@ let changed: () => void;
 let options: WalkOptions;
 export const work = { walks: 0, rules: 0, renders: 0, edits: 0 };
 
+/** Every url() token that was written so far, and what stands for some of them now. */
+export const tokens = new Set<string>();
+export const pictures = new Map<string, string>();
+
+/** Absolute addresses, each in a slot of its own: another picture can take its place. */
+export function slotted(base: string): Absolutize {
+  const absolute = absolutizer(base);
+  return (token) => {
+    const full = absolute(token);
+    tokens.add(full);
+    return pictureSlot(full);
+  };
+}
+
 /** Parameters for everything that is written from now on. */
 export function setParams(params: Params) {
   version++;
-  render = makeRender(params);
+  render = makeRender(params, pictures);
   options = { ...options, render };
 }
 
 /** `onChange` runs when a sheet that was pending is ready. */
 export function startSheets(params: Params, onChange: () => void) {
   changed = onChange;
-  options = { judge: makeJudge(), render, memo: newMemo(), open: openImport };
+  options = {
+    judge: makeJudge(),
+    render,
+    memo: newMemo(),
+    absolutizer: slotted,
+    open: openImport,
+  };
   setParams(params);
 }
 
@@ -62,6 +87,7 @@ export function stopSheets() {
   version++;
   entries = new WeakMap();
   byText = new Map();
+  tokens.clear();
   if (options) options.memo = newMemo();
 }
 
@@ -235,6 +261,7 @@ function draw(entry: Entry) {
   work.renders++;
   entry.version = version;
   entry.state = css ? 'ok' : 'empty';
+  entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
   if (!css) entry.mirror = null;
   else if (entry.mirror) entry.mirror.replaceSync(css);
   else entry.mirror = ownSheet(css);
@@ -249,6 +276,7 @@ function newEntry(sheet: CSSStyleSheet, media: string): Entry {
     media,
     version,
     shared: false,
+    hasSwitch: false,
     missing: 0,
     isPartial: false,
   };
@@ -317,6 +345,14 @@ export function firstLayer(sheets: Iterable<CSSStyleSheet>): string {
     if (layer !== undefined) return layer;
   }
   return '';
+}
+
+/** Has the mirror written anew at the next look, if its template is concerned. */
+export function outdate(sheet: CSSStyleSheet, isConcerned: (text: string) => boolean): boolean {
+  const entry = entries.get(sheet);
+  if (!entry?.template?.parts.some(isConcerned)) return false;
+  entry.version = -1;
+  return true;
 }
 
 /** Forgets what is known about a sheet: it is read again when its root is reconciled. */

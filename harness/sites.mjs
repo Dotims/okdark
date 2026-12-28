@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { engineSettled } from './capture.mjs';
+import { engineSettled, screenshotWithoutText } from './capture.mjs';
 import { VARIANTS } from './config.mjs';
 import { audit, compareAudits, countAudit } from './evaluate.mjs';
 import { measureFrame } from './page.mjs';
@@ -49,9 +49,11 @@ async function visit(browser, url) {
     const png = await page.screenshot();
     if (blocked) return { png, blocked: `blocked (${status || 'no status'})` };
     const { samples, masks } = await page.evaluate(measureFrame, { probes: [] });
+    const bare = await screenshotWithoutText(await browser.context.newCDPSession(page));
     // the same place on a page that changed between two visits is not the same text
     const rows = audit(
       samples.map((sample) => ({ ...sample, key: `${sample.key} ${sample.text}` })),
+      decode(bare),
     );
     return { png, engine, rows, light: lightShare(decode(png), masks) };
   } catch (error) {

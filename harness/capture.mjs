@@ -71,6 +71,13 @@ async function recordFrames(page, cdp) {
   };
 }
 
+/** Has the engine looked at the pictures of the page, or will it never do so? */
+function hasPictures({ status, marks, work }) {
+  const { mode, native, chromeFlag, gaveUp } = status;
+  if (mode !== 'smart' || native || chromeFlag || gaveUp) return true;
+  return marks.images !== undefined && !work.open;
+}
+
 /** Waits until the engine has nothing pending and its report stands still for longer than it takes to write one. */
 export async function engineSettled(page) {
   const end = Date.now() + PATIENCE;
@@ -79,9 +86,9 @@ export async function engineSettled(page) {
   for (;;) {
     const probe = await readProbe(page);
     const text = JSON.stringify(probe);
+    const isDone = probe && !probe.status.counts.pending && hasPictures(probe);
     if (text !== last) since = Date.now();
-    else if (probe && !probe.status.counts.pending && Date.now() - since > REPORT_DELAY)
-      return probe;
+    else if (isDone && Date.now() - since > REPORT_DELAY) return probe;
     if (Date.now() > end) return probe;
     last = text;
     await page.waitForTimeout(60);
@@ -115,7 +122,7 @@ const NO_LETTERS = `*, *::before, *::after { -webkit-text-fill-color: transparen
   text-decoration-color: transparent !important; text-shadow: none !important; transition: none !important; }`;
 
 /** A second screenshot without letters: what is light in it is a surface, a line or an icon. */
-async function screenshotWithoutText(cdp) {
+export async function screenshotWithoutText(cdp) {
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
   const { frameTree } = await cdp.send('Page.getFrameTree');
@@ -204,7 +211,10 @@ export async function capture(browser, fixture, origin, { flash = false } = {}) 
       frames,
       lightest,
       samples: parts.flatMap((part, i) =>
-        part.samples.map((sample) => (i ? { ...sample, key: `frame${i} ${sample.key}` } : sample)),
+        part.samples.map((sample) =>
+          // the boxes of a frame inside start at its own corner
+          i ? { ...sample, key: `frame${i} ${sample.key}`, box: null } : sample,
+        ),
       ),
       readings: fillPixels(
         fixture.probes,

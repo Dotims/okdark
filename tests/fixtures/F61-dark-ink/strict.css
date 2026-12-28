@@ -1,0 +1,5 @@
+body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #27303a; background: #ffffff; }
+header { display: flex; align-items: center; gap: 20px; padding: 10px 24px; border-bottom: 1px solid #d5dbe1; }
+main { padding: 4px 24px; }
+.mark { display: block; width: 200px; height: 48px; }
+.badge { display: inline-block; width: 48px; height: 48px; background-image: url(badge.png); }

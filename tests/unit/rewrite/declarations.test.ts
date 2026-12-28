@@ -73,6 +73,32 @@ describe('special cases', () => {
     });
   });
 
+  it('a page that starts from nothing starts from a dark page (R30, R59)', () => {
+    expect(mirror({ 'color-scheme': 'initial' })).toEqual({ 'color-scheme': 'dark' });
+    const from = mirror({ color: '#333', all: 'initial', 'border-top-color': '#ddd' });
+    expect(from).toMatchObject({
+      color: 'initial',
+      'background-color': 'initial',
+      'box-shadow': 'initial',
+      'mix-blend-mode': 'initial',
+      'color-scheme': 'dark',
+      'border-top-color': literal('#ddd', 'bd'),
+    });
+    expect(from).not.toHaveProperty('all');
+    expect(from).not.toHaveProperty('width');
+  });
+
+  it('all: another word is copied, also when only other properties still say it (R59)', () => {
+    const { color, 'color-scheme': scheme } = mirror({ all: 'unset !important' });
+    expect([color, scheme]).toEqual(['unset!important', 'unset!important']);
+    const beside = mirror(
+      { all: '', 'padding-top': '4px' },
+      { shorthands: { 'math-depth': 'revert' } },
+    );
+    expect(beside).toMatchObject({ color: 'revert', 'outline-color': 'revert' });
+    expect(mirror({ all: 'var(--all)' })).toEqual({});
+  });
+
   it('a background colour behind a mask is ink (R46)', () => {
     const ink = { '--dm--mask': '', 'background-color': literal('#333', 'fg') };
     const shorthands = { mask: 'var(--m) no-repeat' };
@@ -93,6 +119,17 @@ describe('special cases', () => {
     });
   });
 
+  it('a shape that is stretched to its box is the edge of a surface', () => {
+    const svg = (quote: string) =>
+      `url("data:image/svg+xml,<svg viewBox=${quote}0 0 9 9${quote} preserveAspectRatio=${quote}none${quote}/>")`;
+    const encoded = `url("data:image/svg+xml,${encodeURIComponent("<svg preserveAspectRatio='none'/>")}")`;
+    for (const mask of [svg("'"), svg('\\"'), encoded, encoded.replaceAll("'", '%27')]) {
+      expect(mirror({ 'mask-image': mask })).toEqual({ '--dm--mask': 'initial' });
+    }
+    const icon = encoded.replace('none', 'xMidYMid');
+    expect(mirror({ 'mask-image': icon })).toEqual({ '--dm--mask': '' });
+  });
+
   it('a mask that fades or that has more than one layer cuts out no icon', () => {
     const off = { '--dm--mask': 'initial' };
     const fade = 'linear-gradient(to right, transparent, black 20px)';
@@ -109,6 +146,34 @@ describe('special cases', () => {
     const ctx = context({ isFrame: true });
     expect(mirror({ 'mask-image': mask }, { ctx })).toEqual({});
     expect(mirror({ 'background-color': '#fff' }, { ctx })).toEqual({ 'background-color': WHITE });
+  });
+
+  it('a blend mode that darkens leaves pictures alone (R56)', () => {
+    const blend = (value: string) => mirror({ 'mix-blend-mode': value })['mix-blend-mode'];
+    expect(blend('multiply')).toBe('var(--dm--blend, multiply)');
+    expect(blend('darken !important')).toBe('var(--dm--blend, darken)!important');
+    expect(blend('color-burn')).toBe('var(--dm--blend, color-burn)');
+    expect(blend('var(--mix, multiply)')).toBe('var(--dm--blend, var(--mix, multiply))');
+    // copied, or the mirror of an earlier rule would win over them
+    for (const value of ['normal', 'screen', 'difference', 'unset'])
+      expect(blend(value)).toBe(value);
+  });
+
+  it('a shadow in a filter has the colour of a shadow, any other filter is copied (R57)', () => {
+    const filter = (value: string, more = {}) =>
+      mirror({ filter: value }, { ctx: context(more) })['filter'];
+    const pale = `drop-shadow(${literal('#fafafa', 'bg')} 1px 0px 0px)`;
+    expect(filter('drop-shadow(#fafafa 1px 0px 0px)')).toBe(pale);
+    expect(filter('blur(2px) !important')).toBe('blur(2px)!important');
+    expect(filter('none')).toBe('none');
+    expect(filter('var(--blur,) var(--shadow,)')).toBe(
+      'var(--blur--dmbg, var(--blur, )) var(--shadow--dmbg, var(--shadow, ))',
+    );
+    // where nothing competes with it, a copy would only stop an animation
+    for (const more of [{ isFrame: true }, { isInline: true }]) {
+      expect(filter('blur(2px)', more)).toBeUndefined();
+      expect(filter('drop-shadow(#fafafa 1px 0px 0px)', more)).toBe(pale);
+    }
   });
 
   it('a thin shape is a line (R49)', () => {
@@ -192,10 +257,14 @@ describe('shorthands with var() (R20 to R24)', () => {
     for (const background of [
       'linear-gradient(red, blue), var(--img) 0 0',
       'var(--color) var(--img) no-repeat',
-      'url(a.png) var(--position)',
     ]) {
       expect(mirror(back, { shorthands: { background } })).not.toHaveProperty('background-image');
     }
+  });
+
+  it('background: a picture is written too, because it can be replaced', () => {
+    const shorthands = { background: 'url(a.png) var(--position)' };
+    expect(mirror(back, { shorthands })).toHaveProperty('background-image', 'url(a.png)');
   });
 
   it('a word is the colour of a shorthand like any other', () => {
@@ -225,6 +294,24 @@ describe('shorthands with var() (R20 to R24)', () => {
     ).toEqual({
       'border-top-color': `var(--c--dmbdc, ${bd('--c')})`,
     });
+  });
+
+  it.each([
+    ['var(--clear-color) var(--ring-style) var(--ring-width)', '--clear-color'],
+    ['var(--color-line-width) solid var(--color-line)', '--color-line'],
+    ['var(--a) var(--b) var(--c)', '--c'],
+    ['var(--size) var(--line-style)', '--line-style'],
+  ])('one of many variables is the colour, border: %s (R21)', (border, name) => {
+    expect(mirror(box(), { shorthands: { border } })).toEqual(box(bd(name)));
+  });
+
+  it.each([
+    ['var(--a) var(--b) no-repeat', '--a'],
+    ['var(--hero-image) var(--a) var(--hero-position)', '--a'],
+    ['var(--a) var(--b-color)', '--b-color'],
+  ])('one of many variables is the colour, background: %s (R21)', (background, name) => {
+    const made = mirror({ 'background-color': '' }, { shorthands: { background } });
+    expect(made['background-color']).toContain(`var(${name}--dmbg, `);
   });
 
   it.each([

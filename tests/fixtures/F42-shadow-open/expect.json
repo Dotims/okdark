@@ -14,6 +14,8 @@
     { "name": "literal inside", "sel": ".low", "all": true, "prop": "background-color", "is": "rgb(20, 29, 30)" },
     { "name": "root on a plain div, background", "sel": "#plain", "prop": "background-color", "is": "rgb(29, 25, 10)" },
     { "name": "root on a plain div, link", "sel": "#plainlink", "prop": "color", "is": "rgb(121, 190, 255)" },
+    { "name": "widget with all: initial, text", "sel": "#alone", "prop": "color", "is": "light" },
+    { "name": "widget with all: initial, form control", "sel": "#field", "prop": "background-color", "is": "dark" },
     { "name": "defined after load", "sel": "#inner", "prop": "background-color", "is": "rgb(23, 25, 18)" },
     { "name": "root inside of a root", "sel": "#r1-b", "prop": "color", "is": "rgb(254, 162, 213)" },
     { "name": "root inside of a root, line of the host", "sel": "#r2", "prop": "border-bottom-color", "is": "rgb(49, 62, 68)" },

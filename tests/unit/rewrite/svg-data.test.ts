@@ -137,7 +137,7 @@ describe('recolourSvg (R45): inner contrast and masks', () => {
   });
 
   it('a white tick on a surface in the colour of the text turns dark', () => {
-    const out = recolourSvg(plain(box("<path fill='white'/>", "fill='none'")), true)!;
+    const out = recolourSvg(plain(box("<path fill='white'/>", "fill='none'")), { onInk: true })!;
     expect(decodeURIComponent(render(out))).toContain(`fill='${literal('white', 'bg')}'`);
   });
 

@@ -1,5 +1,5 @@
 import { ownSheet } from './own.ts';
-import { currentRender, currentVersion } from './sheets.ts';
+import { currentRender, currentVersion, work } from './sheets.ts';
 
 /** A sheet of ours that grows rule by rule: for inline styles and for attributes. */
 export type RuleList = {
@@ -29,6 +29,12 @@ export const newRuleList = (): RuleList => ({
 export function addRule(list: RuleList, key: string, template: string) {
   list.rules.set(key, template);
   if (template) list.fresh.push(template);
+}
+
+/** Takes a rule back. The sheet is written anew. */
+export function dropRule(list: RuleList, key: string) {
+  if (list.rules.get(key)) list.version = -1;
+  list.rules.delete(key);
 }
 
 /** Forgets every rule: the caller adds again what is still needed. The sheet is written anew. */
@@ -63,6 +69,7 @@ export function sheetOf(list: RuleList): CSSStyleSheet | null {
       for (const rule of fresh) rules.insertRule(render(rule), rules.cssRules.length);
     }
     list.fresh = [];
+    work.renders++;
   }
   return list.sheet;
 }

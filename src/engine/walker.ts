@@ -4,6 +4,7 @@ import { type Judge, makeGate } from '../core/rewrite/gate.ts';
 import { absolutizer, declList, escapeIdent, stripComments } from '../core/rewrite/tokens.ts';
 import { newStats, type Stats } from '../core/rewrite/types.ts';
 import type { SurfaceIndex, SurfaceLookup } from '../core/rewrite/lines.ts';
+import type { Absolutize } from '../core/rewrite/value.ts';
 import type { Render } from '../core/template/slots.ts';
 import { type SourceIndex, sourceIndex } from './source-index.ts';
 import { isPrintOnly, surfaceIndex } from './surface-index.ts';
@@ -25,6 +26,8 @@ export type WalkOptions = {
   render: Render;
   /** Shared by all sheets of a document. */
   memo: Memo;
+  /** What is written for the url() tokens of a sheet with this address. */
+  absolutizer?: (base: string) => Absolutize;
   /** Content of an imported sheet, or null when it cannot be read. */
   open: (rule: CSSImportRule, base: string) => Content | null;
   onError?: ((error: unknown, rule: CSSRule) => void) | undefined;
@@ -84,7 +87,7 @@ function environment(
     surfaces: () => (index ??= surfaceIndex(content.rules)),
     base: content.base,
     chain: [...shared.chain, content.base],
-    absolutize: absolutizer(content.base),
+    absolutize: (shared.options.absolutizer ?? absolutizer)(content.base),
     lost: (rule) => (source ??= sourceIndex(content.source?.(), shared.gate))(rule as CSSStyleRule),
   };
 }

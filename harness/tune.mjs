@@ -78,7 +78,7 @@ export async function tune(page, sets, { all = false, log = console.log } = {}) 
         ? '-'
         : `${row.contrast}${before && row.contrast < Math.min(before, 4.5) - 0.05 ? '*' : ' '}`;
     const table = [...original.rows.values()]
-      .filter((row) => !row.image)
+      .filter((row) => !row.isApart)
       .map((row) => ({
         cells: [
           `${row.name} "${row.text.slice(0, 28)}"`,

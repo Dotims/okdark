@@ -25,6 +25,7 @@ async function send(message: unknown, sender: Sender) {
       return name;
     };
   const names = ['getCache', 'putCache', 'putVerdict', 'fetchCss', 'showStatus', 'setSite'];
+  names.push('getImage', 'makeImage');
   const handlers = Object.fromEntries(names.map((name) => [name, note(name)])) as never as Handlers;
   const result = answer(message, sender, ID, handlers);
   return result ? { calls, reply: await result } : null;
@@ -75,6 +76,8 @@ describe('who may send', () => {
       { t: 'cache.put', sheets: {}, used: [] },
       { t: 'verdict.put', v: 'dark' },
       { t: 'status', status: STATUS },
+      { t: 'image.get', url: '', logo: false, ground: false },
+      { t: 'image.make', url: '', logo: false, ground: false, data: '' },
     ];
     for (const message of messages) {
       expect(await send(message, engine()), message.t).not.toBeNull();
@@ -120,6 +123,23 @@ describe('unknown shapes', () => {
       expect(await send({ t: 'css.fetch', ...fields }, engine())).toBeNull();
     },
   );
+
+  const picture = { url: 'https://a.com/a.png', logo: false, ground: true, data: 'AAAA' };
+  it.each([
+    { url: 5 },
+    { url: 'x'.repeat(9_000) },
+    { logo: undefined },
+    { ground: 'yes' },
+    { data: undefined },
+    { data: '@@@' },
+    { data: 'A'.repeat(4 * 1024 * 1024 + 4) },
+    { svg: 5 },
+  ])('image.make %j is ignored', async (fields) => {
+    expect(await send({ t: 'image.make', ...picture, ...fields }, engine())).toBeNull();
+    const asksOnly = !('data' in fields) && !('svg' in fields);
+    const asked = await send({ t: 'image.get', ...picture, ...fields }, engine());
+    expect(asked === null).toBe(asksOnly);
+  });
 
   it.each([{}, { v: 'mixed' }, { v: true }, { v: ['dark'] }])(
     'verdict.put %j is ignored',
@@ -169,6 +189,28 @@ describe('what the handlers get', () => {
     expect(
       (await send(message, engine({ origin: undefined }, { incognito: true })))?.calls,
     ).toEqual([['fetchCss', 'https://a.com/', 'null', true]]);
+  });
+
+  it('image.get and image.make: the origin of the sender, and the bytes of the file', async () => {
+    const message = { url: 'https://a.com/a.png', logo: true, ground: false, origin: 'x' };
+    const request = {
+      url: 'https://a.com/a.png',
+      use: { isLogo: true, isGround: false },
+      origin: 'https://example.com',
+      incognito: false,
+    };
+    expect((await send({ t: 'image.get', ...message }, engine()))?.calls).toEqual([
+      ['getImage', request],
+    ]);
+    const made = { t: 'image.make', ...message, data: 'AQID', svg: '<svg/>' };
+    const sender = engine({ origin: undefined }, { incognito: true });
+    expect((await send(made, sender))?.calls).toEqual([
+      [
+        'makeImage',
+        { ...request, origin: 'null', incognito: true },
+        { bytes: new Uint8Array([1, 2, 3]), svg: '<svg/>' },
+      ],
+    ]);
   });
 
   it('status: a small copy without anything unknown, from the top frame', async () => {

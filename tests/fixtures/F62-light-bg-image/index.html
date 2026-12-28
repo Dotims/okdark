@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paper and thread</title>
+<style>
+body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: #33302a; background: url(linen.png); }
+section { margin: 0 20px 10px; padding: 10px 16px; min-height: 58px; box-sizing: border-box; }
+h1, h2, p { margin: 0 0 4px; }
+h1 { font-size: 25px; padding: 14px 36px 6px; }
+h2 { font-size: 18px; }
+.dots { background-image: url(dots.png); }
+.data { background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAIAAAAC64paAAAAmElEQVR42u2SQQvCUAyDk1YHwhRhzP//8xy7TT24917jxYPgJkN3NMfSj6QlzDnwrQw/6A+vBZtRgCQzzu1s3kcS3Hm93c/9RVLb1MfDLkKLnEmUUNcP45hzLl0/pFRILIUhhASCpAQBABfBEXDnqdm7GYC2qautSxOxOddtM6ZUJFSVTx78CX7mByc9Z7/9+nZA/26vBz8AmbZG76guMpMAAAAASUVORK5CYII=) 4px 4px; }
+.waves { background: #f4f8fb url(waves.svg); }
+.glow { background: url(glow.png) 0 0 / 100% 100% no-repeat; }
+.layered { background: url(badge.png) 98% 50% no-repeat, linear-gradient(#fdf6e8, #f7ead0); }
+.icons { display: flex; gap: 14px; align-items: center; background: #ffffff; }
+.icon { width: 24px; height: 24px; background: url(icons.png); }
+.menu { background-position: -24px 0; }
+.warn { background-position: -48px 0; }
+.done { background-position: -72px 0; }
+.card { background-position: -96px 0; }
+.bar { background: #2b3a33; color: #ffffff; }
+.sheet { background: url("//127.0.0.1:4174/F62-light-bg-image/linen.png"); }
+</style>
+</head>
+<body>
+<h1 id="title">Paper and thread</h1>
+<section class="dots" id="dots"><h2>Dotted card</h2><p>A tile of twenty pixels lies behind this text.</p></section>
+<section class="data" id="data"><h2>Written into the rule</h2><p>The same tile as part of the style sheet.</p></section>
+<section class="waves" id="waves"><h2>Drawn waves</h2><p>This tile is an SVG file.</p></section>
+<section class="glow" id="glow"><h2>Soft light</h2><p>One wide picture from white to lavender.</p></section>
+<section class="layered" id="layered"><h2>Two layers</h2><p>A badge on a pale gradient.</p></section>
+<section class="sheet" id="sheet"><h2>From another host</h2><p>Linen once more, from the server of a shop system.</p></section>
+<section class="icons" id="icons"><span class="icon" id="search"></span><span class="icon menu" id="menu"></span><span class="icon warn" id="warn"></span><span class="icon done" id="done"></span><span class="icon card" id="card"></span><span>Icons of one picture</span></section>
+<section class="bar" id="bar"><h2>Dark bar</h2><p>It stays as it is.</p></section>
+</body>
+</html>

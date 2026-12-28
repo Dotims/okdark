@@ -1,0 +1,54 @@
+{
+  "milestone": "M8",
+  "cases": {
+    "page": {
+      "url": "/F61-dark-ink/index.html",
+      "viewport": { "width": 920, "height": 700 },
+      "probes": [
+        { "name": "PNG with dark ink", "sel": "#png", "prop": "pixels", "min": 7 },
+        { "name": "SVG file without a fill", "sel": "#icon", "prop": "pixels", "min": 7 },
+        { "name": "white logo on a dark bar stays", "sel": "#white", "prop": "content", "is": "same" },
+        { "name": "SVG file with dark lines", "sel": "#svg", "prop": "pixels", "min": 7 },
+        { "name": "PNG of another host", "sel": "#other", "prop": "pixels", "min": 7 },
+        { "name": "SVG of another host", "sel": "#othersvg", "prop": "pixels", "min": 7 },
+        { "name": "srcset", "sel": "#set", "prop": "pixels", "min": 7 },
+        { "name": "picture element", "sel": "#picture", "prop": "pixels", "min": 7 },
+        { "name": "picture in the address", "sel": "#data", "prop": "pixels", "min": 7 },
+        { "name": "picture in a shadow root", "sel": "#shadow", "prop": "pixels", "min": 7 },
+        { "name": "address changed by script", "sel": "#late", "prop": "pixels", "min": 7 },
+        { "name": "letters on a plate", "sel": "#plate", "prop": "pixels", "min": 7 },
+        { "name": "the plate is gone", "sel": "#plate", "prop": "pixel", "point": [0.95, 0.5], "is": "dark" },
+        { "name": "logo saved as JPEG", "sel": "#jpeg", "prop": "pixels", "min": 7 },
+        { "name": "its plate is gone", "sel": "#jpeg", "prop": "pixel", "point": [0.95, 0.5], "is": "dark" },
+        { "name": "bright logo stays", "sel": "#orange", "prop": "content", "is": "same" },
+        { "name": "logo that the page inverts stays", "sel": "#own", "prop": "content", "is": "same" },
+        { "name": "logo that a filter makes white", "sel": "#made", "prop": "pixels", "min": 7 },
+        { "name": "logo that a filter makes dark grey", "sel": "#tone", "prop": "pixels", "min": 7 },
+        { "name": "logo that a filter in its tag makes black", "sel": "#inline", "prop": "pixels", "min": 7 },
+        { "name": "background that the page inverts on a dark bar", "sel": "#turned", "prop": "pixels", "min": 7 },
+        { "name": "the same with a drawing in the style sheet", "sel": "#cross", "prop": "pixels", "min": 7 },
+        { "name": "inline SVG that the page inverts", "sel": "#drawn", "prop": "pixels", "min": 7 },
+        { "name": "picture in an element that is inverted", "sel": "#wrapped", "prop": "pixels", "min": 7 },
+        { "name": "ground of a chart", "sel": "#chart", "prop": "pixel", "point": [0.5, 0.2], "is": "dark" },
+        { "name": "lines of a chart", "sel": "#chart", "prop": "pixels", "min": 7 },
+        { "name": "photo stays", "sel": "#photo", "prop": "content", "is": "same" },
+        { "name": "code to scan stays dark on light", "sel": "#code", "prop": "content", "is": "same" },
+        { "name": "photo that is multiplied with a light tile", "sel": "#blended", "prop": "pixel", "point": [0.03, 0.03], "is": "light" }
+      ]
+    },
+    "strict": {
+      "url": "/F61-dark-ink/strict.html",
+      "viewport": { "width": 900, "height": 420 },
+      "probes": [
+        { "name": "PNG with dark ink", "sel": "#png", "prop": "pixels", "min": 7 },
+        { "name": "SVG file without a fill", "sel": "#icon", "prop": "pixels", "min": 7 },
+        { "name": "letters on a plate", "sel": "#plate", "prop": "pixels", "min": 7 },
+        { "name": "background with a plate", "sel": "#badge", "prop": "pixels", "min": 7 },
+        { "name": "its plate is gone", "sel": "#badge", "prop": "pixel", "point": [0.1, 0.1], "is": "dark" },
+        { "name": "the same background on a late element", "sel": "#laterbadge", "prop": "pixels", "min": 7 },
+        { "name": "a late picture that is known", "sel": "#known", "prop": "pixels", "min": 7 },
+        { "name": "a late picture that is new", "sel": "#fresh", "prop": "pixels", "min": 7 }
+      ]
+    }
+  }
+}

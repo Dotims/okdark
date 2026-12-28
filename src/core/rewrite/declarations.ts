@@ -2,6 +2,7 @@ import { CSS_WIDE, KEEP, parseColor } from '../color/parse.ts';
 import type { Role } from '../color/roles.ts';
 import { literalSlot, type Render } from '../template/slots.ts';
 import { companions, type Level } from './companions.ts';
+import { darkFilter } from './filters.ts';
 import type { Gate } from './gate.ts';
 import {
   type BlockFacts,
@@ -18,10 +19,13 @@ import { otherPaints, PAINTS } from './paints.ts';
 import { expandShorthand, type LostEntry, readableShorthands } from './shorthands.ts';
 import { escapeIdent, stripComments } from './tokens.ts';
 import type { Stats, StyleBlock, StyleOwner } from './types.ts';
-import { type Rewrite, rewriteColor, rewriteValue } from './value.ts';
+import { type Absolutize, type Rewrite, rewriteColor, rewriteValue } from './value.ts';
 
 /** How a property is mirrored: a role for one colour, or one of the special cases. */
-type Kind = Role | 'surface' | 'struct' | 'image' | 'clip' | 'scheme' | 'custom';
+type Kind = Role | 'surface' | 'struct' | 'image' | 'clip' | 'scheme' | 'blend' | 'all' | 'custom';
+
+/** Set on pictures: the blend mode that they have on a dark page. */
+export const BLEND = '--dm--blend';
 
 const KINDS = new Map<string, Kind | number>();
 const kinds = (kind: Kind | number, properties: string) => {
@@ -40,15 +44,26 @@ kinds(
     'border-block-start-color border-block-end-color border-inline-start-color ' +
     'border-inline-end-color outline-color column-rule-color',
 );
-kinds('struct', 'box-shadow text-shadow scrollbar-color');
+kinds('struct', 'box-shadow text-shadow scrollbar-color filter');
 kinds('image', 'background-image');
 kinds('clip', 'background-clip -webkit-background-clip');
 kinds('scheme', 'color-scheme');
+kinds('blend', 'mix-blend-mode');
+kinds('all', 'all');
 // not mirrored, but the role of a line depends on them
 const MASK = 8;
 kinds(SIZE, 'width height');
 kinds(TURN, 'transform rotate');
 kinds(MASK, 'mask-image');
+
+/** `all` in a block: the same word for everything that has a mirror (R59). */
+const everything = (word: string, important: string) =>
+  [...KINDS].flatMap(([property, kind]) => {
+    if (typeof kind === 'number' || kind === 'clip' || kind === 'all') return [];
+    // what a page starts from is light, except the text, which follows the scheme
+    const value = kind === 'scheme' && word === 'initial' ? 'dark' : word;
+    return `${property}:${value}${important}`;
+  });
 
 const kindOf = (property: string) => (property.startsWith('--') ? 'custom' : KINDS.get(property));
 
@@ -62,6 +77,11 @@ export type Memo = {
   names: Map<string, Level>;
 };
 
+/** A filter with one of these can need another text. */
+const TELLING = /shadow|invert|(?:brightness|contrast)\(0(?![.\d])/i;
+/** With a dark ground these make a picture dark too. A variable mostly holds one of them. */
+const DARKENS = /multiply|darken|burn|var\(/i;
+
 const MEMO_LIMIT = 20_000;
 export const newMemo = (): Memo => ({ tables: new Map(), size: 0, names: new Map() });
 
@@ -73,11 +93,12 @@ export type BlockContext = {
   supports: (property: string, value: string) => boolean;
   stats: Stats;
   memo: Memo;
-  /** Makes the URL of a whole url() token absolute. */
-  absolutize?: ((token: string) => string) | undefined;
+  absolutize?: Absolutize | undefined;
   surfaces?: (() => SurfaceLookup) | undefined;
   /** The block of a keyframe: a helper property would jump there instead of changing smoothly. */
   isFrame?: boolean;
+  /** The block of a style="" attribute. */
+  isInline?: boolean;
   /** Shorthands of a rule that only the source text still knows (R25). */
   lost?: ((owner: StyleOwner) => LostEntry[]) | undefined;
 };
@@ -110,6 +131,15 @@ function rewrite(
   const declare = (text: string) => `${property}:${text}${important}`;
   const word = value.toLowerCase();
   if (KEEP.has(word)) return [declare(word)];
+  if (kind === 'blend') {
+    return checked(declare(DARKENS.test(value) ? `var(${BLEND}, ${value})` : value));
+  }
+  if (property === 'filter' && !ctx.isFrame) {
+    const how: Rewrite = { role: 'bg', mode: 'struct', absolutize };
+    const dark = darkFilter(value, (rest) => rewriteValue(rest, how) || 'none');
+    if (dark?.helper) return checked(dark.helper + important, declare(dark.text));
+    if (dark) return checked(declare(dark.text));
+  }
   if (kind === 'struct' || kind === 'image') {
     const as = (role: Role): [string, boolean] => {
       const how: Rewrite = { role, mode: 'struct', absolutize, image: kind === 'image', onInk };
@@ -212,7 +242,9 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
   for (let i = 0; i < names.length; i++) {
     const property = names[i]!;
     const kind = how[i]!;
-    const value = stripComments(style.getPropertyValue(property));
+    // beside other declarations only a property that nobody sets still says the word of "all"
+    const asked = kind === 'all' ? 'math-depth' : property;
+    const value = stripComments(style.getPropertyValue(asked));
     if (value === '' && kind !== 'custom') {
       pending.add(property);
       continue;
@@ -221,10 +253,19 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
       clip ||= /\btext\b/.test(value);
       continue;
     }
+    if (property === 'filter' && (ctx.isFrame || ctx.isInline)) {
+      // nothing else competes with these blocks, and a copy would stop an animation
+      if (!(ctx.isFrame ? /shadow/i : TELLING).test(value)) continue;
+    }
     const important = style.getPropertyPriority(property) ? '!important' : '';
+    if (kind === 'all') {
+      if (CSS_WIDE.has(value)) out.push(...everything(value, important));
+      continue;
+    }
     if (kind === 'scheme') {
       // a CSS-wide keyword is copied: it must still beat the mirror of an earlier rule (R30)
-      out.push(`${property}:${CSS_WIDE.has(value) ? value : 'dark'}${important}`);
+      const isCopied = CSS_WIDE.has(value) && value !== 'initial';
+      out.push(`${property}:${isCopied ? value : 'dark'}${important}`);
       continue;
     }
     if (kind === 'image' && /svg/i.test(value) && isOnInk(facts())) {

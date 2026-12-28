@@ -29,6 +29,7 @@ h1 { font-size: 20px; margin: 0 0 10px; }
 <div class="plot" id="dark" style="background-color:#1f3b2d;color:#e9f5ec">Plot 3<small style="color:#a7d7b8" id="onDark">under glass</small></div>
 <div class="plot" id="fade" style="background-image: linear-gradient(135deg, #fff3d6, rgba(255, 214, 165, 0.8)); color:#5a3a00">Plot 4<small id="plain">squash, "Hokkaido"</small></div>
 </div>
+<h2 class="plot" id="huge">Seeds of the month</h2>
 <div class="row">
 <div class="plot urgent" id="insist" style="color:#26302a;background-color:#fdeceb">Plot 5<small>slugs, act today</small></div>
 <div class="plot" id="pinned" style="background-color:#ffffff;color:#222222">Plot 6<small>rented until May</small></div>
@@ -50,6 +51,11 @@ h1 { font-size: 20px; margin: 0 0 10px; }
 document.getElementById('long').setAttribute('style', 'background-color:#e0f2f1;' +
   Array.from({ length: 60 }, (_, i) => `--builder-space-${String(i).padStart(2, '0')}:${i}px;`).join('') .padEnd(1840, ' ') +
   'color:#00514a;border:1px solid #80cbc4');
+// a drawing in a variable: 9000 characters
+const petals = Array.from({ length: 90 }, (_, i) => `%3Cpath d='M${i * 9} 40c4-${i} 9-${i} 12 0' stroke='%237a2e0e' fill='none' stroke-width='2'/%3E`).join('');
+document.getElementById('huge').setAttribute('style', 'color:var(--seed);--seed:#7a2e0e;--seed-bg:#ffe5d9;' +
+  `--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='820' height='58'%3E${petals}%3C/svg%3E");` +
+  'background:var(--seed-bg) var(--art) no-repeat');
 window.__ready = false;
 addEventListener('load', () => setTimeout(() => {
   const by = (id) => document.getElementById(id);

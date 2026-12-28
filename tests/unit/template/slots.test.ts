@@ -6,6 +6,7 @@ import {
   dynamicSlot,
   literalSlot,
   makeRender,
+  pictureSlot,
   stopSlot,
   svgSlot,
 } from '../../../src/core/template/slots.ts';
@@ -50,6 +51,16 @@ describe('makeRender', () => {
   it('leaves text without slots alone', () => {
     expect(render('.a{color:red}')).toBe('.a{color:red}');
     expect(render('')).toBe('');
+  });
+
+  it('a url() token stays until there is another picture for it', () => {
+    const pictures = new Map<string, string>();
+    const draw = makeRender(DEFAULTS, pictures);
+    const template = `a:${pictureSlot('url("a.png")')}, ${pictureSlot('url("b.png")')};`;
+    expect(draw(template)).toBe('a:url("a.png"), url("b.png");');
+    pictures.set('url("b.png")', 'url("blob:1")');
+    expect(draw(template)).toBe('a:url("a.png"), url("blob:1");');
+    expect(render(template)).toBe('a:url("a.png"), url("b.png");');
   });
 
   it('gives other text for other parameters, from the same template', () => {

@@ -16,8 +16,9 @@ const KEEP = '--dm--flip:initial;--dm--mixed:;--dm--keep:;--dm--line:';
 export const TELLING = 'svg text,svg style,mask,pattern,svg[preserveAspectRatio="none"]';
 /** Rules that every root with drawings needs. */
 export const DRAWINGS = [
-  // brightness, not colour. Shapes without a paint are black in it
-  `:where(mask){fill:#000;${KEEP}}`,
+  // brightness, not colour. Shapes without a paint are black in it, unless the drawing says "none"
+  `:where(mask){${KEEP}}`,
+  `:where(mask:not([fill],[fill=none i] :not([fill]:not([fill=none i]) *))){fill:#000}`,
   `:where(pattern){${FLIP}}`,
   // stretched to its box: the edge of a section, so it takes part in the colour of surfaces
   `:where(svg[preserveAspectRatio="none"]){${FLIP};--dm--keep:}`,

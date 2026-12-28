@@ -55,6 +55,13 @@ describe('companions (R17 to R19)', () => {
     expect(run('url(a.png), 0 0 #fff').all).toContain('--x--dmbgi:url(a.png), none');
   });
 
+  it('one absolute address is an image, a relative one means nothing here', () => {
+    const { all } = run('url("https://a.com/a.png")');
+    expect(all).toEqual(['--x--dmbgi:url("https://a.com/a.png")']);
+    expect(run('url(a.png)').all).toEqual([]);
+    expect(run('url(data:image/png;base64,AAAA)').all).toEqual([]);
+  });
+
   it('a list of colours is no image and no shorthand colour of one layer', () => {
     const { all } = run('0 1px #fff, 0 2px #fff');
     expect(all.some((d) => d.includes('--dmbgi'))).toBe(false);

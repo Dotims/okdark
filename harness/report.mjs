@@ -127,8 +127,8 @@ function fixtureSection(id, fixture, { judged }) {
   const audits = variants
     .filter((variant) => columns[variant].details.samples !== undefined)
     .map((variant) => {
-      const { samples, under45, under3, onImage, lightShareWithText } = columns[variant].details;
-      return `${VARIANTS[variant]}: ${samples} text samples, ${under45} below 4.5, ${under3} below 3${onImage ? `, ${onImage} on an image` : ''}. Light pixels with the letters: ${percent(lightShareWithText)}`;
+      const { samples, under45, under3, apart, lightShareWithText } = columns[variant].details;
+      return `${VARIANTS[variant]}: ${samples} text samples, ${under45} below 4.5, ${under3} below 3${apart ? `, ${apart} not measured` : ''}. Light pixels with the letters: ${percent(lightShareWithText)}`;
     });
   const {
     probes = [],

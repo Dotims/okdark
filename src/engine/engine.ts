@@ -1,7 +1,6 @@
 import type { Params } from '../core/color/roles.ts';
 import type { BlockContext } from '../core/rewrite/declarations.ts';
 import { makeGate } from '../core/rewrite/gate.ts';
-import { absolutizer } from '../core/rewrite/tokens.ts';
 import { newStats } from '../core/rewrite/types.ts';
 import {
   ATTRIBUTES,
@@ -15,6 +14,14 @@ import { CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.
 import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
+import {
+  backgroundsLater,
+  imageLoaded,
+  imagesIn,
+  settle,
+  startImages,
+  stopImages,
+} from './images.ts';
 import { isOurs, ownSheet } from './own.ts';
 import {
   addRule,
@@ -30,12 +37,14 @@ import {
   currentMemo,
   currentRender,
   edited,
+  entryOf,
   firstLayer,
   forgetPartial,
   inUse,
   isImporting,
   mirrorOf,
   setParams,
+  slotted,
   startSheets,
   startSlice,
   stopSheets,
@@ -50,6 +59,7 @@ export type Root = {
   node: Document | ShadowRoot;
   inline: RuleList;
   attributes: RuleList;
+  images: RuleList;
   /** Number of style sheets at the last look: a removed one changes only this. */
   sheets: number;
 };
@@ -104,8 +114,8 @@ function reconcile(root: Root) {
     const mirrors = sheets.map(mirrorOf);
     const layer = firstLayer(sheets);
     setLayer(root.attributes, context!.gate.fits('@layer ', layer) ? layer : '');
-    if (root === main) next.push(base);
-    next.push(sheetOf(root.attributes), ...mirrors, sheetOf(root.inline));
+    if (root === main || sheets.some((sheet) => entryOf(sheet)?.hasSwitch)) next.push(base);
+    next.push(sheetOf(root.attributes), ...mirrors, sheetOf(root.inline), sheetOf(root.images));
   }
   if (root === main) {
     next.push(extra);
@@ -137,6 +147,8 @@ const flush = guard(() => {
   const list = [...dirty];
   dirty.clear();
   for (const root of list) reconcile(root);
+  settle();
+  backgroundsLater();
   mark('flushed');
   afterFlush();
 });
@@ -318,14 +330,21 @@ function addHost(host: Node, closed: boolean): Root | null {
   return shadow ? addRoot(shadow as ShadowRoot) : null;
 }
 
+const newLists = () => ({
+  inline: newRuleList(),
+  attributes: newRuleList(),
+  images: newRuleList(),
+});
+
 function addRoot(node: Document | ShadowRoot): Root {
   const known = roots.get(node);
   if (known) return known;
-  const root: Root = { node, inline: newRuleList(), attributes: newRuleList(), sheets: 0 };
+  const root: Root = { node, ...newLists(), sheets: 0 };
   roots.set(node, root);
   if (node !== document) shadows.add(new WeakRef(root));
   listen(node);
   if (state === 'smart') follow(root);
+  imagesIn(node);
   if (isSweeping) suspect(node);
   return root;
 }
@@ -433,7 +452,8 @@ const lookAtLoading = guard(() => {
   if (isLooping) requestAnimationFrame(lookAtLoading);
 });
 
-const onLoad = guard(({ target }: Event) => {
+const onLoad = guard(({ target, type }: Event) => {
+  if (target instanceof HTMLImageElement && type === 'load') imageLoaded(target);
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
   loading.delete(target as Owner);
   arrived(target as Owner);
@@ -476,12 +496,15 @@ export function start(covered: boolean) {
 
 onGiveUp(() => rest(null));
 
-export function smart(params: Params) {
+export function smart(params: Params, images: boolean) {
   if (errors.gaveUp) return;
+  withImages = images;
   if (state === 'smart') {
+    if (!images) forgetImages();
     setParams(params);
     context = { ...context!, render: currentRender() };
     touchAll();
+    if (document.readyState !== 'loading') imagesLater();
     return;
   }
   state = 'smart';
@@ -494,13 +517,37 @@ export function smart(params: Params) {
     supports: (property, value) => CSS.supports(property, value),
     stats: newStats(),
     memo: currentMemo(),
-    absolutize: absolutizer(document.baseURI),
+    absolutize: slotted(document.baseURI),
   };
   for (const root of [...allRoots()]) follow(root);
   flush();
   startCountdown(() => touch(main));
-  if (document.readyState !== 'loading') sweepLater();
-  else document.addEventListener('DOMContentLoaded', guard(sweepLater), { once: true });
+  if (document.readyState !== 'loading') afterParsing();
+  else document.addEventListener('DOMContentLoaded', guard(afterParsing), { once: true });
+}
+
+function afterParsing() {
+  sweepLater();
+  imagesLater();
+}
+
+let withImages = false;
+function imagesLater() {
+  const begin = guard(() => {
+    if (state !== 'smart') return;
+    if (withImages) {
+      startImages({ roots: allRoots, rootOf, touch, done: afterFlush, gate: context!.gate });
+      backgroundsLater();
+    }
+    mark('images');
+    afterFlush();
+  });
+  requestIdleCallback(begin, { timeout: 1000 });
+}
+
+function forgetImages() {
+  stopImages();
+  for (const root of allRoots()) root.images = newRuleList();
 }
 
 /** Takes everything back. `sheet` stays for the document: of invert mode, or of a dark site. */
@@ -509,10 +556,10 @@ export function rest(sheet: CSSStyleSheet | null) {
   extra = sheet;
   observer.disconnect();
   stopSheets();
+  stopImages();
   loading.clear();
   for (const root of allRoots()) {
-    root.inline = newRuleList();
-    root.attributes = newRuleList();
+    Object.assign(root, newLists());
     dirty.add(root);
   }
   flush();
