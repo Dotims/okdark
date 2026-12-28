@@ -1,0 +1,29 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 600 },
+  "probes": [
+    { "name": "white tick on blue, rotation in the same block", "pair": ["#ant", "#ant"], "pseudo": ["::after", ""], "props": ["border-bottom-color", "background-color"], "min": 3, "relative": true },
+    { "name": "white tick on blue, W3Schools pattern", "pair": ["#w3", "#w3"], "pseudo": ["::after", ""], "props": ["border-bottom-color", "background-color"], "min": 3, "relative": true },
+    { "name": "dark tick on a white box", "pair": ["#dk", "#dk"], "pseudo": ["::after", ""], "props": ["border-bottom-color", "background-color"], "min": 3, "relative": true },
+    { "name": "black chevron, rotation in another class", "pair": ["#chev", "body"], "props": ["border-bottom-color", "background-color"], "min": 3, "relative": true },
+    { "name": "white chevron on a blue button", "pair": ["#chevw", "#btn"], "props": ["border-bottom-color", "background-color"], "min": 3, "relative": true },
+    { "name": "switch off: knob on track", "pair": ["#sw", "#sw"], "pseudo": ["::before", ""], "props": ["background-color", "background-color"], "min": 1.25 },
+    { "name": "switch on: knob on track", "pair": ["#swon", "#swon"], "pseudo": ["::before", ""], "props": ["background-color", "background-color"], "min": 1.25 },
+    { "name": "radio dot on blue", "pair": ["#rd", "#rd"], "pseudo": ["::after", ""], "props": ["background-color", "background-color"], "min": 1.25 },
+    { "name": "black tooltip: arrow equals bubble", "pair": ["#tip", "#tip"], "pseudo": ["::after", ""], "props": ["border-top-color", "background-color"], "max": 1.1 },
+    { "name": "grey tooltip: arrow equals bubble", "pair": ["#tipg", "#tipg"], "pseudo": ["::after", ""], "props": ["border-top-color", "background-color"], "max": 1.1 },
+    { "name": "white popover: arrow equals bubble", "pair": ["#pop", "#pop"], "pseudo": ["::after", ""], "props": ["border-top-color", "background-color"], "max": 1.1 },
+    { "name": "dark caret on the page", "pair": ["#caret", "body"], "props": ["border-top-color", "background-color"], "min": 3, "relative": true },
+    { "name": "white caret on a dark bar", "pair": ["#caretw", "#nav"], "props": ["border-top-color", "background-color"], "min": 3, "relative": true },
+    { "name": "grey triangle (select2 pattern)", "pair": ["#s2", "body"], "props": ["border-top-color", "background-color"], "min": 3, "relative": true, "waive": "mid grey ink drawn with borders, tuning item of M7, COLOR.md section 10 item 4" },
+    { "name": "spinner arc on its ring", "pair": ["#spin", "#spin"], "props": ["border-top-color", "border-right-color"], "min": 1.25 },
+    { "name": "select arrow (data URI SVG)", "pair": ["#sel", "#sel"], "props": ["svg:stroke", "background-color"], "min": 3, "relative": true },
+    { "name": "check mark (data URI SVG) on blue", "pair": ["#chk", "#chk"], "props": ["svg:stroke", "background-color"], "min": 3, "relative": true },
+    { "name": "radio dot (data URI SVG) on blue", "pair": ["#rdi", "#rdi"], "props": ["svg:fill", "background-color"], "min": 3, "relative": true },
+    { "name": "close icon (data URI SVG)", "pair": ["#x", "body"], "props": ["svg:fill", "background-color"], "min": 3, "relative": true },
+    { "name": "mask icon, colour in the same block", "pair": ["#mk", "body"], "props": ["background-color", "background-color"], "min": 3, "relative": true },
+    { "name": "mask icon, colour in another class", "pair": ["#mk2", "body"], "props": ["background-color", "background-color"], "min": 3, "relative": true, "waive": "limit L11: the mask and its colour sit in different rules" },
+    { "name": "field text on field", "pair": ["#fc", "#fc"], "props": ["color", "background-color"], "min": 3, "relative": true },
+    { "name": "disabled field text on field", "pair": ["#fcd", "#fcd"], "props": ["color", "background-color"], "min": 3, "relative": true }
+  ]
+}

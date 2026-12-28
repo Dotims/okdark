@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>A page whose worker answers for another origin</title>
+  <link rel="stylesheet" href="own.css" />
+  <link rel="stylesheet" href="swapped.css" />
+  <p class="own">Styled by a sheet of the page.</p>
+  <p class="secret">Styled by a sheet of another origin under an address of the page.</p>
+  <script>
+    navigator.serviceWorker.register(`worker.js${location.search}`);
+  </script>
+</html>

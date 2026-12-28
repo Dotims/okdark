@@ -1,0 +1,12 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 1010 },
+  "probes": [
+    { "sel": "h1", "prop": "color", "is": "light" },
+    { "sel": "#link", "prop": "color", "is": "light" },
+    { "sel": "#mark", "prop": "background-color", "is": "same" },
+    { "sel": "#mark", "prop": "color", "is": "same" },
+    { "pair": ["#rule", "body"], "props": ["border-top-color", "background-color"], "min": 1.25 },
+    { "pair": ["#table", "body"], "props": ["border-top-color", "background-color"], "min": 1.25 }
+  ]
+}

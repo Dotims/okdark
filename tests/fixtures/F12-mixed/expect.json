@@ -1,0 +1,24 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 800 },
+  "probes": [
+    { "sel": ".bar", "prop": "background-color", "is": "same" },
+    { "sel": ".bar, .bar *", "all": true, "prop": "color", "is": "same" },
+    { "sel": ".hero", "prop": "background-image", "is": "same" },
+    { "sel": ".hero, .hero h1, .hero p, .hero .ghost", "all": true, "prop": "color", "is": "same" },
+    { "sel": ".hero .cta", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "sel": "body", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "sel": "main", "prop": "background-color", "is": "dark" },
+    { "sel": ".card", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "sel": ".card h2", "prop": "color", "is": "light" },
+    { "sel": ".card.night", "prop": "background-color", "is": "same" },
+    { "sel": ".card.night, .card.night *", "all": true, "prop": "color", "is": "same" },
+    { "sel": ".code", "prop": "background-color", "is": "same" },
+    { "sel": ".code, .code *", "all": true, "prop": "color", "is": "same" },
+    { "sel": ".foot, .foot input, .foot button", "all": true, "prop": "background-color", "is": "same" },
+    { "sel": ".foot, .foot *", "all": true, "prop": "color", "is": "same" },
+    { "sel": ".foot input", "pseudo": "::placeholder", "prop": "color", "is": "same" },
+    { "name": "edge of a field in the dark footer", "pair": [".foot input", ".foot"], "props": ["border-top-color", "background-color"], "min": 1.25 },
+    { "name": "translucent white highlight in the dark bar", "sel": ".bar .on", "prop": "background-color", "is": "same" }
+  ]
+}

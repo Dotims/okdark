@@ -1,0 +1,28 @@
+{
+  "milestone": "M4",
+  "thresholds": { "unclosed": 4 },
+  "probes": [
+    { "name": "not: form feed in a style attribute", "sel": "#t46p", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "not: declaration inside a string", "sel": "#t49p", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "not: custom property name with escapes", "sel": "#t50p", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "not: declaration that the browser refused", "sel": "#t52p", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "not: registered property name with escapes", "sel": "#t53p", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: style with a form feed", "sel": "#t46", "prop": "color", "is": "rgb(200, 200, 200)" },
+    { "name": "kept: style after it", "sel": "#t46n", "prop": "color", "is": "rgb(192, 199, 208)" },
+    { "name": "kept: style with a carriage return", "sel": "#t46b", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: bgcolor with a form feed", "sel": "#t46c", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "kept: rule after a url() with an escaped quote", "sel": "#t47", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: rule with an escaped space at the end", "sel": "#t48", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: lost border next to the string", "sel": "#t49", "prop": "border-right-color", "is": "rgb(4, 101, 239)" },
+    { "name": "kept: rule after the string", "sel": "#t49n", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: rule after the escaped name", "sel": "#t50", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: rule before text that ends open", "sel": "#t51", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: rule after the refused declaration", "sel": "#t52", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: registered property with escapes", "sel": "#t53", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "kept: style with a value that ends open", "sel": "#t54", "prop": "color", "is": "rgb(200, 200, 200)" },
+    { "name": "kept: style after it, open value", "sel": "#t54n", "prop": "color", "is": "rgb(191, 199, 209)" },
+    { "name": "kept: keyframe with a value that ends open", "sel": "#t55", "prop": "color", "is": "rgb(192, 199, 207)" },
+    { "name": "kept: style with <!-- before url(", "sel": "#t56", "prop": "color", "is": "rgb(200, 200, 200)" },
+    { "name": "kept: style after it, comment", "sel": "#t56n", "prop": "color", "is": "rgb(191, 199, 210)" }
+  ]
+}

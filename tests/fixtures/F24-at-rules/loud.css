@@ -1,0 +1,2 @@
+.paid { background-color: #ffe08a; color: #4d3800; }
+@media print, (min-width: 1px) { .paid { border: 1px solid #c79a1b; } }

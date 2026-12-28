@@ -1,0 +1,9 @@
+body { margin: 0; font: 15px/1.5 sans-serif; background: #ffffff; color: #212529; }
+a { color: #0a58ca; }
+h1 { margin: 0 0 8px; font-size: 26px; }
+h2 { margin: 0 0 6px; font-size: 16px; }
+p { margin: 0 0 8px; }
+.masthead { display: flex; gap: 24px; padding: 14px 24px; background: #f1f3f5; border-bottom: 1px solid #ced4da; }
+.masthead nav { display: flex; gap: 14px; }
+.lead { padding: 18px 24px; background: #fff8e6; }
+.intro { font-weight: 600; }

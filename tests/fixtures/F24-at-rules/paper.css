@@ -1,0 +1,72 @@
+@charset "utf-8";
+@layer reset, base, theme;
+@import url("base.css") layer(base) supports(display: grid) screen and (min-width: 300px);
+@import "print.css" print;
+@import url("parts/side.css");
+@namespace svg url(http://www.w3.org/2000/svg);
+
+@page { margin: 12mm; }
+@counter-style tick { system: cyclic; symbols: "+"; suffix: " "; }
+
+/* theme comes before base in this file and still wins: the order was fixed by the statement above */
+@layer theme {
+  .story { background-color: #fffdf6; }
+  @layer soft { .note { background-color: #e4f1fb; } }
+  @layer strong { .note { background-color: #e2f3e4; } }
+}
+@layer base {
+  .story { background-color: #f1f1f1; }
+}
+@layer theme.soft { .note { background-color: #f6e4f8; } }
+
+@media screen and (min-width: 600px) {
+  .sheet { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; padding: 18px 26px; background-color: #f4efe4; }
+}
+@media (max-width: 500px) {
+  .sheet, .story { background-color: #000000; }
+}
+@media only print {
+  .sheet, .story { background-color: #00ff00; }
+}
+
+@supports (display: grid) {
+  .offers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ad { background-color: #fff1cf; }
+  @supports not (display: grid) { .ad { background-color: #000000; } }
+}
+
+.slot { container: rail / inline-size; }
+@container rail (min-width: 240px) {
+  .side { background-color: #e9eef3; }
+}
+@container rail (min-width: 2000px) {
+  .side { background-color: #000000; }
+}
+
+@scope (.story) to (.quote) {
+  p { color: #3b2f1d; }
+  .kicker { background-color: #f3e6c8; }
+}
+
+.story {
+  padding: 16px 18px;
+  border: 1px solid #d9cfba;
+  & h2 { margin: 0 0 4px; color: #1d1a14; }
+  .meta { color: #7a6a4b; @media (min-width: 400px) { border-bottom: 1px dotted #a9987a; } }
+  & > .quote { margin: 0 0 10px; padding: 8px 14px; border-left: 4px solid #a5562a; background-color: #f7ece2; }
+  outline: 3px solid #efe6d2;
+}
+
+.kicker {
+  padding: 6px 10px;
+  transition: background-color 0.2s;
+  @starting-style { background-color: #ffffff; }
+}
+
+/* a layer without a name: .ad sets the background outside of layers and wins, the text colour applies */
+@layer {
+  .plain { background-color: #f9e1e4; color: #5c1a26; }
+}
+/* a layer without a name against a later named one: limit L1 */
+@layer { .stamp { background-color: #ffd9d9; } }
+@layer late { .stamp { background-color: #dfe6ff; } }

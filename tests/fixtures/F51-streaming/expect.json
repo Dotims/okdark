@@ -1,0 +1,15 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 790 },
+  "url": "/__slow-html/F51-streaming/?chunks=6&pause=120",
+  "thresholds": { "flashFrames": 0 },
+  "probes": [
+    { "sel": "body", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "sel": ".lead", "prop": "background-color", "is": "dark" },
+    { "sel": ".grid", "prop": "background-color", "is": "dark" },
+    { "sel": ".story", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "sel": ".tickets", "prop": "background-color", "is": "dark" },
+    { "sel": ".story h2", "prop": "color", "is": "light" },
+    { "sel": ".end", "prop": "background-color", "is": "dark" }
+  ]
+}

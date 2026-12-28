@@ -1,0 +1,32 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 460 },
+  "probes": [
+    { "name": "line drawn with an inset shadow", "sel": "#top", "prop": "box-shadow", "at": 0, "is": "rgb(38, 33, 26)" },
+    { "name": "dark shadow beside it stays", "sel": "#top", "prop": "box-shadow", "at": 1, "is": "same" },
+    { "name": "white text shadow", "sel": "#logo", "prop": "text-shadow", "at": 0, "is": "rgb(18, 18, 18)" },
+    { "name": "tinted text shadow", "sel": "#logo", "prop": "text-shadow", "at": 1, "is": "rgba(138, 90, 20, 0.35)" },
+    { "name": "inset shadow of a field", "sel": "#find", "prop": "box-shadow", "is": "same" },
+    { "name": "translucent white highlight", "sel": "#bag", "prop": "box-shadow", "at": 0, "is": "rgba(18, 18, 18, 0.9)" },
+    { "name": "black shadow", "sel": "#bag", "prop": "box-shadow", "at": 1, "is": "same" },
+    { "name": "white rim of a badge equals the surface", "pair": ["#count", "#top"], "props": ["box-shadow", "background-color"], "max": 1.1 },
+    { "name": "2 shadows in a variable", "sel": "#item", "prop": "box-shadow", "is": "same" },
+    { "name": "ring in a variable, white part", "sel": "#chosen", "prop": "box-shadow", "at": 0, "is": "rgb(18, 18, 18)" },
+    { "name": "ring in a variable, blue part", "sel": "#chosen", "prop": "box-shadow", "at": 1, "is": "rgb(37, 99, 235)" },
+    { "name": "ring in a variable is visible", "pair": ["#chosen", "body"], "props": ["box-shadow", "background-color"], "at": [1, 0], "min": 3 },
+    { "sel": "#sunk", "prop": "box-shadow", "is": "same" },
+    { "name": "highlight on a blue button", "sel": "#buy", "prop": "box-shadow", "at": 0, "is": "rgba(18, 18, 18, 0.35)" },
+    { "name": "shadow in a blue button", "sel": "#buy", "prop": "box-shadow", "at": 1, "is": "same" },
+    { "name": "empty shadows of a utility class stay", "sel": "#ring", "prop": "box-shadow", "at": 0, "is": "same" },
+    { "name": "ring of a utility class", "sel": "#ring", "prop": "box-shadow", "at": 1, "is": "rgba(37, 99, 235, 0.3)" },
+    { "name": "no shadow", "sel": "#flat", "prop": "box-shadow", "is": "same" },
+    { "name": "glow from a triplet", "sel": "#glow", "prop": "box-shadow", "is": "dark" },
+    { "name": "engraved text", "sel": "#engraved", "prop": "text-shadow", "is": "dark" },
+    { "name": "warm glow", "sel": "#bulb", "prop": "box-shadow", "is": "rgb(47, 33, 0)" },
+    { "name": "cold glow", "sel": "#cold", "prop": "box-shadow", "is": "rgb(21, 24, 30)" },
+    { "name": "shadows of a dark section", "sel": "#night", "prop": "box-shadow", "is": "same" },
+    { "name": "neon text", "sel": "#neon", "prop": "text-shadow", "is": "same" },
+    { "name": "shadow without a colour follows the text", "pair": ["#pin", "#pin"], "props": ["box-shadow", "color"], "max": 1.02 },
+    { "name": "filter is not touched", "sel": "#up", "prop": "filter", "is": "same" }
+  ]
+}

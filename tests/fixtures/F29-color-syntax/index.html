@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paint desk: every way to write a colour</title>
+<link rel="stylesheet" href="paint.css">
+</head>
+<body>
+<header><h1>Paint desk</h1><p>One light blue and one dark blue, written in every way a style sheet knows.</p></header>
+<main>
+<ul>
+<li><b>hex, 6 digits</b><span class="sw d-hex6" id="d-hex6">direct</span><span class="sw v" id="v-hex6">variable</span></li>
+<li><b>hex, 3 digits</b><span class="sw d-hex3" id="d-hex3">direct</span><span class="sw v" id="v-hex3">variable</span></li>
+<li><b>hex, 4 digits</b><span class="sw d-hex4" id="d-hex4">direct</span><span class="sw v" id="v-hex4">variable</span></li>
+<li><b>hex, 8 digits</b><span class="sw d-hex8" id="d-hex8">direct</span><span class="sw v" id="v-hex8">variable</span></li>
+<li><b>rgb with commas</b><span class="sw d-rgbc" id="d-rgbc">direct</span><span class="sw v" id="v-rgbc">variable</span></li>
+<li><b>rgb with spaces</b><span class="sw d-rgbs" id="d-rgbs">direct</span><span class="sw v" id="v-rgbs">variable</span></li>
+<li><b>rgb in percent</b><span class="sw d-rgbp" id="d-rgbp">direct</span><span class="sw v" id="v-rgbp">variable</span></li>
+<li><b>rgba</b><span class="sw d-rgba" id="d-rgba">direct</span><span class="sw v" id="v-rgba">variable</span></li>
+<li><b>rgb with a slash</b><span class="sw d-rgbx" id="d-rgbx">direct</span><span class="sw v" id="v-rgbx">variable</span></li>
+<li><b>rgb with none</b><span class="sw d-rgbn" id="d-rgbn">direct</span><span class="sw v" id="v-rgbn">variable</span></li>
+<li><b>hsl with commas</b><span class="sw d-hslc" id="d-hslc">direct</span><span class="sw v" id="v-hslc">variable</span></li>
+<li><b>hsl in turns</b><span class="sw d-hslt" id="d-hslt">direct</span><span class="sw v" id="v-hslt">variable</span></li>
+<li><b>hsl in grads</b><span class="sw d-hslg" id="d-hslg">direct</span><span class="sw v" id="v-hslg">variable</span></li>
+</ul>
+<ul>
+<li><b>hsl in radians</b><span class="sw d-hslr" id="d-hslr">direct</span><span class="sw v" id="v-hslr">variable</span></li>
+<li><b>hwb</b><span class="sw d-hwb" id="d-hwb">direct</span><span class="sw v" id="v-hwb">variable</span></li>
+<li><b>oklch</b><span class="sw d-oklch" id="d-oklch">direct</span><span class="sw v" id="v-oklch">variable</span></li>
+<li><b>oklch in percent</b><span class="sw d-oklcp" id="d-oklcp">direct</span><span class="sw v" id="v-oklcp">variable</span></li>
+<li><b>oklab</b><span class="sw d-oklab" id="d-oklab">direct</span><span class="sw v" id="v-oklab">variable</span></li>
+<li><b>named</b><span class="sw d-named" id="d-named">direct</span><span class="sw v" id="v-named">variable</span></li>
+<li><b>lab</b><span class="sw d-lab" id="d-lab">direct</span><span class="sw v" id="v-lab">variable</span></li>
+<li><b>lch</b><span class="sw d-lch" id="d-lch">direct</span><span class="sw v" id="v-lch">variable</span></li>
+<li><b>color(srgb)</b><span class="sw d-srgb" id="d-srgb">direct</span><span class="sw v" id="v-srgb">variable</span></li>
+<li><b>color(display-p3)</b><span class="sw d-p3" id="d-p3">direct</span><span class="sw v" id="v-p3">variable</span></li>
+<li><b>color-mix</b><span class="sw d-mix" id="d-mix">direct</span><span class="sw v" id="v-mix">variable</span></li>
+<li><b>relative colour</b><span class="sw d-from" id="d-from">direct</span><span class="sw v" id="v-from">variable</span></li>
+<li><b>calc</b><span class="sw d-calc" id="d-calc">direct</span><span class="sw v" id="v-calc">variable</span></li>
+</ul>
+</main>
+<section class="system">
+<span id="canvas" class="s-canvas">Canvas</span><span id="button" class="s-button">ButtonFace</span><span id="field" class="s-field">Field</span><span id="mark" class="s-mark">Mark</span><span id="selected" class="s-selected">SelectedItem</span><a id="linktext" class="s-link">LinkText</a><span id="gray" class="s-gray">GrayText</span>
+<span id="current" class="s-current">currentcolor</span><span id="clear" class="s-clear">transparent</span><span id="scheme" class="s-scheme">light-dark</span><span id="schemevar" class="s-schemevar">light-dark in a variable</span>
+</section>
+</body>
+</html>

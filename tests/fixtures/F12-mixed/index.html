@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tidemark: tide tables for small boats</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="bar"><b class="brand">Tidemark</b><nav><a class="on" href="#">Tables</a><a href="#">Harbours</a><a href="#">Prices</a></nav><a class="enter" href="#">Sign in</a></header>
+<section class="hero"><h1>High water, on paper and on deck</h1><p>Tide tables for 412 harbours. They work without a signal and print on one page.</p><a class="cta" href="#">Start for free</a> <a class="ghost" href="#">See a table</a></section>
+<main>
+<section class="cards">
+<article class="card"><h2>Always there</h2><p>The next 30 days are stored on your phone.</p><a href="#">How it works</a></article>
+<article class="card"><h2>Made to print</h2><p>One harbour, one month, one page.</p><a href="#">A sample page</a></article>
+<article class="card night"><h2>Night watch</h2><p>Red numbers on black keep your eyes used to the dark.</p><a href="#">Try it</a></article>
+</section>
+<section class="split">
+<div><h2>For people who write software</h2><p>The same tables as a file, once a day. No key needed.</p><p class="small">Times are in UTC. Heights are in metres above chart datum.</p></div>
+<pre class="code"><span class="c"># next high water</span>
+<span class="k">GET</span> /v1/gdansk/next
+
+{ <span class="s">"time"</span>: <span class="n">"14:52Z"</span>, <span class="s">"height"</span>: <span class="n">0.61</span> }</pre>
+</section>
+</main>
+<footer class="foot"><div><h3>Tidemark</h3><p>Made on the coast since 2014.</p></div><ul><li><a href="#">Harbours</a></li><li><a href="#">Prices</a></li><li><a href="#">Contact</a></li></ul><form onsubmit="return false"><label>News, twice a year <input placeholder="you@example.org"></label><button>Join</button></form></footer>
+</body>
+</html>

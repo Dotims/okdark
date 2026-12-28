@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pipelines</title>
+<link rel="stylesheet" href="dark.css">
+</head>
+<body>
+<header class="top">
+<b class="logo">relay</b>
+<nav><a class="on" href="#">Pipelines</a><a href="#">Runners</a><a href="#">Secrets</a></nav>
+<input class="find" placeholder="Search runs" value="nightly">
+<button class="btn btn-main">New run</button>
+</header>
+<main>
+<section class="stats">
+<div class="stat"><span>Runs today</span><strong>148</strong><em class="up">12 more than yesterday</em></div>
+<div class="stat"><span>Failed</span><strong>6</strong><em class="down">2 more than yesterday</em></div>
+<div class="stat"><span>Median time</span><strong>3 m 12 s</strong><em>no change</em></div>
+</section>
+<section class="card">
+<h2>Latest runs</h2>
+<table>
+<thead><tr><th>Run</th><th>Branch</th><th>State</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td><a href="#">#4821</a></td><td><code>main</code></td><td><span class="tag ok">passed</span></td><td>2 m 58 s</td></tr>
+<tr class="now"><td><a href="#">#4820</a></td><td><code>fix/cache-key</code></td><td><span class="tag busy">running</span></td><td>1 m 04 s</td></tr>
+<tr><td><a href="#">#4819</a></td><td><code>main</code></td><td><span class="tag bad">failed</span></td><td>3 m 40 s</td></tr>
+<tr><td><a href="#">#4818</a></td><td><code>docs</code></td><td><span class="tag off">skipped</span></td><td>0 s</td></tr>
+</tbody>
+</table>
+</section>
+<section class="split">
+<div class="card"><h2>Log of #4819</h2>
+<pre><i>$</i> pnpm test
+<u>FAIL</u> cache/key.test.ts
+  expected 2 keys, got 3
+<s>Tip</s> run with --verbose</pre></div>
+<div class="card"><h2>Notes</h2>
+<p>The cache key now contains the lock file. <a href="#">Read the change</a></p>
+<div class="note">Runners on ARM are paused until Friday.</div>
+<p class="faint">Changed 3 hours ago</p>
+<button class="btn">Edit</button> <button class="btn btn-stop">Delete</button></div>
+</section>
+</main>
+</body>
+</html>

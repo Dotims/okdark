@@ -1,0 +1,191 @@
+// Loads one page in one browser and brings back everything the metrics need.
+import { distance } from './colour.mjs';
+import { LIGHT_FRAME } from './config.mjs';
+import { measureFrame, settled } from './page.mjs';
+import { decode, extremes, lightShare, pixelAt } from './pixels.mjs';
+import { readProbe } from './probe.mjs';
+
+const PATIENCE = 8000;
+// the engine writes its report 250 ms after its last work
+const REPORT_DELAY = 300;
+// neither light nor dark, so a frame of the page before the navigation never counts
+const START = '<title>start</title><style>html{background:rgb(91, 60, 196)}</style>';
+const START_COLOUR = [91, 60, 196, 1];
+
+/** Errors of the page and of the extension's isolated world, which Playwright does not report. */
+async function watchErrors(page, cdp) {
+  const errors = [];
+  const add = (text) => {
+    const line = String(text).split('\n')[0].slice(0, 300);
+    if (!errors.includes(line)) errors.push(line);
+  };
+  page.on('console', (message) => message.type() === 'error' && add(message.text()));
+  page.on('pageerror', (error) => add(`${error.name}: ${error.message}`));
+  const isolated = new Set();
+  cdp.on('Runtime.executionContextCreated', ({ context }) => {
+    if (context.auxData?.type === 'isolated') isolated.add(context.id);
+  });
+  cdp.on('Runtime.consoleAPICalled', ({ type, args, executionContextId }) => {
+    if (type === 'error' && isolated.has(executionContextId)) {
+      add(args.map((arg) => arg.value ?? arg.description ?? arg.type).join(' '));
+    }
+  });
+  cdp.on('Runtime.exceptionThrown', ({ exceptionDetails: d }) => {
+    add(d.exception?.description ?? d.text);
+  });
+  await cdp.send('Runtime.enable');
+  return errors;
+}
+
+/** From here on every painted frame counts. The page shows START when this returns. */
+async function recordFrames(page, cdp) {
+  await page.setContent(START);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  const frames = [];
+  cdp.on('Page.screencastFrame', ({ data, sessionId }) => {
+    frames.push(Buffer.from(data, 'base64'));
+    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+  });
+  await cdp.send('Page.startScreencast', { format: 'png', maxWidth: 450, maxHeight: 450 });
+  /** The light share of each frame, and the lightest one as PNG when it counts as light. */
+  return async () => {
+    await cdp.send('Page.stopScreencast');
+    const pictures = frames.map(decode);
+    // the browser can still send the blank tab that was there before the start page
+    const first = pictures.findIndex(
+      (picture) => distance(pixelAt(picture, picture, [0.5, 0.5]).colours[0], START_COLOUR) < 9,
+    );
+    const shares = pictures.slice(Math.max(0, first)).map((picture) => lightShare(picture));
+    const most = Math.max(...shares);
+    const lightest = most > LIGHT_FRAME ? frames[Math.max(0, first) + shares.indexOf(most)] : null;
+    return { shares, lightest };
+  };
+}
+
+/** Waits until the engine has nothing pending and its report stands still for longer than it takes to write one. */
+export async function engineSettled(page) {
+  const end = Date.now() + PATIENCE;
+  let last = '';
+  let since = Date.now();
+  for (;;) {
+    const probe = await readProbe(page);
+    const text = JSON.stringify(probe);
+    if (text !== last) since = Date.now();
+    else if (probe && !probe.status.counts.pending && Date.now() - since > REPORT_DELAY)
+      return probe;
+    if (Date.now() > end) return probe;
+    last = text;
+    await page.waitForTimeout(60);
+  }
+}
+
+// letters gone, everything else as it was. An inspector sheet is no node of the page and no CSP stops it.
+const NO_LETTERS = `*, *::before, *::after { -webkit-text-fill-color: transparent !important;
+  text-decoration-color: transparent !important; text-shadow: none !important; transition: none !important; }`;
+
+/** A second screenshot without letters: what is light in it is a surface, a line or an icon. */
+async function screenshotWithoutText(cdp) {
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  const { frameTree } = await cdp.send('Page.getFrameTree');
+  const { styleSheetId } = await cdp.send('CSS.createStyleSheet', { frameId: frameTree.frame.id });
+  await cdp.send('CSS.setStyleSheetText', { styleSheetId, text: NO_LETTERS });
+  return screenshot(cdp);
+}
+
+const screenshot = async (cdp) =>
+  Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+
+/** Probes on painted colours are read from the screenshot, in the main frame. */
+function fillPixels(probes, readings, png) {
+  const picture = probes.some(({ prop }) => prop?.startsWith('pixel')) && decode(png);
+  probes.forEach(({ prop, point }, i) => {
+    for (const side of readings[i]?.sides ?? []) {
+      if (prop === 'pixel') Object.assign(side, pixelAt(picture, side.box, point));
+      if (prop === 'pixels') Object.assign(side, extremes(picture, side.box));
+    }
+  });
+  return readings;
+}
+
+const sum = (list) => {
+  const out = {};
+  for (const counts of list) {
+    for (const [key, value] of Object.entries(counts)) out[key] = (out[key] ?? 0) + value;
+  }
+  return out;
+};
+
+/**
+ * browser: from openVariant(). flash: also record the painted frames of the load.
+ * Returns { png, bare, frames, lightest, samples, readings, masks, html, height, errors, engine, computed, problem }.
+ */
+export async function capture(browser, fixture, origin, { flash = false } = {}) {
+  const page = await browser.context.newPage();
+  try {
+    await page.setViewportSize(fixture.viewport);
+    const { scheme, media = '' } = fixture;
+    await page.emulateMedia({ colorScheme: scheme, media: media || null });
+    const cdp = await browser.context.newCDPSession(page);
+    // a second session forgets the emulation of the first one on navigation, so it is told as well
+    const features = [{ name: 'prefers-color-scheme', value: scheme }];
+    await cdp.send('Emulation.setEmulatedMedia', { media, features });
+    const errors = await watchErrors(page, cdp);
+    await browser.beforeLoad?.(page);
+    const stop = flash ? await recordFrames(page, cdp) : null;
+    await page.goto(new URL(fixture.url, origin).href, { waitUntil: 'load', timeout: 20000 });
+    if (flash) await page.waitForTimeout(fixture.record);
+    if (browser.pause) await page.waitForTimeout(browser.pause);
+    let problem = await page.evaluate(settled, PATIENCE);
+    const { shares: frames, lightest } = stop ? await stop() : {};
+    let engine = null;
+    if (browser.engine && fixture.engine !== false) engine = await engineSettled(page);
+    if (browser.afterLoad) engine = await browser.afterLoad(page);
+    if (engine) problem ??= await page.evaluate(settled, PATIENCE);
+    const png = await screenshot(cdp);
+    const parts = [];
+    for (const frame of page.frames()) {
+      try {
+        const part = await frame.evaluate(measureFrame, { probes: fixture.probes });
+        const probe = browser.engine ? await readProbe(frame) : null;
+        parts.push({ ...part, probe });
+      } catch (error) {
+        if (frame === page.mainFrame()) throw error;
+      }
+    }
+    if (browser.engine && engine) {
+      const probes = parts.map(({ probe }) => probe).filter(Boolean);
+      engine = { ...engine.status, work: engine.work, marks: engine.marks };
+      engine.counts = sum(probes.map(({ status }) => status.counts));
+      engine.documents = probes.length;
+    }
+    const seen = [...errors];
+    return {
+      png,
+      bare: await screenshotWithoutText(cdp),
+      frames,
+      lightest,
+      samples: parts.flatMap((part, i) =>
+        part.samples.map((sample) => (i ? { ...sample, key: `frame${i} ${sample.key}` } : sample)),
+      ),
+      readings: fillPixels(
+        fixture.probes,
+        fixture.probes.map(
+          (_, i) => parts.map(({ readings }) => readings[i]).find(Boolean) ?? null,
+        ),
+        png,
+      ),
+      masks: parts[0].masks,
+      html: parts.flatMap(({ html }) => html),
+      height: parts[0].height,
+      errors: seen,
+      engine,
+      computed: browser.computed,
+      problem,
+    };
+  } finally {
+    await page.close();
+  }
+}

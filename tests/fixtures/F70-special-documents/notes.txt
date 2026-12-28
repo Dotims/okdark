@@ -1,0 +1,16 @@
+CHANGES
+
+3.2.0
+  - the boat list can be sorted by price
+  - tide tables cover 412 harbours
+  - fixed: the map jumped when a marker was opened
+
+3.1.4
+  - fixed: a wrong time zone in the calendar file
+
+3.1.3
+  - smaller pictures on slow lines
+  - fixed: the search forgot the last filter
+
+A plain text file has no style sheet of its own. What the browser paints is a white page with
+black letters, and at night it is as bright as any other page.

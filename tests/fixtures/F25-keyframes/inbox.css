@@ -1,0 +1,35 @@
+@property --tone { syntax: '<color>'; inherits: false; initial-value: #ffffff; }
+:root { --fresh: #e6f4ea; --page: #ffffff; }
+body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background-color: #f6f7f9; color: #222831; transition: background-color 0.35s, color 0.35s; }
+h1 { flex: 1; margin: 0; font-size: 20px; }
+.top { display: flex; align-items: center; gap: 16px; padding: 12px 22px; border-bottom: 1px solid #dde1e7; background-color: var(--page); transition: background-color 0.25s ease-in, border-color 0.25s; }
+.link { color: #0b57d0; transition: color 0.2s; }
+.link.used { color: #6b21a8; }
+.write { padding: 7px 18px; border: 0; border-radius: 16px; background-color: #c2e7ff; color: #001d35; font: inherit; transition: all 0.2s; }
+.write.busy { background-color: #e3e3e3; color: #444746; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.rows { margin: 12px 22px; padding: 0; list-style: none; border: 1px solid #dde1e7; border-radius: 8px; overflow: hidden; }
+.row { padding: 11px 14px 11px 10px; border-left: 4px solid transparent; background-color: #ffffff; transition: background-color 0.3s 0.05s, border-left-color 0.3s; }
+.row b { display: inline-block; width: 120px; }
+.row + .row { border-top: 1px solid #eceff3; }
+
+@keyframes arrive { from { background-color: #fff3bf; transform: translateY(-6px); } 60% { background-color: #fff9db; } to { background-color: #f8fbff; transform: none; } }
+.arrived { animation: arrive 0.4s ease-out both; }
+@keyframes flag { to { border-left-color: #c92a2a; background-color: #ffe3e3; color: #7d1a1a; } }
+.flagged { animation: flag 0.3s forwards; }
+/* no colour in it: this one stays as it is */
+@keyframes slide { from { transform: translateX(-12px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.moved { animation: slide 0.3s both; }
+@media (min-width: 500px) { @keyframes in\.tint { from { background-color: #ffffff; } to { background-color: var(--fresh); } } }
+.tinted { animation: in\.tint 0.3s forwards; }
+/* the end of this one comes from the rule, not from a keyframe */
+@keyframes half { from { background-color: #ffd8a8; color: #9c36b5; } }
+.half { background-color: #f3f0ff; animation: half 0.3s; }
+.row.read { background-color: #eef1f5; border-left-color: #94a3b8; }
+.chip { background-color: var(--tone); transition: --tone 0.3s; }
+.chip.hot { --tone: #ffe8cc; }
+.track { height: 6px; margin: 0 22px; border-radius: 3px; background-color: #e2e6ec; }
+.bar { display: block; width: 70%; height: 100%; border-radius: 3px; background-color: #ced4da; animation: fill 0.45s linear forwards; }
+@keyframes fill { from { width: 0; background-color: #ced4da; } to { width: 70%; background-color: #2b8a3e; } }
+/* runs for ever: every phase of it must be dark */
+@keyframes pulse { from { background-color: #ffffff; } to { background-color: #dbe4ff; } }
+.status { margin: 14px 22px; padding: 8px 12px; border-radius: 6px; animation: pulse 1.6s infinite alternate; }

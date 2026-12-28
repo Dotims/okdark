@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rye bread, the slow way</title>
+<link rel="stylesheet" href="bread.css">
+<script src="bread.js" defer></script>
+</head>
+<body>
+<article>
+<h1 id="h1">Rye bread, the slow way</h1>
+<p class="lead" id="lead">Mix the flour with warm water in the evening. By the morning it smells like an orchard after rain, and the rest is easy.</p>
+<ol class="steps" id="steps"><li id="step">Feed the starter</li><li>Fold every half hour</li><li class="done" id="done">Rest in the basket</li></ol>
+<ul class="need" id="need"><li id="item">Rye flour, 500 g</li><li>Salt, 10 g</li></ul>
+<blockquote id="quote">Cut it cold. Warm bread lies.</blockquote>
+<p>Read more about <a class="out" id="out" href="#">starters</a> or <span class="tip" id="tip">hydration</span>. <mark class="found" id="found">flour</mark></p>
+<details open id="more"><summary id="summary">Notes from the baker</summary><p>Old rye drinks more water.</p></details>
+</article>
+<form onsubmit="return false">
+<label>Name <input class="field" id="name" placeholder="How should we call you"></label>
+<label>Comment <textarea class="field" id="text" placeholder="What went wrong"></textarea></label>
+<label>Photo <input class="field" id="file" type="file"></label>
+<input class="range" id="range" type="range" value="60" aria-label="How dark">
+<button class="send" id="send">Send</button>
+<div class="log" id="log" tabindex="0"><p>Marta: mine stuck to the basket.</p><p>Piotr: more rice flour.</p><p>Marta: it worked, thank you.</p><p>Piotr: told you.</p></div>
+<div class="log thin" id="thin" tabindex="0"><p>1 kg loaf: 55 minutes.</p><p>500 g loaf: 40 minutes.</p><p>Rolls: 18 minutes.</p><p>Crackers: 12 minutes.</p></div>
+</form>
+<dialog id="ask"><p id="asktext">Keep the draft of your comment?</p><button class="send" id="keep">Keep</button></dialog>
+</body>
+</html>

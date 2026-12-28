@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bee count</title>
+<style data-lib="speedy"></style>
+<style data-lib="text"></style>
+</head>
+<body>
+<main class="page">
+<h1 class="title" id="title">Bee count, station 4</h1>
+<div class="two">
+<section class="card" id="card"><b class="badge" id="badge">live</b> 312 bees since noon<p class="hint" id="hint">The counter restarts at midnight.</p></section>
+<section class="card promo" id="promo">Volunteers wanted for May<p class="wide" id="wide">Rule from a media block</p><p class="layered" id="layered">Rule from a layer block</p></section>
+</div>
+<div class="two talk">
+<p class="bubble" id="bubble">Hive 2 is swarming</p>
+<p class="tip" id="tip">Close the south gate</p>
+</div>
+<div class="two">
+<p class="text1" id="text1">Styled by text that was appended</p>
+<p class="swap" id="swap">Styled by a sheet that was replaced</p>
+</div>
+<p class="season" id="season">Theme sheet that was switched off</p>
+<div class="heat" id="heat"></div>
+</main>
+<script>
+window.__ready = false;
+// the way CSS-in-JS libraries fill their sheets in production: insertRule, one rule per component
+const [speedy, text] = [...document.querySelectorAll('style')].map((el) => el.sheet);
+const add = (rule, at = speedy.cssRules.length) => speedy.insertRule(rule, at);
+add('body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #2c2a1e; background: #fbf8ec; }');
+add('.page { max-width: 860px; margin: 0 auto; padding: 12px 20px; }');
+add('.title { font-size: 21px; margin: 0 0 10px; color: #6b4a00; }');
+add('.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }');
+add('.two > *, .season { margin: 0; padding: 8px 12px; border-radius: 8px; }');
+add('.hint, .wide, .layered { margin: 4px 0 0; }');
+add('.card { background: #ffffff; border: 1px solid #e2d9b8; }');
+add('.heat { display: grid; grid-template-columns: repeat(50, 1fr); gap: 1px; }');
+add('.heat i { height: 7px; }');
+add('@media (min-width: 200px) { .wide { font-style: italic; } }');
+add('@layer parts { .layered { font-weight: 600; } }');
+// a rule at the very front loses against the later one, a rule in the middle stays in the middle
+add('.card { background: #ffd6d6; color: #7a0000; }', 0);
+add('.badge { color: #0b5d3b; background: #dff5e8; border-radius: 4px; padding: 0 6px; }', 3);
+add('.promo { background: #ffe9c7; }');
+add('.season { background: #e8e2ff; color: #33206b; }');
+// the arrow comes before the surface that it belongs to
+add('.talk { padding-bottom: 6px; }');
+add('.bubble::after, .tip::after { content: ""; position: absolute; left: 20px; top: 100%; border: 8px solid transparent; }');
+add('.bubble::after { border-top-color: #1f2a44; }');
+add('.tip::after { border-top-color: #cfe8d5; }');
+document.querySelector('[data-lib=text]').append('.text1 { background: #eaf3ff; color: #133c73; }');
+const swapped = new CSSStyleSheet();
+swapped.replaceSync('.swap { background: #ffdede; color: #5e0b0b; }');
+const theme = new CSSStyleSheet();
+theme.replaceSync('.season { background: #d9f2ef; color: #0c4a45; }');
+document.adoptedStyleSheets = [swapped, theme];
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+addEventListener('load', () => setTimeout(async () => {
+  // the surfaces of the two arrows, after the arrows have been read
+  add('.bubble { position: relative; background: #1f2a44; color: #eef2ff; }');
+  add('.tip { position: relative; background: #cfe8d5; color: #123d1e; }');
+  await frame();
+  // rules leave again
+  const index = [...speedy.cssRules].findIndex((rule) => rule.selectorText === '.promo');
+  speedy.deleteRule(index);
+  // rules inside a grouping rule
+  const inside = (name) => [...speedy.cssRules].find((rule) => rule.constructor.name === name);
+  inside('CSSMediaRule').insertRule('.wide { color: #8a2be2; }', 0);
+  inside('CSSLayerBlockRule').insertRule('.layered { color: #0a6e8a; }', 1);
+  await frame();
+  // text mode, as in development builds
+  document.querySelector('[data-lib=text]').append('.text1 { background: #fdeef6; color: #7b1450; }');
+  swapped.replaceSync('.swap { background: #e6f7d9; color: #2c5209; }');
+  theme.disabled = true;
+  await frame();
+  // 1000 rules in 10 frames
+  const heat = document.getElementById('heat');
+  for (let block = 0; block < 10; block++) {
+    let html = '';
+    for (let i = block * 100; i < block * 100 + 100; i++) {
+      add(`.h${i} { background: hsl(${40 + (i % 50) * 3} ${55 + (i % 7) * 5}% ${78 + (i % 11)}%); }`);
+      html += `<i class="h${i}"></i>`;
+    }
+    heat.insertAdjacentHTML('beforeend', html);
+    await frame();
+  }
+  window.__ready = true;
+}, 150));
+</script>
+</body>
+</html>

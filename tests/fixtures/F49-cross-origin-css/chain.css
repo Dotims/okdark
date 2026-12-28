@@ -1,0 +1,5 @@
+@import url("deep/link.css") screen;
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.card { background: #ffffff; border: 1px solid #e4d3bf; border-radius: 8px; padding: 10px 14px; }
+.card h2 { font-size: 17px; margin: 0 0 4px; color: #7a2f16; }
+.card p { margin: 0; }

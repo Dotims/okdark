@@ -1,0 +1,16 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 560 },
+  "probes": [
+    { "name": "media switched from print to all, page", "sel": "body", "prop": "background-color", "is": "rgb(22, 21, 18)" },
+    { "name": "media switched from print to all, header", "sel": "#site", "prop": "background-color", "is": "rgb(22, 29, 30)" },
+    { "name": "media switched from print to all, heading", "sel": "#title", "prop": "color", "is": "rgb(162, 206, 217)" },
+    { "name": "media switched from print to all, dark label", "sel": "#day", "prop": "background-color", "is": "same" },
+    { "name": "media switched from print to all, line", "sel": "#quote", "prop": "border-left-color", "is": "rgb(122, 70, 9)" },
+    { "name": "preload switched to stylesheet, surface", "sel": "#stats", "prop": "background-image", "at": 0, "is": "rgb(21, 27, 23)" },
+    { "name": "preload switched to stylesheet, text", "sel": "#stats", "prop": "color", "is": "rgb(165, 209, 172)" },
+    { "name": "link added by a script, surface", "sel": "#comments", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "link added by a script, text", "sel": "#one", "prop": "color", "is": "rgb(182, 191, 197)" },
+    { "name": "link added by a script, button", "sel": "#more", "prop": "background-color", "is": "rgb(29, 27, 21)" }
+  ]
+}

@@ -1,0 +1,30 @@
+:root { --lift: 0 1px 2px rgba(15, 23, 42, 0.3), 0 6px 14px rgba(15, 23, 42, 0.12); --ring: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb; --glow: 255 214 120; }
+body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background-color: #f5f2ec; color: #2b2622; }
+h2 { margin: 10px 0 2px; font-size: 16px; }
+p { margin: 0 0 8px; }
+button, input { font: inherit; }
+main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 20px 24px; }
+.top { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background-color: #ffffff; box-shadow: inset 0 -1px 0 #e4ddd0, 0 2px 6px rgba(43, 38, 34, 0.14); }
+.logo { flex: 1; font-size: 20px; color: #8a5a14; text-shadow: 0 1px 0 #ffffff, 0 2px 3px rgba(138, 90, 20, 0.35); }
+.find { width: 200px; padding: 7px 10px; border: 1px solid #cfc6b6; border-radius: 6px; background-color: #ffffff; color: #2b2622; box-shadow: inset 0 1px 2px rgba(43, 38, 34, 0.2); }
+.bag { padding: 7px 14px; border: 0; border-radius: 6px; background-color: #f0e9dc; color: #4a3b22; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(0, 0, 0, 0.25); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8); }
+.count { padding: 0 6px; border-radius: 9px; background-color: #b3261e; color: #ffffff; box-shadow: 0 0 0 2px #ffffff; }
+.item { padding: 12px; border-radius: 10px; background-color: #ffffff; box-shadow: var(--lift); }
+.chosen { box-shadow: var(--ring); }
+.sunk { background-color: #efeae0; box-shadow: inset 0 2px 6px rgba(43, 38, 34, 0.22); color: #5b5248; }
+.photo { height: 90px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.photo.a { background-color: #f3dfb5; }
+.photo.b { background-color: #d9e2d5; }
+.photo.c { background-color: #dcdcdc; }
+.buy { padding: 7px 14px; border: 0; border-radius: 6px; background-color: #2563eb; color: #ffffff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.25); }
+.buy.ring { box-shadow: 0 0 #0000, 0 0 0 4px rgb(37 99 235 / 0.3), var(--none, 0 0 #0000); }
+.buy.flat { background-color: #e3ddd1; color: #6b6257; box-shadow: none; }
+.glow { padding: 12px; border-radius: 10px; background-color: #fffaf0; box-shadow: 0 0 18px 4px rgb(var(--glow) / 0.8); }
+.engraved { margin-top: 0; color: #6b6257; text-shadow: 0 1px 1px #ffffff; }
+.bulb { display: inline-block; width: 22px; height: 22px; margin: 6px 14px 0 6px; border-radius: 50%; background-color: #ffd978; box-shadow: 0 0 10px 4px #ffe9b0; }
+.bulb.cold { background-color: #dcebff; box-shadow: 0 0 10px 4px #eef5ff; }
+.night { padding: 14px 24px; background-color: #17131f; color: #d9cfe8; box-shadow: inset 0 0 30px rgba(120, 70, 200, 0.4); }
+.neon { margin-top: 0; color: #ffb3f0; text-shadow: 0 0 8px #7a1fa2, 0 0 2px #3d0f52; }
+.bar { padding: 12px 24px; background-color: #ffffff; box-shadow: 0 -1px 0 #ddd5c6; }
+.pin { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; box-shadow: 0 0 0 2px; color: #b3261e; }
+.up { float: right; color: #1d4ed8; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2)); }

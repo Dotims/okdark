@@ -1,0 +1,12 @@
+/* no CORS header: the page may not read these rules */
+@import "chain.css";
+:root { --clay: #a4492a; --sand: #f3e7d8; --rule: #d9c4ab; }
+body { margin: 0; font: 15px/1.5 Georgia, serif; color: #33261c; background: #fbf6ef; }
+main { max-width: 860px; margin: 0 auto; padding: 14px 20px; }
+.top { display: flex; justify-content: space-between; padding: 10px 20px; background: #ffffff; border-bottom: 1px solid var(--rule); }
+.top b { color: var(--clay); }
+.top a { color: #6b3a1f; margin-left: 14px; }
+.hero { background: var(--sand); border-radius: 8px; padding: 12px 18px; margin-bottom: 12px; }
+.hero h1 { font-size: 22px; margin: 0; color: var(--clay); }
+.hero p { margin: 4px 0 0; }
+.tile { background: #fdf0dc url("tile.svg"); }

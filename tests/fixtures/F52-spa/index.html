@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choir desk</title>
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="inbox.css" id="route">
+</head>
+<body class="at-inbox">
+<nav class="side" id="side"><b id="brand">Choir desk</b><a href="#inbox" id="nav1" aria-current="page">Inbox</a><a href="#concerts" id="nav2">Concerts</a></nav>
+<main id="view"><h1>Inbox</h1><ul class="mails"><li>Notes for the alto part</li><li>Bus on Friday</li></ul></main>
+<script type="module">
+// a route change of a single page app: new markup, its own style sheet, the old one goes away
+window.__ready = false;
+const loaded = new Promise((resolve) => (document.readyState === 'complete' ? resolve() : addEventListener('load', resolve)));
+await loaded;
+await new Promise((resolve) => setTimeout(resolve, 120));
+history.pushState({}, '', '#concerts');
+document.body.className = 'at-concerts';
+document.getElementById('nav1').removeAttribute('aria-current');
+document.getElementById('nav2').setAttribute('aria-current', 'page');
+const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'concerts.css?delay=80' });
+const ready = new Promise((resolve) => (link.onload = resolve));
+document.head.append(link);
+document.getElementById('route').remove();
+document.getElementById('view').innerHTML = `<h1 id="title">Concerts</h1>
+<div class="next" id="next"><b id="when">12 May</b><span>Town hall, doors at 18:30</span><em class="state" id="state">sold out</em></div>
+<table class="list"><tr><th id="th">Date</th><th>Place</th><th>Singers</th></tr><tr><td id="td">2 June</td><td>St. Ann</td><td>31</td></tr><tr class="past" id="past"><td>9 April</td><td>School hall</td><td>28</td></tr></table>
+<p class="mails" id="old">A class of the old route, its rules are gone.</p>`;
+await ready;
+// the first component that is used brings its own style element
+const own = document.createElement('style');
+own.textContent = '.toast { position: fixed; right: 16px; bottom: 14px; background: #fffbe6; color: #5c4a00; border: 1px solid #e6d58a; border-radius: 8px; padding: 8px 14px; }';
+document.head.append(own);
+document.body.insertAdjacentHTML('beforeend', '<div class="toast" id="toast">Seat plan saved</div>');
+window.__ready = true;
+</script>
+</body>
+</html>

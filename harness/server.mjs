@@ -22,6 +22,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.gif': 'image/gif',
   '.woff2': 'font/woff2',
 };
 
@@ -70,6 +71,7 @@ function handler(root) {
   return async (req, res) => {
     try {
       const url = new URL(req.url, 'http://fixture');
+      if (url.pathname === '/favicon.ico') return void res.writeHead(204).end();
       await wait(number(url.searchParams.get('delay'), 0, 30000));
       const slow = url.pathname.startsWith('/__slow-html/');
       const file = resolveFile(

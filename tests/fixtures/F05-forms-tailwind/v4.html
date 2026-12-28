@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plans</title>
+<link rel="stylesheet" href="tailwind4.css">
+</head>
+<body class="bg-slate-50 text-slate-800" id="body">
+<header class="border-b border-slate-200 bg-white/80 px-6 py-3" id="top"><strong class="text-slate-950">Orchard</strong> <a class="ml-6 text-sky-700 hover:text-sky-900" id="link" href="#">Plans</a> <a class="ml-4 text-slate-600" href="#">Docs</a></header>
+<main class="mx-auto max-w-4xl space-y-5 p-6">
+<h1 class="bg-linear-to-r from-violet-600 to-rose-500 bg-clip-text text-3xl font-bold text-transparent" id="title">Pick a plan</h1>
+<section class="grid grid-cols-3 gap-4">
+<article class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-900/10" id="plan"><h2 class="font-semibold text-slate-900">Seed</h2><p class="mt-1 text-sm text-slate-500" id="muted">For one garden.</p><p class="mt-4 text-3xl font-bold tracking-tight">0</p><button class="mt-4 w-full rounded-md bg-sky-600 py-2 text-sm font-semibold text-white shadow-xs hover:bg-sky-500" id="start">Start</button></article>
+<article class="rounded-xl bg-slate-900 p-5 text-slate-300 ring-1 ring-slate-900" id="night"><h2 class="font-semibold text-white">Tree</h2><p class="mt-1 text-sm text-slate-400">For a family.</p><p class="mt-4 text-3xl font-bold tracking-tight text-white">12</p><button class="mt-4 w-full rounded-md bg-white/10 py-2 text-sm font-semibold text-white inset-ring inset-ring-white/5">Choose</button></article>
+<article class="rounded-xl bg-amber-50 p-5 ring-1 ring-amber-300" id="warm"><h2 class="font-semibold text-amber-900">Forest</h2><p class="mt-1 text-sm text-amber-800/80">For a town.</p><p class="mt-4 text-3xl font-bold tracking-tight text-amber-950">90</p><button class="mt-4 w-full rounded-md border border-amber-400 py-2 text-sm font-semibold text-amber-900">Ask us</button></article>
+</section>
+<form class="grid grid-cols-2 gap-4 rounded-xl bg-white p-5 shadow-lg shadow-slate-900/5" id="form" onsubmit="return false">
+<label class="text-sm font-medium text-slate-700">Company<input type="text" id="company" value="Mill and Sons" class="mt-1 block w-full rounded-md border-0 bg-white px-3 py-1.5 text-slate-900 outline-1 -outline-offset-1 outline-slate-300 placeholder:text-slate-400"></label>
+<label class="text-sm font-medium text-slate-700">Contact<input type="email" id="contact" placeholder="you@example.org" class="mt-1 block w-full rounded-md border-0 bg-white px-3 py-1.5 text-slate-900 outline-1 -outline-offset-1 outline-slate-300 placeholder:text-slate-400"></label>
+<label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked id="agree" class="rounded border-slate-300 text-emerald-600">I agree to the terms</label>
+<label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" id="news" class="rounded border-slate-300 text-emerald-600">Send me news</label>
+</form>
+<div class="flex gap-3 text-sm">
+<span class="rounded-md bg-emerald-50 px-2 py-1 text-emerald-700 ring-1 ring-emerald-600/20 ring-inset" id="good">paid</span>
+<span class="rounded-md bg-rose-50 px-2 py-1 text-rose-700 ring-1 ring-rose-600/10 ring-inset" id="bad">late</span>
+<span class="rounded-md bg-[color-mix(in_oklab,var(--color-sky-500)_20%,white)] px-2 py-1 text-sky-900" id="mix">trial</span>
+</div>
+<div class="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white text-sm" id="faq"><p class="p-4">Can I change later? <span class="text-slate-500">Yes, at any time.</span></p><p class="p-4 text-slate-600 even:bg-slate-50" id="even">Do you print bills? <span class="text-slate-500">On request.</span></p></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orchard shop: basket</title>
+<style>
+:root { --leaf: #2f6b2f; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #2a2f26; background: #f6f8f1; }
+main { max-width: 760px; margin: 0 auto; padding: 14px 20px; }
+h1 { font-size: 21px; margin: 0 0 10px; color: var(--leaf); }
+.sum { display: flex; justify-content: space-between; border-top: 2px solid #cfd8c0; padding-top: 8px; }
+</style>
+<script>
+window.__roots = [];
+window.__ready = false;
+</script>
+</head>
+<body>
+<main>
+<h1>Your basket</h1>
+<shop-line id="apples"><template shadowrootmode="open"><style>
+:host { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; background: #ffffff; border: 1px solid #dbe3cd; border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; }
+.name { color: #1f3d12; font-weight: 600; }
+.left { background: #fff2cc; color: #6b4e00; border-radius: 4px; padding: 1px 7px; font-size: 13px; }
+</style><span class="name" id="name1"><slot></slot></span><span class="left" id="left1">3 boxes left</span><slot name="price"></slot></template>Apples, 5 kg<b slot="price" id="price">8.40</b></shop-line>
+<shop-line id="cider"><template shadowrootmode="open"><link rel="stylesheet" href="line.css"><span class="name" id="name2"><slot></slot></span><span class="left" id="left2">new</span><slot name="price"></slot></template>Cider, 1 l<b slot="price">4.10</b></shop-line>
+<shop-note id="note"><template shadowrootmode="closed"><style>
+:host { display: block; background: #e4f1ea; color: #17402b; border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; }
+strong { color: #8a2b06; }
+</style><strong id="strong">Collect it yourself</strong> and we pack it while you wait. <shop-tip><template shadowrootmode="open"><style>span { background: #ffffff; color: #123c5a; border: 1px solid #8fb3c9; border-radius: 10px; padding: 0 8px; font-size: 13px; }</style><span id="tip">root in a closed root</span></template></shop-tip></template></shop-note>
+<div id="later"></div>
+<p class="sum"><span>Together</span><b>12.50</b></p>
+</main>
+<script>
+// a declarative root that is closed is known to its own element only
+customElements.define('shop-note', class extends HTMLElement {
+  constructor() {
+    super();
+    window.__roots.push(this.attachInternals().shadowRoot);
+  }
+});
+addEventListener('load', () => setTimeout(() => {
+  // the same markup, parsed by script
+  document.getElementById('later').setHTMLUnsafe(`<shop-line id="pears"><template shadowrootmode="open"><style>
+    :host { display: flex; justify-content: space-between; background: #fbeef0; color: #5b1524; border: 1px solid #e3b7c0; border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; }
+  </style><span id="name3"><slot></slot></span><span>sold out</span></template>Pears, 2 kg</shop-line>`);
+  window.__ready = true;
+}, 120));
+</script>
+</body>
+</html>

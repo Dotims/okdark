@@ -1,0 +1,56 @@
+{
+  "milestone": "M4",
+  "cases": {
+    "icons": {
+      "url": "/F26-svg/icons.html",
+      "viewport": { "width": 900, "height": 440 },
+      "probes": [
+        { "name": "currentColor in a button", "pair": ["#currentpath", "#b1"], "props": ["fill", "background-color"], "min": 4.5 },
+        { "name": "currentColor has the colour of the button text", "pair": ["#currentpath", "#b1"], "props": ["fill", "color"], "max": 1.02 },
+        { "name": "currentColor on a filled button", "pair": ["#mainpath", "#b2"], "props": ["fill", "background-color"], "min": 4.5 },
+        { "name": "no fill: black turns light", "pair": ["#plainpath", "body"], "props": ["fill", "background-color"], "min": 4.5 },
+        { "name": "fill attribute", "sel": "#attrpath", "prop": "fill", "is": "rgb(200, 200, 200)" },
+        { "name": "stroke attribute on the root tag", "sel": "#ring", "prop": "stroke", "is": "rgb(194, 194, 194)" },
+        { "name": "fill none on the root tag stays", "sel": "#ring", "prop": "fill", "is": "same" },
+        { "name": "fill of a page rule on the root tag", "sel": "#rulepath", "prop": "fill", "is": "rgb(183, 183, 206)" },
+        { "name": "stroke of a page rule", "sel": "#linepath", "prop": "stroke", "is": "rgb(183, 183, 206)" },
+        { "name": "fill none of a page rule stays", "sel": "#linepath", "prop": "fill", "is": "same" },
+        { "name": "use with currentColor", "sel": "#use1", "prop": "pixels", "min": 4.5 },
+        { "name": "use without a fill", "sel": "#use2", "prop": "pixels", "min": 4.5 },
+        { "name": "use with a dark fill", "sel": "#use3", "prop": "pixels", "min": 4.5 },
+        { "name": "currentColor on a dark bar stays", "sel": "#darkpath", "prop": "fill", "is": "same" },
+        { "name": "light attribute on a dark bar stays", "sel": "#lightpath", "prop": "fill", "is": "same" },
+        { "name": "use on a dark bar", "sel": "#use4", "prop": "pixels", "min": 4.5 }
+      ]
+    },
+    "chart": {
+      "url": "/F26-svg/chart.html",
+      "viewport": { "width": 900, "height": 400 },
+      "probes": [
+        { "name": "white plate of 100% is a background", "sel": "#plate1", "prop": "fill", "is": "dark" },
+        { "name": "dark bar on it", "pair": ["#bar1", "#plate1"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "blue bar on it", "pair": ["#bar2", "#plate1"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "axis on it", "pair": ["#axis", "#plate1"], "props": ["stroke", "fill"], "min": 3 },
+        { "name": "label on it", "pair": ["#label1", "#plate1"], "props": ["fill", "fill"], "min": 4.5 },
+        { "name": "title on it", "pair": ["#title1", "#plate1"], "props": ["fill", "fill"], "min": 4.5 },
+        { "name": "white plate of the viewBox size is a background", "sel": "#plate2", "prop": "fill", "is": "dark" },
+        { "name": "line on it", "pair": ["#curve", "#plate2"], "props": ["stroke", "fill"], "min": 3 },
+        { "name": "dot on it", "pair": ["#dot", "#plate2"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "second label on it", "pair": ["#label2", "#plate2"], "props": ["fill", "fill"], "min": 4.5 }
+      ]
+    },
+    "picture": {
+      "url": "/F26-svg/picture.html",
+      "viewport": { "width": 900, "height": 330 },
+      "probes": [
+        { "name": "moon on the sky", "pair": ["#moon", "#sky"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "tower on the sky", "pair": ["#tower", "#sky"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "stripe on the tower", "pair": ["#stripe1", "#tower"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "foam on the sea", "pair": ["#foam", "#sea"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "door on the tower", "pair": ["#door", "#tower"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "tower on the rock", "pair": ["#tower", "#rock"], "props": ["fill", "fill"], "min": 3 },
+        { "name": "small icon beside the picture", "pair": ["#smallpath", "body"], "props": ["fill", "background-color"], "min": 4.5 }
+      ]
+    }
+  }
+}

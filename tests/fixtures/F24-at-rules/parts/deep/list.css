@@ -1,0 +1,5 @@
+.side ul { margin: 0; padding: 0; list-style: none; }
+.side li { padding: 5px 8px; border-bottom: 1px solid #cfd8e1; }
+.side .hit, .side .more { padding-left: 24px; }
+.side .hit { background: url("arrow.svg") no-repeat 6px 10px, linear-gradient(90deg, #d6e6f5, #eef4fa); }
+.side .more { background: url("arrow.svg") no-repeat 6px 10px; }

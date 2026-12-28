@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "okdark control: too late",
+  "version": "1",
+  "description": "Does everything wrong that the harness must notice. For tests only.",
+  "content_scripts": [
+    { "matches": ["http://127.0.0.1/*"], "js": ["content.js"], "run_at": "document_start" }
+  ]
+}

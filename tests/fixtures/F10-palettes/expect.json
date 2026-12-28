@@ -1,0 +1,5 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 980 },
+  "waive": { "worse": "4 known cases on vivid backgrounds, COLOR.md section 8" }
+}

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbour Bank: accounts</title>
+<link rel="stylesheet" href="bank.css">
+<script src="bank.js" defer></script>
+</head>
+<body>
+<header class="bar" id="bar"><b>Harbour Bank</b><a class="out" id="out" href="#">Sign out</a></header>
+<main>
+<h1 id="title">Good evening, Marta</h1>
+<section class="acc" id="acc"><h2>Everyday account</h2><p class="sum" id="sum">4,218.40 zl</p><p class="muted" id="muted">Last movement today, 14:02</p></section>
+<section class="acc" id="savings"><h2>Savings</h2><p class="sum">12,000.00 zl</p><p class="muted">3.1% a year</p></section>
+<table class="moves"><thead><tr><th id="th">When</th><th>Where</th><th>Amount</th></tr></thead><tbody id="moves"></tbody></table>
+<form class="send" id="send"><label>To <input id="to" placeholder="Name or account"></label><label>Amount <input id="amount" inputmode="decimal"></label><button id="pay">Send</button></form>
+</main>
+</body>
+</html>

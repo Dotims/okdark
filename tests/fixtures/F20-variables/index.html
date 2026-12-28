@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board: spring release</title>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<header class="head" id="head"><h1>Spring release</h1><span class="chip" id="chip">9 open</span><span class="chip shade" id="shade">3 done</span><button class="btn" id="btn">New card</button></header>
+<main class="board" id="board">
+<section class="col" id="col"><h2>To do</h2>
+<article class="ticket" id="plain"><b>Check the invoice footer</b><p>The second page repeats the total.</p></article>
+<article class="ticket urgent" id="urgent"><b>Login fails on old phones</b><p>Since Tuesday, about 40 people.</p></article>
+<div class="inner" id="inner">Drop a card here</div></section>
+<section class="col" id="busy"><h2>Doing</h2>
+<article class="ticket" id="tiled"><b>Colour of the map</b><p><span class="tile" id="tile">sand</span> <span class="tile blue" id="blue">water</span></p></article>
+<article class="ticket"><b>Shorter mails</b><p><span class="missing" id="missing">needs a text</span></p></article></section>
+<section class="col dusk" id="dusk"><h2>Done</h2>
+<article class="ticket" id="night"><b>Faster search</b><p>From 900 ms to 80 ms.</p></article>
+<div class="inner" id="nightinner">Nothing else today</div></section>
+<section class="col ghost" id="ghost"><h2>Ideas</h2>
+<article class="ticket" id="loose"><b>Dark mode</b><p>Asked for twice a week.</p></article></section>
+</main>
+<footer class="tray" id="tray"><span id="mix" class="mix">Two people are looking at this board</span><span class="link" id="link">Share</span></footer>
+</body>
+</html>

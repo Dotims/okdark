@@ -1,0 +1,129 @@
+:root {
+  --bg-hex6: #cfe8ff;
+  --fg-hex6: #1b3a57;
+  --bg-hex3: #cef;
+  --fg-hex3: #135;
+  --bg-hex4: #cefd;
+  --fg-hex4: #135e;
+  --bg-hex8: #CFE8FFCC;
+  --fg-hex8: #1B3A57E6;
+  --bg-rgbc: rgb(207, 232, 255);
+  --fg-rgbc: rgb(27, 58, 87);
+  --bg-rgbs: rgb(207 232 255);
+  --fg-rgbs: rgb(27 58 87);
+  --bg-rgbp: rgb(81% 91% 100%);
+  --fg-rgbp: rgb(10.6%, 22.7%, 34.1%);
+  --bg-rgba: rgba(207, 232, 255, 0.8);
+  --fg-rgba: rgba(27, 58, 87, .9);
+  --bg-rgbx: RGB(207 232 255 / 80%);
+  --fg-rgbx: rgb(27 58 87 / 90%);
+  --bg-rgbn: rgb(207 232 none);
+  --fg-rgbn: rgb(none 58 87);
+  --bg-hslc: hsl(209, 100%, 91%);
+  --fg-hslc: hsl(209, 53%, 22%);
+  --bg-hslt: hsl(0.58turn 100% 91%);
+  --fg-hslt: hsl(0.58turn 53% 22%);
+  --bg-hslg: hsl(232grad 100% 91% / 0.8);
+  --fg-hslg: hsl(232grad 53% 22%);
+  --bg-hslr: hsla(3.65rad, 100%, 91%, 80%);
+  --fg-hslr: hsl(3.65rad 53% 22%);
+  --bg-hwb: hwb(209 81% 0%);
+  --fg-hwb: hwb(209deg 11% 66%);
+  --bg-oklch: oklch(0.92 0.045 245);
+  --fg-oklch: oklch(0.34 0.06 248);
+  --bg-oklcp: oklch(92% 11% 245deg / 0.9);
+  --fg-oklcp: oklch(34% 15% 248deg);
+  --bg-oklab: oklab(0.92 -0.018 -0.04);
+  --fg-oklab: oklab(34% -0.02 -0.055);
+  --bg-named: LightCyan;
+  --fg-named: midnightblue;
+  --bg-lab: lab(91 -4 -14);
+  --fg-lab: lab(23 -3 -20);
+  --bg-lch: lch(91 15 255);
+  --fg-lch: lch(23 20 262);
+  --bg-srgb: color(srgb 0.81 0.91 1);
+  --fg-srgb: color(srgb 0.11 0.23 0.34);
+  --bg-p3: color(display-p3 0.83 0.91 0.99);
+  --fg-p3: color(display-p3 0.13 0.22 0.33 / 0.9);
+  --bg-mix: color-mix(in srgb, #2f80ed 20%, white);
+  --fg-mix: color-mix(in oklab, #2f80ed, black 65%);
+  --bg-from: rgb(from #cfe8ff r g b / 0.8);
+  --fg-from: hsl(from #2f80ed h s calc(l - 35));
+  --bg-calc: rgb(calc(200 + 7) 232 255);
+  --fg-calc: rgb(27 calc(29 * 2) 87);
+  --both: light-dark(#e6f0fa, #16202b);
+  --both-ink: light-dark(#1b3a57, #d5e3f0);
+}
+body { margin: 0; padding: 18px 24px; font: 14px/1.4 system-ui, sans-serif; background-color: white; color: #222; }
+h1 { margin: 0; font-size: 22px; }
+p { margin: 0 0 12px; }
+main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+ul { margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+b { flex: 1; font-weight: 400; }
+.sw { width: 96px; padding: 4px 8px; border-radius: 4px; }
+.d-hex6 { background-color: #cfe8ff; color: #1b3a57; }
+.d-hex3 { background-color: #cef; color: #135; }
+.d-hex4 { background-color: #cefd; color: #135e; }
+.d-hex8 { background-color: #CFE8FFCC; color: #1B3A57E6; }
+.d-rgbc { background-color: rgb(207, 232, 255); color: rgb(27, 58, 87); }
+.d-rgbs { background-color: rgb(207 232 255); color: rgb(27 58 87); }
+.d-rgbp { background-color: rgb(81% 91% 100%); color: rgb(10.6%, 22.7%, 34.1%); }
+.d-rgba { background-color: rgba(207, 232, 255, 0.8); color: rgba(27, 58, 87, .9); }
+.d-rgbx { background-color: RGB(207 232 255 / 80%); color: rgb(27 58 87 / 90%); }
+.d-rgbn { background-color: rgb(207 232 none); color: rgb(none 58 87); }
+.d-hslc { background-color: hsl(209, 100%, 91%); color: hsl(209, 53%, 22%); }
+.d-hslt { background-color: hsl(0.58turn 100% 91%); color: hsl(0.58turn 53% 22%); }
+.d-hslg { background-color: hsl(232grad 100% 91% / 0.8); color: hsl(232grad 53% 22%); }
+.d-hslr { background-color: hsla(3.65rad, 100%, 91%, 80%); color: hsl(3.65rad 53% 22%); }
+.d-hwb { background-color: hwb(209 81% 0%); color: hwb(209deg 11% 66%); }
+.d-oklch { background-color: oklch(0.92 0.045 245); color: oklch(0.34 0.06 248); }
+.d-oklcp { background-color: oklch(92% 11% 245deg / 0.9); color: oklch(34% 15% 248deg); }
+.d-oklab { background-color: oklab(0.92 -0.018 -0.04); color: oklab(34% -0.02 -0.055); }
+.d-named { background-color: LightCyan; color: midnightblue; }
+.d-lab { background-color: lab(91 -4 -14); color: lab(23 -3 -20); }
+.d-lch { background-color: lch(91 15 255); color: lch(23 20 262); }
+.d-srgb { background-color: color(srgb 0.81 0.91 1); color: color(srgb 0.11 0.23 0.34); }
+.d-p3 { background-color: color(display-p3 0.83 0.91 0.99); color: color(display-p3 0.13 0.22 0.33 / 0.9); }
+.d-mix { background-color: color-mix(in srgb, #2f80ed 20%, white); color: color-mix(in oklab, #2f80ed, black 65%); }
+.d-from { background-color: rgb(from #cfe8ff r g b / 0.8); color: hsl(from #2f80ed h s calc(l - 35)); }
+.d-calc { background-color: rgb(calc(200 + 7) 232 255); color: rgb(27 calc(29 * 2) 87); }
+#v-hex6 { background-color: var(--bg-hex6); color: var(--fg-hex6); }
+#v-hex3 { background-color: var(--bg-hex3); color: var(--fg-hex3); }
+#v-hex4 { background-color: var(--bg-hex4); color: var(--fg-hex4); }
+#v-hex8 { background-color: var(--bg-hex8); color: var(--fg-hex8); }
+#v-rgbc { background-color: var(--bg-rgbc); color: var(--fg-rgbc); }
+#v-rgbs { background-color: var(--bg-rgbs); color: var(--fg-rgbs); }
+#v-rgbp { background-color: var(--bg-rgbp); color: var(--fg-rgbp); }
+#v-rgba { background-color: var(--bg-rgba); color: var(--fg-rgba); }
+#v-rgbx { background-color: var(--bg-rgbx); color: var(--fg-rgbx); }
+#v-rgbn { background-color: var(--bg-rgbn); color: var(--fg-rgbn); }
+#v-hslc { background-color: var(--bg-hslc); color: var(--fg-hslc); }
+#v-hslt { background-color: var(--bg-hslt); color: var(--fg-hslt); }
+#v-hslg { background-color: var(--bg-hslg); color: var(--fg-hslg); }
+#v-hslr { background-color: var(--bg-hslr); color: var(--fg-hslr); }
+#v-hwb { background-color: var(--bg-hwb); color: var(--fg-hwb); }
+#v-oklch { background-color: var(--bg-oklch); color: var(--fg-oklch); }
+#v-oklcp { background-color: var(--bg-oklcp); color: var(--fg-oklcp); }
+#v-oklab { background-color: var(--bg-oklab); color: var(--fg-oklab); }
+#v-named { background-color: var(--bg-named); color: var(--fg-named); }
+#v-lab { background-color: var(--bg-lab); color: var(--fg-lab); }
+#v-lch { background-color: var(--bg-lch); color: var(--fg-lch); }
+#v-srgb { background-color: var(--bg-srgb); color: var(--fg-srgb); }
+#v-p3 { background-color: var(--bg-p3); color: var(--fg-p3); }
+#v-mix { background-color: var(--bg-mix); color: var(--fg-mix); }
+#v-from { background-color: var(--bg-from); color: var(--fg-from); }
+#v-calc { background-color: var(--bg-calc); color: var(--fg-calc); }
+.system { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.system > * { padding: 5px 10px; border: 1px solid ButtonBorder; border-radius: 4px; }
+.s-canvas { background-color: Canvas; color: CanvasText; }
+.s-button { background-color: buttonface; color: buttontext; }
+.s-field { background-color: Field; color: FieldText; }
+.s-mark { background-color: Mark; color: MarkText; }
+.s-selected { background-color: SelectedItem; color: SelectedItemText; }
+.system .s-link { border-color: LinkText; color: LinkText; }
+.s-gray { color: GrayText; }
+.system .s-current { border-color: currentcolor; color: #8a1c4a; }
+.s-clear { background-color: transparent; }
+.s-scheme { background-color: light-dark(#fdf0d5, #2b2210); color: light-dark(#4a3208, #f3e3c3); }
+.s-schemevar { background-color: var(--both); color: var(--both-ink); }

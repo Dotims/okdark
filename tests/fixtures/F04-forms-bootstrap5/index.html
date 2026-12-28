@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout</title>
+<link rel="stylesheet" href="bootstrap5.css">
+</head>
+<body class="bg-body-tertiary">
+<nav class="navbar navbar-expand bg-dark border-bottom border-body" data-bs-theme="dark" id="bar">
+<div class="container-fluid">
+<a class="navbar-brand" id="brand" href="#">Kiosk</a>
+<ul class="navbar-nav me-auto">
+<li class="nav-item"><a class="nav-link active" id="current" href="#">Cart</a></li>
+<li class="nav-item"><a class="nav-link" href="#">Orders</a></li>
+</ul>
+<input class="form-control form-control-sm w-auto" id="search" placeholder="Search" value="paper">
+</div>
+</nav>
+<main class="container py-3">
+<nav><ol class="breadcrumb"><li class="breadcrumb-item"><a href="#">Cart</a></li><li class="breadcrumb-item active">Checkout</li></ol></nav>
+<div class="row g-3">
+<div class="col-7">
+<form class="card" id="card" onsubmit="return false">
+<div class="card-header" id="header">Delivery</div>
+<div class="card-body">
+<div class="row g-3">
+<div class="col-6"><label for="first" class="form-label">First name</label><input class="form-control" id="first" value="Ada"></div>
+<div class="col-6"><label for="mail" class="form-label">Email</label><input class="form-control" id="mail" placeholder="you@example.org"><div class="form-text">For the receipt.</div></div>
+<div class="col-6"><label for="street" class="form-label">Street</label><input class="form-control is-valid" id="street" value="Mill Street 4"><div class="valid-feedback" id="fine">Looks good.</div></div>
+<div class="col-6"><label for="zip" class="form-label">Post code</label><input class="form-control is-invalid" id="zip" value="31"><div class="invalid-feedback" id="feedback">Five digits, please.</div></div>
+<div class="col-6"><label for="country" class="form-label">Country</label><select class="form-select" id="country"><option>Poland</option><option>Portugal</option></select></div>
+<div class="col-6"><label for="voucher" class="form-label">Voucher</label><div class="input-group"><span class="input-group-text" id="hash">#</span><input class="form-control" id="voucher" value="SPRING"><button class="btn btn-outline-secondary" id="apply">Apply</button></div></div>
+<div class="col-6"><div class="form-floating"><input class="form-control" id="phone" value="600 100 200"><label for="phone">Phone</label></div></div>
+<div class="col-6"><div class="form-floating"><select class="form-select" id="slot" disabled><option>Any time</option></select><label for="slot">Time slot</label></div></div>
+</div>
+<hr class="my-3">
+<div class="row">
+<div class="col-6">
+<div class="form-check"><input class="form-check-input" type="checkbox" id="gift" checked><label class="form-check-label" for="gift">Wrap as a gift</label></div>
+<div class="form-check"><input class="form-check-input" type="checkbox" id="news"><label class="form-check-label" for="news">Send me news</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="paperless" checked><label class="form-check-label" for="paperless">No paper</label></div>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="insured"><label class="form-check-label" for="insured">Insured</label></div>
+</div>
+<div class="col-6">
+<div class="form-check"><input class="form-check-input" type="radio" name="pay" id="card1" checked><label class="form-check-label" for="card1">Card</label></div>
+<div class="form-check"><input class="form-check-input" type="radio" name="pay" id="cash"><label class="form-check-label" for="cash">Cash</label></div>
+<input type="range" class="form-range" id="tip" value="30">
+</div>
+</div>
+</div>
+<div class="card-footer" id="footer">
+<button class="btn btn-primary" id="pay">Pay</button>
+<button class="btn btn-secondary">Back</button>
+<button class="btn btn-warning" id="hold">Hold</button>
+<button class="btn btn-outline-danger">Cancel</button>
+<button class="btn btn-link">Help</button>
+<button class="btn btn-success" disabled>Paid</button>
+</div>
+</form>
+</div>
+<div class="col-5">
+<ul class="list-group mb-3">
+<li class="list-group-item d-flex justify-content-between"><span>Notebook, A5 <small class="d-block text-body-secondary">dotted</small></span><span>24.00</span></li>
+<li class="list-group-item d-flex justify-content-between bg-body-tertiary"><span class="text-success">Promo code</span><span class="text-success">-5.00</span></li>
+<li class="list-group-item active">Total 19.00</li>
+<li class="list-group-item list-group-item-warning">One item is late</li>
+</ul>
+<div class="alert alert-info alert-dismissible" id="info">Pick up in the shop is <a href="#" class="alert-link">free</a>.<button type="button" class="btn-close" id="close"></button></div>
+<div class="alert alert-danger">The card was refused.</div>
+<table class="table table-striped table-sm">
+<thead><tr><th>Order</th><th>State</th></tr></thead>
+<tbody><tr><td>1041</td><td><span class="badge text-bg-success">sent</span></td></tr><tr><td>1038</td><td><span class="badge text-bg-warning">late</span></td></tr><tr class="table-danger"><td>1032</td><td><span class="badge text-bg-danger">lost</span></td></tr></tbody>
+</table>
+<div class="accordion mb-3"><div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button" id="open" type="button">Returns</button></h2><div class="accordion-collapse collapse show"><div class="accordion-body py-2">Within 30 days, unused.</div></div></div><div class="accordion-item"><h2 class="accordion-header"><button class="accordion-button collapsed" id="folded" type="button">Warranty</button></h2></div></div>
+<div class="progress mb-3"><div class="progress-bar" style="width: 60%">60%</div></div>
+<ul class="pagination mb-0"><li class="page-item disabled"><a class="page-link" href="#">Back</a></li><li class="page-item active"><a class="page-link" href="#">1</a></li><li class="page-item"><a class="page-link" href="#">2</a></li></ul>
+</div>
+</div>
+</main>
+</body>
+</html>

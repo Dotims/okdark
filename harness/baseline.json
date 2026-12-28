@@ -1,0 +1,182 @@
+{
+  "F01": {
+    "none": {"lightShare":0.9939,"consoleErrors":0,"samples":39,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0056,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F02": {
+    "none": {"lightShare":0.9655,"consoleErrors":0,"samples":53,"under45":1,"under3":1},
+    "reference": {"lightShare":0.0068,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":1,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F03": {
+    "none": {"lightShare":0.958,"consoleErrors":0,"samples":62,"under45":16,"under3":1},
+    "reference": {"lightShare":0.0004,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F04": {
+    "none": {"lightShare":0.9031,"consoleErrors":0,"samples":56,"under45":5,"under3":0},
+    "reference": {"lightShare":0.0019,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":3,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F05/v3": {
+    "none": {"lightShare":0.9144,"consoleErrors":0,"samples":31,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0007,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":2,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F05/v4": {
+    "none": {"lightShare":0.8995,"consoleErrors":0,"samples":26,"under45":2,"under3":0},
+    "reference": {"lightShare":0.0018,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":2,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F06": {
+    "none": {"lightShare":0.9054,"consoleErrors":0,"samples":22,"under45":1,"under3":0},
+    "reference": {"lightShare":0.0072,"consoleErrors":0,"below3":2,"below45":2,"worse":2,"probes":1,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F07": {
+    "none": {"lightShare":0.9678,"consoleErrors":0,"samples":16,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0039,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F10": {
+    "none": {"lightShare":0.7205,"consoleErrors":0,"samples":69,"under45":15,"under3":5},
+    "reference": {"lightShare":0.0002,"consoleErrors":0,"below3":0,"below45":3,"worse":4,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F11": {
+    "none": {"lightShare":0,"consoleErrors":0,"samples":47,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":1,"identity":0.0215,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F12": {
+    "none": {"lightShare":0.3084,"consoleErrors":0,"samples":32,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":1,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F20": {
+    "none": {"lightShare":0.802,"consoleErrors":0,"samples":18,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":6,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F21": {
+    "none": {"lightShare":0.9771,"consoleErrors":0,"samples":14,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F22": {
+    "none": {"lightShare":0.9126,"consoleErrors":0,"samples":0,"under45":0,"under3":0},
+    "reference": {"lightShare":0.004,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F23": {
+    "none": {"lightShare":0.8016,"consoleErrors":0,"samples":18,"under45":1,"under3":0},
+    "reference": {"lightShare":0.0001,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F24": {
+    "none": {"lightShare":0.9913,"consoleErrors":0,"samples":15,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":1,"domDiff":0,"failed":0,"lost":0,"unscoped":1,"unclosed":0,"asked":0}
+  },
+  "F25": {
+    "none": {"lightShare":0.9814,"consoleErrors":0,"samples":18,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F26/chart": {
+    "none": {"lightShare":0.9385,"consoleErrors":0,"samples":11,"under45":0,"under3":0},
+    "reference": {"lightShare":0.5341,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":10,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F26/icons": {
+    "none": {"lightShare":0.8809,"consoleErrors":0,"samples":11,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0033,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":2,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F26/picture": {
+    "none": {"lightShare":0.9992,"consoleErrors":0,"samples":3,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0008,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":6,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F27": {
+    "none": {"lightShare":0.9051,"consoleErrors":0,"samples":22,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0004,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F28": {
+    "none": {"lightShare":0.9652,"consoleErrors":0,"samples":28,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0008,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F29": {
+    "none": {"lightShare":0.9896,"consoleErrors":0,"samples":91,"under45":1,"under3":0},
+    "reference": {"lightShare":0.0127,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F30": {
+    "none": {"lightShare":0.9959,"consoleErrors":0,"samples":25,"under45":0,"under3":0},
+    "reference": {"lightShare":0.9959,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F40": {
+    "none": {"lightShare":0.9172,"consoleErrors":0,"samples":23,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0025,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F41": {
+    "none": {"lightShare":0.9116,"consoleErrors":0,"samples":22,"under45":1,"under3":0},
+    "reference": {"lightShare":0.0874,"consoleErrors":0,"below3":3,"below45":3,"worse":3,"probes":3,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F42": {
+    "none": {"lightShare":0.9155,"consoleErrors":0,"samples":21,"under45":1,"under3":1},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F43": {
+    "none": {"lightShare":0.9862,"consoleErrors":0,"samples":9,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F44": {
+    "none": {"lightShare":0.9964,"consoleErrors":0,"samples":13,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F45": {
+    "none": {"lightShare":0.9867,"consoleErrors":0,"samples":203,"under45":29,"under3":0},
+    "reference": {"lightShare":0.3339,"consoleErrors":0,"below3":151,"below45":151,"worse":151,"probes":2,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F47": {
+    "none": {"lightShare":0.9653,"consoleErrors":0,"samples":12,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F48": {
+    "none": {"lightShare":1,"consoleErrors":0,"samples":25,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F49": {
+    "none": {"lightShare":0.995,"consoleErrors":0,"samples":12,"under45":0,"under3":0},
+    "reference": {"lightShare":0.2478,"consoleErrors":0,"below3":1,"below45":1,"worse":1,"probes":7,"domDiff":0,"failed":1,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F50": {
+    "none": {"lightShare":0.9014,"consoleErrors":0,"samples":24,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F51": {
+    "none": {"lightShare":0.9862,"consoleErrors":0,"samples":30,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F52": {
+    "none": {"lightShare":0.9953,"consoleErrors":0,"samples":18,"under45":3,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F56/head": {
+    "none": {"lightShare":0.9996,"consoleErrors":0,"samples":17,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F56/late": {
+    "none": {"lightShare":0.9905,"consoleErrors":0,"samples":19,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F57/base": {
+    "none": {"lightShare":0.9991,"consoleErrors":0,"samples":4,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":1,"below3":0,"below45":0,"worse":0,"probes":2,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F57/open": {
+    "none": {"lightShare":1,"consoleErrors":0,"samples":8,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F58": {
+    "none": {"lightShare":0.9966,"consoleErrors":0,"samples":8,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F59": {
+    "none": {"lightShare":0.9925,"consoleErrors":0,"samples":28,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":4,"asked":4}
+  },
+  "F70/image": {
+    "none": {"lightShare":0,"consoleErrors":0,"samples":0,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"identity":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F70/json": {
+    "none": {"lightShare":0.9999,"consoleErrors":0,"samples":1,"under45":0,"under3":0},
+    "reference": {"lightShare":0.0024,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  },
+  "F70/text": {
+    "none": {"lightShare":1,"consoleErrors":0,"samples":1,"under45":0,"under3":0},
+    "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
+  }
+}

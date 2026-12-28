@@ -1,0 +1,16 @@
+{
+  "milestone": "M3",
+  "media": "print",
+  "viewport": { "width": 900, "height": 560 },
+  "thresholds": { "lightShare": null, "flashFrames": null, "identity": 0.001 },
+  "probes": [
+    { "sel": "body, #sheet, #even td, #note, #field", "all": true, "prop": "background-color", "is": "same" },
+    { "sel": "body, #title, #muted, #stamp, #note, #field", "all": true, "prop": "color", "is": "same" },
+    { "sel": "#head", "prop": "border-bottom-color", "is": "same" },
+    { "sel": "#stamp, #lines td, #field", "all": true, "prop": "border-bottom-color", "is": "same" },
+    { "sel": "#lines th", "all": true, "prop": "background-color", "is": "rgb(238, 243, 249)" },
+    { "sel": "#sum td", "all": true, "prop": "background-image", "is": "same" },
+    { "name": "print style sheet applies", "sel": "body", "prop": "background-color", "is": "rgb(255, 255, 255)" },
+    { "name": "native scheme is the page's own", "sel": "html", "prop": "color-scheme", "is": "same" }
+  ]
+}

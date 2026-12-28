@@ -1,0 +1,9 @@
+{
+  "harbour": "Gdansk",
+  "next": [
+    { "time": "2026-05-12T14:52:00Z", "height": 0.61, "kind": "high" },
+    { "time": "2026-05-12T21:08:00Z", "height": 0.18, "kind": "low" }
+  ],
+  "unit": "m",
+  "source": null
+}

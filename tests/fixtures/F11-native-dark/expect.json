@@ -1,0 +1,11 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 700 },
+  "thresholds": { "identity": null },
+  "later": { "M7": { "thresholds": { "identity": 0.001 } } },
+  "probes": [
+    { "sel": "body, body *:not(.on)", "all": true, "prop": "background-color", "is": "same" },
+    { "sel": "body, body *", "all": true, "prop": "color", "is": "same" },
+    { "name": "translucent light highlight on a dark bar", "sel": ".on", "prop": "background-color", "is": "same" }
+  ]
+}

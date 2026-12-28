@@ -1,0 +1,28 @@
+{
+  "milestone": "M4",
+  "viewport": { "width": 900, "height": 420 },
+  "probes": [
+    { "name": "yellow bar", "sel": "#top", "prop": "background-color", "is": "rgb(65, 45, 0)" },
+    { "name": "heading", "sel": "#title", "prop": "color", "is": "rgb(133, 196, 255)" },
+    { "name": "table head", "sel": "#th", "prop": "background-color", "is": "rgb(23, 29, 34)" },
+    { "name": "table line", "sel": "#td", "prop": "border-top-color", "is": "rgb(43, 54, 63)" },
+    { "name": "green note", "sel": "#info", "prop": "background-color", "is": "rgb(21, 26, 21)" }
+  ],
+  "cases": {
+    "head": {
+      "url": "/F56-streaming-cross-origin/head.html",
+      "thresholds": { "flashFrames": 0 }
+    },
+    "late": {
+      "url": "/F56-streaming-cross-origin/late.html",
+      "record": 2500,
+      "thresholds": { "flashFrames": null },
+      "probes": [
+        { "name": "sheet added 1 s after load, background", "sel": "#promo", "prop": "background-color", "is": "rgb(28, 21, 20)" },
+        { "name": "sheet added 1 s after load, line", "sel": "#promo", "prop": "border-top-color", "is": "rgb(75, 45, 38)" },
+        { "name": "sheet added 1 s after load, text", "sel": "#promotitle", "prop": "color", "is": "rgb(255, 138, 102)" },
+        { "name": "sheet of the page", "sel": "#top", "prop": "background-color", "is": "rgb(65, 45, 0)" }
+      ]
+    }
+  }
+}

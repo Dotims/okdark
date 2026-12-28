@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbour weather</title>
+<style>
+:root { --panel: #ffffff; --panel-line: #d3dde3; --ink: #22323c; --brand: #0a6c74; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: #eef3f5; }
+main { max-width: 860px; margin: 0 auto; padding: 14px 20px; }
+h1 { font-size: 21px; margin: 0 0 10px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+wx-card.storm { --panel: #fde8e4; --panel-line: #f0b8ad; }
+wx-card::part(unit) { color: #7b5b00; }
+.note { color: #51646f; }
+</style>
+<script>
+window.__roots = [];
+window.__ready = false;
+const attach = (host, mode = 'open') => {
+  const root = host.attachShadow({ mode });
+  window.__roots.push(root);
+  return root;
+};
+// <style> in every root, as most hand written components do it
+class Card extends HTMLElement {
+  constructor() {
+    super();
+    attach(this).innerHTML = `<style>
+      :host { display: block; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 8px; padding: 10px 12px; }
+      :host([night]) { background: #1b2a33; border-color: #1b2a33; color: #e6eef2; }
+      .value { font-size: 26px; font-weight: 600; color: #123a42; }
+      :host([night]) .value { color: #bfe3e8; }
+      .unit { font-size: 14px; }
+      .low { background: #e2f1f3; border-radius: 4px; padding: 1px 6px; color: var(--brand); }
+      ::slotted(em) { color: #8a3b12; font-style: normal; }
+      hr { border: 0; border-top: 1px solid #dde6ea; margin: 8px 0; }
+    </style>
+    <slot name="title"></slot>
+    <div class="value"><slot name="value"></slot> <span class="unit" part="unit"><slot name="unit"></slot></span></div>
+    <hr><span class="low"><slot></slot></span>`;
+  }
+}
+customElements.define('wx-card', Card);
+</script>
+</head>
+<body>
+<main>
+<h1>Harbour weather</h1>
+<div class="grid">
+<wx-card id="wind"><b slot="title">Wind</b><span slot="value">14</span><span slot="unit">knots</span>from the west</wx-card>
+<wx-card id="gust" class="storm"><b slot="title">Gusts</b><span slot="value">38</span><span slot="unit">knots</span><em id="slotted">storm warning</em></wx-card>
+<wx-card id="tide" night><b slot="title">Tide</b><span slot="value">2.1</span><span slot="unit">m</span>low at 03:20</wx-card>
+<wx-list id="list"></wx-list>
+<div id="plainhost"></div>
+<div id="later"></div>
+</div>
+<p class="note" id="note">Readings every ten minutes.</p>
+</main>
+<script>
+// a root on a plain div
+attach(document.getElementById('plainhost')).innerHTML = `<style>
+  div { background: #fff7df; border: 1px solid #ead9a0; border-radius: 8px; padding: 10px 12px; color: #5c4700; }
+  a { color: #0b57a4; }
+</style><div id="plain">Ferry at 17:40, <a href="#ferry" id="plainlink">book a seat</a></div>`;
+addEventListener('load', () => setTimeout(() => {
+  // defined late: these roots appear on elements that have been in the page for a while, one inside the other
+  customElements.define('wx-row', class extends HTMLElement {
+    constructor() {
+      super();
+      attach(this).innerHTML = `<style>
+        :host { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dotted #a9bcc6; }
+        b { color: #6a1b4d; }
+      </style><slot></slot><b id="${this.id}-b">${this.getAttribute('value')}</b>`;
+    }
+  });
+  customElements.define('wx-list', class extends HTMLElement {
+    constructor() {
+      super();
+      attach(this).innerHTML = `<style>
+        section { background: #f3f7e9; border-radius: 8px; padding: 10px 12px; color: #34421b; }
+      </style><section id="inner"><wx-row id="r1" value="9 C">Water</wx-row><wx-row id="r2" value="12 C">Air</wx-row></section>`;
+    }
+  });
+  // built detached, filled, and only then put into the page
+  const box = document.createElement('div');
+  attach(box).innerHTML = `<style>
+    p { margin: 0; background: #e9e6fb; border-radius: 8px; padding: 10px 12px; color: #2f2670; }
+    p::after { content: " >"; color: #7a1fa2; }
+  </style><p id="detached">Built outside of the page, then added</p>`;
+  document.getElementById('later').append(box);
+  setTimeout(() => {
+    // a style that comes into an old root
+    const extra = document.createElement('style');
+    extra.textContent = '.value { color: #7a2100; background: #ffeadf; }';
+    document.getElementById('wind').shadowRoot.append(extra);
+    window.__ready = true;
+  }, 100);
+}, 100));
+</script>
+</body>
+</html>

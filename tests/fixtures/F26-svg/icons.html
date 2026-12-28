@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notes: toolbar</title>
+<style>
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #2b2b33; background: #ffffff; }
+svg { width: 20px; height: 20px; }
+header { display: flex; gap: 14px; align-items: center; padding: 10px 20px; border-bottom: 1px solid #dcdce4; background: #f6f6fa; }
+header b { margin-right: auto; }
+button { display: inline-flex; gap: 6px; align-items: center; font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid #c7c7d4; background: #ffffff; color: #2b2b33; }
+button.main { background: #3b3bb3; border-color: #3b3bb3; color: #ffffff; }
+.dark { background: #22222b; color: #f0f0f5; padding: 12px 20px; display: flex; gap: 18px; align-items: center; }
+main { padding: 14px 20px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid #ececf2; }
+.by-rule { fill: #5a5a6e; }
+.lines { fill: none; stroke: #5a5a6e; stroke-width: 2; }
+.warn { color: #a33b00; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><symbol id="i-bell" viewBox="0 0 20 20"><path fill="currentColor" d="M10 2a5 5 0 0 0-5 5v4l-2 3h14l-2-3V7a5 5 0 0 0-5-5zM8 15a2 2 0 0 0 4 0z"/></symbol><symbol id="i-flag" viewBox="0 0 20 20"><path d="M4 2h12l-3 4 3 4H6v8H4z"/></symbol><symbol id="i-pin" viewBox="0 0 20 20"><path fill="#333333" d="M7 2h6l-1 6 3 3v2h-4v5l-1 1-1-1v-5H5v-2l3-3z"/></symbol></svg>
+<header>
+<b>Field notes</b>
+<button id="b1"><svg viewBox="0 0 20 20" id="current"><path id="currentpath" fill="currentColor" d="M3 3h10l4 4v10H3z"/></svg>Save</button>
+<button class="main" id="b2"><svg viewBox="0 0 20 20" id="onmain"><path id="mainpath" fill="currentColor" d="M9 3h2v6h6v2h-6v6H9v-6H3V9h6z"/></svg>New note</button>
+<button id="b3" aria-label="Alerts"><svg id="use1"><use href="#i-bell"/></svg></button>
+</header>
+<main>
+<ul>
+<li><svg viewBox="0 0 20 20" id="plain"><path id="plainpath" d="M10 2l2.6 5.4 5.9.8-4.300 4.100 1 5.900L10 15.400 4.800 18.200l1-5.900L1.500 8.200l5.900-.8z"/></svg><span>No fill at all: black by default</span></li>
+<li><svg viewBox="0 0 20 20" id="attr"><path id="attrpath" fill="#333333" d="M2 5h16v10H2z"/><path id="attrwhite" fill="#ffffff" d="M4 7h12v2H4z"/></svg><span>A dark attribute with a white mark on it</span></li>
+<li><svg viewBox="0 0 20 20" id="stroke" fill="none" stroke="#444444" stroke-width="2"><circle id="ring" cx="9" cy="9" r="6"/><path d="M13.500 13.500L18 18"/></svg><span>Stroke on the root tag, fill none</span></li>
+<li><svg viewBox="0 0 20 20" class="by-rule" id="rule"><path id="rulepath" d="M10 18S2 12.500 2 7a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.500-8 11-8 11z"/></svg><span>Fill from a page rule on the root tag</span></li>
+<li><svg viewBox="0 0 20 20" class="lines" id="lines"><path id="linepath" d="M3 6h14M3 10h14M3 14h14"/></svg><span>Stroke from a page rule</span></li>
+<li class="warn" id="warn"><svg id="use2"><use href="#i-flag"/></svg><span>A symbol without a fill, in the colour of the text</span></li>
+<li><svg id="use3"><use href="#i-pin"/></svg><span>A symbol with its own dark fill</span></li>
+</ul>
+</main>
+<div class="dark"><span id="darktext">Night shift</span>
+<svg viewBox="0 0 20 20" id="ondark"><path id="darkpath" fill="currentColor" d="M12 2a8 8 0 1 0 6 12A7 7 0 0 1 12 2z"/></svg>
+<svg viewBox="0 0 20 20" id="light"><path id="lightpath" fill="#e8e8f0" d="M4 4h12v12H4z"/></svg>
+<svg id="use4"><use href="#i-bell"/></svg></div>
+</body>
+</html>

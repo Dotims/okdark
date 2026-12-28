@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Allotment board</title>
+<style>
+body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: #26302a; background: #fbfaf5; }
+main { max-width: 860px; margin: 0 auto; padding: 14px 20px; }
+h1 { font-size: 20px; margin: 0 0 10px; }
+.row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+.plot { padding: 8px 10px; border-radius: 6px; min-height: 58px; }
+.plot small { display: block; }
+.tag { color: var(--tag, #26302a); background: var(--tag-bg, #ececdf); border-radius: 4px; padding: 1px 6px; }
+.bar { height: 14px; background: #e3e6dc; border-radius: 7px; overflow: hidden; margin: 6px 0 14px; }
+.bar i { display: block; height: 100%; }
+/* the page insists: these beat an inline style, so their mirrors have to beat ours */
+.urgent { color: #b00020 !important; }
+#pinned { background-color: #123c2e !important; color: #d8f3dc !important; }
+.calm { border: 1px solid #c9ccbd; padding: 6px 10px; border-radius: 6px; margin: 0 0 8px; }
+.pair { display: flex; gap: 10px; align-items: center; }
+</style>
+</head>
+<body>
+<main>
+<h1 style="color: #1f4d2e" id="title">Allotment board</h1>
+<div class="row">
+<div class="plot" id="hex" style="background-color:#e6f4d8;color:#2f4a12;border:1px solid #b9d69a">Plot 1<small style="color: rgb(85 107 47)" id="modern">peas, beans</small></div>
+<div class="plot" id="short" style='background: #fff; border: 2px dashed DarkKhaki; font-family: "Georgia", serif'>Plot 2<small style="COLOR: DimGray" id="upper">resting</small></div>
+<div class="plot" id="dark" style="background-color:#1f3b2d;color:#e9f5ec">Plot 3<small style="color:#a7d7b8" id="onDark">under glass</small></div>
+<div class="plot" id="fade" style="background-image: linear-gradient(135deg, #fff3d6, rgba(255, 214, 165, 0.8)); color:#5a3a00">Plot 4<small id="plain">squash, "Hokkaido"</small></div>
+</div>
+<div class="row">
+<div class="plot urgent" id="insist" style="color:#26302a;background-color:#fdeceb">Plot 5<small>slugs, act today</small></div>
+<div class="plot" id="pinned" style="background-color:#ffffff;color:#222222">Plot 6<small>rented until May</small></div>
+<div class="plot" id="limit" style="border:2px solid #cfc4f0 !important;background-color:#e9e4f7;color:#33246b">Plot 7<small>new tenant</small></div>
+<div class="plot" id="long">Plot 8<small>long waiting list</small></div>
+</div>
+<p class="pair"><span class="tag" id="tag1" style="--tag:#7a2e0e;--tag-bg:#ffe5d9">compost</span> <span class="tag" id="tag2" style="--tag: #0b4f6c; --tag-bg: #d7eefa">water</span> <span class="tag" id="tag3">tools</span>
+<svg width="22" height="22" viewBox="0 0 22 22" id="leaf"><path id="leafpath" d="M3 19C3 8 9 3 19 3c0 10-5 16-16 16z" style="fill:#2f6b3a;stroke:#173d1f"/></svg>
+<span id="quoted" style="color:#444;background:url(&quot;dot.svg?a='1'&quot;) no-repeat 0 50%;padding-left:14px">quotes in the address</span></p>
+<div class="bar"><i id="bar" style="width:62%;background-color:#7fb069"></i></div>
+<p class="calm" id="scripted">Changed by script through element.style.</p>
+<p class="calm" id="replaced" style="background-color:#ffffff;color:#000">Changed by script through the attribute.</p>
+<p class="calm" id="cleared" style="background-color:#ffd9d9;color:#7a0000">The script takes the inline style away.</p>
+<div id="late"></div>
+<p class="calm" id="moving" style="transform: translateX(0px)">A drag handler moves this one, colours stay as they are.</p>
+</main>
+<script>
+// a long inline style, as page builders write them: 1900 characters, with the colours at both ends
+document.getElementById('long').setAttribute('style', 'background-color:#e0f2f1;' +
+  Array.from({ length: 60 }, (_, i) => `--builder-space-${String(i).padStart(2, '0')}:${i}px;`).join('') .padEnd(1840, ' ') +
+  'color:#00514a;border:1px solid #80cbc4');
+window.__ready = false;
+addEventListener('load', () => setTimeout(() => {
+  const by = (id) => document.getElementById(id);
+  Object.assign(by('scripted').style, { backgroundColor: '#fff8e1', color: '#5d4037', borderColor: '#ffe082' });
+  by('replaced').setAttribute('style', 'background-color:#e8eaf6;color:#283593');
+  by('cleared').removeAttribute('style');
+  by('bar').style.backgroundColor = 'rgb(214, 140, 69)';
+  by('late').innerHTML = '<p class="calm" id="added" style="background:#f3e5f5;color:#6a1b9a;border-color:#ce93d8">Added by script with an inline style.</p>';
+  let step = 0;
+  const move = () => {
+    by('moving').style.transform = `translateX(${++step}px)`;
+    if (step < 20) requestAnimationFrame(move);
+    else window.__ready = true;
+  };
+  move();
+}, 150));
+</script>
+</body>
+</html>

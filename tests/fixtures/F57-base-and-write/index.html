@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Old club page</title>
+<base href="/F57-base-and-write/assets/">
+<link rel="stylesheet" href="club.css">
+<style>
+.tile { background: #fff6dd url("tile.svg") 0 0; color: #5b4300; }
+.badge { background: #ffffff url(badge.svg) no-repeat 6px 50%; padding: 6px 10px 6px 26px; border: 1px solid #d5cfb8; display: inline-block; }
+</style>
+<script>
+document.write('<style>.written { background: #e4eefb; color: #17386b; border-left: 4px solid #5b8bd0; }<\/style>');
+document.write('<link rel="stylesheet" href="written.css">');
+</script>
+</head>
+<body>
+<h1 id="title">Rowing club since 1951</h1>
+<p class="box tile" id="tile">The pattern comes from the folder that the base tag names.</p>
+<p><span class="badge" id="badge">Member of the league</span></p>
+<script>document.write('<p class="box written" id="written">Written while the page was parsed: next race on ' + 'Sunday' + '.</p>');</script>
+<p class="box note" id="note">Styled by a link that was written, too.</p>
+<script>document.write('<style>.last { background: #f1e6f7; color: #4d1f66; }<\/style><p class="box last" id="last">Style and text in one write, in the middle of the body.</p>');</script>
+</body>
+</html>

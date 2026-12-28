@@ -1,0 +1,19 @@
+:root { --ink: #1c2430; --line: #cfd6df; --head: #eef3f9; }
+body { margin: 0; padding: 0 0 24px; font: 14px/1.5 system-ui, sans-serif; background-color: #e9edf2; color: var(--ink); }
+h1 { margin: 0; font-size: 22px; color: #12315c; }
+p { margin: 0; }
+.tools { padding: 10px 24px; background-color: #12315c; color: #ffffff; }
+.tools a { color: #bcd4f5; }
+.btn { padding: 5px 16px; border: 0; border-radius: 5px; background-color: #ffffff; color: #12315c; font: inherit; }
+.sheet { display: grid; gap: 18px; width: 720px; box-sizing: border-box; margin: 20px auto 0; padding: 26px 30px; border: 1px solid var(--line); background-color: #ffffff; box-shadow: 0 2px 8px rgba(18, 49, 92, 0.15); }
+.head { display: flex; justify-content: space-between; align-items: start; padding-bottom: 12px; border-bottom: 2px solid #12315c; }
+.muted { color: #5c6b7f; }
+.stamp { padding: 4px 14px; border: 2px solid #1d7a3a; border-radius: 5px; color: #1d7a3a; font-weight: 700; }
+.who { display: grid; grid-template-columns: 1fr 1fr; }
+.lines { border-collapse: collapse; }
+.lines th { padding: 7px 10px; background-color: var(--head); text-align: left; }
+.lines td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.lines tbody tr:nth-child(even) td { background-color: #f8fafc; }
+.sum td { font-weight: 700; background: linear-gradient(90deg, #ffffff, #e3f1e7); }
+.note { padding: 9px 12px; border-radius: 5px; }
+#field { padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background-color: #ffffff; color: var(--ink); font: inherit; }

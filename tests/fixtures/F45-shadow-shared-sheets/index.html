@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open air cinema: seats</title>
+<style>
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #2b2430; background: #faf7fb; }
+main { max-width: 860px; margin: 0 auto; padding: 14px 20px; }
+h1 { font-size: 21px; margin: 0 0 10px; }
+#plan { display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px; }
+</style>
+<script>
+window.__roots = [];
+window.__ready = false;
+</script>
+</head>
+<body>
+<main>
+<h1>Pick your seats</h1>
+<div class="legend" id="legend"><span id="screen">Screen</span></div>
+<div id="plan"></div>
+<p class="total" id="total">2 seats, 24.00</p>
+</main>
+<script>
+// 200 components share these sheets: each has to be read once, not 200 times
+const sheet = (css) => {
+  const made = new CSSStyleSheet();
+  made.replaceSync(css);
+  return made;
+};
+const base = sheet(`:host { display: block; }
+  button { all: unset; display: block; box-sizing: border-box; width: 100%; text-align: center; font: 12px system-ui; padding: 5px 0; border-radius: 5px; border: 1px solid #cbbfd4; background: #ffffff; color: #4b3a57; }`);
+const states = sheet(`:host([taken]) button { background: #ebe4ef; color: #75667f; border-color: #ebe4ef; }
+  :host([mine]) button { background: #5b2a86; color: #ffffff; border-color: #5b2a86; }`);
+const vip = sheet('button { background: #fff0c9; border-color: #e5c46b; color: #6a4a00; }');
+document.adoptedStyleSheets = [sheet(`.legend { background: #efe6f6; color: #46205f; border-radius: 6px; padding: 5px 12px; margin-bottom: 10px; text-align: center; }
+  .total { border-top: 1px solid #d9cbe2; padding-top: 8px; color: #3c1f52; }`)];
+customElements.define('cinema-seat', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const root = this.attachShadow({ mode: 'open' });
+    window.__roots.push(root);
+    const n = +this.dataset.n;
+    // three ways to give a root its sheets
+    if (n % 4) root.adoptedStyleSheets = [base, states];
+    else root.adoptedStyleSheets.push(base, states);
+    if (n >= 180) root.adoptedStyleSheets = [...root.adoptedStyleSheets, vip];
+    root.innerHTML = `<button id="b${n}">${n + 1}</button>`;
+  }
+});
+const plan = document.getElementById('plan');
+const add = (from, to) => {
+  for (let n = from; n < to; n++) {
+    const seat = document.createElement('cinema-seat');
+    seat.dataset.n = n;
+    seat.id = `s${n}`;
+    seat.toggleAttribute('taken', n % 7 === 3);
+    seat.toggleAttribute('mine', n === 88 || n === 89);
+    plan.append(seat);
+  }
+};
+add(0, 120);
+addEventListener('load', () => setTimeout(() => {
+  add(120, 200);
+  // pushed into a root that has been there from the start, together with a change of its host
+  const late = document.getElementById('s5');
+  late.shadowRoot.adoptedStyleSheets.push(sheet('button { background: #dff3ea; border-color: #8fcbb0; color: #0d4a33; }'));
+  late.toggleAttribute('data-picked', true);
+  window.__ready = true;
+}, 120));
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Account: Marta Nowak</title>
+<script src="app.js"></script>
+<link rel="stylesheet" href="vendor.css">
+<link rel="stylesheet" href="app.css">
+<style>
+.strip { background-color: #e8f1fb; }
+.late-text { color: #14395b; }
+</style>
+</head>
+<body class="app">
+<nav class="menu" id="menu"><a class="item" id="item" href="#">Profile</a><a class="item active" id="active" href="#">Billing</a><a class="item md:bg-white w-1/2" id="escaped" href="#">Team</a></nav>
+<main id="main">
+<section class="card box wide" id="card"><h2 class="title" id="title">Billing address</h2><p class="muted" id="muted">Used on every invoice</p><p class="late-text" id="latetext">14 Quarry Lane, Lodz</p></section>
+<section class="strip" id="strip">Your trial ends in 6 days</section>
+<section class="card quiet" id="quiet"><h2 class="title plain" id="plain">Invoices</h2><p class="muted inherit" id="inherit">None yet</p></section>
+<section class="card dark" id="dark"><h2 class="title" id="darktitle">Night plan</h2><p class="muted" id="darkmuted">Works from 22:00 to 6:00</p></section>
+<section class="card" id="danger"><button class="btn" id="btn">Save</button><button class="btn btn-danger" id="del">Delete account</button><button class="btn btn-ghost" id="ghost">Cancel</button></section>
+<table class="list" id="list"><tr id="odd"><td id="oddcell">May</td><td>49 zl</td></tr><tr class="sel" id="sel"><td id="cell">June</td><td>49 zl</td></tr><tr><td>July</td><td>49 zl</td></tr></table>
+<p class="tip" id="tip" data-tone="so &quot;soft&quot;">Changes are saved at once</p>
+<p class="tip strong" id="strong">Two people can edit this page</p>
+</main>
+</body>
+</html>

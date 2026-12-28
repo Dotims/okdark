@@ -1,0 +1,25 @@
+{
+  "milestone": "M4",
+  "viewport": { "width": 900, "height": 530 },
+  "thresholds": { "engineMs": 50 },
+  "probes": [
+    { "name": "insertRule before the engine has run", "sel": "body", "prop": "background-color", "is": "rgb(24, 23, 16)" },
+    { "name": "rule at index 0 loses against a later one", "sel": "#card", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "where the later one is silent it counts", "sel": "#card", "prop": "color", "is": "rgb(255, 156, 139)" },
+    { "name": "rule in the middle, background", "sel": "#badge", "prop": "background-color", "is": "rgb(18, 31, 24)" },
+    { "name": "rule in the middle, text", "sel": "#badge", "prop": "color", "is": "rgb(137, 209, 169)" },
+    { "name": "deleteRule brings the older rule back", "sel": "#promo", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "insertRule in a media block", "sel": "#wide", "prop": "color", "is": "rgb(200, 151, 255)" },
+    { "name": "insertRule in a layer block", "sel": "#layered", "prop": "color", "is": "rgb(114, 196, 227)" },
+    { "name": "dark bubble, inserted after its arrow, stays", "sel": "#bubble", "prop": "background-color", "is": "same" },
+    { "name": "arrow of the dark bubble continues it", "pair": ["#bubble", "#bubble"], "props": ["border-top-color", "background-color"], "pseudo": ["::after", ""], "max": 1.02 },
+    { "name": "light tip, inserted after its arrow", "sel": "#tip", "prop": "background-color", "is": "rgb(24, 39, 28)" },
+    { "name": "arrow of the light tip continues it", "pair": ["#tip", "#tip"], "props": ["border-top-color", "background-color"], "pseudo": ["::after", ""], "max": 1.02 },
+    { "name": "text appended to a style, background", "sel": "#text1", "prop": "background-color", "is": "rgb(30, 22, 27)" },
+    { "name": "text appended to a style, text", "sel": "#text1", "prop": "color", "is": "rgb(255, 152, 205)" },
+    { "name": "replaceSync, background", "sel": "#swap", "prop": "background-color", "is": "rgb(23, 32, 15)" },
+    { "name": "replaceSync, text", "sel": "#swap", "prop": "color", "is": "rgb(165, 209, 138)" },
+    { "name": "adopted sheet switched off", "sel": "#season", "prop": "background-color", "is": "rgb(34, 30, 46)" },
+    { "name": "1000 rules in 10 frames", "sel": "#heat i", "all": true, "prop": "background-color", "is": "dark" }
+  ]
+}

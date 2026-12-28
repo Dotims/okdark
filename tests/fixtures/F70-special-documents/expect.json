@@ -1,0 +1,20 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 420 },
+  "cases": {
+    "text": {
+      "url": "/F70-special-documents/notes.txt",
+      "probes": [{ "sel": "pre", "prop": "color", "is": "light" }]
+    },
+    "json": {
+      "url": "/F70-special-documents/next.json",
+      "probes": [{ "sel": "pre", "prop": "color", "is": "light" }]
+    },
+    "image": {
+      "url": "/F70-special-documents/sea.png",
+      "engine": false,
+      "thresholds": { "identity": 0.001, "flashFrames": null },
+      "probes": [{ "name": "the viewer of the browser stays as it is", "sel": "body", "prop": "background-color", "is": "same" }]
+    }
+  }
+}

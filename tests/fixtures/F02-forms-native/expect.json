@@ -1,0 +1,20 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 690 },
+  "probes": [
+    { "sel": "#name", "prop": "background-color", "is": "dark" },
+    { "sel": "#name", "prop": "color", "is": "light" },
+    { "sel": "#note", "prop": "background-color", "is": "dark" },
+    { "sel": "#note", "prop": "color", "is": "light" },
+    { "pair": ["#course", "#course"], "props": ["color", "background-color"], "min": 4.5 },
+    { "sel": "#days", "prop": "background-color", "is": "dark" },
+    { "sel": "#day", "prop": "background-color", "is": "dark" },
+    { "sel": "#dialog", "prop": "background-color", "is": "dark" },
+    { "sel": "#dialog", "prop": "color", "is": "light" },
+    { "pair": ["#save", "#save"], "props": ["color", "background-color"], "min": 4.5 },
+    { "pair": ["#email", "#email"], "pseudo": ["::placeholder", ""], "props": ["color", "background-color"], "min": 3, "relative": true },
+    { "pair": ["#code", "#code"], "props": ["color", "background-color"], "min": 3, "relative": true },
+    { "pair": ["#name", "#name"], "props": ["border-top-color", "background-color"], "min": 1.25 },
+    { "pair": ["#extras", ".panel"], "props": ["border-top-color", "background-color"], "min": 1.25 }
+  ]
+}

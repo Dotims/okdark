@@ -1,0 +1,5 @@
+body { background-color: #fbf9f4; }
+.site { border-bottom: 1px solid #d3dcdf; background-color: #e3eef0; color: #17414a; }
+.day { margin-left: 10px; padding: 2px 9px; border-radius: 9px; background-color: #17616f; color: #ffffff; font-size: 14px; }
+h1 { margin: 10px 0; font-size: 28px; color: #17414a; }
+.quote { margin: 0 0 16px; padding: 10px 16px; border-left: 4px solid #c8803a; background-color: #f6ecdf; color: #5a3a17; }

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night bus timetable</title>
+<link rel="stylesheet" href="buses.css">
+</head>
+<body>
+<header class="top" id="top"><b>City night buses</b><span id="valid">valid until March</span></header>
+<main>
+<h1 id="title">Line N4</h1>
+<table class="times"><tr><th id="th">Stop</th><th>Mon to Thu</th><th>Fri and Sat</th></tr>
+<tr><td id="td">Mill Street</td><td>23:40</td><td>23:40, 01:10</td></tr>
+<tr><td>Observatory</td><td>23:52</td><td>23:52, 01:22</td></tr>
+<tr><td>Old Harbour</td><td>00:05</td><td>00:05, 01:35</td></tr></table>
+<p class="info" id="info">The bus waits for the last ferry. <a href="#map" id="link">Map of the stops</a></p>
+<div class="promo" id="promo"><b id="promotitle">New: line N9</b> Runs through the park every 30 minutes from April.</div>
+</main>
+<script>
+// a sheet of another origin that a script asks for 1 s after load
+window.__ready = false;
+addEventListener('load', () => setTimeout(() => {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = 'http://127.0.0.1:4174/F56-streaming-cross-origin/promo.css?delay=200';
+  link.onload = () => (window.__ready = true);
+  document.head.append(link);
+}, 1000));
+</script>
+</body>
+</html>

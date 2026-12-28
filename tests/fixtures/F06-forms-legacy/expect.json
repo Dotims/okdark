@@ -1,0 +1,30 @@
+{
+  "milestone": "M4",
+  "viewport": { "width": 900, "height": 560 },
+  "probes": [
+    { "name": "body bgcolor", "sel": "body", "prop": "background-color", "is": "rgb(26, 26, 22)" },
+    { "name": "body text", "sel": "body", "prop": "color", "is": "rgb(208, 208, 208)" },
+    { "name": "body link", "sel": "#link", "prop": "color", "is": "light" },
+    { "name": "dark row stays", "sel": "#head", "prop": "background-color", "is": "same" },
+    { "name": "white font on it stays", "sel": "#brand", "prop": "color", "is": "same" },
+    { "name": "light green font on it stays", "sel": "#since", "prop": "color", "is": "same" },
+    { "name": "row bgcolor", "sel": "#menu", "prop": "background-color", "is": "rgb(53, 52, 16)" },
+    { "name": "font in a link", "sel": "#here", "prop": "color", "is": "rgb(255, 143, 124)" },
+    { "name": "table bgcolor drawn as a grid", "sel": "#grid", "prop": "background-color", "is": "rgb(78, 78, 41)" },
+    { "name": "caption", "sel": "#caption", "prop": "background-color", "is": "rgb(30, 28, 0)" },
+    { "name": "white row", "sel": "#row", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "cell over its row", "sel": "#cell", "prop": "background-color", "is": "rgb(41, 28, 11)" },
+    { "name": "black font", "sel": "#label", "prop": "color", "is": "rgb(232, 232, 232)" },
+    { "name": "small grey font", "sel": "#small", "prop": "color", "is": "rgb(182, 182, 182)" },
+    { "name": "field with an inline style, background", "sel": "#styled", "prop": "background-color", "is": "rgb(22, 22, 12)" },
+    { "name": "field with an inline style, text", "sel": "#styled", "prop": "color", "is": "rgb(155, 206, 255)" },
+    { "name": "field with an inline style, line", "sel": "#styled", "prop": "border-top-color", "is": "rgb(77, 76, 39)" },
+    { "name": "native field follows the scheme", "sel": "#area", "prop": "background-color", "is": "dark" },
+    { "name": "native select is readable", "pair": ["#native", "#native"], "props": ["color", "background-color"], "min": 4.5 },
+    { "name": "red button with an inline style", "sel": "#clear", "prop": "background-color", "is": "rgb(196, 46, 47)" },
+    { "name": "white on it stays", "sel": "#clear", "prop": "color", "is": "same" },
+    { "name": "inline notice", "sel": "#notice", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "inline notice, dashed line", "sel": "#notice", "prop": "border-top-color", "is": "rgb(105, 69, 0)" },
+    { "name": "named colour in an inline style", "sel": "#hl", "prop": "background-color", "is": "rgb(56, 49, 0)" }
+  ]
+}

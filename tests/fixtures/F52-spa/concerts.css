@@ -1,0 +1,7 @@
+.next { display: flex; gap: 14px; align-items: center; background: #fdeef4; border: 1px solid #efc3d5; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+.next b { color: #8a2f55; }
+.state { margin-left: auto; background: #7a1c43; color: #ffe9f1; border-radius: 10px; padding: 1px 10px; font-style: normal; font-size: 13px; }
+.list { border-collapse: collapse; width: 100%; }
+.list th { text-align: left; background: #f4f5f9; color: #4b556b; }
+.list th, .list td { border-bottom: 1px solid #dde1ea; padding: 6px 10px; }
+.past { color: #7b8294; }

@@ -1,0 +1,8 @@
+body { margin: 0; font: 15px/1.5 Georgia, serif; background-color: #ffffff; color: #2a241a; }
+h1 { margin: 0; font-size: 28px; }
+h3 { margin: 0 0 6px; font-size: 16px; }
+p { margin: 0 0 10px; }
+.masthead { padding: 14px 26px; text-align: center; }
+.date { margin: 0; color: #6d604a; }
+.quote { background-color: #123456; }
+.ad, .note, .stamp { padding: 10px 12px; }

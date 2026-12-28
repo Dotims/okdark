@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workshop booking</title>
+<style>
+body { margin: 0; font: 14px/1.4 sans-serif; background: #f6f7f9; color: #1f2933; }
+main { max-width: 860px; margin: 0 auto; padding: 14px 18px; }
+h1 { font-size: 20px; margin: 0 0 10px; }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.panel { background: #ffffff; border: 1px solid #d9dee3; border-radius: 6px; padding: 10px 14px; }
+.panel h2 { font-size: 14px; margin: 0 0 8px; }
+.row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; margin: 5px 0; }
+.hint { color: #616e7c; font-size: 12px; }
+.states { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0; align-items: center; }
+</style>
+</head>
+<body>
+<main>
+<h1>Workshop booking</h1>
+<form class="columns" onsubmit="return false">
+<section class="panel">
+<h2>Who is coming</h2>
+<div class="row"><label for="name">Name</label><input id="name" value="Ada Nowak"></div>
+<div class="row"><label for="email">Email</label><input id="email" type="email" placeholder="you@example.org"></div>
+<div class="row"><label for="phone">Phone</label><input id="phone" type="tel" required></div>
+<div class="row"><label for="site">Website</label><input id="site" type="url" value="https://example.org" readonly></div>
+<div class="row"><label for="pass">Password</label><input id="pass" type="password" value="secret"></div>
+<div class="row"><label for="find">Find a course</label><input id="find" type="search" list="courses" value="weld"></div>
+<datalist id="courses"><option value="Welding"><option value="Pottery"></datalist>
+<div class="row"><label for="code">Old code</label><input id="code" value="not in use" disabled></div>
+<div class="row"><label for="note">Notes</label><textarea id="note" rows="2">Vegetarian lunch, please.</textarea></div>
+<div class="row"><label for="lock">Terms</label><textarea id="lock" rows="2" disabled>Read only for guests.</textarea></div>
+<p class="hint">We only use the phone number on the day of the course.</p>
+</section>
+<section class="panel">
+<h2>When and how</h2>
+<div class="row"><label for="day">Day</label><input id="day" type="date" value="2026-05-14"></div>
+<div class="row"><label for="hour">Hour</label><input id="hour" type="time" value="09:30"></div>
+<div class="row"><label for="slot">Slot</label><input id="slot" type="datetime-local"></div>
+<div class="row"><label for="week">Week</label><input id="week" type="week" value="2026-W20"></div>
+<div class="row"><label for="month">Month</label><input id="month" type="month"></div>
+<div class="row"><label for="seats">Seats</label><input id="seats" type="number" value="2"></div>
+<div class="row"><label for="level">Level</label><input id="level" type="range" value="40"></div>
+<div class="row"><label for="off">Level, off</label><input id="off" type="range" value="60" disabled></div>
+<div class="row"><label for="tag">Tag colour</label><input id="tag" type="color" value="#2d6a4f"></div>
+<div class="row"><label for="file">Licence</label><input id="file" type="file"></div>
+<div class="row"><label for="course">Course</label><select id="course"><optgroup label="Metal"><option>Welding</option><option>Forging</option></optgroup><optgroup label="Clay"><option>Pottery</option></optgroup></select></div>
+<div class="row"><label for="gone">Room</label><select id="gone" disabled><option label="Closed"></option></select></div>
+</section>
+<section class="panel">
+<h2>Options</h2>
+<fieldset id="extras"><legend>Extras</legend>
+<div class="states">
+<label><input type="checkbox" id="check" checked> Lunch</label>
+<label><input type="checkbox"> Apron</label>
+<label><input type="checkbox" id="mixed"> Tools</label>
+<label><input type="checkbox" checked disabled> Insurance</label>
+<label><input type="checkbox" disabled> Hotel</label>
+</div>
+<div class="states">
+<label><input type="radio" name="pay" checked> Card</label>
+<label><input type="radio" name="pay"> Cash</label>
+<label><input type="radio" name="old" checked disabled> Voucher</label>
+</div>
+</fieldset>
+<div class="row"><label for="days">Days</label><select id="days" multiple size="3"><option selected>Monday</option><option>Tuesday</option><option selected>Friday</option></select></div>
+</section>
+<section class="panel">
+<h2>Progress</h2>
+<div class="row"><label for="done">Form</label><progress id="done" value="60" max="100"></progress></div>
+<div class="row"><span>Seats left</span><span><meter min="0" max="10" low="3" high="7" optimum="9" value="8"></meter> <meter min="0" max="10" low="3" high="7" optimum="9" value="5"></meter> <meter min="0" max="10" low="3" high="7" optimum="9" value="2"></meter></span></div>
+<div class="row"><span>Price</span><output id="price">240.00</output></div>
+<div class="states">
+<button id="save">Book</button> <button id="stop" type="button" disabled>Pay later</button>
+<input type="reset" value="Start again"> <input type="button" value="Preview">
+</div>
+<dialog id="dialog" open style="position: static; margin: 8px 0 0"><p style="margin: 0 0 8px">Leave without booking?</p><button type="button">Stay</button></dialog>
+</section>
+</form>
+</main>
+<script>document.getElementById('mixed').indeterminate = true;</script>
+</body>
+</html>

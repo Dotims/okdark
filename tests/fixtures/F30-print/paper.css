@@ -1,0 +1,4 @@
+body { padding: 0; background-color: #ffffff; }
+.tools { display: none; }
+.sheet { width: auto; margin: 0; border: 0; box-shadow: none; }
+.stamp { border-style: double; border-width: 4px; }

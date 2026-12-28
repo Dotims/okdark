@@ -1,0 +1,33 @@
+{
+  "milestone": "M3",
+  "viewport": { "width": 900, "height": 520 },
+  "probes": [
+    { "name": "page gradient, first stop", "sel": "body", "prop": "background-image", "at": 0, "is": "rgb(18, 18, 18)" },
+    { "name": "page colour under the gradient", "sel": "body", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+    { "name": "linear", "sel": "#sky", "prop": "background-image", "is": "dark" },
+    { "name": "radial keeps its light", "sel": "#sun", "prop": "background-image", "at": 2, "is": "rgb(94, 52, 0)" },
+    { "name": "stops in one variable, first", "sel": "#hours", "prop": "background-image", "at": 0, "is": "rgb(18, 18, 18)" },
+    { "name": "stops in one variable, second", "sel": "#hours", "prop": "background-image", "at": 1, "is": "rgb(24, 27, 30)" },
+    { "name": "stop from a variable", "sel": "#strip span", "prop": "background-image", "at": 0, "is": "rgb(22, 27, 36)" },
+    { "name": "transparent stop stays", "sel": "#fadeout", "prop": "background-image", "at": 0, "is": "same" },
+    { "name": "fade end equals the panel", "pair": ["#fadeout", "#hours"], "props": ["background-image", "background-image"], "at": [1, 1], "max": 1.1 },
+    { "name": "interpolation space and hint", "sel": "#scale", "prop": "background-image", "at": 1, "is": "rgb(25, 25, 16)" },
+    { "name": "conic", "sel": "#ring", "prop": "background-image", "at": 5, "is": "rgb(28, 32, 37)" },
+    { "name": "ring part on its rest", "pair": ["#ring", "#ring"], "props": ["background-image", "background-image"], "at": [3, 5], "min": 2 },
+    { "name": "repeating stripes", "sel": "#stripes", "prop": "background-image", "at": 0, "is": "rgb(37, 30, 0)" },
+    { "name": "scrim over a picture", "sel": "#map", "prop": "background-image", "at": 0, "is": "rgba(18, 18, 18, 0.86)" },
+    { "name": "border drawn with a gradient, inside", "sel": "#framed", "prop": "background-image", "at": 0, "is": "rgb(18, 18, 18)" },
+    { "name": "border drawn with a gradient, line", "sel": "#framed", "prop": "background-image", "at": 2, "is": "rgb(138, 42, 16)" },
+    { "name": "gradient text, same rule", "sel": "#big", "prop": "background-image", "at": 0, "is": "rgb(168, 206, 243)" },
+    { "name": "gradient text, no leak to a child", "sel": "#when", "prop": "background-image", "at": 0, "is": "rgb(45, 32, 0)" },
+    { "name": "gradient text, clip in another rule", "sel": "#later", "prop": "background-image", "at": 0, "is": "rgb(211, 165, 255)" },
+    { "name": "gradient text, prefixed clip only", "sel": "#fill", "prop": "background-image", "at": 1, "is": "rgb(255, 132, 174)" },
+    { "name": "gradient text on the page, start", "pair": ["#big", "body"], "props": ["background-image", "background-color"], "at": [0, 0], "min": 4.5 },
+    { "name": "gradient text on the page, end", "pair": ["#later", "body"], "props": ["background-image", "background-color"], "at": [1, 0], "min": 4.5 },
+    { "name": "button, bright end", "sel": "#go", "prop": "background-image", "at": 0, "is": "rgb(34, 95, 192)" },
+    { "name": "button, dark end", "sel": "#go", "prop": "background-image", "at": 1, "is": "same" },
+    { "name": "dark gradient", "sel": "#dusk", "prop": "background-image", "is": "same" },
+    { "name": "text on the dark gradient", "sel": "#dusk", "prop": "color", "is": "same" },
+    { "name": "marker under a word", "sel": "#under", "prop": "background-image", "at": 1, "is": "rgb(56, 39, 0)" }
+  ]
+}

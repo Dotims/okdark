@@ -24,8 +24,8 @@
     "e2e": "node harness/e2e.mjs",
     "bench": "node harness/not-yet.mjs bench",
     "size": "node harness/size.mjs",
-    "tune": "node harness/not-yet.mjs tune",
-    "sites": "node harness/not-yet.mjs sites",
+    "tune": "node harness/tune.mjs",
+    "sites": "node harness/sites.mjs",
     "check": "node harness/check.mjs"
   },
   "dependencies": {

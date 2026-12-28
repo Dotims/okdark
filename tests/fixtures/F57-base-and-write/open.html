@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Report, step 1</title>
+<style>body { margin: 0; padding: 14px 20px; font: 15px/1.5 system-ui, sans-serif; color: #222b2f; background: #ffffff; } .wait { background: #ffecec; color: #7a1010; padding: 10px 14px; }</style>
+</head>
+<body>
+<p class="wait" id="wait">The report is being put together.</p>
+<iframe id="printed" style="border:0;width:100%;height:60px"></iframe>
+<script>
+window.__ready = false;
+// the page replaces itself after it has loaded, which also throws away its listeners
+addEventListener('load', () => setTimeout(() => {
+  document.open();
+  document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Report</title>
+<style>
+body { margin: 0; padding: 14px 20px; font: 15px/1.5 system-ui, sans-serif; color: #26313a; background: #f6f9fb; }
+h1 { font-size: 21px; margin: 0 0 10px; color: #0f4d6e; }
+table { border-collapse: collapse; background: #ffffff; }
+th { background: #dcebf3; color: #123f57; }
+td, th { border: 1px solid #bfd3de; padding: 6px 14px; text-align: left; }
+</style></head><body><h1 id="title">Report for May</h1>
+<table><tr><th id="th">Boat</th><th>Trips</th></tr><tr><td id="td">Heron</td><td>14</td></tr><tr><td>Teal</td><td>9</td></tr></table>
+<p id="late" class="late">A style that comes after the document was written again.</p></body></html>`);
+  document.close();
+  setTimeout(() => {
+    const style = document.createElement('style');
+    style.textContent = '.late { background: #fff2d9; color: #6a4300; padding: 8px 14px; }';
+    document.head.append(style);
+    window.__ready = true;
+  }, 80);
+}, 120));
+</script>
+</body>
+</html>
