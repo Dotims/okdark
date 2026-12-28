@@ -34,6 +34,7 @@ declaration of a tracked property is mirrored, changed or not.
 |        +-------------------------->|   inline styles and attributes        |
 |                                    |   output gate: all page text checked  |
 |                                    |   native dark detector                |
+|                                    |   pictures: finds them, shows new ones|
 |                                    |  audit script, only on request        |
 +------------------------------------+-------------------+-------------------+
                                                          | messages
@@ -42,6 +43,7 @@ declaration of a tracked property is mirrored, changed or not.
                                      |  registers hook and engine            |
                                      |  injects them into open tabs          |
                                      |  fetches cross-origin CSS text        |
+                                     |  looks at pictures, recolours them    |
                                      |  cache (IndexedDB), keyed by origin   |
                                      |  stores native dark verdicts          |
                                      |  commands, badge, icon, settings      |
@@ -52,14 +54,14 @@ declaration of a tracked property is mirrored, changed or not.
                                      +---------------------------------------+
 ```
 
-| Part           | World                  | Runs                                             | Job                                                                                                  |
-| -------------- | ---------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| hook script    | MAIN                   | `document_start`, all frames                     | tell the engine about style changes that no observer can see                                         |
-| engine         | ISOLATED               | `document_start`, all frames                     | everything that touches the page                                                                     |
-| audit script   | ISOLATED               | when the user asks for "Check this page"         | measures how well the text in view can be read, with okdark and without                              |
-| service worker | extension              | on demand                                        | privileged work: registration and injection, fetch, cache, verdicts, commands, badge and icon        |
-| popup, options | extension              | when open                                        | settings UI                                                                                          |
-| core library   | none (pure TypeScript) | bundled into the engine, also runs in Node tests | colour maths, value rewriter, declaration rules, template renderer, the pure part of the output gate |
+| Part           | World                  | Runs                                                                                        | Job                                                                                                                                         |
+| -------------- | ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| hook script    | MAIN                   | `document_start`, all frames                                                                | tell the engine about style changes that no observer can see                                                                                |
+| engine         | ISOLATED               | `document_start`, all frames                                                                | everything that touches the page                                                                                                            |
+| audit script   | ISOLATED               | when the user asks for "Check this page"                                                    | measures how well the text in view can be read, with okdark and without                                                                     |
+| service worker | extension              | on demand                                                                                   | privileged work: registration and injection, fetch, cache, verdicts, commands, badge and icon. And the work with the pixels of pictures     |
+| popup, options | extension              | when open                                                                                   | settings UI                                                                                                                                 |
+| core library   | none (pure TypeScript) | bundled into the engine and, for pictures, into the service worker. Also runs in Node tests | colour maths, value rewriter, declaration rules, template renderer, the pure part of the output gate, what a picture is and its new colours |
 
 The core library has no DOM and no `chrome` API calls. That keeps it unit testable and keeps the
 Firefox port small. Where it needs the browser it takes a function as a parameter: the judge of
@@ -80,7 +82,8 @@ src/
   core/                    pure, no DOM
     color/                 parse, legacy (old HTML colours), named, oklch, roles, css-form
     rewrite/               tokens, gate, value, declarations, companions, shorthands, lines,
-                           paints, shapes, svg-data, masks, types
+                           paints, shapes, svg-data, masks, filters, types
+    images/                look (what a picture is), recolour, regions, svg, animated
     template/              slots (the template format and its renderer)
     settings/              schema, migrate, host, site-match, patterns, decide, dark-reader
   engine/                  DOM bound
@@ -91,10 +94,12 @@ src/
     judge, surface-index   the parser as judge (R52), backgrounds of a sheet (R48)
     attributes, rule-list, drawings, form
                            rules for inline styles, attributes and inline SVG
+    images                 the pictures of a page: which ones, and how they are shown
     curtain, native, invert, own, guard, status, messages
     audit                  bundled into its own script, not into the engine
   hook/                    hook
-  background/              start, registration, sync, inject, messages, fetch-css, cache-db,
+  background/              start, registration, sync, inject, messages, fetch-file (what may be
+                           fetched, for style sheets and pictures), fetch-css, images, cache-db,
                            verdicts, status, icon, commands, settings, serial
   ui/                      React pieces of both pages, tokens.css, controls.css.
                            api.ts is the only file of them that calls the browser
@@ -106,7 +111,7 @@ tests/
   gate/                    the long gate fuzz and its mutants
   e2e/                     Playwright with the built extension
   fixtures/                static pages, one folder per fixture
-harness/                   scoring, report, baseline, real sites, tuning, size
+harness/                   scoring, report, baseline, real sites, tuning, size, live copy
 docs/  research/
 ```
 
@@ -127,15 +132,15 @@ Manifest V3, Chrome only in v1.
 | Key                      | Value                                                            | Why                                                                        |
 | ------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `permissions`            | `storage`, `unlimitedStorage`, `scripting`, `declarativeContent` | settings, cache size, runtime registration, the icon of a site that is off |
-| `host_permissions`       | `<all_urls>`                                                     | content scripts everywhere, fetching cross-origin CSS text                 |
+| `host_permissions`       | `<all_urls>`                                                     | content scripts everywhere, fetching cross-origin CSS text and pictures    |
 | `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`)   | hotkeys. They are suggestions: STATUS.md, open question 5                  |
-| `minimum_chrome_version` | `140`                                                            | we test only on current Chrome. Features needed exist since 131            |
+| `minimum_chrome_version` | `140`                                                            | we test only on current Chrome. What the mirrors need exists since 131     |
 | `action`                 | popup                                                            |                                                                            |
 | `options_ui`             | options page, `open_in_tab: true`                                |                                                                            |
 | `incognito`              | `spanning` (default)                                             |                                                                            |
 
-No `tabs` permission: with host permissions the popup can read the active tab URL.
-No remote code, no analytics, no `web_accessible_resources`.
+No `tabs` permission: with host permissions the popup can read the active tab URL. Pictures (M8)
+needed no new permission. No remote code, no analytics, no `web_accessible_resources`.
 
 Content scripts are **not** listed in the manifest. The service worker registers them with
 `chrome.scripting.registerContentScripts` (`src/background/registration.ts`,
@@ -221,7 +226,7 @@ type Settings = {
   preset: 'default' | 'oled' | 'soft' | 'contrast';
   params: Partial<Params>; // overrides on top of the preset
   detectNativeDark: boolean; // default true (M7)
-  processImages: boolean; // default true, read by nothing before M8
+  processImages: boolean; // default true: pictures are looked at (RUNTIME.md, section 15)
   onlyWhenSystemDark: boolean; // default false
 };
 
@@ -249,7 +254,9 @@ an install and at every start of the browser. Popup, options page and worker wri
 so the last write wins. Inside the worker writes run one after another (`serial.ts`).
 
 The shortcut for a site switches it off, or back to the mode it had. The worker keeps that mode in
-`chrome.storage.session` until the browser is closed.
+`chrome.storage.session` until the browser is closed. The answers for pictures lie in the same
+store, under keys that begin with `image ` (RUNTIME.md, section 15). It is held in memory, never
+written to the disk.
 
 `chrome.storage.sync` is not used in v1: one item is limited to 8 KB, the site list can exceed it.
 
@@ -295,15 +302,17 @@ Record shape and validation: RUNTIME.md, "Cache".
 
 All messages are objects with a `t` field. Types live in `src/engine/messages.ts`.
 
-| From               | To                 | `t`           | Payload                                       | Reply                                                                                                                                                  |
-| ------------------ | ------------------ | ------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| engine             | worker             | `cache.get`   | none                                          | record of `sender.origin` or `null`                                                                                                                    |
-| engine             | worker             | `cache.put`   | `{ sheets, used }`                            | none (`sheets`: new or changed entries, `used`: keys of the entries that matched on the page)                                                          |
-| engine (top frame) | worker             | `verdict.put` | `{ v }`                                       | none (worker keys it by the hostname of `sender.origin`)                                                                                               |
-| engine             | worker             | `css.fetch`   | `{ url }`                                     | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                                                                    |
-| engine (top frame) | worker             | `status`      | `{ status }` (`Status`, RUNTIME.md section 8) | none (worker keeps it per tab and sets the badge, an open popup hears it too)                                                                          |
-| popup              | engine (top frame) | `status.get`  | none                                          | same status object                                                                                                                                     |
-| popup              | worker             | `site.set`    | `{ host, rule }`, `rule: null` removes it     | none, sent when the settings are written and the registration is up to date. The storage event then injects into open tabs when a site was switched on |
+| From               | To                 | `t`           | Payload                                                                                                                      | Reply                                                                                                                                                  |
+| ------------------ | ------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| engine             | worker             | `cache.get`   | none                                                                                                                         | record of `sender.origin` or `null`                                                                                                                    |
+| engine             | worker             | `cache.put`   | `{ sheets, used }`                                                                                                           | none (`sheets`: new or changed entries, `used`: keys of the entries that matched on the page)                                                          |
+| engine (top frame) | worker             | `verdict.put` | `{ v }`                                                                                                                      | none (worker keys it by the hostname of `sender.origin`)                                                                                               |
+| engine             | worker             | `css.fetch`   | `{ url }`                                                                                                                    | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                                                                    |
+| engine             | worker             | `image.get`   | `{ url, logo, ground }`                                                                                                      | what to show instead: `same`, `png`, `svg`, `ask` or `source` (RUNTIME.md section 15)                                                                  |
+| engine             | worker             | `image.make`  | `{ url, logo, ground, data, svg }`. `data` is the file in base64. For an SVG it is a small drawing of it, and `svg` its text | `same`, `png` or `svg`                                                                                                                                 |
+| engine (top frame) | worker             | `status`      | `{ status }` (`Status`, RUNTIME.md section 8)                                                                                | none (worker keeps it per tab and sets the badge, an open popup hears it too)                                                                          |
+| popup              | engine (top frame) | `status.get`  | none                                                                                                                         | same status object                                                                                                                                     |
+| popup              | worker             | `site.set`    | `{ host, rule }`, `rule: null` removes it                                                                                    | none, sent when the settings are written and the registration is up to date. The storage event then injects into open tabs when a site was switched on |
 
 Settings reach the engine through `chrome.storage.onChanged`, so a toggle applies to open tabs
 without a reload. A tab whose site was off when it loaded has no engine in it: there the worker
@@ -337,9 +346,11 @@ one in RUNTIME.md, section 9.
   - A message counts only when `sender.id` is the extension's own. `answer()` in
     `src/background/messages.ts` checks every field, and gives no answer to anything else.
   - `cache.*` uses `sender.origin` as the key and ignores any origin in the payload.
-  - `css.fetch` accepts only `http:` and `https:` URLs without a user name or a password. It sends
-    no credentials (`credentials: 'omit'`) and no referrer, returns the body only if the response
-    `content-type` is `text/css`, and stops at 5 MB and after 30 s.
+  - A file for a document (`css.fetch`, `image.get`) goes through `fetchFile()` in
+    `src/background/fetch-file.ts`. It accepts only `http:` and `https:` URLs without a user name or
+    a password. It sends no credentials (`credentials: 'omit'`) and no referrer, and stops after 30
+    s. The body is read only if the response `content-type` is `text/css` (at most 5 MB) or, for a
+    picture, `image/*` (at most 2 MB).
     - **Private hosts.** A URL whose host is private is fetched only if `sender.origin` has the same
       host. Private are: names without a dot, names that end in `localhost`, `local`, `internal`,
       `intranet`, `private`, `corp`, `home`, `lan` or `home.arpa`; `0.0.0.0/8`, `10.0.0.0/8`,
@@ -350,13 +361,21 @@ one in RUNTIME.md, section 9.
     - **Redirects.** The worker follows none (`redirect: 'manual'`): the checks say nothing about
       where one leads, and a look at the final URL comes after the request was made (DECISIONS.md,
       D33). It answers `redirect`. The engine then asks once itself, from inside the page and
-      without credentials. There CORS decides what may be read, as for any script of the page.
+      without credentials. There CORS decides what may be read, as for any script of the page. For a
+      picture it does not ask again.
     - A document on `https:`, or one without an origin of its own, gets nothing over `http:`. The
       browser blocks that sheet, so the page does not use it.
     - For an incognito tab the HTTP cache is not used: the worker runs in the normal profile.
     - The engine asks only for the URLs of `<link rel="stylesheet">` elements and `@import` rules of
       its own document, and it uses a fetched text only for a sheet that the browser itself has
-      loaded: there is no mirror before the link has its sheet (RUNTIME.md, section 6).
+      loaded: there is no mirror before the link has its sheet (RUNTIME.md, section 6). For pictures
+      it asks for addresses that an `<img>` shows or that a style sheet of the page names. TODO-M8:
+      which files are asked for is being changed.
+  - `image.make` carries bytes that the page has sent. They are decoded by the browser
+    (`createImageBitmap`) and nothing else is done with them. An address of more than 8192
+    characters and a file of more than 4 194 304 characters in base64 get no answer. What the worker
+    keeps for a picture is kept under `sender.origin`, so a page can spoil its own answers and no
+    others.
   - `site.set` is accepted only from extension pages: `sender.id === chrome.runtime.id` and
     `sender.origin === 'chrome-extension://' + chrome.runtime.id`. A content script can never send
     with the extension origin. (`sender.tab` says nothing here: the options page and a popup
@@ -395,26 +414,31 @@ one in RUNTIME.md, section 9.
   there: tailwindcss.com, 2 sheets, 1360 KB of mirror in both worlds
   (`research/spike/bench-world.mjs`). The spike checks themselves run the engine in the main world
   of test pages that have no script of their own.
-- Our adopted sheets are visible to page script through `document.adoptedStyleSheets` (verified).
-  A site can detect the extension. Nothing user specific is ever put into a sheet. The cost in
-  plain words: a mirror shows page script the selectors and the colour declarations of a
-  cross-origin sheet, which `cssRules` of the original hides. What can be shown is limited by the
-  `css.fetch` rules above: `text/css` only, fetched without credentials, never a private host for
-  a page on another host. Accepted.
+- Our adopted sheets are visible to page script through `document.adoptedStyleSheets` (verified). A
+  site can detect the extension. Nothing user specific is ever put into a sheet. The cost in plain
+  words: a mirror shows page script the selectors and the colour declarations of a cross-origin
+  sheet, which `cssRules` of the original hides. What can be shown is limited by the `css.fetch`
+  rules above: `text/css` only, fetched without credentials, never a private host for a page on
+  another host. Accepted. Today a picture of ours can be read in the same way, through the `blob:`
+  address in our sheet, also the new copy of a picture of another host (read in the code, not
+  tested). TODO-M8: this is being changed.
 - Network: the requests the extension makes are for style sheets the page already uses. Cross-origin
   ones are fetched by the service worker without credentials. When one of them answers with a
   redirect, the engine asks for it once from inside the page, also without credentials. A
   same-origin sheet is fetched once more from inside the page (`cache: 'force-cache'`, same-origin
   credentials, exactly what the page itself may fetch) when it has lost shorthands (RUNTIME.md,
-  "Late fix-up") or when its rules cannot be read. From M8 also the page's own images. Nothing else
-  leaves the machine.
+  "Late fix-up") or when its rules cannot be read. Since M8 also pictures of the page: today the
+  worker loads one of another host once per browser session, without credentials, and the engine
+  reads one of the page's own host out of the HTTP cache. TODO-M8: which requests are made is being
+  changed. Nothing else leaves the machine.
 
 ## 9. Browser support
 
 Chrome (and Chromium based browsers) on desktop. Needs: `adoptedStyleSheets` (assignable array),
 relative colour syntax with `calc()` in channels, `@property`, `CSSNestedDeclarations`,
 `chrome.dom.openOrClosedShadowRoot`, `matchOriginAsFallback`, `scheduler.yield()`, the `navigation`
-object.
+object. For pictures also `OffscreenCanvas`, `Uint8Array.fromBase64()` and `-webkit-cross-fade()`
+(all used in Chromium 161).
 
 Firefox is a later port (DECISIONS.md, "Later"): the core library is shared, the engine needs a
 different way to attach sheets from a content script and to reach closed shadow roots.

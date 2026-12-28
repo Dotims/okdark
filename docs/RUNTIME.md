@@ -27,14 +27,15 @@ curtain removed when no sheet of the document is pending                 section
 after DOMContentLoaded
     one look for shadow roots that nobody reported, while idle           section 5
     native dark check                                                    section 10
+    pictures, while idle                                                 section 15
 idle
-    cache write, revalidation (M6), image work (M8)
+    cache write, revalidation (M6)
 ```
 
 Nothing runs on an idle page: no interval and no frame loop (principle P5). Work happens only in
-response to an event. Some of it is delayed once: the status report by 250 ms, a look at the theme
-by 100 to 300 ms, the end of the curtain by 1500 ms. Frames are watched only while a sheet is
-loading, for at most 10 s (section 5).
+response to an event. Work with pictures waits for an idle moment. Some work is delayed once: the
+status report by 250 ms, a look at the theme by 100 to 300 ms, the end of the curtain by 1500 ms.
+Frames are watched only while a sheet is loading, for at most 10 s (section 5).
 
 ## 2. Bail-outs
 
@@ -140,7 +141,9 @@ read fails, the engine stops and takes the curtain away:
 
 `chrome.storage.onChanged` re-runs the decision in every open frame, so the popup toggle works
 without reload: `off` detaches all our sheets and observers, `smart` starts the engine, a parameter
-change re-renders the templates (no walk). So does a change of the OS colour scheme.
+change re-renders the templates (no walk). So does a change of the OS colour scheme. The decision
+also says whether pictures are looked at (`images`, from `settings.processImages`). That switch
+works on an open page as well (section 15).
 
 `pageshow` with `event.persisted` (back/forward cache) and `prerenderingchange` (a page that was
 loaded ahead is shown now) read the settings again and report the status again: the icon of the tab
@@ -173,11 +176,12 @@ keeps `root.adoptedStyleSheets` equal to (`reconcile()` in `src/engine/engine.ts
 
 ```
 [ ...the page's own adopted sheets, in their order,
-  base            (document only)
+  base            (the document, and a shadow root whose mirrors need it, REWRITE-RULES.md section 10)
   attributes      (R42, only if not empty)
   mirror of each sheet in root.styleSheets that is in use, in order
   mirror of each page adopted sheet, in order
   inline          (R41, only if not empty)
+  images          (section 15, only if not empty)
   the sheet of invert mode or of a dark site (document only, then without everything above)
   curtain         (document only) ]
 ```
@@ -315,7 +319,8 @@ A `background-color` that a page changes through `rule.style` is not noticed (li
 
 `sheet.cssRules` throws `SecurityError` for a cross-origin sheet served without CORS (**verified**).
 A `<link rel="stylesheet">` whose `href` is cross-origin and that has no `crossorigin` attribute is
-such a sheet. The engine does not wait for it to load (fixtures F49, F56, F58):
+such a sheet. The engine does not wait for it to load (fixtures F49, F56, F58). TODO-M8: which
+requests are made, and when, is being changed. Today:
 
 1. As soon as the element is seen (mutation record or first scan), its text is asked for with
    `css.fetch` and its absolute URL (**verified**: the worker can read the text). The fetch runs in
@@ -383,9 +388,10 @@ stays lost (limit L4).
   first scan and from mutation records (`attributeFilter` includes `style`, `bgcolor`,
   `bordercolor`, `text`, `link`, `vlink`, `alink`, `color`, `fill`, `stroke`, `stop-color`).
 - A `style` text is considered only if it matches
-  `/color|background|border|outline|fill|stroke|shadow|mask|--/i` and is at most 2000 characters.
-  Most script driven inline styles (`transform`, `left`, `opacity`) are skipped by that test at no
-  cost.
+  `/color|background|border|outline|fill|stroke|shadow|mask|blend|invert|brightness|--/i`. Most
+  script driven inline styles (`transform`, `left`, `opacity`) are skipped by that test at no cost.
+  A text of more than 2000 characters is known by its first and its last 400 characters, so the
+  selector of its rule stays short (R41).
 - The rules for inline drawings (R43, R44) are in the `attributes` sheet too. The paints of a
   drawing are counted as its elements are met. From the second one on, or at the first white one,
   text, `<style>`, `<mask>` or `<pattern>`, the drawing is looked at as a whole, once per batch of
@@ -417,8 +423,8 @@ something could not be mirrored (`degraded`), whether the engine gave up (`gaveU
 A document is degraded when `failed`, `lost`, `unscoped`, `unclosed` or `errors` is not 0. `asked`
 and `mirrorChars` degrade nothing: a text that the parser judged closed is written like any other.
 They are kept for the test report (TESTING.md sections 5 and 8). `mirrorChars` counts every mirror
-once, with its current text. The other sheets we adopt (curtain, base, attributes, inline, invert)
-are no mirrors of a page sheet and are not counted.
+once, with its current text. The other sheets we adopt (curtain, base, attributes, inline, images,
+invert) are no mirrors of a page sheet and are not counted.
 
 The top frame sends the status to the service worker when one of `degraded`, `chromeFlag` and
 `gaveUp` has become true, and again when none of them is any more: 250 ms after the change, and
@@ -519,9 +525,10 @@ is above 0.6, and at least 70% of the grid samples are below 0.4. `light` if the
 **Act.**
 
 - Verdict `dark` in smart mode: switch to **native state**: remove mirrors, inline and attribute
-  sheets, keep one rule `:where(:root) { color-scheme: dark }` (zero specificity, so any
-  declaration of the page wins; it only darkens scrollbars and unstyled controls of a dark page
-  that declared nothing). Store the verdict (below).
+  sheets, give back the pictures of the page (section 15), keep one rule
+  `:where(:root) { color-scheme: dark }` (zero specificity, so any declaration of the page wins; it
+  only darkens scrollbars and unstyled controls of a dark page that declared nothing). Store the
+  verdict (below).
 - Next visit starts in native state: no walk. The curtain is adopted at document start as always,
   because the verdict is only known when the gate's read returns (5 to 124 ms). It is dark like the
   page, and it is dropped when the gate opens. After `DOMContentLoaded` the measure runs again. If
@@ -580,8 +587,9 @@ The filter is on `html` only: on the root element it does not turn `position: fi
 into scrolling ones. `picture` is not in the list: an `img` inside it would be inverted twice. Every
 frame runs the same sheet (section 4, step 4), and the sheet of the parent re-inverts the `<iframe>`
 element, so a frame is not inverted twice. The user picks it per site in the popup. It is never
-switched on automatically in v1. `tests/e2e/whole.spec.ts` switches a page to it and back. No
-fixture is scored in this mode yet.
+switched on automatically in v1. Pictures are not looked at in this mode: the sheet turns them back,
+so they look as on the page. `tests/e2e/whole.spec.ts` switches a page to it and back. No fixture is
+scored in this mode yet.
 
 ## 12. Cache (M6)
 
@@ -682,13 +690,107 @@ type CacheRecord = {
 
 ## 14. What can still flash, and why it is accepted
 
-| Case                                                                          | Result                                                                                                            |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| first visit, cross-origin sheet without CORS, or a sheet that lost shorthands | curtain (uniform dark) for the duration of one fetch                                                              |
-| cross-origin sheet without CORS that is found after first contentful paint    | original colours for the time our fetch lags behind the browser's own load of the same URL (they run in parallel) |
-| first visit, walks that take more than 40 ms together                         | curtain for the sliced walk                                                                                       |
-| huge sheet that arrives after the curtain is gone                             | original colours until its sliced walk ends                                                                       |
-| `push()` into an `adoptedStyleSheets` array that the page read long ago       | that component stays light until the next trigger                                                                 |
-| subframe scripted synchronously by its parent                                 | one light frame inside that subframe                                                                              |
-| backgrounds inside a shadow root while the curtain is on                      | the page's colours until the root is reconciled, before the next paint for a readable sheet                       |
-| the page's own `!important` in a layer or in a `style` attribute              | the curtain does not cover that element                                                                           |
+| Case                                                                          | Result                                                                                                                                                                 |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| first visit, cross-origin sheet without CORS, or a sheet that lost shorthands | curtain (uniform dark) for the duration of one fetch                                                                                                                   |
+| cross-origin sheet without CORS that is found after first contentful paint    | original colours for the time our fetch lags behind the browser's own load of the same URL (they run in parallel)                                                      |
+| first visit, walks that take more than 40 ms together                         | curtain for the sliced walk                                                                                                                                            |
+| huge sheet that arrives after the curtain is gone                             | original colours until its sliced walk ends                                                                                                                            |
+| `push()` into an `adoptedStyleSheets` array that the page read long ago       | that component stays light until the next trigger                                                                                                                      |
+| subframe scripted synchronously by its parent                                 | one light frame inside that subframe                                                                                                                                   |
+| backgrounds inside a shadow root while the curtain is on                      | the page's colours until the root is reconciled, before the next paint for a readable sheet                                                                            |
+| the page's own `!important` in a layer or in a `style` attribute              | the curtain does not cover that element                                                                                                                                |
+| a dark logo, a drawing on a white plate, a light photo under text             | as the page shows it until it was looked at: after `DOMContentLoaded`, while idle, and after the file has arrived. In the fixtures F60 and F62 that was 2 and 7 frames |
+| the page puts another picture into an `<img>`                                 | the new picture as it is, until it was looked at                                                                                                                       |
+
+## 15. Pictures
+
+What a picture is and what it becomes: REWRITE-RULES.md, section 18. This section says when, where
+and within which limits. Code: `src/engine/images.ts` in the page, `src/background/images.ts` in the
+service worker, `src/core/images` for the pixels. It runs in smart mode only, and only with the
+setting `processImages` on ("Images" on the options page). Tests: `tests/e2e/images.spec.ts` and the
+fixtures F60, F61 and F62.
+
+**The order.**
+
+1. **Start.** After `DOMContentLoaded`, in an idle callback with a timeout of 1 s (`imagesLater()`
+   in `src/engine/engine.ts`). Before that nothing of this section exists in the page, no observer
+   and no listener: the colours of the page come first (DECISIONS.md, D47).
+2. **An `<img>` is found** by one `IntersectionObserver` with a margin of half a view, which gets
+   every `<img>` of every root. It is looked at when it is near the view, at least 8 px wide and
+   high, and complete. The `load` event of an `<img>`, heard on the root, puts it under observation
+   again. So a picture that comes late is found, and one that the page exchanges too.
+3. **A background is found** through its `url()` token. A walk notes every token that it writes
+   (`tokens` in `src/engine/sheets.ts`), and most of them stand in rules that no element of the page
+   needs. Two things show that one is in use: an element shows it, or the browser says that it has
+   loaded the address (`PerformanceObserver`, entries of the type `resource`). For the first, the
+   rules with a token are gone through in idle callbacks: up to 4 elements of each selector that can
+   be seen are asked for their computed `background-image`, `::before` and `::after` too. A turn
+   takes as long as the browser is idle, and at least 4 ms, so that a page that is never idle gets
+   on as well. New tokens start the search again. When all are known nothing runs. An address with
+   `data:` is taken without a search.
+4. **It is asked for.** The engine sends the address and two facts, is it called a logo and is it a
+   background (`image.get`), and the service worker answers with one of these:
+
+   | Answer   | Meaning                                                  | What the engine does                                     |
+   | -------- | -------------------------------------------------------- | -------------------------------------------------------- |
+   | `same`   | the picture stays. `light` says how light it is          | a light background under text gets its shade (R67)       |
+   | `png`    | new pixels, and how wide they are                        | shows them                                               |
+   | `svg`    | the text of the new drawing                              | shows it                                                 |
+   | `ask`    | a file of the page's own host                            | reads it in the page and sends it (`image.make`)         |
+   | `source` | an SVG file of another host: only a document can draw it | draws it on a small bitmap and sends both (`image.make`) |
+
+   Today the worker loads files of other hosts itself, without credentials, and the engine reads
+   files of the own host with `fetch(..., { cache: 'force-cache' })`, so out of the HTTP cache.
+   TODO-M8: which files are asked for, and by whom, is being changed.
+
+5. **It is looked at in the worker**, so that the page has no work with it: decoded with
+   `createImageBitmap`, drawn on an `OffscreenCanvas`, judged (R61) and coloured (R62 to R66). An
+   animated file is known by its bytes and stays.
+6. **An SVG file is drawn in the page.** `createImageBitmap` cannot decode an SVG in a worker
+   (**verified**). So the engine puts the text into a `new Image()` that is in no document, with a
+   `data:` address, and draws it on a canvas with a long side of 256 px. A long and thin drawing is
+   drawn larger, until its short side has 128 px, up to 1024 px.
+7. **It is shown** by the rules of R68: an `<img>` by a rule in the sheet `images` of its root, a
+   background in the slots of the mirrors. Today a new picture is a `blob:` address of the document,
+   and for a background the mirrors that hold its token are written again in an idle callback.
+   TODO-M8: how a picture gets into our sheets is being changed.
+
+**The policy of the page.** A page can name the hosts of its pictures (`img-src` in its Content
+Security Policy), and then the browser refuses a `blob:` or `data:` picture in a sheet of ours and
+reports it. Today the engine asks for a computed style right after its sheets were written, because
+a picture that is loaded for a question from the isolated world is not held against the policy of
+the page (PITFALLS.md, P68). TODO-M8: this is being changed. Everything else here was tried under a
+strict policy too, `require-trusted-types-for 'script'` included, and needs no right of the page
+(fixture F61/strict).
+
+**Limits.** Beyond them a picture stays as it is.
+
+| What                                        | Limit                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| pictures of one document that are looked at | 500, at most 4 at the same time                                    |
+| a file                                      | 2 MB                                                               |
+| an address                                  | 32 KB (8192 characters where it is sent to the worker)             |
+| pixels that are recoloured                  | 2 000 000. A larger picture is only looked at, in a size of 512 px |
+| the text of an SVG                          | 256 KB                                                             |
+| `<img>`                                     | 8 px wide and high at least                                        |
+| a background that gets a shade              | on an element of 200 x 80 px at least, with text in it             |
+
+**Every file once.** A document asks once for each file and use (logo or not, background or not).
+The worker does one job per picture at a time and keeps its answers for the browser session in
+`chrome.storage.session`, so in memory and never on the disk. The key holds the use, the origin of
+the document and the address: one origin never gets what was answered to another one. Not kept: an
+answer of more than 512 K characters, a failed connection and a timeout (they are tried again),
+anything from an incognito window. When the store is full the answers for all pictures go. The
+answers belong into the cache record of M6 later (**designed**).
+
+**Off.** With the setting switched off on an open page, in invert mode, in native state, when the
+site is switched off and when the engine gives up, the observers and listeners go, the rules for
+`<img>` go, the made pictures are given back (`URL.revokeObjectURL`) and the mirrors are written
+with the addresses of the page. A picture that is still on its way is dropped when it arrives. An
+error in one picture is no error of the engine: that picture stays as it is.
+
+**In a test build** the mark `images` says when the work began, also when there was none, and
+`work.open` how much is left: jobs that wait or run, a search that is not at its end, sheets that
+have to be written again. The harness takes a page for settled only when it is 0 (TESTING.md,
+section 5).

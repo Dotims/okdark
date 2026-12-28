@@ -1,10 +1,11 @@
 # Rewrite rules
 
-How one page style sheet becomes one mirror sheet. Every rule here is built in `src/core/rewrite`
-and `src/engine`. It is checked by the 118 checks of section 12, by unit tests and by the fixtures,
-unless it is marked **designed**. The reference engine of the spike (`research/spike/ref-engine.js`)
-came first and is history now: it does not know the rules that were added or changed while the
-product was built. Where this document names it, a number or a finding comes from there.
+How one page style sheet becomes one mirror sheet, and what becomes of the pictures of a page
+(section 18). Every rule here is built in `src/core/rewrite`, `src/core/images` and `src/engine`. It
+is checked by the 118 checks of section 12, by unit tests and by the fixtures, unless it is marked
+**designed**. The reference engine of the spike (`research/spike/ref-engine.js`) came first and is
+history now: it does not know the rules that were added or changed while the product was built.
+Where this document names it, a number or a finding comes from there.
 
 Rule ids (R1, R2, ...) are stable. Tests and commits refer to them.
 
@@ -31,11 +32,12 @@ Rule ids (R1, R2, ...) are stable. Tests and commits refer to them.
 | `fg` | `color`, `-webkit-text-fill-color`, `-webkit-text-stroke-color`, `caret-color`, `text-decoration-color`, `text-emphasis-color`, `fill`, `stroke`, `stop-color`, `flood-color`, `lighting-color`                                          |
 | `bd` | `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color`, `border-block-start-color`, `border-block-end-color`, `border-inline-start-color`, `border-inline-end-color`, `outline-color`, `column-rule-color` |
 
-| Role | Structured longhands (colours inside a larger value)                                |
-| ---- | ----------------------------------------------------------------------------------- |
-| `bg` | `background-image` (gradient stops), `box-shadow`, `text-shadow`, `scrollbar-color` |
+| Role | Structured longhands (colours inside a larger value)                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `bg` | `background-image` (gradient stops), `box-shadow`, `text-shadow`, `scrollbar-color`, `filter` (the colour of a `drop-shadow()`, R57) |
 
-Special: `color-scheme` (R30), `background-clip` (R27).
+Special: `color-scheme` (R30), `background-clip` (R27), `mix-blend-mode` (R56), a `filter` that
+turns dark and light around (R58), `all` (R59).
 
 The tables give the default role. Three kinds of properties are looked at more closely before it is
 used:
@@ -46,9 +48,10 @@ used:
 - `fill`, `stroke` and `stop-color` are ink, unless the root of their drawing asks for another
   colour (R44).
 
-Never touched: `filter`, `backdrop-filter`, `mask*`, `content`, `border-image*`, `opacity`,
-`mix-blend-mode`, and every non colour property. (`mask-image`, `mask`, `width`, `height`,
-`transform` and `rotate` are read by R46, R47 and R49. They are never written.)
+Never touched: `backdrop-filter`, `background-blend-mode`, `mask*`, `content`, `border-image*`,
+`opacity`, and every other property that holds no colour. (`mask-image`, `mask`, `width`, `height`,
+`transform` and `rotate` are read by R46, R47 and R49. They are never written. `content` is written
+for the pictures of section 18, in a sheet of its own, never in a mirror.)
 
 CSSOM expands literal shorthands, so `border: 1px solid #ddd` is seen as its longhands and needs no
 special code. Shorthands that contain `var()` are the exception (section 6).
@@ -66,12 +69,14 @@ special code. Shorthands that contain `var()` are the exception (section 6).
 - **R9** Fast path for `rgb(R G B / var(--a))` and `rgba(R, G, B, var(--a))` with literal channels
   (Tailwind 3 pattern): transform the three channels as a literal and keep the alpha variable:
   `rgb(R' G' B' / var(--a))`. This avoids one relative colour computation per use (check T9).
-- **R10** The scanner skips quoted strings and the inside of `url(...)`, with one exception: an
-  SVG in a `data:` URL is recoloured as a whole token (R45). A `#` is a colour only when
-  followed by exactly 3, 4, 6 or 8 hex digits and then a non identifier character. An identifier is
-  a colour only if it is in the named colour table and not in the R6 list. Identifiers that start
-  with `--` are never colours. A backslash and the character after it are one unit, inside and
-  outside strings, and an identifier with an escape in it is never a colour (R53).
+- **R10** The scanner skips quoted strings and the inside of `url(...)`, with one exception: an SVG
+  in a `data:` URL is recoloured as a whole token (R45). Any other `url(...)` keeps its text and is
+  put into a slot of its own, so that another picture can take its place (section 13, R68). A `#` is
+  a colour only when followed by exactly 3, 4, 6 or 8 hex digits and then a non identifier
+  character. An identifier is a colour only if it is in the named colour table and not in the R6
+  list. Identifiers that start with `--` are never colours. A backslash and the character after it
+  are one unit, inside and outside strings, and an identifier with an escape in it is never a colour
+  (R53).
 - **R11** `url(...)` values are made absolute against the style sheet's own URL (for inline
   `<style>` and `style=""`: the document base URL, `document.baseURI`, which respects `<base>`),
   because a constructed sheet has no base URL of its own. `data:` URLs and `#fragment` references
@@ -119,8 +124,8 @@ For each declaration `--x: V` (also `@property --x { initial-value: V }`, R36):
     companions, or if `V` is a colour word (`transparent`, `currentcolor`, a system colour).
     Companions are inherited like the variable: without this a block that sets `--x: transparent`
     would keep the companions of an outer `--x: #fff`;
-  - otherwise nothing is emitted. One exception: an image that stands beside other words goes on to
-    R19, although no colour is in the value (check T5).
+  - otherwise nothing is emitted. Two values without a colour go on to R19 all the same: an image
+    that stands beside other words (check T5), and one absolute address alone, `url(https://...)`.
 
   Which names have companions is known in the order of the walk. A definition without a colour that
   is walked before the first one with a colour gets no such reset.
@@ -128,7 +133,8 @@ For each declaration `--x: V` (also `@property --x { initial-value: V }`, R36):
 - **R18** If `V` is exactly one `var(--y)` or `var(--y, ...)` token, also emit
   `--x--dmbgc: var(--y--dmbgc)`, `--x--dmbgi: var(--y--dmbgi)`, `--x--dmbdc: var(--y--dmbdc)` so
   that alias chains keep working (check T25).
-- **R19** If `V` has more than one token or more than one comma separated layer:
+- **R19** If `V` has more than one token or more than one comma separated layer, or is one absolute
+  `url(http...)`:
   - if any layer holds an image token (`url`, `image`, `image-set`, `cross-fade`, `element`,
     `paint`, any gradient function), emit `--x--dmbgi` = for each layer its image token rewritten in
     struct mode with role `bg`, or `none` for a layer without one, joined by `, `;
@@ -139,6 +145,10 @@ For each declaration `--x: V` (also `@property --x { initial-value: V }`, R36):
     `double`, `groove`, `ridge`);
   - if another definition of the name has these parts, the ones that this definition lacks are
     written as `initial` (or as the CSS-wide word that `V` is), for the reason given in R17.
+
+  A variable that holds one relative `url()` and nothing else gets no companion. Such an address
+  counts from the sheet that uses the variable, not from the one that defines it, so what it means
+  is not known here (limit L18).
 
 Why three flavours: a variable holding `#fff` may be used as a background in one rule and as text in
 another. Why the extra ones: a variable may hold a whole shorthand value
@@ -167,19 +177,23 @@ Handled shorthands: `background`, `border`, `border-color`, `border-top`, `borde
 `background` (split the value by top level commas into layers, the last layer by spaces into
 tokens):
 
-- **R21 colour.** If `background-color` is pending: the last literal colour token of the last layer,
-  as `bg`. If there is none, the last top level `var()` token `V` of that layer: when it is the only
-  token of the layer, `var(--x--dmbgc, var(--x--dmbg, <CSS form bg>(V)))`, otherwise
+- **R21 colour.** If `background-color` is pending: the literal colour of the last layer, as `bg`.
+  If there is none, the top level `var()` token `V` of that layer that holds the colour. With
+  several of them the names decide: names that say something else are set aside
+  (`/width|size|style|offset|thick|weight|radius|position|repeat|image|icon|url/i`), then the first
+  name that says colour is taken (`/colou?r|clr|paint/i`), else the first one that is left, else the
+  first of all. In `background` the colour mostly stands in front. When `V` is the only token of the
+  layer, `var(--x--dmbgc, var(--x--dmbg, <CSS form bg>(V)))`, otherwise
   `var(--x--dmbg, <CSS form bg>(V))`. If neither exists, emit nothing. Like every background colour
   it is written as the pair of R46.
 - **R22 image.** If `background-image` is pending:
   - the value is one layer without an image token and with exactly one `var()` token, alone or
     beside other words: `var(--x--dmbgi, var(--x--dmbg, <the original token>))`. When the variable
     holds no image this is invalid, which is `none`, as on the page;
-  - otherwise, only when at least one layer has a gradient or an SVG in a `data:` URL (R45)
-    **and** no layer has a `var()` token without an image token: for each layer its image token
-    rewritten (struct, `bg`) or `none`, joined by `, `. In all other cases emit nothing, the
-    original image stays.
+  - otherwise, only when at least one layer has a gradient or a `url()` **and** no layer has a
+    `var()` token without an image token: for each layer its image token rewritten (struct, `bg`) or
+    `none`, joined by `, `. In all other cases emit nothing, the original image stays. A plain
+    `url()` is written too, because another picture can take its place (R68).
 
 Why R22 is careful: if one of several layers is `var(--img) no-repeat`, we cannot know whether
 `--img` holds an image, and writing `none` for it would delete a picture.
@@ -192,7 +206,10 @@ Border family, `outline`, `column-rule` (role `bd`, or the role that R47 gives a
   does (1 value: all, 2: vertical and horizontal, 3: top, horizontal, bottom, 4: top, right,
   bottom, left).
 - **R24** The others: the last literal colour token as a pure colour of the role. If there is none,
-  the last top level `var()` token: when it is the only token, for the `bd` shorthands
+  the top level `var()` token that holds the colour. With several of them the names decide as in
+  R21, but here from behind: the last name that says colour, else the last one that says nothing
+  else, else the last of all (`outline: var(--ring-color) solid var(--ring-width)`, fixture F21).
+  When it is the only token, for the `bd` shorthands
   `var(--x--dmbdc, var(--x--dmbd, <CSS form bd>(V)))`, otherwise `var(--x<S>, <CSS form>(V))`. Emit
   the result for each pending target longhand. For the `bd` shorthands the role of a literal token,
   and of a `var()` token that stands beside other tokens (`border: 1px solid var(--c)`), is decided
@@ -200,11 +217,13 @@ Border family, `outline`, `column-rule` (role `bd`, or the role that R47 gives a
   copies the token. A `var()` that is the whole value keeps the `--dmbdc` form above: the walker
   cannot see the colour inside it.
 
-An honest limit of R21 and R24: when the last `var()` of `border: 1px solid var(--w)` is not a
-colour, the wrapped value is invalid at computed-value time and the longhand falls back to its
-initial value (`currentcolor` for borders, `transparent` for `background-color`). For borders that
-equals what the browser would show for an invalid colour. For backgrounds it can remove a colour
-when the last variable held, for example, a position. No real page in the spike hit this.
+An honest limit of R21 and R24: when the `var()` that was chosen is not a colour
+(`border: 1px solid var(--w)`, or several names that say nothing), the wrapped value is invalid at
+computed-value time and the longhand falls back to its initial value (`currentcolor` for borders,
+`transparent` for `background-color`). For borders that equals what the browser would show for an
+invalid colour. For backgrounds it can remove a colour when the variable held, for example, a
+position. The spike took the last `var()` in every case. Real pages with the colour in front of a
+width asked for the names.
 
 ### Lost shorthands
 
@@ -251,9 +270,9 @@ when the last variable held, for example, a position. No real page in the spike 
 
 - **R26** `background-image` with any colour token or `var()`: rewrite in struct mode with role
   `bg`. `url()` layers are kept (made absolute, or recoloured when they are SVG icons in a `data:`
-  URL, R45). A value without colours is still mirrored (R3). The colours of a gradient are no
-  surfaces: a stop with a low alpha is one end of a fade, so the rule for faint colours (COLOR.md
-  section 4) does not count in it.
+  URL, R45, or replaced by another picture, R68). A value without colours is still mirrored (R3).
+  The colours of a gradient are no surfaces: a stop with a low alpha is one end of a fade, so the
+  rule for faint colours (COLOR.md section 4) does not count in it.
 - **R27** Text painted with a gradient (`background-clip: text` plus transparent text fill) needs
   ink colours, not background colours, and the clip is often declared in another rule than the
   gradient. The same trick serves R44 and R46, so here it is in full. Two custom properties are
@@ -269,17 +288,54 @@ when the last variable held, for example, a position. No real page in the spike 
   (the `bg` variant) is used. On an element with the clip, `--dm--g` is the `fg` variant.
   `inherits: false` stops both from leaking to children (checks T17, T17b, T17c).
 
-## 8. Shadows
+## 8. Shadows, blend modes and filters
 
 - **R28** `box-shadow` and `text-shadow` colours use role `bg`: a dark shadow stays dark, a light
   glow or inset highlight becomes dark, a faint one too (checks T10, T10b, T10c).
+- **R56 blend modes.** A `mix-blend-mode` that darkens (`multiply`, `darken`, `color-burn`, or a
+  `var()`, pattern `/multiply|darken|burn|var\(/i`) is written as
+  `mix-blend-mode: var(--dm--blend, <value>)`. Any other value is copied. The base sheet sets the
+  switch on pictures: `:where(img) { --dm--blend: normal }`. Shops multiply a product photo with a
+  grey tile, so that its white plate is not seen. On a dark tile the whole photo would be gone. Now
+  the photo is seen, and its plate too (limit L17). Everything that is no `<img>` keeps the mode of
+  the page. In a survey of 36 shops such a mode always stood on the `<img>` itself (28.12.2026,
+  limit L24).
+- **R57 shadows in filters.** The colours in a `filter` are those of a `drop-shadow()`: role `bg`
+  like every shadow (R28), and a `var()` as in R13. A filter without a colour is copied (R3). In a
+  keyframe a filter is written only when it has a shadow, and in a `style=""` only when it has a
+  shadow or a function that R58 turns. Nothing else competes with these two kinds of blocks, and a
+  copy there would stop an animation of the page.
+- **R58 filters that turn dark and light around.** A page makes a black icon white with `invert(1)`
+  or `brightness(0) invert(1)`, because it knows the colour of the icon and of the bar it lies on.
+  On a dark page both can be another colour already: the filter would turn a light icon black. So a
+  filter is read as a curve from lightness to lightness (`effectOf()` in
+  `src/core/rewrite/filters.ts`). `brightness()`, `contrast()` and `invert()` count. `grayscale()`,
+  `sepia()`, `saturate()` and `hue-rotate()` are passed over. Every other function (`blur()`,
+  `drop-shadow()`, `opacity()`, a `var()`) is the _rest_.
+
+  | What the filter does                            | Example                   | Written as                                                                        |
+  | ----------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------- |
+  | everything comes out in one grey below 0.5      | `brightness(0)`           | the filter, and behind it `invert(1) hue-rotate(180deg)`                          |
+  | everything comes out in one grey of 0.5 or more | `brightness(0) invert(1)` | copied                                                                            |
+  | dark comes out light, and light dark            | `invert(1)`               | `--dm--i: var(--dm--own) <the filter>; filter: var(--dm--i, <the rest, or none>)` |
+  | anything else, also `invert(1)` twice           | `brightness(1.1)`         | R57                                                                               |
+
+  An `invert()` of 0.3 to 0.7 leaves one grey, above 0.7 it turns. No mirror changes what an
+  `<img>`, a `<video>` or a `<canvas>` shows, so what the page turns there has to stay turned: the
+  base sheet sets `:where(img, video, canvas) { --dm--own: }`, and the helper then holds the filter
+  of the page. An `<img>` with such a filter is left alone by section 18 (R60).
+
+  A variable that holds a whole filter, 2 functions or more, gets only `--x--dmbg`, made in the same
+  way. One function alone can be a part of a filter that is put together somewhere else, so it is
+  not read (limit L25). In a keyframe a filter is never read like this.
 
 ## 9. At-rules
 
 | Rule                                                                                                         | Mirror                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **R29** `@media`                                                                                             | same condition. Skipped completely when the media list is print only: **every** query of the comma separated list starts with `print` or `only print` (per query: `/^\s*(only\s+)?print\b/i`). `@media not print` and `@media print, (min-width: 1px)` apply on screen and are mirrored (checks T19 to T19d)                                                                                                                                                                                                                                                                                                             |
-| **R30** `color-scheme: X`                                                                                    | `color-scheme: dark`. A CSS-wide keyword is copied instead, like every tracked declaration (R3): a later `color-scheme: inherit` of the page must still beat the mirror of an earlier `color-scheme: light` (checks T18, T18b)                                                                                                                                                                                                                                                                                                                                                                                           |
+| **R30** `color-scheme: X`                                                                                    | `color-scheme: dark`. A CSS-wide keyword is copied instead, like every tracked declaration (R3): a later `color-scheme: inherit` of the page must still beat the mirror of an earlier `color-scheme: light` (checks T18, T18b). Only `initial` is not copied: it means light, so it becomes `dark` too                                                                                                                                                                                                                                                                                                                   |
+| **R59** `all: X`                                                                                             | a CSS-wide word is written for every property that has a mirror (`color-scheme` becomes `dark` for `initial`, R30). Without it the block would reset the colours of the page, and the mirrors of earlier rules would shine through. Not for `background-clip` and not for the properties that are only read. Beside other declarations `all` itself reads back empty, so the word is read from `math-depth`, a property that nobody sets. `all: var(--x)` gives nothing                                                                                                                                                  |
 | **R31** `@supports`, `@container`                                                                            | same condition text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **R32** `@layer name { }`                                                                                    | `@layer name { }`, which appends to the same layer. Statement form `@layer a, b;` is not copied. The first layer of a sheet is remembered for R42                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | **R33** `@scope (start) to (end)`                                                                            | same prelude (check T45). An `@scope` without a prelude is skipped and counted as `unscoped` (limit L2, check T45b)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -297,27 +353,34 @@ of R29, also for the media of an `@import` and in the surface index of R48. An e
 asked "contains `print`, and neither `screen` nor `all`", which wrongly dropped `not print`
 (PITFALLS.md P35). A disabled sheet has no mirror.
 
-Every sheet we adopt (curtain, base, attributes, mirrors, inline) is created with
+Every sheet we adopt (curtain, base, attributes, mirrors, inline, images) is created with
 `new CSSStyleSheet({ media: 'screen, okdark' })`, so printing uses the page's original colours
 (check T31). The unknown media type `okdark` never applies. It marks a sheet as ours, also for an
 engine of another version of the extension that starts in the same document (`src/engine/own.ts`).
 
 ## 10. Base sheet
 
-First of our sheets in the document (not repeated in shadow roots). `BASE` in
-`src/engine/attributes.ts`:
+First of our sheets in the document. A shadow root gets it as well when one of its mirrors has a
+switch of R56 or R58 in it, because the rules of a document do not reach the pictures inside a
+shadow root (`hasSwitch` in `src/engine/sheets.ts`). `BASE` in `src/engine/attributes.ts`:
 
 ```css
 :root {
   color-scheme: dark !important;
 }
-/* the same for each helper: --dm--clip, --dm--g, --dm--mask, --dm--m, --dm--f, --dm--s, --dm--o, --dm--f1 */
+/* the same for each name of the table below */
 @property --dm--clip {
   syntax: '*';
   inherits: false;
 }
 :where(:root) {
   fill: currentColor;
+}
+:where(img) {
+  --dm--blend: normal;
+}
+:where(img, video, canvas) {
+  --dm--own: ;
 }
 ```
 
@@ -329,13 +392,16 @@ First of our sheets in the document (not repeated in shadow roots). `BASE` in
   `fill="none"`, fill attributes and inherited fills still win (4 checks T16).
 - The helpers belong to one element, so they must not reach its children:
 
-  | Name                                        | Kind   | Rule | Holds                                               |
-  | ------------------------------------------- | ------ | ---- | --------------------------------------------------- |
-  | `--dm--clip`                                | switch | R27  | the background is clipped to the text               |
-  | `--dm--g`                                   | helper | R27  | the gradient in ink colours                         |
-  | `--dm--mask`                                | switch | R46  | the element is painted through the mask of an icon  |
-  | `--dm--m`                                   | helper | R46  | the background colour as ink                        |
-  | `--dm--f`, `--dm--f1`, `--dm--s`, `--dm--o` | helper | R44  | another colour of `fill`, `stroke` and `stop-color` |
+  | Name                                        | Kind   | Rule | Holds                                                              |
+  | ------------------------------------------- | ------ | ---- | ------------------------------------------------------------------ |
+  | `--dm--clip`                                | switch | R27  | the background is clipped to the text                              |
+  | `--dm--g`                                   | helper | R27  | the gradient in ink colours                                        |
+  | `--dm--mask`                                | switch | R46  | the element is painted through the mask of an icon                 |
+  | `--dm--m`                                   | helper | R46  | the background colour as ink                                       |
+  | `--dm--f`, `--dm--f1`, `--dm--s`, `--dm--o` | helper | R44  | another colour of `fill`, `stroke` and `stop-color`                |
+  | `--dm--blend`                               | switch | R56  | the element is a picture: it is not blended with a dark ground     |
+  | `--dm--own`                                 | switch | R58  | the element is a picture: a filter of the page that turns it stays |
+  | `--dm--i`                                   | helper | R58  | the filter of the page                                             |
 
 - Not registered on purpose, because they have to reach every shape of a drawing: the switches
   `--dm--flip`, `--dm--mixed`, `--dm--line`, `--dm--keep` and `--dm--bar` of R44. They are set at
@@ -343,18 +409,25 @@ First of our sheets in the document (not repeated in shadow roots). `BASE` in
 
 ## 11. Inline styles and presentational attributes
 
-- **R41 inline `style=""`.** For each distinct attribute text of at most 2000 characters that
-  mentions a tracked property, a mask or a custom property, run the block rules on `element.style`
-  and emit `:where([style="<exact attribute text>"]) { <declarations, all !important> }`. The
-  attribute text is written with `cssString()` (R51), never pasted: a form feed in it would
-  otherwise end the string (check T46). An attribute text with U+0000 or half a surrogate pair gets
-  no rule (R51). `!important` is needed to beat the inline declaration, which is not important
-  itself. The `:where()` keeps the specificity at zero, so every mirrored page rule with
-  `!important` and a specificity above zero still wins, as it does on the page:
-  `.x { color: red !important }` beats an inline `color` (check T14c). With a bare `[style="..."]`,
-  specificity (0,1,0), our later rule won that tie (PITFALLS.md P36). One tie remains: a page rule
-  with `!important` and zero specificity (`*`, `:where()`) loses to ours, because ours comes later
-  (rare). One rule serves every element with the same text.
+- **R41 inline `style=""`.** For each distinct attribute text that matches
+  `/color|background|border|outline|fill|stroke|shadow|mask|blend|invert|brightness|--/i`, run the
+  block rules on `element.style` and emit
+  `:where([style="<exact attribute text>"]) { <declarations, all !important> }`. The attribute text
+  is written with `cssString()` (R51), never pasted: a form feed in it would otherwise end the
+  string (check T46). An attribute text with U+0000 or half a surrogate pair gets no rule (R51).
+  `!important` is needed to beat the inline declaration, which is not important itself. The
+  `:where()` keeps the specificity at zero, so every mirrored page rule with `!important` and a
+  specificity above zero still wins, as it does on the page: `.x { color: red !important }` beats an
+  inline `color` (check T14c). With a bare `[style="..."]`, specificity (0,1,0), our later rule won
+  that tie (PITFALLS.md P36). One tie remains: a page rule with `!important` and zero specificity
+  (`*`, `:where()`) loses to ours, because ours comes later (rare). One rule serves every element
+  with the same text.
+
+  A text of more than 2000 characters is known by its first and its last 400 characters:
+  `:where([style^="..."][style$="..."])` (limit L30). In such a text mostly one value is long, a
+  picture in a `data:` address. A declaration of ours that is longer than 2000 characters is left
+  out, whatever the length of the text is, and the others are written.
+
 - **R42 presentational attributes.** Emitted as `:where([attr="value"]) { ... }`, the value written
   with `cssString()` (R51, check T46c):
 
@@ -440,10 +513,11 @@ and `shapes.ts` in `src/core/rewrite`. The reference engine has neither rule. Fi
   that made the decision, with `:has()`, so all drawings with these paints share one rule. The rule
   of a _keep_ is `svg:not(a):where(...)`, one step stronger, because a picture has pairs of colours
   that also occur in icons. It adds `fill: #000` when a shape in the drawing names no paint. At most
-  100 elements of a drawing are looked at. Three rules are always there: a `mask` keeps its paints
-  and is black by default (they are luminance, not colour), a `pattern` flips, and a drawing that is
-  stretched with `preserveAspectRatio="none"` flips and keeps the rest, because it is the edge of a
-  section.
+  100 elements of a drawing are looked at. Four rules are always there: a `mask` keeps its paints,
+  because they are luminance and no colour. A `mask` is black by default (without that rule its
+  shapes would inherit the light ink of the page), except when it names a `fill` itself or inherits
+  `fill="none"`. A `pattern` flips. And a drawing that is stretched with
+  `preserveAspectRatio="none"` flips and keeps the rest, because it is the edge of a section.
 
   Why at the root: a condition with `:has()` at every paint made a style recalculation 7 times
   slower (DECISIONS.md D34).
@@ -519,7 +593,7 @@ A walk gives a **template**: mirror text with colour slots left open, so that a 
 needs no CSSOM walk. (The reference engine emits final CSS text.) Code: `src/core/template/slots.ts`
 and `src/engine/walker.ts`. Keeping templates between visits belongs to M6 (**designed**).
 
-Six slot kinds, written with control characters that page text cannot bring in:
+Seven slot kinds, written with control characters that page text cannot bring in:
 
 ```
 \x01 L <role> \x02 <colour source text> \x03                      literal        (R7)
@@ -528,6 +602,7 @@ Six slot kinds, written with control characters that page text cannot bring in:
 \x01 D <role> \x02 <expression text> \x03                         dynamic, wrapped in the CSS form (R8, R12)
 \x01 T <role> \x02 <expression text> \x03                         dynamic, its text names an alpha
 \x01 U <role> \x02 <colour source text> \x03                      literal inside a data URL (R45)
+\x01 P b \x02 <the whole url() token, absolute> \x03             picture (R68)
 ```
 
 `S` and `T` exist because of faint colours (COLOR.md section 4). An `L` slot with a low alpha keeps
@@ -542,13 +617,17 @@ ink of black that R45 writes for `currentColor` and for the root `fill` is a `U`
 source `#000`. A `U` slot carries role `f`, or `b` for a pale paint that the inner contrast rule
 of R45 flipped.
 
+A `P` slot is written for every `url()` token but the drawings of R45. It is rendered as the token
+itself until section 18 has another picture for it. Then that picture stands in the slot and the
+sheet is written again. TODO-M8: a new way in is being built.
+
 `<role>` is one character: `b`, `f`, `d`. Slots never nest. Page text that holds one of the three
 control characters is refused by the output gate like open text and counted in `unclosed` (R52), so
 a slot in a template is always ours.
 
-`makeRender(params)` gives the function that turns template text into CSS text: it cuts the text at
-the slot marks and fills each part, with a memo of 4096 colours per role. It lives in the core
-library and is the only place that calls the role transforms at run time.
+`makeRender(params, pictures)` gives the function that turns template text into CSS text: it cuts
+the text at the slot marks and fills each part, with a memo of 4096 colours per role. It lives in
+the core library and is the only place that calls the role transforms at run time.
 
 A template is plain data: `{ head, parts, stats }`. `parts` holds the text of each top-level rule,
 empty for a rule that needs no mirror, so that an edited sheet can replace single rules (RUNTIME.md
@@ -578,25 +657,39 @@ account (M6).
 
 ## 14. Known limits
 
-| Id  | Limit                                                                                                                                                                                          | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Plan                                                                                |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| L1  | anonymous `@layer { }` and anonymous layered imports cannot be reopened                                                                                                                        | their mirror lands in a new, last layer and can beat a later named layer for the same property                                                                                                                                                                                                                                                                                                                                                                                                                                                                | accept, fixture documents it                                                        |
-| L2  | `@scope` without a prelude (scoped to the parent of its `<style>`)                                                                                                                             | cannot be expressed in a constructed sheet, rules stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | accept, counted as `unscoped`, not as `lost` (check T45b). The document is degraded |
-| L3  | inline `style` with `!important`                                                                                                                                                               | cannot be overridden by any sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | accept                                                                              |
-| L4  | lost shorthands inside constructed sheets and inside sheets that a readable sheet imports                                                                                                      | no source text, those longhands stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | accept, count as `lost`                                                             |
-| L5  | computed values of dynamic colours serialise as `oklch(...)`                                                                                                                                   | page scripts that parse computed colours with an `rgb(` pattern fail on them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | companions keep most values literal                                                 |
-| L6  | transforms are per colour, not per text and background pair                                                                                                                                    | contrast can drop on vivid backgrounds (COLOR.md, section 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | parameters, pair rule and audit in M7                                               |
-| L7  | images, canvas, video, cross-origin iframes we may not script                                                                                                                                  | untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | M8 for images. What stays: L16, L17                                                 |
-| L8  | `attr()` colours, `border-image`, CSS `paint()` worklets                                                                                                                                       | untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | none                                                                                |
-| L9  | a page edits a rule through `rule.style` (CSSOM declaration edits), or a sheet's media through its `MediaList` object (`sheet.media.mediaText = ...`, `appendMedium`)                          | not noticed until that sheet is walked again                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | accept, RUNTIME.md section 9                                                        |
-| L10 | gone: SVG paints were treated as ink everywhere                                                                                                                                                | R43 and R44 tell icons, charts and pictures apart (fixture F26). Left: a paint through `var()` is always ink, and a drawing is judged by its first 100 elements                                                                                                                                                                                                                                                                                                                                                                                               | closed                                                                              |
-| L11 | gone: a mask and the colour behind it in different rules                                                                                                                                       | R46 joins them with a switch. Left: a mask set by script through `rule.style` (L9)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | closed                                                                              |
-| L12 | a line and a surface that R48 cannot connect: different sheets, no shared selector path (Bootstrap 4: `.tooltip-inner` and `.bs-tooltip-top .arrow::before`), a surface inside a feature query | the line gets role `bd`: the arrow of a black tooltip is grey beside a black bubble                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | accept, no run-time probing (DECISIONS.md, D23)                                     |
-| L13 | a light shape on a light surface, both of them backgrounds (white knob on the grey track of a switch that is off)                                                                              | both go dark and stay close: 1.61 before, 1.27 after. On a vivid track 3.12 to 2.8                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | M7 tuning (COLOR.md section 10, item 5)                                             |
-| L14 | R45 tells an icon from a picture only by its colours, its size and the shapes that R45 names, and sees default black only in simple SVGs. SVG files referenced by a normal URL are images      | a large decorative shape in a `data:` URL with at most 3 colours that are not vivid and a near square `viewBox` is treated as an icon: its dark paints turn light. Default black is not detected when any `<g>` carries a `fill` or the SVG has a `<style>` element, so there pale paints are not flipped. An SVG with a mask whose outer shapes name no paint keeps those shapes black. A pale glyph with a dark outline on a surface that stays dark comes out as a dark glyph with a light outline (readable, changed). Icons in SVG files are not touched | accept in v1. SVG files belong to M8                                                |
-| L15 | gone: a presentational attribute beat a page rule inside a cascade layer                                                                                                                       | R42 puts the attribute rules into the first layer of the page (fixture F41)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | closed                                                                              |
-| L16 | text over an `<img>` photo                                                                                                                                                                     | light text can end up on a light photo. A picture under text is not known from any style sheet, and 0 of 28 pages needed it (STATUS.md, "Images")                                                                                                                                                                                                                                                                                                                                                                                                             | accept                                                                              |
-| L17 | a photo on a light plate (a product on white)                                                                                                                                                  | the plate stays light. A dark plate would need the product cut out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | accept                                                                              |
+| Id  | Limit                                                                                                                                                                                                                                    | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Plan                                                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| L1  | anonymous `@layer { }` and anonymous layered imports cannot be reopened                                                                                                                                                                  | their mirror lands in a new, last layer and can beat a later named layer for the same property                                                                                                                                                                                                                                                                                                                                                                                                                            | accept, fixture documents it                                                        |
+| L2  | `@scope` without a prelude (scoped to the parent of its `<style>`)                                                                                                                                                                       | cannot be expressed in a constructed sheet, rules stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                         | accept, counted as `unscoped`, not as `lost` (check T45b). The document is degraded |
+| L3  | inline `style` with `!important`                                                                                                                                                                                                         | cannot be overridden by any sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | accept                                                                              |
+| L4  | lost shorthands inside constructed sheets and inside sheets that a readable sheet imports                                                                                                                                                | no source text, those longhands stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | accept, count as `lost`                                                             |
+| L5  | computed values of dynamic colours serialise as `oklch(...)`                                                                                                                                                                             | page scripts that parse computed colours with an `rgb(` pattern fail on them                                                                                                                                                                                                                                                                                                                                                                                                                                              | companions keep most values literal                                                 |
+| L6  | transforms are per colour, not per text and background pair                                                                                                                                                                              | contrast can drop on vivid backgrounds (COLOR.md, section 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                              | parameters, pair rule and audit in M7                                               |
+| L7  | `<canvas>`, `<video>`, cross-origin iframes we may not script                                                                                                                                                                            | untouched: a dark drawing on a canvas stays dark, a video keeps its white ground. Image files are handled since M8 (section 18)                                                                                                                                                                                                                                                                                                                                                                                           | accept                                                                              |
+| L8  | `attr()` colours, `border-image`, CSS `paint()` worklets                                                                                                                                                                                 | untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                |
+| L9  | a page edits a rule through `rule.style` (CSSOM declaration edits), or a sheet's media through its `MediaList` object (`sheet.media.mediaText = ...`, `appendMedium`)                                                                    | not noticed until that sheet is walked again                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | accept, RUNTIME.md section 9                                                        |
+| L10 | gone: SVG paints were treated as ink everywhere                                                                                                                                                                                          | R43 and R44 tell icons, charts and pictures apart (fixture F26). Left: a paint through `var()` is always ink, and a drawing is judged by its first 100 elements                                                                                                                                                                                                                                                                                                                                                           | closed                                                                              |
+| L11 | gone: a mask and the colour behind it in different rules                                                                                                                                                                                 | R46 joins them with a switch. Left: a mask set by script through `rule.style` (L9)                                                                                                                                                                                                                                                                                                                                                                                                                                        | closed                                                                              |
+| L12 | a line and a surface that R48 cannot connect: different sheets, no shared selector path (Bootstrap 4: `.tooltip-inner` and `.bs-tooltip-top .arrow::before`), a surface inside a feature query                                           | the line gets role `bd`: the arrow of a black tooltip is grey beside a black bubble                                                                                                                                                                                                                                                                                                                                                                                                                                       | accept, no run-time probing (DECISIONS.md, D23)                                     |
+| L13 | a light shape on a light surface, both of them backgrounds (white knob on the grey track of a switch that is off)                                                                                                                        | both go dark and stay close: 1.61 before, 1.27 after. On a vivid track 3.12 to 2.8                                                                                                                                                                                                                                                                                                                                                                                                                                        | M7 tuning (COLOR.md section 10, item 5)                                             |
+| L14 | R45 tells an icon from a picture only by its colours, its size and the shapes that R45 names, and sees default black only in simple SVGs                                                                                                 | a large decorative shape in a `data:` URL with at most 3 colours that are not vivid and a near square `viewBox` is treated as an icon: its dark paints turn light. Default black is not detected when any `<g>` carries a `fill` or the SVG has a `<style>` element, so there pale paints are not flipped. An SVG with a mask whose outer shapes name no paint keeps those shapes black. A pale glyph with a dark outline on a surface that stays dark comes out as a dark glyph with a light outline (readable, changed) | accept in v1. SVG files are judged by their pixels (R61, R65)                       |
+| L15 | gone: a presentational attribute beat a page rule inside a cascade layer                                                                                                                                                                 | R42 puts the attribute rules into the first layer of the page (fixture F41)                                                                                                                                                                                                                                                                                                                                                                                                                                               | closed                                                                              |
+| L16 | text over an `<img>` photo                                                                                                                                                                                                               | light text can end up on a light photo. A picture under text is not known from any style sheet, and 0 of 28 pages needed it (STATUS.md, "Images"). R67 is for backgrounds only                                                                                                                                                                                                                                                                                                                                            | accept                                                                              |
+| L17 | a photo on a light plate (a product on white)                                                                                                                                                                                            | the plate stays light, also where the page had made it disappear with a blend mode (R56). A dark plate would need the product cut out                                                                                                                                                                                                                                                                                                                                                                                     | accept                                                                              |
+| L18 | a relative `url()` that is the whole value of a custom property                                                                                                                                                                          | its address counts from the sheet that uses the variable (R19), so there is no companion and the picture is not looked at                                                                                                                                                                                                                                                                                                                                                                                                 | accept                                                                              |
+| L19 | pictures that are not looked at: more than 500 in one document, files over 2 MB, addresses over 32 KB, an `<img>` in a JPEG file that nobody calls a logo, files of another host whose address does not say that they are drawings (R60) | they stay as they are. A picture of more than 2 million pixels is looked at but not recoloured                                                                                                                                                                                                                                                                                                                                                                                                                            | accept                                                                              |
+| L20 | animated files: GIF, APNG, WebP, AVIF                                                                                                                                                                                                    | they stay as they are, because only their first frame could be recoloured                                                                                                                                                                                                                                                                                                                                                                                                                                                 | accept                                                                              |
+| L21 | a picture of another host whose address redirects                                                                                                                                                                                        | it stays as it is: the service worker follows no redirect. TODO-M8: which files are asked for is being changed                                                                                                                                                                                                                                                                                                                                                                                                            | accept                                                                              |
+| L22 | a photo that looks like a drawing: a black product, in a PNG or WebP file, on a white or a clear ground                                                                                                                                  | its blacks turn light                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | accept                                                                              |
+| L23 | a code to scan on a clear ground                                                                                                                                                                                                         | it is ink (R62) and comes out light on dark. On a white plate it is left alone                                                                                                                                                                                                                                                                                                                                                                                                                                            | accept                                                                              |
+| L24 | `background-blend-mode`, and a blend mode on an element around a picture                                                                                                                                                                 | the picture goes dark together with the ground it is blended with                                                                                                                                                                                                                                                                                                                                                                                                                                                         | accept, 0 of 36 shops do it                                                         |
+| L25 | a filter that is put together from several variables (Tailwind), and a filter in a keyframe that turns colours                                                                                                                           | it is not read (R58): what the mirror has turned already is turned back                                                                                                                                                                                                                                                                                                                                                                                                                                                   | accept                                                                              |
+| L26 | the parameters of pictures                                                                                                                                                                                                               | pictures are recoloured with the default parameters, whatever preset is chosen                                                                                                                                                                                                                                                                                                                                                                                                                                            | open                                                                                |
+| L27 | a `<picture>` with several `<source>` elements                                                                                                                                                                                           | the rule of R68 names the first one only. Two pictures that differ in a later one alone share a rule                                                                                                                                                                                                                                                                                                                                                                                                                      | accept                                                                              |
+| L28 | one light background file that is used with and without text                                                                                                                                                                             | it gets the shade of R67 in both places                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | accept                                                                              |
+| L29 | a page whose own policy forbids our pictures (`img-src`)                                                                                                                                                                                 | a picture for an element that comes later can be blocked. After several reports the page keeps its own backgrounds. TODO-M8: this is being changed                                                                                                                                                                                                                                                                                                                                                                        | open                                                                                |
+| L30 | 2 `style` texts of more than 2000 characters with the same first and last 400 characters                                                                                                                                                 | they share one rule (R41), so the second gets the colours of the first                                                                                                                                                                                                                                                                                                                                                                                                                                                    | accept                                                                              |
+| L31 | several variables in one shorthand with names that say nothing                                                                                                                                                                           | the one in front (`background`) or the last one (all others) is taken for the colour (R21, R24)                                                                                                                                                                                                                                                                                                                                                                                                                           | accept                                                                              |
 
 ## 15. Icons written into the style sheet
 
@@ -636,6 +729,11 @@ product than in the reference engine (D35, D36).
     (check T36b).
   - On a surface in the colour of the text (the surface of R48 is `currentcolor`, in a checked box
     for example) every pale paint takes role `bg` too: that surface is light on our page.
+  - Grounds. A drawing in `background-image` or `background` whose paints are all pale, with nothing
+    black in it, is no icon when it is stretched (`preserveAspectRatio="none"`), or more than 3
+    times wider than high (or the reverse) and no logo, or when one shape covers all of it. It is a
+    light texture, or a wave in the colour of what follows it, so all its paints take role `bg`.
+    (Not in a variable: there it is not known what the drawing is for.)
   - A vivid paint keeps its colour when the icon has another paint beside it: the blue of a logo. An
     icon in one colour is ink like a link, a vivid one too.
   - The result is written back as `url("data:image/svg+xml,<encodeURIComponent(svg)>")` whenever
@@ -645,16 +743,19 @@ product than in the reference engine (D35, D36).
   - Left alone: a longer token; more than 3 distinct literal paint colours outside masks that are
     not vivid (a picture, not an icon); a flag or a card, and a code to scan on a plate, by the
     tests of R43; a root `viewBox` that is more than 3 times wider than high, or the reverse (a
-    band: dividers, waves); no root `<svg>` tag; a body that cannot be decoded, that is not
-    well-formed text or that holds one of the characters of section 13. The band test reads only the
-    `viewBox` attribute of the root tag, not `width` and `height`. Without a `viewBox` there is no
-    such test.
+    band: dividers, waves), unless the drawing is a logo; no root `<svg>` tag; a body that cannot be
+    decoded, that is not well-formed text or that holds one of the characters of section 13. A logo
+    has 5 outlines or more, because every letter is one, has a dark paint or shapes that are black
+    by default, and is not stretched. The band test reads only the `viewBox` attribute of the root
+    tag. Without a `viewBox` there is no such test, and the other tests take the size from `width`
+    and `height`.
   - The rule lives in the value scanner, so it applies wherever a value is rewritten:
     `background-image` (R26), the image layers of a pending `background` shorthand (R22) and
     custom property values (R17, R19). Bootstrap 5 keeps its select arrow in
     `--bs-form-select-bg-img`: the companions carry the recoloured icon.
-  - It amends R10 and R11. Other `data:` URLs (PNG, fonts) are still left alone, and so is an SVG
-    file that is referenced by its URL: that is an image (limits L7 and L14).
+  - It amends R10 and R11. Pictures in other `data:` URLs, and SVG files that are referenced by
+    their URL, belong to section 18. Its reader and its writer (`readDrawing()` and `repaint()` in
+    `src/core/rewrite/svg-data.ts`) are shared with R65.
   - What it still gets wrong is limit L14.
 - **R46 mask.** An element that is painted through a mask shows its `background-color` as the ink of
   the icon. The mask and the colour often come from two rules (`.icon { mask: ... }` and
@@ -663,8 +764,9 @@ product than in the reference engine (D35, D36).
   - a block that declares `mask-image`, or `mask` with a `var()`, sets the switch `--dm--mask` as
     its last declaration: to the empty value when the mask is an icon, to `initial` when it is not,
     and to the same word when the value is a CSS-wide keyword. Importance is copied. No icon:
-    `none`, a mask with a gradient (it only fades a surface out) and a mask with more than one
-    layer;
+    `none`, a mask with a gradient (it only fades a surface out), a mask with more than one layer,
+    and a drawing in a `data:` address that is stretched to its box (`preserveAspectRatio="none"`,
+    also percent-encoded). That one is the edge of a surface, a wave for example;
   - every mirrored background colour, of the longhand and of a `background` with `var()`, is the
     pair
     `--dm--m: var(--dm--mask) <the colour as fg>; background-color: var(--dm--m, <the colour as bg>)`.
@@ -1079,3 +1181,144 @@ a sheet: a cached template and a parameter change need no new check (section 13)
 answers of `sure()` by text took about half of the cost away in 3 of 4 runs. It is safe, because
 `sure()` is a pure function of its text. It is not in the product yet: it is a task of M6
 (**designed**, `docs/milestones/M6-performance.md`, task 2).
+
+## 18. Pictures
+
+Rules R1 to R59 read style sheets. What is in a picture file no style sheet says: a black logo on a
+clear ground is gone on a dark page, a chart on a white plate glares, a photo is fine as it is. This
+section says which files are looked at, what they are taken for and what they become. When that
+happens, who does it and what it may cost is in RUNTIME.md, section 15. Code: `src/core/images`
+(pure, it runs in the service worker) and `src/engine/images.ts`. Tests: `tests/unit/images`,
+`tests/unit/background/images.test.ts`, `tests/e2e/images.spec.ts`, fixtures F60, F61 and F62. Why
+it is like this: DECISIONS.md, D44 to D48.
+
+One principle stands above the rules: **when in doubt it is a picture, and a picture is left
+alone.** A drawing that was not recognised looks as it does without okdark. A photo that was turned
+into its negative is a new fault.
+
+- **R60 what is looked at.** Only files that can be a drawing, and light backgrounds under text.
+
+  | File                                                                                             | Looked at                                                                                                                                  |
+  | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+  | a `data:` address                                                                                | every kind of image but JPEG. An SVG in the `data:` address of a style sheet belongs to R45                                                |
+  | the page calls it a logo: "logo" in its address, or in the `alt`, `class` or `id` of its `<img>` | always                                                                                                                                     |
+  | `.jpg` or `.jpeg` at the end of its path, "avatar" in its address                                | not as a drawing                                                                                                                           |
+  | any other file of the page's own host                                                            | always                                                                                                                                     |
+  | any other file of another host                                                                   | when its address says that it can be a drawing: `.svg`, `.png`, `.gif`, or one of the words logo, brand, icon, chart, plot, graph, diagram |
+
+  A background that is not looked at as a drawing is still looked at when it lies under text (R67).
+  An `<img>` has to be at least 8 px wide and high, and it is left alone when its own computed
+  `filter` is one that R58 reads, or has a `url()` in it: there the page has chosen the colours for
+  the place.
+
+- **R61 what it is.** The pixels alone decide (`lookAt()` in `look.ts`). At most 250 000 of them are
+  read, in whole rows. The words of this rule:
+  - _clear_ is a pixel with an alpha below 20 of 255, _solid_ one from 128 on. _Dark_ is less than 3
+    to 1 on the dark ground of the default parameters, _light_ is a luminance above 0.6;
+  - the _plate_ is the colour that most of the outermost solid pixels have, more than half of them,
+    or 35% for a logo, whose letters can touch the border. Along the rows less than 5% may be clear
+    between the first and the last solid pixel: light letters have gaps between them, a plate has
+    none. A plate is light when each channel is 225 or more;
+  - _ink_ is every solid pixel that differs from a light plate by 12 or more in one channel;
+  - _noise_ is the part of the neighbours in the ink that differ by 2 to 20. A photo changes a
+    little from pixel to pixel, a drawing not at all or a lot;
+  - _colours_ are counted with 4 bits for each channel, until 90% of the ink is covered;
+  - a _drawing_ has a noise of at most 0.12. It may be 0.25 with at most 12 colours or with more
+    hard changes than soft ones, 0.5 for letters and thin lines on a clear ground and for ink in one
+    vivid colour, and 0.6 for a logo;
+  - a _chart_ has thin grey lines or letters, at most 5 px wide and with the plate on both sides, on
+    a clean plate: 2% of its ink where 92% of the plate have its exact colour, 30% where 88% have
+    it. Its noise is at most 0.55, whatever is drawn in it.
+
+  The first line that fits:
+
+  1. there is a light plate, and it makes 30% or more of the solid pixels. With nothing on it (ink
+     below 0.2%, clear below 2%) a background is a **surface**. A drawing in at most 70 colours (a
+     logo 110) or a chart in at most 200 lies on a **plate**. Three things do not: an empty plate,
+     ink that is light to 90% (a white thing, which would be gone without its shadows), and a code
+     to scan, QR or bars. What reads such a code expects dark on light, so it is a **picture** at
+     once;
+  2. 30% of its border or 10% of the whole is clear. It is **ink** when it is a drawing in at most
+     12 colours (a logo 24) and dark enough: 15% of the ink with at most 5 colours (a logo 12), else
+     50%, because the more colours it has, the more of it can be seen as it is. Everything else is a
+     **picture**;
+  3. more than 2% is clear: a **picture**. From here on it covers what is behind it;
+  4. a background without a vivid pixel that is light nearly everywhere, 97% of it above a lightness
+     of 0.85: a **surface**;
+  5. half of it has a lightness of 0.72 or more: it is **light** (R67);
+  6. a **picture**.
+
+- **R62 ink.** The drawing is made again in light ink (`inkOf()` in `recolour.ts`). Hue and chroma
+  stay, the lightness L changes, with A, T and S of COLOR.md:
+  - a grey (C below 0.04) gets the lightness of text, `max(L, T - S * L)`;
+  - a colour (C above 0.11) is lifted only as far as it needs, `max(L, 0.74 - S * L)`, so that a
+    dark blue stays a blue. In between the two are mixed;
+  - when dark lines lie on light fills (along the rows dark grey meets light grey about as often as
+    it meets nothing, or more often), light greys go dark as well: `T - (T - A) * L`. An icon with
+    an outline and a white inside keeps its inner contrast.
+
+- **R63 plate.** The plate is taken out, as if the drawing had been made on nothing (`liftOff()`),
+  and the dark ground of the page is seen in its place. Every pixel becomes the colour and the alpha
+  that give the old pixel when they are laid over the plate. The channel that is furthest from the
+  plate gives the alpha. Below 0.02 there is nothing, and a pixel that is lighter than the plate by
+  less than 12 is noise. A grey can so become a thin black, but a colour that would need half the
+  alpha or more is solid. Then R62 gives the ink its colour. What is clearly lighter than the plate,
+  a white card on a grey one, is a surface and takes role `bg`.
+
+- **R64 what lies on a coloured area keeps its colours.** White letters on a blue band were chosen
+  for the blue, not for the page (`regions.ts`). The drawing is cut into regions of one kind: ground
+  (clear or plate), dark grey, light grey, and colour (channels 60 or more apart).
+  - An _area_ is a coloured region that is thicker than a line (3.2 px, or 0.8% of the short side of
+    the image) and fills at least half of its box.
+  - A _sign_ on it is a region with at least half of its outline at such areas (dark grey 60%), no
+    larger than 40% of the area. In the colour of the plate it is also no larger than 15% of the
+    image.
+  - What is alike on one area is treated alike. It is kept when at least half of it can be told from
+    the area (a contrast of 1.8), and for the colour of the plate when at least half of it has the
+    form of letters. The ground between the bars of a chart has not: it is the plate, and it goes.
+  - The area itself is kept when 5% of its outline lies at something that is kept. Where a kept part
+    meets the plate, the plate is still taken out of its soft edge.
+
+- **R65 SVG files** stay drawings, so they stay sharp (`svg.ts`). The SVG is drawn once as a small
+  bitmap, R61 looks at that, and then the paints are changed in the text, with the reader of R45. A
+  mask keeps its paints.
+  - On a plate, the first shape in the colour of the plate is the plate: it goes dark and is not cut
+    out. The greys are turned with it as in the last case of R62.
+  - Whether a paint lies on a coloured area (R64) is a vote of the pixels that have exactly its
+    colour.
+  - Left alone: a text of more than 256 KB, a file with `prefers-color-scheme: dark` in it (it has
+    its own colours for a dark page), a file with an `<image>` in it, a text without a root `<svg>`
+    tag.
+
+- **R66 surface.** A light texture behind a part of the page takes role `bg` pixel by pixel. Its
+  pattern stays, and so does its alpha.
+
+- **R67 a light photo under text.** Its colours stay, but it is mixed with black until light text
+  can be read on it:
+  `-webkit-cross-fade(<the image of the page>, linear-gradient(#000, #000), <share>)`. The share is
+  `1 - 74 / g`, where 74 is the lightest grey byte on which text of any kind can be read and `g` is
+  the grey byte of the lightness below which 90% of the photo lie. It is one layer as before, so the
+  positions and sizes that the page gives to its layers in other rules still fit (DECISIONS.md,
+  D46). Only for backgrounds, and only where an element of at least 200 x 80 px shows it and has
+  text in it.
+
+- **R68 how it is shown.** No element of the page is touched.
+  - An `<img>` gets a rule in the sheet `images` of its root, which comes after the mirrors and the
+    inline rules:
+
+    ```css
+    :where(img[src='...'][srcset='...']) {
+      content: image-set(url('...') 2x);
+    }
+    ```
+
+    One rule serves every `<img>` with the same addresses. `[srcset]` is `:not([srcset])` where
+    there is none, and `source[srcset="..."] ~ ` stands in front when the parent is a `<picture>`.
+    The values are written with `cssString()` (R51) and the rule with `wrap()` (R55). The
+    specificity is zero, so a `content` of the page wins. `content` replaces the natural size of the
+    picture too, so the density is the width of the new picture divided by the natural width of the
+    old one, and 1 for an SVG.
+
+  - A background is replaced in the `P` slot of its `url()` token (section 13), in every mirror that
+    has the token. TODO-M8.
+  - The `#fragment` of an address is kept, because it can choose a part of an SVG file.

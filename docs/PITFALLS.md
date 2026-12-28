@@ -150,8 +150,9 @@ every colour declaration was mirrored. Why: the icon is an SVG inside a `data:` 
 scanner skips as a string, or it is a `background-color` seen through a `mask-image`, where the
 "background" is the ink. Inside such an image `currentColor` and a missing paint are black, whatever
 the text colour of the page is. The mask and the colour often come from two different rules. Do:
-REWRITE-RULES.md R45 and R46. What still slips through: icons in SVG files behind a normal URL
-(limit L14, which also names the opposite error: a plain picture taken for an icon).
+REWRITE-RULES.md R45 and R46. Icons in SVG files behind a normal URL are pictures: section 18 there.
+What still slips through is limit L14, which also names the opposite error: a plain picture taken
+for an icon.
 
 ## Found by the review of the plan
 
@@ -487,7 +488,8 @@ You see: under `img-src 'self'` a `data:` picture in a sheet of ours is blocked:
 violation. `blob:` URLs and `filter: url(data:...)` are blocked too. Why: the sheet belongs to the
 document. The picture is not blocked when the engine asks for the style of the element with
 `getComputedStyle()` from the isolated world, right after the sheet was adopted. An element that
-came later still gave a violation. Do: STATUS.md, section "Images".
+came later still gave a violation. Do: RUNTIME.md, section 15, "The policy of the page". TODO-M8:
+how a picture gets into our sheets is being changed.
 
 ### Extension platform
 
@@ -543,3 +545,86 @@ starts before the first script of the page (`tests/e2e/loading.spec.ts`).
 You see: a rule that a page inserted is not mirrored, once in many runs. Why: the hook sent its
 event at the first call and the engine looked at once, before the second call came. Do: send it in a
 microtask, after the last call ("a burst of calls" in `tests/browser/hook.spec.ts`).
+
+## Found while building M8
+
+Browser facts were seen in Chromium 161.
+
+### Pictures
+
+**P79. White letters on a clear ground look like a white plate.**
+You see: a white logo turns black, or is gone. Why: all its outermost pixels are white, as with a
+drawing on a white plate. Do: count the clear pixels between the first and the last solid one of
+each row. Letters have gaps between them, a plate has none (R61, `rimOf()` in
+`src/core/images/look.ts`).
+
+**P80. A picture that was loaded for a question of ours is in no resource list.**
+You see: the browser shows a background and `PerformanceObserver` never names its address, so nobody
+looks at it. Why: Resource Timing says nothing about a picture that the browser loads because the
+isolated world asked for a computed style, and nothing about the pictures of a cross-origin sheet
+without CORS. Do: ask the elements as well which background they show (`tokensInUse()` in
+`src/engine/images.ts`).
+
+**P81. `content: url()` on an `<img>` replaces its natural size too.**
+You see: an `<img>` without a width in the page gets another size with our copy. A copy that cannot
+be loaded leaves a broken picture. Do: `image-set(url("...") <density>x)`, where the density is the
+width of the copy divided by the natural width of the original (R68).
+
+**P82. `createImageBitmap` cannot decode an SVG in a service worker.**
+You see: every SVG file is refused there. Do: the engine draws it, with a `new Image()` that is in
+no document and a `data:` address. That works under a strict policy of the page and in a sandboxed
+frame too.
+
+**P83. One more layer in front of a picture moves the positions of the page.**
+You see: the photo is dark enough for its text, but it is tiled or in the wrong place. Why:
+`background-size`, `-position` and `-repeat` are lists that count from the first layer, and they
+often stand in other rules. Do: mix the black into the layer itself with `-webkit-cross-fade()`
+(R67). `cross-fade()` without the prefix does not exist there.
+
+**P84. A relative `url()` in a variable counts from the sheet that uses the variable.**
+You see: a companion with an absolute address shows nothing, or another file. Why: the browser puts
+the text of the variable in place first and reads the address after that. Do: a companion only for
+an address that is absolute already (R19, limit L18).
+
+### CSS
+
+**P85. `all` reads back empty as soon as another declaration stands beside it.**
+You see: a widget with `:host { all: initial; font: ... }` has black text on a dark ground. Why:
+CSSOM gives the value of a shorthand only when all its longhands agree. Do: read a longhand that
+nobody sets, `math-depth` (R59, fixture F42).
+
+**P86. A filter of the page turns colours that we have turned already.**
+You see: a white icon in a dark header is black. Why: the page made a black icon white with
+`invert(1)`. Our mirror had made it light before, and the filter turned it back. Do: R58.
+
+**P87. A filter that is copied into a keyframe or into a rule for a `style` text does harm.**
+You see: a fade stands still, or an icon is turned twice. Why: our rule for a `style` text is
+`!important`, which beats every animation, and a frame that we write again holds the declarations of
+the page already. Do: write a filter there only when it has a shadow, and for a `style` text also
+when R58 turns it. The two tests are not the same one: `invert(1)` slipped into keyframes that way
+(R57).
+
+**P88. A blend mode that hides a white plate hides the whole photo on a dark ground.**
+You see: the products of a shop are gone. Why: `mix-blend-mode: multiply` with a dark tile is dark
+everywhere. Do: R56.
+
+### Testing and the live copy
+
+**P89. The style of no element says what text on a photo lies on.**
+You see: the measure of contrast has nothing to say about text on a picture or a gradient. Do: take
+the page once with its letters and once without, and compare the ink with the ground that was
+painted (`contrastOn()` in `harness/pixels.mjs`, TESTING.md section 5).
+
+**P90. Two tests that ask for the same file share the HTTP cache.**
+You see: a test that counts requests finds none. Do: a host name of its own for each test
+(`tests/e2e/images.spec.ts`).
+
+**P91. An unpacked extension that reloads itself stays away without developer mode.**
+You see: `chrome.runtime.reload()` runs and the extension is gone. Do: developer mode has to be on
+in that profile. And Playwright does not see the new service worker after such a reload: ask a page
+of the extension.
+
+**P92. With the same version number Chrome keeps the old service worker.**
+You see: the new files are on the disk, the extension was reloaded, and the old worker answers. Do:
+a version of its own for each copy (`harness/live.mjs` writes
+`0.1.<month and day>.<hour and minute>`).

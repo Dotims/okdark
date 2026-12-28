@@ -5,7 +5,7 @@ Each entry: what was decided, the evidence, what was rejected. Evidence scripts 
 old one: supersede it with a new entry that names it.
 
 "Designed, not run" and "Open" in an entry are the state of the day it was written. What is built is
-in STATUS.md. D33 and later were made while building M0 to M7: their evidence is the code, the named
+in STATUS.md. D33 and later were made while building M0 to M8: their evidence is the code, the named
 tests and the section "Numbers" of STATUS.md.
 
 ## D1. Write a new engine, do not fork Dark Reader
@@ -697,6 +697,89 @@ test in the same section (**verified**) and PITFALLS.md P68.
 
 Not built: a dark plate under the photo of a product, and a layer over an `<img>` under text (limits
 L16 and L17).
+
+## D44. A picture is shown as a recoloured copy, never turned by a filter
+
+The built form of D43. A `filter` treats every colour of an image alike: with the black letters it
+also turns the white ones on a coloured band, and the plate of a chart. In a copy every pixel, or
+every paint of an SVG file, gets the colour of its job (REWRITE-RULES.md R62 to R66): dark ink
+becomes light, a light plate is taken out, what lies on a coloured area stays. The copy is shown by
+a rule for the `<img>` and by the `background-image` of the mirror. No node and no attribute
+changes. TODO-M8: how a copy gets into our sheets is being changed.
+
+Evidence: fixtures F61 and F62, `tests/unit/images/recolour.test.ts` ("white letters on a coloured
+band stay white", "the ground between the bars of a chart is no sign on them"),
+`tests/unit/images/svg.test.ts`.
+
+Rejected: `filter: invert(1) hue-rotate(180deg)` on the `<img>`, which was task 3 of the first plan
+of M8.
+
+Price: a photo on a white plate keeps its plate (limit L17), and a photo that looks like a drawing
+is recoloured (limit L22).
+
+## D45. Pictures are judged by their pixels, in the service worker
+
+Task 2 of M8 had three values for an image: how much of it is clear, how light it is on average and
+how much of it is light. They do not tell a drawing from a photo, because a black product on white
+and a black logo on white can have the same ones. And the two errors are not alike. A logo that is
+left alone looks as without okdark, a photo in its negative is a new fault. So the pixels are looked
+at one beside the other: noise, colours, plate, gaps, thin lines (R61). When that is done all pixels
+are there anyway, so the new colours are made in the same step.
+
+This runs in the service worker, where it takes no time from the page. The page does only what the
+worker cannot: read a file of its own host, which may need the user to be signed in, and draw an SVG
+file (PITFALLS.md P82). TODO-M8: which files are asked for, and by whom, is being changed.
+
+Evidence: `tests/unit/images/look.test.ts` (the pictures of the fixtures, drawings, codes to scan,
+photos), `tests/e2e/images.spec.ts`, and how often each kind occurs on 28 pages (STATUS.md, section
+"Images").
+
+Not decided by the name of a file: it only says whether a file is worth a look (R60).
+
+## D46. A light photo under text is mixed with black inside its own layer
+
+Task 4 of M8 had a translucent dark gradient as one more layer in front of the photo. The lists for
+size, position and repetition count from the first layer and often stand in other rules, so every
+value would have moved on by one.
+`-webkit-cross-fade(<photo>, linear-gradient(#000, #000), <share>)` is one image and stays one
+layer. The share comes from the photo: as much black as it takes until light text can be read on its
+light parts (R67).
+
+Evidence: fixture F60, light share 89.07% before and 0% with okdark, with the text on the photo
+measured from painted pixels. The function works in Chromium 161 and in Chrome 156, also inside
+`image-set()` and in a list of layers (**verified**). The unprefixed `cross-fade()` does not.
+
+Not done: the same for an `<img>` (limit L16), and one file that is used with and without text gets
+the shade in both places (limit L28).
+
+## D47. Work with pictures starts after `DOMContentLoaded`, while the browser is idle
+
+The plan only said that this work is done while the page is idle. It does not wait for the event
+`load`: that one comes after the slowest file of the page, and until then a black logo would not be
+seen. After `DOMContentLoaded` the tree is there, and an idle callback comes when the browser has
+nothing more urgent to do (after 1 s at the latest).
+
+Evidence: 2 light frames on F60 and 7 on F62. They are reported and not judged, because a picture
+can only be looked at after it has arrived, and by then it is shown (TESTING.md, section 4).
+
+Rejected: keeping the curtain until the pictures are done. It would hide a page that can be read
+already.
+
+## D48. A filter of the page is read as a tone curve
+
+A page turns its icons with `invert(1)`, `brightness(0) invert(1)` and other chains, because it
+knows the colour of the icon. Copying the filter turns what the mirror has turned already. Leaving
+out every filter with `invert()` in it is wrong as well: after `brightness(0)` alone everything is
+black. So the chain is followed: what lightness comes out for dark, and what for light? One grey is
+kept or turned until it is light, a turn is left out, everything else is copied (R58). Pictures are
+not touched by mirrors, so on them the filter of the page stays.
+
+Evidence: "a filter on a dark page (R58)" in `tests/unit/rewrite/filters.test.ts`, fixture F61/page
+(icons made white, dark grey and black, a background, a drawing in the style sheet, an inline SVG
+and a wrapper that are turned). The filters of 38 sites were read before the rule was written
+(28.12.2026).
+
+Not done: chains that are put together from variables, and keyframes that turn colours (limit L25).
 
 ## Later (not planned in detail)
 
