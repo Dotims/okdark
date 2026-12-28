@@ -1,0 +1,22 @@
+node_modules/
+.output/
+.wxt/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# harness output and local inputs
+harness/out/
+harness/sites.local.json
+harness/har/
+playwright-report/
+test-results/
+
+# never commit other people's extensions or browser profiles
+dr-ext/
+**/profile-*/
+**/prof-*/
+
+.env
+.env.*

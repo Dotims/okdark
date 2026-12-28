@@ -1,0 +1,65 @@
+# M7. Robustness
+
+**Goal.** The extension behaves well where smart mode is not the right answer: sites that are
+already dark, sites it cannot process well, and the weak spots of the colour model.
+
+**Read first.** `docs/RUNTIME.md` sections 4 and 10, `docs/COLOR.md` sections 8 and 10,
+`docs/REWRITE-RULES.md` sections 14 and 16, `docs/PITFALLS.md` P12 and P31, `docs/DECISIONS.md`
+D27.
+
+**Branches.** `feature/m7-native-dark`, `feature/m7-audit`, `feature/m7-pair-rule`,
+`feature/m7-border-tuning`.
+
+## Tasks
+
+1. **Native dark detection** (RUNTIME.md section 10): measure, verdict, native state, stored
+   verdict, re-check on every visit, re-measure on theme toggles and on a change of
+   `prefers-color-scheme`. Popup controls "already dark, leave it" and "darken anyway".
+   Fixtures F11, F13, F53.
+   - The measure runs with transitions switched off (steps 0 and 6, pitfall P31). Test it on a
+     light page with `transition: background-color` on `body`: the verdict must be `light`.
+   - The verdict is stored through the worker: `verdict.put` from the top frame, written under
+     the key `verdicts` of `chrome.storage.local` (`src/background/verdicts.ts`, at most 500
+     hosts). The gate has read that key since M3. Not in the cache record, not in `settings`.
+   - On a known dark site the curtain is still adopted until the gate opens. There is no walk.
+   - From this milestone on the `later` overlay of F11 enforces `identity`.
+2. **Audit in the product.** A button "Check this page" in the popup runs the contrast audit on
+   the visible part of the active tab and shows two numbers: text samples below 3, and samples
+   worse than before. On demand only, never automatic. The same code path feeds the harness.
+3. **Pair rule** (COLOR.md section 8). Implement it in `mirrorBlock`. Measure on F10 and on the
+   owner's real pages with and without it: `below3`, `below45`, `worse`. Keep it only if it
+   improves the numbers and no fixture gets worse.
+4. **Border role tuning** (COLOR.md section 10, items 1, 4 and 5) with the tuning tool on F12
+   (dark sections), F02, F03 (forms, tables) and F07 (controls drawn with CSS). Only the grey part
+   of the role is open: `B0` and `B1`. Aims: the grey triangle of F07 reaches a contrast of 3, so
+   that its waiver can go; grid and table lines do not start to glare; the knob of a switch that
+   is off (limit L13) is looked at in the picture. Regenerate vectors if parameters change.
+   Also measure the candidate of item 6 of that list (R48 falls back to the page background when
+   its lookup finds nothing) on F11, F12 and the owner's sites. Adopt it only if the numbers
+   improve and no fixture gets worse. It would be a new general rule with its own check.
+5. **Failure containment.** No exception may escape into the page. One top-level guard per entry
+   point with a counter in the status. If the engine fails 3 times in one document it detaches
+   everything and reports "failed" (the page returns to its own colours, which is readable).
+6. **Diagnostics.** "Copy report" in the popup: extension version, Chrome version, hostname,
+   status counters, mode, verdict. No page content, no full URL.
+7. **Presets** `oled`, `soft`, `contrast` checked on the palette and form fixtures.
+8. **Open limits of drawn controls.** Sort the owner's reports about icons, ticks and arrows by
+   limit: L11 (mask and colour in different rules), L12 (surface out of reach of the lookup), L14
+   (a picture that R45 takes for an icon, what its inner contrast rule does not see, icons in SVG
+   files). A limit is closed only by a general rule with a fixture that fails without it, never
+   by a rule for one site.
+
+## Acceptance
+
+- F11 and F13 (OS dark): `identity` within threshold on the first visit and on the second, and the
+  second visit does no walk (probe counter).
+- F13 with OS light: darkened by smart mode. F53: toggling the page theme switches state within
+  one second, in both directions, without a light frame when going to dark.
+- F25, a light page with colour transitions: the verdict is `light`.
+- A fixture that makes the engine throw (a deliberately broken hook event storm) ends detached with
+  0 uncaught errors in the page console.
+- Pair rule and border tuning each have a before and after table in `docs/STATUS.md`.
+
+## Report to the owner
+
+Which of his "wrong" sites are fixed by which task, with pictures.

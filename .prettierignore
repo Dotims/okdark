@@ -1,0 +1,4 @@
+research/
+.output/
+.wxt/
+pnpm-lock.yaml
