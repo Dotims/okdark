@@ -1,0 +1,384 @@
+import type { Params } from '../core/color/roles.ts';
+import type { BlockContext } from '../core/rewrite/declarations.ts';
+import { makeGate } from '../core/rewrite/gate.ts';
+import { absolutizer } from '../core/rewrite/tokens.ts';
+import { newStats } from '../core/rewrite/types.ts';
+import {
+  ATTRIBUTES,
+  BASE,
+  inlineRule,
+  isTrackedStyle,
+  PRESENTED,
+  presentedRules,
+} from './attributes.ts';
+import { CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
+import { isOurs, ownSheet } from './own.ts';
+import { addRule, newRuleList, type RuleList, sheetOf } from './rule-list.ts';
+import {
+  currentJudge,
+  currentRender,
+  edited,
+  forget,
+  hasImports,
+  mirrorOf,
+  setParams,
+  startSheets,
+  startSlice,
+  stopSheets,
+} from './sheets.ts';
+import { textOf } from './texts.ts';
+
+// Smart mode in one document: finds every root, keeps the mirrors in its adoptedStyleSheets and
+// follows the changes of the page (docs/RUNTIME.md sections 5 to 7).
+
+export type Root = {
+  node: Document | ShadowRoot;
+  inline: RuleList;
+  attributes: RuleList;
+  /** Number of style sheets at the last look: a removed one changes only this. */
+  sheets: number;
+};
+
+/** waiting: the settings are not known yet. */
+type State = 'waiting' | 'smart' | 'off';
+
+let state: State = 'waiting';
+/** One more sheet for the document: the one of invert mode, or of a site that is dark by itself. */
+let extra: CSSStyleSheet | null = null;
+let base: CSSStyleSheet;
+let curtain: CSSStyleSheet | null = null;
+export let context: BlockContext | null = null;
+
+const roots = new WeakMap<Node, Root>();
+const shadows = new Set<WeakRef<Root>>();
+let main: Root;
+
+/** Roots to be compared with the page again. */
+const dirty = new Set<Root>();
+/** Sheets that script has changed, and whether a rule inside an at-rule may be concerned. */
+const edits = new Map<CSSStyleSheet, boolean>();
+/** The same for every constructed sheet: such a sheet has no node to report on. */
+let constructed: { groups: boolean } | null = null;
+let isQueued = false;
+
+export const errors = { count: 0 };
+export const marks: Record<string, number> = {};
+const mark = (name: string) => {
+  if (__PROBE__) marks[name] ??= performance.now();
+};
+
+export function* allRoots(): Generator<Root> {
+  yield main;
+  for (const ref of shadows) {
+    const root = ref.deref();
+    if (root) yield root;
+    else shadows.delete(ref);
+  }
+}
+
+// ---- what is adopted ----
+
+function reconcile(root: Root) {
+  const { node } = root;
+  const now = Array.from(node.adoptedStyleSheets);
+  const page = now.filter((sheet) => !isOurs(sheet));
+  const next: (CSSStyleSheet | null)[] = [...page];
+  root.sheets = node.styleSheets.length;
+  if (state === 'smart') {
+    if (root === main) next.push(base);
+    next.push(sheetOf(root.attributes));
+    for (const sheet of node.styleSheets) next.push(mirrorOf(sheet));
+    for (const sheet of page) next.push(mirrorOf(sheet));
+    next.push(sheetOf(root.inline));
+  }
+  if (root === main) {
+    next.push(extra);
+    if (state !== 'off' && needsCurtain(state === 'waiting')) {
+      next.push((curtain ??= ownSheet(CURTAIN)));
+    }
+  }
+  const list = next.filter((sheet) => sheet !== null);
+  if (list.length !== now.length || list.some((sheet, i) => sheet !== now[i])) {
+    node.adoptedStyleSheets = list;
+  }
+}
+
+/** Handles everything that was reported, before the next paint. */
+function flush() {
+  isQueued = false;
+  startSlice();
+  if (constructed) {
+    for (const root of allRoots()) {
+      for (const sheet of root.node.adoptedStyleSheets) {
+        if (!isOurs(sheet)) edits.set(sheet, constructed.groups);
+      }
+      dirty.add(root);
+    }
+  }
+  constructed = null;
+  for (const [sheet, groups] of edits) edited(sheet, groups);
+  edits.clear();
+  const list = [...dirty];
+  dirty.clear();
+  for (const root of list) reconcile(root);
+  mark('flushed');
+  afterFlush();
+}
+
+let afterFlush = () => {};
+export const onFlush = (listener: () => void) => (afterFlush = listener);
+
+/** Looks at a root again in a microtask, which is before the next paint. */
+function touch(root: Root) {
+  dirty.add(root);
+  if (isQueued) return;
+  isQueued = true;
+  queueMicrotask(() => isQueued && flush());
+}
+
+/** Looks at every root again. */
+export function touchAll() {
+  for (const root of allRoots()) touch(root);
+}
+
+// ---- what the page says ----
+
+const OBSERVED: MutationObserverInit = {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['style', 'media', 'disabled', 'href', 'rel', ...ATTRIBUTES],
+};
+const observer = new MutationObserver(onMutations);
+
+const isStyle = (node: Node | null): node is HTMLStyleElement | SVGStyleElement =>
+  node instanceof HTMLStyleElement || node instanceof SVGStyleElement;
+
+const rootOf = (node: Node) => roots.get(node.getRootNode());
+
+function onMutations(records: MutationRecord[]) {
+  const added = new Set<Element>();
+  const targets = new Set<Root>();
+  for (const { type, target, addedNodes, attributeName } of records) {
+    const root = rootOf(target);
+    if (!root) continue;
+    if (type === 'attributes') {
+      onAttribute(target as Element, attributeName!, root);
+      continue;
+    }
+    targets.add(root);
+    // new text in a <style>: it has a new sheet
+    if (type === 'characterData' || isStyle(target)) touch(root);
+    // document.open() has removed the listeners
+    if (target === document) listen(document);
+    for (const node of addedNodes) if (node instanceof Element) added.add(node);
+  }
+  for (const element of added) {
+    // the subtree of an added parent is scanned with it
+    if (added.has(element.parentNode as Element)) continue;
+    const root = rootOf(element);
+    if (root) scan(element, root);
+  }
+  for (const root of targets) if (root.node.styleSheets.length !== root.sheets) touch(root);
+  if (isQueued) flush();
+}
+
+function onAttribute(element: Element, name: string, root: Root) {
+  if (element instanceof HTMLLinkElement) {
+    watch(element);
+    touch(root);
+  } else if (isStyle(element) && name !== 'style') touch(root);
+  if (name === 'style') addInline(element, root);
+  else if (ATTRIBUTES.includes(name)) addPresented(element, root);
+}
+
+function grew(list: RuleList, root: Root) {
+  if (!list.fresh.length) return;
+  if (list.sheet) sheetOf(list);
+  else touch(root);
+}
+
+function addInline(element: Element, root: Root) {
+  const text = element.getAttribute('style');
+  const { style } = element as HTMLElement;
+  if (!text || !style || root.inline.rules.has(text) || !isTrackedStyle(text)) return;
+  addRule(root.inline, text, inlineRule(text, style, context!));
+  grew(root.inline, root);
+}
+
+function addPresented(element: Element, root: Root) {
+  const { rules } = root.attributes;
+  presentedRules(element, rules, (key, rule) => addRule(root.attributes, key, rule), context!);
+  grew(root.attributes, root);
+}
+
+const customElements = document.createExpression('descendant-or-self::*[contains(name(),"-")]');
+const INTERESTING = `link,style,[style],${PRESENTED}`;
+
+/** Looks through new nodes: for sheets, inline styles, attributes and hosts of shadow roots. */
+function scan(node: Element | Document | ShadowRoot, root: Root) {
+  const look = (element: Element) => {
+    if (element instanceof HTMLLinkElement) watch(element);
+    else if (isStyle(element)) observer.observe(element, { characterData: true, subtree: true });
+    addInline(element, root);
+    addPresented(element, root);
+  };
+  if (node instanceof Element && node.matches(INTERESTING)) look(node);
+  if (node.firstElementChild)
+    for (const element of node.querySelectorAll(INTERESTING)) look(element);
+  // XPath takes no shadow root
+  for (const from of node instanceof ShadowRoot ? node.children : [node]) {
+    const found = customElements.evaluate(from, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE);
+    for (let i = 0; i < found.snapshotLength; i++) addHost(found.snapshotItem(i)!, false);
+  }
+}
+
+/** Takes in the shadow root of an element. `closed`: it may have one that only the extension sees. */
+function addHost(host: Node, closed: boolean): Root | null {
+  if (!(host instanceof HTMLElement)) return null;
+  const shadow = host.shadowRoot ?? (closed && chrome.dom.openOrClosedShadowRoot(host));
+  return shadow ? addRoot(shadow as ShadowRoot) : null;
+}
+
+function addRoot(node: Document | ShadowRoot): Root {
+  const known = roots.get(node);
+  if (known) return known;
+  const root: Root = { node, inline: newRuleList(), attributes: newRuleList(), sheets: 0 };
+  roots.set(node, root);
+  if (node !== document) shadows.add(new WeakRef(root));
+  listen(node);
+  if (state === 'smart') follow(root);
+  return root;
+}
+
+/** Starts to mirror a root. */
+function follow(root: Root) {
+  observer.observe(root.node, OBSERVED);
+  scan(root.node, root);
+  touch(root);
+}
+
+// ---- links ----
+
+/** Style sheet links that are still loading. */
+const loading = new Set<HTMLLinkElement>();
+const PATIENCE = 10_000;
+let patientUntil = 0;
+let isLooping = false;
+
+const isSheetLink = (link: HTMLLinkElement) =>
+  link.relList.contains('stylesheet') && !!link.href && !link.disabled;
+
+function watch(link: HTMLLinkElement) {
+  if (link.sheet || loading.has(link) || !isSheetLink(link)) return;
+  loading.add(link);
+  patientUntil = performance.now() + PATIENCE;
+  if (!isLooping) requestAnimationFrame(look);
+  isLooping = true;
+  const url = new URL(link.href);
+  // its rules are not readable: the text is fetched in parallel with the browser's own load
+  if (/^http/.test(url.protocol) && url.origin !== self.origin && link.crossOrigin === null) {
+    const text = textOf(link.href);
+    if (text.done || !matchMedia(link.media || 'all').matches) return;
+    hold(link);
+    void text.ready.then(() => {
+      release(link);
+      touch(main);
+    });
+  }
+}
+
+/** Runs on every frame while a link is loading: its sheet can be there before its load event. */
+function look() {
+  for (const link of loading) {
+    if (link.isConnected && !link.sheet && isSheetLink(link)) continue;
+    loading.delete(link);
+    const root = rootOf(link);
+    if (root) touch(root);
+  }
+  if (isQueued) flush();
+  isLooping = state === 'smart' && loading.size > 0 && performance.now() < patientUntil;
+  if (isLooping) requestAnimationFrame(look);
+}
+
+function onLoad({ target }: Event) {
+  if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
+  const owner = target as HTMLLinkElement;
+  loading.delete(owner);
+  if (owner.sheet && hasImports(owner.sheet)) forget(owner.sheet);
+  const root = rootOf(owner);
+  if (root) touch(root);
+}
+
+// ---- hints of the hook script ----
+
+function onHint(event: Event) {
+  event.stopPropagation();
+  // an event from inside a closed root that is not known yet shows only the host
+  const target = event.composedPath()[0] as Node;
+  const groups = event.type === 'okdark:group';
+  if (target === document) {
+    constructed = { groups: groups || !!constructed?.groups };
+    touch(main);
+    return;
+  }
+  const { sheet } = target as HTMLStyleElement;
+  if (sheet) edits.set(sheet, groups || !!edits.get(sheet));
+  const root = sheet ? rootOf(target) : addHost(target, true);
+  if (root) touch(root);
+}
+
+/** Listens on a root. Safe to call again. */
+function listen(node: Document | ShadowRoot) {
+  for (const type of ['okdark:sheet', 'okdark:group', 'okdark:root']) {
+    node.addEventListener(type, onHint);
+  }
+  node.addEventListener('load', onLoad, true);
+  node.addEventListener('error', onLoad, true);
+}
+
+// ---- states ----
+
+/** Covers the document until the settings are known. */
+export function start(covered: boolean) {
+  main = addRoot(document);
+  if (covered) reconcile(main);
+}
+
+export function smart(params: Params) {
+  if (state === 'smart') {
+    setParams(params);
+    context = { ...context!, render: currentRender() };
+    touchAll();
+    return;
+  }
+  state = 'smart';
+  extra = null;
+  startSheets(params, touchAll, () => errors.count++);
+  base ??= ownSheet(BASE);
+  context = {
+    gate: makeGate(currentJudge()),
+    render: currentRender(),
+    supports: (property, value) => CSS.supports(property, value),
+    stats: newStats(),
+    absolutize: absolutizer(document.baseURI),
+  };
+  for (const root of [...allRoots()]) follow(root);
+  flush();
+  startCountdown(() => touch(main));
+}
+
+/** Takes everything back. `sheet` stays for the document: of invert mode, or of a dark site. */
+export function rest(sheet: CSSStyleSheet | null) {
+  state = 'off';
+  extra = sheet;
+  observer.disconnect();
+  stopSheets();
+  loading.clear();
+  for (const root of allRoots()) {
+    root.inline = newRuleList();
+    root.attributes = newRuleList();
+    dirty.add(root);
+  }
+  flush();
+}

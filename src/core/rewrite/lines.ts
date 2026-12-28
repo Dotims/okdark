@@ -8,6 +8,11 @@ import type { Stats, StyleBlock } from './types.ts';
 
 /** Selector text to the literal or var() background that one style sheet gives it (R48). */
 export type SurfaceIndex = Map<string, string>;
+/** The part of it that a line decision uses. */
+export type SurfaceLookup = {
+  readonly size: number;
+  get(selector: string): string | undefined;
+};
 
 /** Equal for two colours with the same bytes and the same alpha. */
 export const sameKey = (c: Color) => `${oklchToBytes([c[0], c[1], c[2]])}/${short(c[3])}`;
@@ -45,7 +50,7 @@ const PSEUDO_CLASSES = /(?::[a-z-]+(?:\([^()]*\))?)+$/i;
  * Background of the surface that the elements of a rule sit on, or null when it is not known.
  * `own`: a background that another block gives to the very same selector counts.
  */
-export function surfaceOf(selectors: string, index: SurfaceIndex, own: boolean): string | null {
+export function surfaceOf(selectors: string, index: SurfaceLookup, own: boolean): string | null {
   if (!index.size) return null;
   let found: string | null = null;
   for (const selector of splitTop(selectors, ',')) {
@@ -81,7 +86,7 @@ export type BlockFacts = {
 export function blockFacts(
   style: StyleBlock,
   selectors?: string,
-  index?: SurfaceIndex,
+  index?: SurfaceLookup,
 ): BlockFacts {
   const read = (property: string) => style.getPropertyValue(property);
   const background = read('background-color');

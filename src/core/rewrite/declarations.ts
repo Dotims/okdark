@@ -3,7 +3,7 @@ import type { Role } from '../color/roles.ts';
 import { literalSlot, type Render } from '../template/slots.ts';
 import { companions } from './companions.ts';
 import type { Gate } from './gate.ts';
-import { type BlockFacts, blockFacts, lineRole, type SurfaceIndex } from './lines.ts';
+import { type BlockFacts, blockFacts, lineRole, type SurfaceLookup } from './lines.ts';
 import { expandShorthand, type LostEntry, readableShorthands } from './shorthands.ts';
 import { escapeIdent, stripComments } from './tokens.ts';
 import type { Stats, StyleBlock } from './types.ts';
@@ -43,7 +43,7 @@ export type BlockContext = {
   stats: Stats;
   /** Makes the URL of a whole url() token absolute. */
   absolutize?: ((token: string) => string) | undefined;
-  surfaces?: SurfaceIndex | undefined;
+  surfaces?: SurfaceLookup | undefined;
 };
 
 /** An element painted through a mask: its background colour is the ink (R46). */

@@ -5,7 +5,13 @@ import { makeGate, sure } from '../../src/core/rewrite/gate.ts';
 import { absolutizer } from '../../src/core/rewrite/tokens.ts';
 import { newStats, type Stats } from '../../src/core/rewrite/types.ts';
 import { makeRender } from '../../src/core/template/slots.ts';
-import { attributeRules, BASE, inlineRule, isTrackedStyle } from '../../src/engine/attributes.ts';
+import {
+  BASE,
+  inlineRule,
+  isTrackedStyle,
+  PRESENTED,
+  presentedRules,
+} from '../../src/engine/attributes.ts';
 import { makeJudge } from '../../src/engine/judge.ts';
 import { type Content, mirrorText, walk, type WalkOptions } from '../../src/engine/walker.ts';
 
@@ -57,7 +63,7 @@ function walkToText(sheet: CSSStyleSheet, base?: string, text?: string): string 
   if (!content) return '';
   const template = walk({ ...content, base: base ?? content.base }, options);
   count(template.stats);
-  return render(mirrorText(template, sheet.media.mediaText, options));
+  return render(mirrorText(template, sheet.media.mediaText, judge));
 }
 
 const mirrors = new WeakMap<CSSStyleSheet, CSSStyleSheet | null>();
@@ -96,8 +102,12 @@ page.__dmApply = (more: Extra[] = []) => {
     const supports = (property: string, value: string) => CSS.supports(property, value);
     const ctx = { gate: local, render, supports, stats, absolutize };
     const list: (CSSStyleSheet | null)[] = root === document ? [make(BASE)] : [];
-    const attributes = attributeRules(root, ctx);
-    if (attributes.length) list.push(make(render(attributes.join('\n'))));
+    const presented = new Map<string, string>();
+    for (const element of root.querySelectorAll(PRESENTED)) {
+      presentedRules(element, presented, (key, rule) => presented.set(key, rule), ctx);
+    }
+    const attributes = [...presented.values()].filter(Boolean).join('\n');
+    if (attributes) list.push(make(render(attributes)));
     const own = [...root.adoptedStyleSheets].filter((sheet) => !ours.has(sheet));
     for (const sheet of [...root.styleSheets, ...own]) list.push(mirrorOf(sheet));
     const inline = new Map<string, string>();

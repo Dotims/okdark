@@ -33,27 +33,54 @@ export function inlineRule(text: string, style: StyleBlock, ctx: BlockContext): 
   return ctx.gate.wrap('', `:where(${attribute('style', text)})`, declarations.join(';'));
 }
 
-/** Presentational attributes of HTML and SVG (R42): where they count, what they set. */
-const PRESENTATIONAL: [attribute: string, scope: string, property: string, role: Role][] = [
-  ['bgcolor', '', 'background-color', 'bg'],
-  ['text', 'body', 'color', 'fg'],
-  ['color', 'font', 'color', 'fg'],
-  ['fill', 'svg ', 'fill', 'fg'],
-  ['stroke', 'svg ', 'stroke', 'fg'],
-  ['stop-color', 'svg ', 'stop-color', 'fg'],
+type Presentational = {
+  name: string;
+  /** Where the attribute counts and what it styles: "@" stands for the attribute selector. */
+  selector: string;
+  property: string;
+  role: Role;
+};
+
+const SVG = '@:is(svg,svg *)';
+/** Presentational attributes of HTML and SVG (R42). */
+const PRESENTATIONAL: Presentational[] = [
+  { name: 'bgcolor', selector: '@', property: 'background-color', role: 'bg' },
+  { name: 'text', selector: 'body@', property: 'color', role: 'fg' },
+  { name: 'link', selector: 'body@ a:link', property: 'color', role: 'fg' },
+  { name: 'vlink', selector: 'body@ a:visited', property: 'color', role: 'fg' },
+  { name: 'alink', selector: 'body@ a:active', property: 'color', role: 'fg' },
+  { name: 'color', selector: '@:is(font,svg,svg *)', property: 'color', role: 'fg' },
+  { name: 'fill', selector: SVG, property: 'fill', role: 'fg' },
+  { name: 'stroke', selector: SVG, property: 'stroke', role: 'fg' },
+  { name: 'stop-color', selector: SVG, property: 'stop-color', role: 'fg' },
 ];
 
-/** Templates of the rules for the presentational attributes in a root. */
-export function attributeRules(root: ParentNode, ctx: BlockContext): string[] {
-  const rules = new Map<string, string>();
-  for (const [name, scope, property, role] of PRESENTATIONAL) {
-    for (const element of root.querySelectorAll(`${scope}[${name}]`)) {
-      const value = element.getAttribute(name)!;
-      const key = `${scope}${name}=${value}`;
-      if (rules.has(key) || !isSelectable(value) || !parseColor(value)) continue;
-      const selector = `:where(${scope}${attribute(name, value)})`;
-      rules.set(key, ctx.gate.wrap('', selector, `${property}:${literalSlot(role, value)}`));
+const owner = ({ name, selector }: Presentational) =>
+  selector.replace(/ a:.*/, '').replace('@', `[${name}]`);
+
+export const ATTRIBUTES = PRESENTATIONAL.map(({ name }) => name);
+/** Every element that has a presentational attribute that counts. */
+export const PRESENTED = PRESENTATIONAL.map(owner).join(',');
+
+/** Calls `add` with key and template for each presentational attribute of an element that is new. */
+export function presentedRules(
+  element: Element,
+  known: { has(key: string): boolean },
+  add: (key: string, template: string) => void,
+  ctx: BlockContext,
+) {
+  for (const one of PRESENTATIONAL) {
+    const { name, selector, property, role } = one;
+    const value = element.getAttribute(name);
+    if (!value) continue;
+    const key = `${name}=${value}`;
+    if (known.has(key) || !element.matches(owner(one))) continue;
+    let rule = '';
+    if (isSelectable(value) && parseColor(value)) {
+      // a function: "$" in page text means nothing here
+      const where = selector.replace('@', () => attribute(name, value));
+      rule = ctx.gate.wrap('', `:where(${where})`, `${property}:${literalSlot(role, value)}`);
     }
+    add(key, rule);
   }
-  return [...rules.values()];
 }

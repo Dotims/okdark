@@ -3,13 +3,16 @@ import { type BlockContext, mirrorBlock } from '../core/rewrite/declarations.ts'
 import { type Judge, makeGate } from '../core/rewrite/gate.ts';
 import { absolutizer, declList, escapeIdent, stripComments } from '../core/rewrite/tokens.ts';
 import { newStats, type Stats } from '../core/rewrite/types.ts';
+import type { SurfaceIndex, SurfaceLookup } from '../core/rewrite/lines.ts';
 import type { Render } from '../core/template/slots.ts';
 import { type SourceIndex, sourceIndex } from './source-index.ts';
 import { isPrintOnly, surfaceIndex } from './surface-index.ts';
 
+type Rules = CSSRuleList | CSSRule[];
+
 /** The readable content of one style sheet. */
 export type Content = {
-  rules: Iterable<CSSRule>;
+  rules: Rules;
   /** URL that url() values are relative to. */
   base: string;
   /** Source text, when it is known. Read only when a rule has lost a shorthand. */
@@ -20,87 +23,156 @@ export type WalkOptions = {
   judge: Judge;
   /** Renders with the current parameters: what is written is checked as it will be written. */
   render: Render;
-  /** Content of an imported sheet, or null when it cannot be read (yet). */
-  open: (rule: CSSImportRule) => Content | null;
-  onError?: (error: unknown, rule: CSSRule) => void;
+  /** Content of an imported sheet, or null when it cannot be read. */
+  open: (rule: CSSImportRule, base: string) => Content | null;
+  onError?: ((error: unknown, rule: CSSRule) => void) | undefined;
+};
+
+/** What the line decisions of a sheet have looked up, kept for a sheet that is edited (R48). */
+export type Track = {
+  index: SurfaceIndex;
+  /** The top-level rule that is being walked. */
+  rule: CSSRule | null;
+  /** Selector, to the top-level rules that asked for its background. */
+  asked: Map<string, Set<CSSRule>>;
 };
 
 /** The mirror of one style sheet, with open colour slots. */
 export type Template = {
   /** @namespace rules: they must stay in front of a media wrapper. */
   head: string;
-  body: string;
+  /** Text of each top-level rule, '' for a rule that needs no mirror. */
+  parts: string[];
   stats: Stats;
 };
 
-type Env = BlockContext & { options: WalkOptions; head: string[]; source: () => SourceIndex };
+type Env = BlockContext & {
+  options: WalkOptions;
+  base: string;
+  head: string[];
+  source: () => SourceIndex;
+};
+
+/** A list of rules that is being walked. `close` writes the block around the result. */
+type Frame = {
+  rules: Rules;
+  env: Env;
+  next: number;
+  out: string[];
+  close: (inner: string) => string;
+};
 
 const supports = (property: string, value: string) => CSS.supports(property, value);
 
 function environment(
   content: Content,
-  shared: Omit<Env, 'absolutize' | 'surfaces' | 'source'>,
+  shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head'>,
+  surfaces: SurfaceLookup = surfaceIndex(content.rules),
 ): Env {
   let index: SourceIndex | undefined;
   return {
     ...shared,
+    render: shared.options.render,
+    supports,
+    surfaces,
+    base: content.base,
     absolutize: absolutizer(content.base),
-    surfaces: surfaceIndex(content.rules),
     source: () => (index ??= sourceIndex(content.source?.(), shared.gate)),
   };
 }
 
-/**
- * Starts the walk over a style sheet. The returned function goes on until the time is up
- * (performance.now() clock) and gives the template when it is finished, else null.
- */
-export function startWalk(
-  content: Content,
-  options: WalkOptions,
-): (until?: number) => Template | null {
-  const gate = makeGate(options.judge);
-  const stats = newStats();
-  const head: string[] = [];
-  const env = environment(content, {
-    gate,
-    render: options.render,
-    supports,
-    stats,
-    options,
-    head,
-  });
-  const rules = Array.from(content.rules);
-  let body = '';
-  let next = 0;
-  return (until = Infinity) => {
-    while (next < rules.length) {
-      body += walkRule(rules[next++]!, env);
-      if (next % 16 === 0 && performance.now() > until) return null;
+const frame = (rules: Rules, env: Env, close: Frame['close'] = (inner) => inner): Frame => ({
+  rules,
+  env,
+  next: 0,
+  out: [],
+  close,
+});
+
+/** Walks until everything on the stack is done (true) or the time is up (false). */
+function advance(stack: Frame[], until: number, track?: Track): boolean {
+  for (let steps = 1; ; steps++) {
+    const top = stack.at(-1)!;
+    if (top.next < top.rules.length) {
+      const rule = top.rules[top.next++]!;
+      if (track && stack.length === 1) track.rule = rule;
+      const css = walkRule(rule, top.env, stack);
+      if (css !== null) top.out.push(css);
+    } else if (stack.length === 1) {
+      return true;
+    } else {
+      stack.pop();
+      const inner = top.out.join('');
+      const css = inner && top.close(inner);
+      stack.at(-1)!.out.push(css && `${css}\n`);
     }
-    stats.unclosed = gate.unclosed;
-    stats.asked = gate.asked;
-    return { head: head.join('\n'), body, stats };
+    if (steps % 16 === 0 && performance.now() > until) return false;
+  }
+}
+
+/** Mirror text of a list of rules, in one go. */
+function walkRules(rules: Rules, env: Env, track?: Track): string {
+  const stack = [frame(rules, env)];
+  advance(stack, Infinity, track);
+  return stack[0]!.out.join('');
+}
+
+export type Walk = {
+  /** Goes on until the time is up (performance.now() clock). The template when it is finished. */
+  run(until?: number): Template | null;
+  /** Walks one top-level rule again, with everything this walk knows. */
+  again(rule: CSSRule): string;
+};
+
+function recorder(track: Track): SurfaceLookup {
+  return {
+    size: 1, // a miss is recorded too: the background may come later
+    get(selector) {
+      const rules = track.asked.get(selector);
+      if (rules) rules.add(track.rule!);
+      else track.asked.set(selector, new Set([track.rule!]));
+      return track.index.get(selector);
+    },
   };
 }
 
-export const walk = (content: Content, options: WalkOptions) => startWalk(content, options)()!;
+export function startWalk(content: Content, options: WalkOptions, track?: Track): Walk {
+  const gate = makeGate(options.judge);
+  const stats = newStats();
+  const head: string[] = [];
+  const env = environment(content, { gate, stats, options, head }, track && recorder(track));
+  const stack = [frame(Array.from(content.rules), env)];
+  const count = () => {
+    stats.unclosed = gate.unclosed;
+    stats.asked = gate.asked;
+  };
+  return {
+    run(until = Infinity) {
+      if (!advance(stack, until, track)) return null;
+      count();
+      return { head: head.join('\n'), parts: stack[0]!.out, stats };
+    },
+    again(rule) {
+      const css = walkRules([rule], env, track);
+      count();
+      return css;
+    },
+  };
+}
+
+export const walk = (content: Content, options: WalkOptions) => startWalk(content, options).run()!;
 
 /** Text of a mirror sheet from its template, inside the media list of the page's sheet. */
-export function mirrorText(template: Template, media: string, options: WalkOptions): string {
-  const { head, body } = template;
+export function mirrorText({ head, parts }: Template, media: string, judge: Judge): string {
+  const body = parts.join('');
   if (!body || !media) return head + body;
-  return isPrintOnly(media) ? '' : head + makeGate(options.judge).wrap('@media ', media, body);
+  return isPrintOnly(media) ? '' : head + makeGate(judge).wrap('@media ', media, body);
 }
 
-function walkRules(rules: Iterable<CSSRule>, env: Env): string {
-  let css = '';
-  for (const rule of rules) css += walkRule(rule, env);
-  return css;
-}
-
-function walkRule(rule: CSSRule, env: Env): string {
+/** Text of one rule, or null when its content was put on the stack and is still to be walked. */
+function walkRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
   try {
-    const css = mirrorRule(rule, env);
+    const css = mirrorRule(rule, env, stack);
     return css && `${css}\n`;
   } catch (error) {
     env.stats.errors++;
@@ -109,11 +181,12 @@ function walkRule(rule: CSSRule, env: Env): string {
   }
 }
 
-function mirrorRule(rule: CSSRule, env: Env): string {
+function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
   const { gate, stats } = env;
-  const block = (head: string, prelude: string, rules: Iterable<CSSRule>) => {
-    const inner = walkRules(rules, env);
-    return inner && gate.wrap(head, prelude, inner);
+  const block = (head: string, prelude: string) => {
+    const { cssRules } = rule as CSSGroupingRule;
+    stack.push(frame(cssRules, env, (inner) => gate.wrap(head, prelude, inner)));
+    return null;
   };
   switch (rule.constructor.name) {
     case 'CSSStyleRule': {
@@ -132,32 +205,24 @@ function mirrorRule(rule: CSSRule, env: Env): string {
       return own.length ? `${own.join(';')};` : '';
     }
     case 'CSSMediaRule': {
-      const { media, cssRules } = rule as CSSMediaRule;
-      return isPrintOnly(media.mediaText) ? '' : block('@media ', media.mediaText, cssRules);
+      const media = (rule as CSSMediaRule).media.mediaText;
+      return isPrintOnly(media) ? '' : block('@media ', media);
     }
-    case 'CSSSupportsRule': {
-      const { conditionText, cssRules } = rule as CSSSupportsRule;
-      return block('@supports ', conditionText, cssRules);
-    }
-    case 'CSSContainerRule': {
-      const { conditionText, cssRules } = rule as CSSContainerRule;
-      return block('@container ', conditionText, cssRules);
-    }
-    case 'CSSLayerBlockRule': {
-      const { name, cssRules } = rule as CSSLayerBlockRule;
-      return block('@layer ', name, cssRules);
-    }
+    case 'CSSSupportsRule':
+      return block('@supports ', (rule as CSSSupportsRule).conditionText);
+    case 'CSSContainerRule':
+      return block('@container ', (rule as CSSContainerRule).conditionText);
+    case 'CSSLayerBlockRule':
+      return block('@layer ', (rule as CSSLayerBlockRule).name);
     case 'CSSScopeRule': {
-      const { start, end, cssRules } = rule as CSSScopeRule;
+      const { start, end } = rule as CSSScopeRule;
       // without a prelude it is scoped to the parent of its <style>: a constructed sheet has none
-      if (start) return block('@scope ', `(${start})${end ? ` to (${end})` : ''}`, cssRules);
+      if (start) return block('@scope ', `(${start})${end ? ` to (${end})` : ''}`);
       stats.unscoped++;
       return '';
     }
-    case 'CSSStartingStyleRule': {
-      const inner = walkRules((rule as CSSStartingStyleRule).cssRules, env);
-      return inner && `@starting-style{${inner}}`;
-    }
+    case 'CSSStartingStyleRule':
+      return block('@starting-style', '');
     case 'CSSNamespaceRule': {
       const text = rule.cssText.replace(/;\s*$/, '');
       if (gate.closed(text.replace(/^@namespace\s/, ''), true)) env.head.push(`${text};`);
@@ -169,7 +234,7 @@ function mirrorRule(rule: CSSRule, env: Env): string {
     case 'CSSKeyframesRule':
       return keyframes(rule as CSSKeyframesRule, env);
     case 'CSSImportRule':
-      return imported(rule as CSSImportRule, env);
+      return imported(rule as CSSImportRule, env, stack);
   }
   return '';
 }
@@ -191,27 +256,32 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
   const { gate } = env;
   let hasColor = false;
   let inner = '';
-  for (const frame of rule.cssRules as unknown as CSSKeyframeRule[]) {
-    const mirrored = mirrorBlock(frame.style, env);
+  for (const { style, keyText } of rule.cssRules as unknown as CSSKeyframeRule[]) {
+    const mirrored = mirrorBlock(style, env);
     if (mirrored.length) hasColor = true;
-    const own = declList(frame.style.cssText).filter((text) => {
+    const own = declList(style.cssText).filter((text) => {
       if (gate.whole(text)) return true;
       gate.unclosed++;
       return false;
     });
-    inner += gate.wrap('', frame.keyText, [...own, ...mirrored].join(';'));
+    inner += gate.wrap('', keyText, [...own, ...mirrored].join(';'));
   }
   return hasColor ? gate.wrap('@keyframes ', escapeIdent(rule.name), inner) : '';
 }
 
-function imported(rule: CSSImportRule, env: Env): string {
+function imported(rule: CSSImportRule, env: Env, stack: Frame[]): string | null {
   const media = rule.media.mediaText;
-  const content = media && isPrintOnly(media) ? null : env.options.open(rule);
+  const content = isPrintOnly(media) ? null : env.options.open(rule, env.base);
   if (!content) return '';
   const { gate } = env;
-  let css = walkRules(content.rules, environment(content, env));
-  if (css && rule.supportsText) css = gate.wrap('@supports ', `(${rule.supportsText})`, css);
-  if (css && media) css = gate.wrap('@media ', media, css);
-  if (css && rule.layerName !== null) css = gate.wrap('@layer ', rule.layerName, css);
-  return css;
+  const { supportsText, layerName } = rule;
+  const close = (inner: string) => {
+    let css = inner;
+    if (supportsText) css = gate.wrap('@supports ', `(${supportsText})`, css);
+    if (css && media) css = gate.wrap('@media ', media, css);
+    if (css && layerName !== null) css = gate.wrap('@layer ', layerName, css);
+    return css;
+  };
+  stack.push(frame(content.rules, environment(content, env), close));
+  return null;
 }

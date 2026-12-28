@@ -120,14 +120,15 @@ export function sourceIndex(text: string | null | undefined, gate: Gate): Source
 
   return (rule) => {
     const blocks = bySelector.get(rule.selectorText);
-    if (!blocks || blocks.length === 1) return blocks?.[0]!.entries ?? [];
-    // the same selector in several blocks: take the one that parses to the same declarations
+    if (!blocks) return [];
+    // the block with the same declarations: the selector can occur again, the page can edit a rule
     const own = rule.style.cssText;
     const same = blocks.filter((b) => {
       b.cssText ??= parsed(`a${text.slice(b.open, blockEnd(blank, b.open))}}`)?.style.cssText ?? '';
       return b.cssText === own;
     });
-    const found = same.find((b) => !b.used) ?? same.at(-1) ?? blocks[0]!;
+    const found = same.find((b) => !b.used) ?? same.at(-1);
+    if (!found) return [];
     found.used = true;
     return found.entries;
   };

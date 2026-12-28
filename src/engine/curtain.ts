@@ -1,0 +1,29 @@
+// Dark cover for the time before the mirrors are there (docs/RUNTIME.md section 3).
+export const CURTAIN = `:root{color-scheme:dark!important}
+html,body,body *:not(img,picture,video,canvas,svg,svg *,iframe,embed,object){background-color:#121212!important;color:#e8e8e8!important;border-color:#3a3a3a!important}`;
+
+const LIMIT = 1500;
+
+/** What the cover waits for: links and sheets whose rules are not known yet. */
+const holders = new Set<unknown>();
+let isDown = false;
+let end = Infinity;
+
+export const hold = (key: unknown) => holders.add(key);
+export const release = (key: unknown) => holders.delete(key);
+
+const isPainted = () => performance.getEntriesByName('first-contentful-paint').length > 0;
+
+/** Smart mode has started. If the curtain is still down it waits for sheets, and not for long. */
+export function startCountdown(onEnd: () => void) {
+  end = performance.now() + LIMIT;
+  if (isDown) setTimeout(onEnd, LIMIT);
+}
+
+/** Should the document be covered now? `waiting`: the settings are not known yet. */
+export function needsCurtain(waiting: boolean): boolean {
+  const wanted = waiting || (holders.size > 0 && performance.now() < end);
+  // once something was painted it does not come back
+  isDown = wanted && (isDown || !isPainted());
+  return isDown;
+}
