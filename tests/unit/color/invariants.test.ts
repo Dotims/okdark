@@ -1,0 +1,149 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { type Lch, oklchToBytes, rgbToOklch } from '../../../src/core/color/oklch.ts';
+import {
+  DEFAULTS as P,
+  PRESETS,
+  type Role,
+  stays,
+  transform,
+} from '../../../src/core/color/roles.ts';
+import { parseColor } from '../../../src/core/color/parse.ts';
+
+const N = 20_000;
+const ROLES: Role[] = ['bg', 'fg', 'bd'];
+type Bytes = [number, number, number];
+
+let seed = 12345;
+const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+const bytes = (): Bytes => [0, 0, 0].map(() => Math.floor(random() * 256)) as Bytes;
+const lch = ([r, g, b]: Bytes) => rgbToOklch(r / 255, g / 255, b / 255);
+const apply = (c: Bytes, role: Role) => oklchToBytes(transform(role, lch(c), P)) as Bytes;
+const spread = (a: Bytes, b: Bytes) => Math.max(...a.map((v, i) => Math.abs(v - b[i]!)));
+
+const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const luminance = (c: Bytes) =>
+  0.2126 * linear(c[0] / 255) + 0.7152 * linear(c[1] / 255) + 0.0722 * linear(c[2] / 255);
+const contrast = (a: Bytes, b: Bytes) => {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+describe('invariants of docs/COLOR.md section 7', () => {
+  let sample: { c: Bytes; l: Lch }[];
+  beforeAll(() => {
+    sample = Array.from({ length: N }, () => {
+      const c = bytes();
+      return { c, l: lch(c) };
+    });
+  });
+
+  it('1: bg returns dark and mid dark colours bit for bit', () => {
+    const same = sample.filter(({ l: [L, C] }) => L <= P.A + P.K * (1 - L) + P.M * C);
+    expect(same.length).toBeGreaterThan(N / 5);
+    for (const { c } of same) expect(apply(c, 'bg')).toEqual(c);
+  });
+
+  it('2: fg returns light text bit for bit', () => {
+    const same = sample.filter(({ l: [L, C] }) => {
+      const low = P.T - P.S * L;
+      return L >= low && C <= P.FC + P.FU * (L - low);
+    });
+    expect(same.length).toBeGreaterThan(N / 5);
+    for (const { c } of same) expect(apply(c, 'fg')).toEqual(c);
+  });
+
+  it('3 and 4: bg has a ceiling and fg a floor', () => {
+    for (const { l } of sample) {
+      expect(transform('bg', l, P)[0]).toBeLessThanOrEqual(
+        (P.A + P.K + P.M * l[1]) / (1 + P.K) + 1e-12,
+      );
+      expect(transform('fg', l, P)[0]).toBeGreaterThanOrEqual(P.T / (1 + P.S) - 1e-12);
+    }
+  });
+
+  it('5: every role is continuous', () => {
+    for (const role of ROLES) {
+      let [ll, lc, cl, cc] = [0, 0, 0, 0];
+      for (const { l } of sample) {
+        const [L, C, h] = l;
+        const at = transform(role, l, P);
+        const inL = transform(role, [L + 0.001, C, h], P);
+        const inC = transform(role, [L, C + 0.001, h], P);
+        ll = Math.max(ll, Math.abs(inL[0] - at[0]));
+        lc = Math.max(lc, Math.abs(inL[1] - at[1]));
+        cl = Math.max(cl, Math.abs(inC[0] - at[0]));
+        cc = Math.max(cc, Math.abs(inC[1] - at[1]));
+      }
+      expect(ll).toBeLessThan(0.002);
+      expect(lc).toBeLessThan(role === 'fg' ? 0.015 : 0.002);
+      expect(cl).toBeLessThan(0.002);
+      expect(cc).toBeLessThan(0.002);
+    }
+  });
+
+  it('6: hue passes through', () => {
+    for (const { l } of sample)
+      for (const role of ROLES) expect(transform(role, l, P)[2]).toBe(l[2]);
+  });
+
+  it('7: applying a role twice changes nothing more', () => {
+    let over = 0;
+    for (const { c } of sample) {
+      const bg = apply(c, 'bg');
+      expect(apply(bg, 'bg')).toEqual(bg);
+      const fg = apply(c, 'fg');
+      if (spread(apply(fg, 'fg'), fg) > 1) over++;
+    }
+    expect(over).toBeLessThanOrEqual(N / 1000);
+  });
+
+  it('9: light text on a darker background never loses contrast', () => {
+    let pairs = 0;
+    for (let i = 0; i < N; i++) {
+      const [fg, bg] = [bytes(), bytes()];
+      if (luminance(fg) <= luminance(bg)) continue;
+      const before = contrast(fg, bg);
+      if (before < 1.5) continue;
+      pairs++;
+      const after = contrast(apply(fg, 'fg'), apply(bg, 'bg'));
+      expect(after).toBeGreaterThanOrEqual(Math.min(before, 4.5) - 0.02);
+    }
+    expect(pairs).toBeGreaterThan(N / 4);
+  });
+
+  it('10: borders in grey lie on the inverted line', () => {
+    for (let v = 0; v < 256; v++) {
+      const l = lch([v, v, v]);
+      expect(transform('bd', l, P)[0]).toBeCloseTo(P.B0 - P.B1 * l[0], 6);
+    }
+  });
+
+  it('11: a vivid border is never darker than the same colour as a fill', () => {
+    let equal = 0;
+    for (const { c, l } of sample) {
+      if (l[1] < 1 / P.BW) continue;
+      const [bd, bg] = [transform('bd', l, P), transform('bg', l, P)];
+      expect(bd[0]).toBeGreaterThanOrEqual(bg[0] - 1e-9);
+      if (bg[0] < P.B0 - P.B1 * l[0]) continue;
+      expect(apply(c, 'bd')).toEqual(apply(c, 'bg'));
+      equal++;
+    }
+    expect(equal).toBeGreaterThan(N / 3);
+  });
+});
+
+describe('stays', () => {
+  const answer = (text: string) => stays(parseColor(text)!);
+
+  it('is true for surfaces that keep their look', () => {
+    expect(['#8d8d8d', '#0d6efd', '#dc3545', '#212529', '#198754'].map(answer)).toEqual(
+      Array(5).fill(true),
+    );
+    expect(['#8e8e8e', '#cccccc', '#ffffff'].map(answer)).toEqual([false, false, false]);
+  });
+
+  it('takes no parameters, so no preset can change a template', () => {
+    expect(stays).toHaveLength(1);
+    expect(Object.keys(PRESETS)).toEqual(['default', 'oled', 'soft', 'contrast']);
+  });
+});
