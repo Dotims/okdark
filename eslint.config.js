@@ -3,6 +3,9 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+// in every JavaScript runtime, not only in a page
+const universal = { URL: 'readonly', TextDecoder: 'readonly', atob: 'readonly' };
+
 const domGlobals = [
   'window',
   'document',
@@ -39,6 +42,11 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // the rewriter works with control characters on purpose: escapes, line ends, slot marks
+    files: ['src/core/rewrite/**', 'src/core/template/**', 'tests/**'],
+    rules: { 'no-control-regex': 'off' },
+  },
   { files: ['**/*.{ts,tsx}'], languageOptions: { globals: { ...globals.browser } } },
   {
     files: ['**/*.{js,mjs}', 'tests/**', '*.config.*'],
@@ -48,7 +56,10 @@ export default tseslint.config(
   {
     files: ['src/core/**'],
     languageOptions: {
-      globals: Object.fromEntries(Object.keys(globals.browser).map((k) => [k, 'off'])),
+      globals: {
+        ...Object.fromEntries(Object.keys(globals.browser).map((k) => [k, 'off'])),
+        ...universal,
+      },
     },
     rules: {
       'no-undef': 'error',

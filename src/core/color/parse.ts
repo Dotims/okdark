@@ -93,12 +93,24 @@ function parseFunction(name: string, body: string): Color | null {
   return [...rgbToOklch(clamp01(rgb[0]), clamp01(rgb[1]), clamp01(rgb[2])), alpha];
 }
 
-/** A literal colour (docs/COLOR.md section 6), or null for everything the browser has to compute. */
-export function parseColor(source: string): Color | null {
+function parse(source: string): Color | null {
   const text = source.trim().toLowerCase();
   if (text[0] === '#') return parseHex(text);
   const call = FUNCTION.exec(text);
   if (call) return parseFunction(call[1]!, call[2]!);
-  const hex = KEEP.has(text) ? undefined : namedColor(text);
+  const hex = namedColor(text);
   return hex ? parseHex(hex) : null;
+}
+
+const MEMO_LIMIT = 4096;
+const memo = new Map<string, Color | null>();
+
+/** A literal colour (docs/COLOR.md section 6), or null for everything the browser has to compute. */
+export function parseColor(source: string): Color | null {
+  let color = memo.get(source);
+  if (color === undefined) {
+    if (memo.size >= MEMO_LIMIT) memo.clear();
+    memo.set(source, (color = parse(source)));
+  }
+  return color;
 }
