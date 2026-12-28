@@ -1,7 +1,7 @@
 import { cssForm } from '../../src/core/color/css-form.ts';
 import { parseColor } from '../../src/core/color/parse.ts';
 import { DEFAULTS, literalOut, type Params, type Role } from '../../src/core/color/roles.ts';
-import { makeGate } from '../../src/core/rewrite/gate.ts';
+import { makeGate, sure } from '../../src/core/rewrite/gate.ts';
 import { absolutizer } from '../../src/core/rewrite/tokens.ts';
 import { newStats, type Stats } from '../../src/core/rewrite/types.ts';
 import { makeRender } from '../../src/core/template/slots.ts';
@@ -12,10 +12,7 @@ import { type Content, mirrorText, walk, type WalkOptions } from '../../src/engi
 // The product engine under the names of research/spike/ref-engine.js, for one shot per page.
 
 type Extra = { href: string; css: string };
-type Page = Window &
-  typeof globalThis & { __dmParamOverride?: Partial<Params>; [name: `__dm${string}`]: unknown };
-
-const page = window as Page;
+const page = window;
 const params: Params = { ...DEFAULTS, ...page.__dmParamOverride };
 const render = makeRender(params);
 const judge = makeJudge();
@@ -126,8 +123,9 @@ page.__dmErrors = errors;
 page.__dmBlocked = blocked;
 page.__dmLiteral = (text: string, role: Role) => literalOut(text, role, params);
 page.__dmParse = parseColor;
-page.__dmParams = params;
-page.__dmRCS = Object.fromEntries(
-  (['bg', 'fg', 'bd'] as const).map((role) => [role, (x: string) => cssForm(role, x, params)]),
-);
-page.__dmGate = gate;
+page.__dmRCS = {
+  bg: (expression) => cssForm('bg', expression, params),
+  fg: (expression) => cssForm('fg', expression, params),
+  bd: (expression) => cssForm('bd', expression, params),
+};
+page.__dmGate = { closed: gate.closed, fits: gate.fits, whole: gate.whole, sure };

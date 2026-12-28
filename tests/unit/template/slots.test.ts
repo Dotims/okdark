@@ -21,9 +21,7 @@ describe('makeRender', () => {
       cssForm('fg', 'var(--x, "a")', DEFAULTS),
     );
     expect(render(svgSlot('fg', '#000'))).toBe(
-      'rgb(191%2C%20191%2C%20191)'.replace(/191/g, () => {
-        return /\d+/.exec(literalOut('#000', 'fg', DEFAULTS)!)![0];
-      }),
+      encodeURIComponent(literalOut('#000', 'fg', DEFAULTS)!),
     );
   });
 

@@ -15,7 +15,9 @@ const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)]!;
 const RULE = 'ZZ{color:rgb(1 2 3)}';
 // prettier-ignore
 const PIECES = ['"', "'", '\\', '/*', '*/', '(', ')', '[', ']', '{', '}', ';', ':', ',', ' ', '!important', '\n', '\r', '\f', '\u0000', '\ud800', 'url(', '\\75rl(', '#url(', 'var(', 'var(--q', 'env(', '--q', '#fff', 'red', 'ZZ', '@media', '\\ ', '\\"', "\\'", '\\}', '\\;',
-  `]){} ${RULE} y[a="`, `))) } ${RULE} x{`, `} ${RULE} x{`, `; } ${RULE} x{`, `var(") } ${RULE} x{ , " y)`, `var(') } ${RULE} x{ , ' y)`, `is(a), html:has(&) ${RULE}`, ';position:fixed;', '"open', "'open", '(open', '{open', '\\'];
+  `]){} ${RULE} y[a="`, `))) } ${RULE} x{`, `} ${RULE} x{`, `; } ${RULE} x{`, `var(") } ${RULE} x{ , " y)`, `var(') } ${RULE} x{ , ' y)`, `is(a), html:has(&) ${RULE}`, ';position:fixed;', '"open', "'open", '(open', '{open', '\\',
+  // the marks of the engine's own colour slots
+  '\u0001Lb\u0002#fff\u0003', '\u0001', '\u0003'];
 const WRAPS: ((h: string) => string)[] = [
   (h) => h,
   (h) => h,
@@ -135,18 +137,19 @@ const checkPage = (cases: Case[]) => {
 
   // what the page has, nesting flattened
   const have = new Map<string, number>();
-  const medias = new Set<string>();
   let registered = 0;
+  const add = (name: string) => have.set(name, (have.get(name) ?? 0) + 1);
   const count = (rules: Iterable<AnyRule>) => {
     for (const rule of rules) {
-      have.set(key(rule), (have.get(key(rule)) ?? 0) + 1);
+      add(key(rule));
       if (rule.constructor.name === 'CSSPropertyRule') registered++;
       if (rule.cssRules) count(rule.cssRules);
     }
   };
   for (const sheet of document.styleSheets) {
     count(sheet.cssRules);
-    if (sheet.media.mediaText) medias.add(norm(`CSSMediaRule:${sheet.media.mediaText}`));
+    // the media attribute of a sheet is written around its mirror, once
+    if (sheet.media.mediaText) add(norm(`CSSMediaRule:${sheet.media.mediaText}`));
   }
 
   const OURS =
@@ -159,10 +162,8 @@ const checkPage = (cases: Case[]) => {
       return true;
     }
     if (!top) return false;
-    // the media attribute of a sheet, written around its mirror
-    if (medias.has(name)) return true;
     // the engine's own base sheet
-    if (/^(:root|:where\(:root\)|CSSPropertyRule:--dm-(clip|g))$/.test(name)) return true;
+    if (/^(:root|:where\(:root\)|CSSPropertyRule:--dm--?(clip|g))$/.test(name)) return true;
     // companions of a registered property
     if (name === ':root, :host' && registered-- > 0) return true;
     // a rule for an attribute: it must be one selector that matches

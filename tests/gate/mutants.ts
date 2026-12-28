@@ -95,5 +95,101 @@ export const REFERENCE_MUTANTS: readonly Mutant[] = [
   },
 ];
 
-// To be filled with the same 15 parts, as they stand in src/core/rewrite/gate.ts and src/engine/judge.ts (M2 task 18)
-export const PRODUCT_MUTANTS: readonly Mutant[] = [];
+const GATE = 'src/core/rewrite/gate.ts';
+const JUDGE = 'src/engine/judge.ts';
+
+export const PRODUCT_MUTANTS: readonly Mutant[] = [
+  {
+    name: 'sure: an escape in the name before "(" is not noticed',
+    file: GATE,
+    from: 'if (j === escaped) return false;',
+    to: '',
+  },
+  {
+    name: 'sure: a hex escape does not take the space after it',
+    file: GATE,
+    from: 'i = w === 32 || w === 9 || w === 10 ? j : j - 1;',
+    to: 'i = j - 1;',
+  },
+  {
+    name: 'sure: "url(" at the very start is not seen',
+    file: GATE,
+    from: 'i > 2 &&',
+    to: 'i > 3 &&',
+  },
+  {
+    name: 'sure: anything but quotes and brackets may stand in an unquoted url',
+    file: GATE,
+    from: 'if (e > 127 || !PLAIN[e] || (e === 42 && t.charCodeAt(j - 1) === 47)) return false;',
+    to: 'if (e === 34 || e === 39 || e === 40 || e === 92) return false;',
+  },
+  {
+    name: 'sure: a form feed inside a string is not a line end',
+    file: GATE,
+    from: 'const isBreak = (c: number) => c === 10 || c === 13 || c === 12 ||',
+    to: 'const isBreak = (c: number) => c === 10 || c === 13 ||',
+  },
+  {
+    name: 'sure: closers are not matched to their openers',
+    file: GATE,
+    from: 'if (depth === 0 || OPEN[--depth] !== (c === 41 ? 40 : 91)) return false;',
+    to: 'if (depth === 0) return false; depth--;',
+  },
+  {
+    name: 'sure: the start of a comment is not noticed',
+    file: GATE,
+    from: '} else if (c !== 42 || (i > 0 && t.charCodeAt(i - 1) === 47)) return false;',
+    to: '} else if (c !== 42) return false;',
+  },
+  {
+    name: 'sure: an escape inside a string is not skipped',
+    file: GATE,
+    from: `if (e === 92) {
+          const x = t.charCodeAt(++j);
+          if (!(x >= 0) || isBreak(x)) return false;
+        } else if (isBreak(e)) return false;`,
+    to: 'if (isBreak(e)) return false;',
+  },
+  {
+    name: 'judge: the marks are a fixed word',
+    file: JUDGE,
+    from: "const mark = `k${Array.from(numbers, (n) => n.toString(36)).join('')}`;",
+    to: "const mark = 'k';",
+  },
+  {
+    name: 'judge: no mark before the text',
+    file: JUDGE,
+    from: 'return value.startsWith(first) && value.endsWith(last);',
+    to: 'return value.endsWith(last);',
+  },
+  {
+    name: 'judge: no mark after the text',
+    file: JUDGE,
+    from: 'return value.startsWith(first) && value.endsWith(last);',
+    to: 'return value.startsWith(first);',
+  },
+  {
+    name: 'judge: every text is asked as a custom property',
+    file: JUDGE,
+    from: "const property = strict ? 'color' : `--${mark}`;",
+    to: 'const property = `--${mark}`;',
+  },
+  {
+    name: 'ask: a last backslash is let through',
+    file: GATE,
+    from: 'if (endsInEscape(text) || SLOT_MARK.test(text)) return false;',
+    to: 'if (SLOT_MARK.test(text)) return false;',
+  },
+  {
+    name: 'fits: a selector may begin with "--"',
+    file: GATE,
+    from: "(head !== '' || !/^\\s*[-\\\\/@]/.test(text)) &&",
+    to: '',
+  },
+  {
+    name: 'fits: a selector may hold an @',
+    file: GATE,
+    from: "((head !== '' || !text.includes('@')) && ask(text, true))",
+    to: 'ask(text, true)',
+  },
+];

@@ -21,7 +21,7 @@ type DmApplied = {
   roots: number;
   sheets: number;
   stats: DmStats;
-  blocked: string[];
+  blocked: (string | null)[];
   errors: string[];
 };
 
@@ -34,10 +34,10 @@ interface Window {
   __dmStats: DmStats;
   __dmMirrorTexts: string[];
   __dmErrors: string[];
-  __dmBlocked: string[];
+  __dmBlocked: (string | null)[];
   __dmLiteral(text: string, role: DmRole): string | null;
   __dmRCS: Record<DmRole, (expression: string) => string>;
-  __dmParse(text: string): [L: number, C: number, h: number, alpha: number] | null;
+  __dmParse(text: string): readonly [L: number, C: number, h: number, alpha: number] | null;
   __dmGate: {
     closed(text: string, strict?: boolean): boolean;
     sure(text: string): boolean;
