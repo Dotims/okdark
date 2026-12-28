@@ -38,3 +38,34 @@ function findChrome() {
 
 export const { chromium } = loadPlaywright();
 export const CHROME = findChrome();
+
+// Bodies of the style sheets the browser itself loaded for the page, by URL. Nothing is fetched a second time:
+// a script that fetched every URL a page names would let a hostile page read whatever this machine can reach.
+export function sheetBodies(page) {
+  const bodies = new Map();
+  const reads = [];
+  page.on('response', (res) => {
+    const req = res.request();
+    if (req.resourceType() !== 'stylesheet' || !res.ok() || !/^text\/css\b/i.test(res.headers()['content-type'] || '')) return;
+    let first = req;
+    while (first.redirectedFrom()) first = first.redirectedFrom();
+    const keep = (css) => bodies.set(first.url(), css).set(res.url(), css);
+    reads.push(res.text().then(keep, () => {}));
+  });
+  return async () => {
+    await Promise.all(reads);
+    return [...bodies].map(([href, css]) => ({ href, css }));
+  };
+}
+
+// Runs code in an isolated world of the main frame, like a content script: page scripts cannot see or replace it.
+export async function isolatedWorld(ctx, page) {
+  const cdp = await ctx.newCDPSession(page);
+  const { frameTree } = await cdp.send('Page.getFrameTree');
+  const { executionContextId } = await cdp.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id, worldName: 'okdark-spike' });
+  return async (expression) => {
+    const r = await cdp.send('Runtime.evaluate', { expression, contextId: executionContextId, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+}

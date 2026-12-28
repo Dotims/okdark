@@ -88,6 +88,17 @@ const res = await page.evaluate((before) => {
   t('T18b color-scheme: inherit is copied, so it still beats an earlier mirrored value', cs('t18b', 'color-scheme') === 'dark' && /\.t18b\s*\{\s*color-scheme:\s*inherit/.test(window.__dmMirrorTexts.join('\n')), cs('t18b', 'color-scheme'), 'inherit in the mirror');
   eq('T45 @scope with a prelude is mirrored', 't45', 'background-color', '#fff', 'bg');
   t('T45b @scope without a prelude is not mirrored and is counted (limit L2)', cs('t45b', 'background-color') === 'rgb(255, 255, 255)' && window.__dmStats.unscoped === 1, cs('t45b', 'background-color') + ' unscoped ' + window.__dmStats.unscoped, 'rgb(255, 255, 255) unscoped 1');
+  const same = (id, src, role = 'fg', prop = 'color') => near(px(first(cs(id, prop))), px(L(src, role))); // hostile text: each rule keeps to itself
+  t('T46 an inline style with a form feed gets its rule and adds no rule of its own', same('t46', '#333') && same('t46p', '#343a40') && same('t46n', '#343a41'), cs('t46', 'color') + ' probe ' + cs('t46p', 'color') + ' next ' + cs('t46n', 'color'), L('#333', 'fg') + ' probe ' + L('#343a40', 'fg'));
+  eq('T46b an inline style with a carriage return gets its rule', 't46b', 'color', '#343a40', 'fg');
+  eq('T46c a presentational attribute with a form feed gets its rule', 't46c', 'background-color', '#ffffff', 'bg');
+  eq('T47 url() with an escaped quote stays one string: the rule after it is mirrored', 't47', 'color', '#343a40', 'fg');
+  t('T47b the argument of url() is unescaped before it is resolved', cs('t47b', '--t47b--dmbgi').includes('/image.png")'), cs('t47b', '--t47b--dmbgi').slice(-40), '.../image.png")');
+  t('T48 an escaped space at the end of a custom property stays whole', cs('t48', '--t48--dmfg').trim().startsWith(L('#fff', 'fg')) && same('t48', '#343a40'), JSON.stringify(cs('t48', '--t48--dmfg')), L('#fff', 'fg') + ' \\ ');
+  eq('T49 text inside a string is never read as a lost declaration', 't49', 'border-right-color', '#0d6efd', 'bd');
+  t('T49b a lost declaration is written only when its text is whole', same('t49p', '#343a40') && same('t49n', '#343a40'), 'probe ' + cs('t49p', 'color') + ' next ' + cs('t49n', 'color'), L('#343a40', 'fg'));
+  t('T50 a custom property name is written escaped', same('t50p', '#343a40') && same('t50', '#343a40'), 'probe ' + cs('t50p', 'color') + ' next ' + cs('t50', 'color'), L('#343a40', 'fg'));
+  t('T51 raw text that ends open is not written and is counted', same('t51', '#343a40') && window.__dmStats.unclosed === 1, cs('t51', 'color') + ' unclosed ' + window.__dmStats.unclosed, L('#343a40', 'fg') + ' unclosed 1');
   t('T30 no DOM changes', document.documentElement.outerHTML === before, '', '');
   return out;
 }, before);

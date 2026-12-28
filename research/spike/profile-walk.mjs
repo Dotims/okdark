@@ -1,16 +1,16 @@
 import fs from 'fs';
-import { chromium, CHROME, SPIKE } from './_env.mjs';
+import { chromium, CHROME, SPIKE, sheetBodies, isolatedWorld } from './_env.mjs';
 const url = process.argv[2];
 const b = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--mute-audio'] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark', locale: 'pl-PL' });
 const page = await ctx.newPage();
+const bodies = sheetBodies(page); // the text of the sheets the browser loads: this script fetches nothing itself
 await page.goto(url, { waitUntil: 'load', timeout: 45000 }); await page.waitForTimeout(1500);
-const hrefs = await page.evaluate(() => [...document.styleSheets].map(s => s.href).filter(Boolean));
-const texts = []; for (const href of hrefs) { try { const r = await ctx.request.get(href); if (r.ok()) texts.push(await r.text()); } catch {} }
-const inline = await page.evaluate(() => [...document.querySelectorAll('style')].map(s => s.textContent).join('\n'));
-texts.push(inline);
-await page.evaluate(fs.readFileSync(SPIKE + '/ref-engine.js', 'utf8'));
-const res = await page.evaluate((texts) => {
+const run = await isolatedWorld(ctx, page); // like the content script: page scripts cannot reach the engine or the sheet texts
+await run(fs.readFileSync(SPIKE + '/ref-engine.js', 'utf8') + '\n;0');
+const measure = (sheets) => {
+  const texts = [...document.styleSheets].map((s) => s.href && (sheets.find((x) => x.href === s.href) || {}).css).filter(Boolean);
+  texts.push([...document.querySelectorAll('style')].map((s) => s.textContent).join('\n'));
   const css = texts.join('\n'); const out = { cssKB: Math.round(css.length / 1024) };
   const mk = () => { const s = new CSSStyleSheet(); const t = performance.now(); s.replaceSync(css); out.parseMs = +(performance.now() - t).toFixed(1); return s; };
   const flat = (rules, acc) => { for (const r of rules) { acc.push(r); if (r.cssRules && r.cssRules.length) flat(r.cssRules, acc); } return acc; };
@@ -26,6 +26,7 @@ const res = await page.evaluate((texts) => {
   t = performance.now(); let c = 0; const re = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|var\(/gi; while (re.exec(css)) c++; out.T7_regexScanText = +(performance.now() - t).toFixed(1); out.colorTokens = c;
   t = performance.now(); let h = 0; for (let i = 0; i < css.length; i++) h = (Math.imul(h, 31) + css.charCodeAt(i)) | 0; out.T8_hashText = +(performance.now() - t).toFixed(1);
   return out;
-}, texts);
+};
+const res = await run(`(${measure})(${JSON.stringify(await bodies())})`);
 console.log(url); console.log(JSON.stringify(res, null, 0));
 await b.close();

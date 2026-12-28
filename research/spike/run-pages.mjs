@@ -1,8 +1,7 @@
 // usage: [DM_SCHEME=light] [DM_PARAMS='{"M":0.5}'] [DM_ENGINE=/path/to/another/engine.js] [DR_EXT=/path/to/unpacked/darkreader] node run-pages.mjs <mode: orig|poc|dr|native> <outdir> <url...>
 //   orig = page as is, poc = reference engine, dr = Dark Reader (needs DR_EXT), native = Chrome's own force-dark flag
 import fs from 'fs';
-import { chromium, CHROME } from './_env.mjs';
-import { SPIKE as lab } from './_env.mjs';
+import { chromium, CHROME, SPIKE as lab, sheetBodies, isolatedWorld } from './_env.mjs';
 import os from 'os';
 const [mode, outdir, ...urls] = process.argv.slice(2);
 const drExt = process.env.DR_EXT || `${lab}/dr-ext`;
@@ -18,19 +17,17 @@ const slug = u => u.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '_').sli
 for (const url of urls) {
   const page = await ctx.newPage();
   const row = { url, mode };
+  const bodies = mode === 'poc' ? sheetBodies(page) : null; // the text of the sheets the browser loads: this script fetches nothing itself
   try {
     const t0 = Date.now();
     await page.goto(url, { waitUntil: 'load', timeout: 45000 });
     await page.waitForTimeout(mode === 'dr' ? 3500 : 1500);
     row.loadMs = Date.now() - t0;
     if (mode === 'poc') {
-      if (process.env.DM_PARAMS) await page.evaluate((p) => { window.__dmParamOverride = p; }, JSON.parse(process.env.DM_PARAMS));
-      await page.evaluate(engine);
-      // cross-origin sheets: fetch text from node (the extension's service worker would do this)
-      const blockedHrefs = await page.evaluate(() => { const out = new Set(); const visit = (s) => { if (s.href) out.add(s.href); try { for (const r of s.cssRules) if (r.styleSheet) visit(r.styleSheet); } catch {} }; for (const s of document.styleSheets) visit(s); return [...out]; });
-      const extra = [];
-      for (const href of blockedHrefs) { try { const r = await ctx.request.get(href, { timeout: 15000 }); if (r.ok()) extra.push({ href, css: await r.text() }); } catch {} }
-      row.res = await page.evaluate((extra) => window.__dmApply(extra), extra);
+      const run = await isolatedWorld(ctx, page); // like the content script: page scripts cannot reach the engine or the sheet texts
+      if (process.env.DM_PARAMS) await run(`window.__dmParamOverride = ${JSON.stringify(JSON.parse(process.env.DM_PARAMS))}; 0`);
+      await run(engine + '\n;0');
+      row.res = await run(`window.__dmApply(${JSON.stringify(await bodies())})`);
       await page.waitForTimeout(1500); // the page's own colour transitions run when the mirror arrives after paint (rossmann.pl: 0.9 s)
     }
     await page.screenshot({ path: `${outdir}/${slug(url)}__${mode}.png` });

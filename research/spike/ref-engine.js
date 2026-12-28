@@ -89,7 +89,7 @@
   const SYSTEM = ['canvas', 'canvastext', 'linktext', 'visitedtext', 'activetext', 'buttonface', 'buttontext', 'buttonborder', 'field', 'fieldtext', 'highlight', 'highlighttext', 'selecteditem', 'selecteditemtext', 'mark', 'marktext', 'graytext', 'accentcolor', 'accentcolortext'];
   const CSSWIDE = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
   const KEEP = new Set([...CSSWIDE, 'none', 'auto', 'transparent', 'currentcolor', ...SYSTEM]);
-  const stats = { literal: 0, dynamic: 0, rules: 0, mirrored: 0, companions: 0, lost: 0, recovered: 0, lineBg: 0, lineFg: 0, lineKeep: 0, unscoped: 0 };
+  const stats = { literal: 0, dynamic: 0, rules: 0, mirrored: 0, companions: 0, lost: 0, recovered: 0, lineBg: 0, lineFg: 0, lineKeep: 0, unscoped: 0, unclosed: 0 };
   const memo = new Map();
   function literalOut(src, role) { // colour text -> transformed rgb()/rgba() text, or null
     const key = role + src; if (memo.has(key)) return memo.get(key);
@@ -101,16 +101,41 @@
   // ---------- value rewriter: finds colour tokens and var() anywhere outside url() and strings ----------
   const COLOR_FNS = new Set(['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color', 'color-mix', 'light-dark', 'contrast-color']);
   const isIdentChar = (c) => /[a-zA-Z0-9_-]/.test(c);
-  function matchParen(t, open) { let d = 0, q = null; for (let j = open; j < t.length; j++) { const c = t[j]; if (q) { if (c === '\\') j++; else if (c === q) q = null; continue; } if (c === '"' || c === "'") q = c; else if (c === '(') d++; else if (c === ')' && --d === 0) return j; } return t.length - 1; }
+  // Page text is only ever cut between tokens: a backslash and the character after it are one unit, inside and outside strings.
+  const cssString = (v) => '"' + v.replace(/[\\"]/g, '\\$&').replace(/[\u0000-\u001f\u007f]/g, (c) => '\\' + c.charCodeAt(0).toString(16) + ' ') + '"'; // CSSOM "serialize a string": a raw newline, CR or FF would end the string
+  const tidy = (v) => { const t = v.trim(); if (t.charCodeAt(t.length - 1) !== 92) return t; let k = 0; while (t[t.length - 1 - k] === '\\') k++; return k % 2 ? t + ' ' : t; }; // trim() must not cut an escaped space in half
+  const uncomment = (t) => { // comments out of raw value text, strings and escapes left alone
+    if (!t.includes('/*')) return t; let out = '';
+    for (let i = 0; i < t.length; i++) { const c = t[i];
+      if (c === '\\') { out += t.slice(i, i + 2); i++; }
+      else if (c === '"' || c === "'") { let j = i + 1; while (j < t.length && t[j] !== c) j += t[j] === '\\' ? 2 : 1; out += t.slice(i, j + 1); i = j; }
+      else if (c === '/' && t[i + 1] === '*') { const e = t.indexOf('*/', i + 2); out += ' '; i = e < 0 ? t.length : e + 1; }
+      else out += c; }
+    return out;
+  };
+  function closed(t) { // raw value text may be written only when every string, comment and bracket in it is closed
+    if (!/["'\\[\]{};]|\/\*/.test(t)) { let d = 0; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); if (c === 40) d++; else if (c === 41 && --d < 0) return false; } return d === 0; } // the usual case: only parentheses can be open
+    const st = [];
+    for (let i = 0; i < t.length; i++) { const c = t[i];
+      if (c === '\\') { if (++i >= t.length) return false; continue; }
+      if (c === '"' || c === "'") { for (i++; ; i++) { if (i >= t.length || /[\n\r\f]/.test(t[i])) return false; if (t[i] === '\\') i++; else if (t[i] === c) break; } continue; }
+      if (c === '/' && t[i + 1] === '*') { const e = t.indexOf('*/', i + 2); if (e < 0) return false; i = e + 1; continue; }
+      if (c === '(' || c === '[' || c === '{') st.push(c === '(' ? ')' : c === '[' ? ']' : '}');
+      else if (c === ')' || c === ']' || c === '}') { if (st.pop() !== c) return false; }
+      else if (c === ';' && !st.length) return false; }
+    return !st.length;
+  }
+  function matchParen(t, open) { let d = 0, q = null; for (let j = open; j < t.length; j++) { const c = t[j]; if (c === '\\') { j++; continue; } if (q) { if (c === q) q = null; continue; } if (c === '"' || c === "'") q = c; else if (c === '(') d++; else if (c === ')' && --d === 0) return j; } return t.length - 1; }
   function splitTop(v, sep) { // split at depth 0, sep ',' or ' '
     const out = []; let depth = 0, cur = '', q = null;
     for (let i = 0; i < v.length; i++) { const ch = v[i];
-      if (q) { cur += ch; if (ch === '\\') cur += v[++i] ?? ''; else if (ch === q) q = null; continue; }
+      if (ch === '\\') { cur += ch + (v[++i] ?? ''); continue; }
+      if (q) { cur += ch; if (ch === q) q = null; continue; }
       if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
       if (ch === '(') depth++; if (ch === ')') depth--;
-      if (depth === 0 && (sep === ' ' ? /\s/.test(ch) : ch === sep)) { if (cur.trim()) out.push(cur.trim()); cur = ''; continue; }
+      if (depth === 0 && (sep === ' ' ? /\s/.test(ch) : ch === sep)) { if (cur.trim()) out.push(tidy(cur)); cur = ''; continue; }
       cur += ch; }
-    if (cur.trim()) out.push(cur.trim()); return out;
+    if (cur.trim()) out.push(tidy(cur)); return out;
   }
   // rgb(R G B / var(--a)): literal channels, variable alpha -> transform channels, keep the alpha variable
   const ALPHA_VAR = /^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)\s*[,/]\s*(var\([^()]*(?:\([^()]*\))?[^()]*\))\s*\)$/i;
@@ -122,13 +147,13 @@
     ctx.changed = true; stats.dynamic++; return RCS[ctx.role](full);
   }
   function rwVar(inner, ctx, depth) {
-    const cut = (() => { let d = 0; for (let i = 0; i < inner.length; i++) { const c = inner[i]; if (c === '(') d++; else if (c === ')') d--; else if (c === ',' && d === 0) return i; } return -1; })();
-    const name = (cut < 0 ? inner : inner.slice(0, cut)).trim(); const orig = `var(${inner})`;
+    const cut = (() => { let d = 0; for (let i = 0; i < inner.length; i++) { const c = inner[i]; if (c === '\\') i++; else if (c === '(') d++; else if (c === ')') d--; else if (c === ',' && d === 0) return i; } return -1; })();
+    const name = tidy(cut < 0 ? inner : inner.slice(0, cut)); const orig = `var(${inner})`;
     if (!name.startsWith('--') || name.includes('--dm')) return orig;
     ctx.changed = true; stats.dynamic++;
     const sfx = '--dm' + ctx.role;
     if (ctx.mode === 'pure' && depth === 0) return `var(${name}${sfx}, ${RCS[ctx.role](orig)})`;
-    const keep = cut < 0 ? orig : `var(${name}, ${rw(inner.slice(cut + 1).trim(), ctx, depth + 1)})`;
+    const keep = cut < 0 ? orig : `var(${name}, ${rw(tidy(inner.slice(cut + 1)), ctx, depth + 1)})`;
     if (ctx.img && depth === 0) return `var(${name}--dmbgi, var(${name}${sfx}, ${keep}))`;
     return `var(${name}${sfx}, ${keep})`;
   }
@@ -136,6 +161,7 @@
     let out = '', i = 0; const n = t.length;
     while (i < n) {
       const c = t[i];
+      if (c === '\\') { let j = i + 2; while (j < n && (isIdentChar(t[j]) || t[j] === '\\')) j += t[j] === '\\' ? 2 : 1; out += t.slice(i, j); i = j; continue; } // an escape starts an identifier: copied whole, never read as a colour
       if (c === '"' || c === "'") { let j = i + 1; while (j < n && t[j] !== c) { if (t[j] === '\\') j++; j++; } out += t.slice(i, j + 1); i = j + 1; continue; }
       if (c === '#') {
         let j = i + 1; while (j < n && /[0-9a-fA-F]/.test(t[j])) j++; const len = j - i - 1;
@@ -145,6 +171,7 @@
       if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(t[i + 1] || ''))) { let j = i; while (j < n && /[0-9.]/.test(t[j])) j++; while (j < n && /[a-zA-Z%]/.test(t[j])) j++; out += t.slice(i, j); i = j; continue; }
       if (/[a-zA-Z_]/.test(c) || (c === '-' && /[a-zA-Z_-]/.test(t[i + 1] || ''))) {
         let j = i; while (j < n && isIdentChar(t[j])) j++;
+        if (t[j] === '\\') { while (j < n && (isIdentChar(t[j]) || t[j] === '\\')) j += t[j] === '\\' ? 2 : 1; out += t.slice(i, j); i = j; continue; } // an identifier with an escape in it is no colour keyword
         const ident = t.slice(i, j); const low = ident.toLowerCase();
         if (t[j] === '(') {
           const end = matchParen(t, j); const inner = t.slice(j + 1, end); const full = t.slice(i, end + 1);
@@ -164,7 +191,7 @@
   }
   // url("data:image/svg+xml,...") icons (select arrows, check marks): paints inside the SVG text are ink
   const SVG_PAINT = /((?:fill|stroke|stop-color|color)\s*(?:=\s*["']?|:\s*))(#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z])|(?:rgb|hsl)a?\([^()]*\)|[a-zA-Z]+)/g;
-  const cssUnescape = (t) => t.replace(/\\([0-9a-fA-F]{1,6})\s?|\\([\s\S])/g, (m, hex, ch) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : ch));
+  const cssUnescape = (t) => t.replace(/\\(?:([0-9a-fA-F]{1,6})[ \t\n\r\f]?|(\r\n|[\n\r\f])|([\s\S]))/g, (m, hex, nl, ch) => { if (nl) return ''; if (ch) return ch; const n = parseInt(hex, 16); return n === 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff) ? '\ufffd' : String.fromCodePoint(n); });
   function svgData(full) {
     if (full.length > 16384) return null;
     const m = /^url\(\s*(["']?)(data:image\/svg\+xml((?:;[^,]*)?),)([\s\S]*)\1\s*\)$/i.exec(full); if (!m) return null;
@@ -196,14 +223,14 @@
 
   // ---------- custom property definition -> companion declarations ----------
   function companions(name, value, imp, abs) {
-    const v = value.trim(); const out = []; if (!v || name.includes('--dm')) return out;
+    const v = tidy(value); const out = []; if (!v || name.includes('--dm')) return out;
     const layers = splitTop(v, ','); const lastToks = splitTop(layers[layers.length - 1] || '', ' ');
     const single = layers.length === 1 && lastToks.length === 1;
     const texts = {};
     for (const role of ['bg', 'fg', 'bd']) { const ctx = { role, mode: 'struct', abs }; texts[role] = rw(v, ctx); if (!ctx.changed) { texts.none = true; break; } }
     if (!texts.none) { for (const role of ['bg', 'fg', 'bd']) out.push(`${name}--dm${role}:${texts[role]}${imp}`); stats.companions++; }
     if (single) {
-      if (isVarTok(v)) { const inner = v.slice(4, -1); const ref = inner.split(',')[0].trim(); if (ref.startsWith('--')) for (const s of ['bgc', 'bgi', 'bdc']) out.push(`${name}--dm${s}:var(${ref}--dm${s})${imp}`); }
+      if (isVarTok(v)) { const inner = v.slice(4, -1); const ref = tidy(inner.split(',')[0]); if (ref.startsWith('--')) for (const s of ['bgc', 'bgi', 'bdc']) out.push(`${name}--dm${s}:var(${ref}--dm${s})${imp}`); }
       return out;
     }
     const imgs = layers.map((layer) => splitTop(layer, ' ').find(isImageTok));
@@ -286,7 +313,7 @@
     outline: ['outline-color'], 'column-rule': ['column-rule-color'] };
   const FG_LONG = { 'text-decoration': ['text-decoration-color'], '-webkit-text-stroke': ['-webkit-text-stroke-color'], 'text-emphasis': ['text-emphasis-color'] };
   const SHORTHANDS = ['background', ...Object.keys(BD_LONG), ...Object.keys(FG_LONG)];
-  const varName = (tok) => tok.slice(4, -1).split(',')[0].trim();
+  const varName = (tok) => tidy(tok.slice(4, -1).split(',')[0]);
   function colourOfTokens(toks, role, comp, env) { // shorthand tokens -> colour expression or null
     const lit = toks.filter(isColorTok).pop(); if (lit) return env ? lineValue(lit, env) : pure(lit, role);
     const vars = toks.filter(isVarTok); const v = vars.pop(); if (!v) return null;
@@ -299,7 +326,7 @@
   // otherwise it comes from the stylesheet source text (lost[])
   function pendingShorthands(style, abs, pendingSet, lost, env) {
     const out = []; const sources = [];
-    for (const sh of SHORTHANDS) { const v = style.getPropertyValue(sh).trim(); if (v && /var\(/i.test(v)) sources.push({ prop: sh, value: v, imp: !!style.getPropertyPriority(sh) }); }
+    for (const sh of SHORTHANDS) { const text = style.getPropertyValue(sh); const v = tidy(uncomment(text)); if (v && /var\(/i.test(v) && closed(text)) sources.push({ prop: sh, value: v, imp: !!style.getPropertyPriority(sh) }); }
     if (lost) for (const c of lost) if (!sources.some((o) => o.prop === c.prop)) { sources.push(c); stats.recovered++; }
     let covered = false;
     for (const { prop, value, imp: important } of sources) {
@@ -336,8 +363,11 @@
     const out = []; const pendingSet = new Set(); let clip = false; let facts; const env = () => facts || (facts = lineEnv(style, sel, idx)); // read lazily: most blocks have no line colour
     const mask = style.getPropertyValue('mask-image') || style.getPropertyValue('-webkit-mask-image'); const masked = mask ? mask !== 'none' : !!style.getPropertyValue('mask'); // an element painted through a mask: its background colour is the ink
     for (let i = 0; i < style.length; i++) {
-      const prop = style[i]; const value = style.getPropertyValue(prop); const imp = style.getPropertyPriority(prop) ? '!important' : '';
-      if (prop.startsWith('--')) { out.push(...companions(prop, value, imp, abs)); continue; }
+      const prop = style[i]; let value = style.getPropertyValue(prop); const imp = style.getPropertyPriority(prop) ? '!important' : '';
+      const raw = prop.startsWith('--') || (value.includes('(') && /var\(/i.test(value)); // text the browser hands back unparsed
+      if (raw && !closed(value)) { stats.unclosed++; continue; } // the last declaration of a sheet can end in an open string or bracket
+      if (raw) value = uncomment(value);
+      if (prop.startsWith('--')) { out.push(...companions(/^[\w-]+$/.test(prop) ? prop : CSS.escape(prop), value, imp, abs)); continue; } // style[i] gives the name unescaped
       if (value === '') { pendingSet.add(prop); continue; }
       if (prop === 'background-clip' || prop === '-webkit-background-clip') { if (/\btext\b/.test(value)) clip = true; continue; }
       if (prop === 'color-scheme') { out.push(`color-scheme:${CSSWIDE.has(value) ? value : 'dark'}${imp}`); continue; } // a CSS-wide keyword is copied, like every tracked declaration
@@ -362,18 +392,38 @@
 
   // ---------- source-text index of var() shorthands (CSSOM drops them when a longhand follows in the same block) ----------
   const LOST_RE = /(^|[;{}\s])(background|border(?:-(?:top|right|bottom|left|block|inline|block-start|block-end|inline-start|inline-end|color|block-color|inline-color))?|outline|column-rule|text-decoration|-webkit-text-stroke|text-emphasis)\s*:\s*([^;{}]*var\([^;{}]*)/gi;
-  function lostIndex(text) {
-    const map = new Map(); if (!text || !/var\(/i.test(text)) return map;
-    const t = text.replace(/\/\*[^]*?\*\//g, ' '); const tmp = new CSSStyleSheet(); let m; LOST_RE.lastIndex = 0;
-    while ((m = LOST_RE.exec(t))) {
+  // a copy of style sheet source for matching: comments, strings, url() bodies and escapes are blanked, offsets kept
+  function blankOut(t) {
+    const n = t.length; const parts = []; let last = 0; const re = /["'\\]|\/\*|url\(/gi; let m;
+    while ((m = re.exec(t))) {
+      const i = m.index; const c = t[i]; let end; let fill;
+      if (c === '\\') { end = Math.min(i + 2, n); fill = '_'.repeat(end - i); }
+      else if (c === '/') { const e = t.indexOf('*/', i + 2); end = e < 0 ? n : e + 2; fill = ' '.repeat(end - i); }
+      else if (c === '"' || c === "'") { let j = i + 1; while (j < n && t[j] !== c && t[j] !== '\n') j += t[j] === '\\' ? 2 : 1; j = Math.min(j, n); end = j < n && t[j] === c ? j + 1 : j; fill = c + '_'.repeat(j - i - 1) + (end > j ? c : ''); }
+      else { // url( : a quoted argument is left to the string branch
+        if (i && isIdentChar(t[i - 1])) continue;
+        let j = i + 4; while (j < n && /\s/.test(t[j])) j++;
+        if (t[j] === '"' || t[j] === "'") { re.lastIndex = j; continue; }
+        let e = j; while (e < n && t[e] !== ')') e += t[e] === '\\' ? 2 : 1; end = Math.min(e, n); fill = 'url(' + '_'.repeat(end - i - 4);
+      }
+      parts.push(t.slice(last, i), fill); last = end; re.lastIndex = end;
+    }
+    parts.push(t.slice(last)); return parts.join('');
+  }
+  function lostIndex(t) {
+    const map = new Map(); if (!t || !/var\(/i.test(t)) return map;
+    const blank = blankOut(t); // a `;` or `}` inside a string ends nothing, and text inside a string is no declaration
+    const tmp = new CSSStyleSheet(); let m; LOST_RE.lastIndex = 0;
+    while ((m = LOST_RE.exec(blank))) {
       const at = m.index + m[1].length; let depth = 0, open = -1;
-      for (let j = at - 1; j >= 0; j--) { const c = t[j]; if (c === '}') depth++; else if (c === '{') { if (depth === 0) { open = j; break; } depth--; } }
+      for (let j = at - 1; j >= 0; j--) { const c = blank[j]; if (c === '}') depth++; else if (c === '{') { if (depth === 0) { open = j; break; } depth--; } }
       if (open < 0) continue;
-      let k = open - 1; while (k >= 0 && !/[{};]/.test(t[k])) k--;
+      let k = open - 1; while (k >= 0 && !/[{};]/.test(blank[k])) k--;
       const prelude = t.slice(k + 1, open).trim(); if (!prelude || prelude[0] === '@') continue;
       let canon = null; try { tmp.replaceSync(prelude + '{}'); canon = tmp.cssRules[0] && tmp.cssRules[0].selectorText; } catch { /* not a selector */ }
       if (!canon) continue;
-      let value = m[3].trim(); const imp = /!\s*important\s*$/i.test(value); value = value.replace(/!\s*important\s*$/i, '').trim();
+      const end = m.index + m[0].length; let value = tidy(uncomment(t.slice(end - m[3].length, end))); const imp = /!\s*important\s*$/i.test(value); value = tidy(value.replace(/!\s*important\s*$/i, ''));
+      if (!closed(value)) continue; // text cut out of the source by pattern is written only when it is whole
       if (!map.has(canon)) map.set(canon, []); map.get(canon).push({ prop: m[2].toLowerCase(), value, imp });
     }
     return map;
@@ -410,7 +460,9 @@
     } catch (e) { window.__dmErrors.push('rule ' + e + ' :: ' + String(rule.cssText).slice(0, 120)); } }
     return css;
   }
-  const absFor = (base) => (v) => v.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (m, q, u) => { if (/^(data:|#)/i.test(u)) return m; try { return `url("${new URL(u, base || location.href).href}")`; } catch { return m; } });
+  const URL_ARG = /^url\(\s*(?:"((?:[^"\\]|\\[\s\S])*)"|'((?:[^'\\]|\\[\s\S])*)'|((?:[^\s"'()\\]|\\[\s\S])*))\s*\)$/i;
+  // one whole url(...) token in, one out: the argument is unescaped, resolved, and written back as a serialised string
+  const absFor = (base) => (full) => { const m = URL_ARG.exec(full); if (!m) return full; const u = cssUnescape(m[1] ?? m[2] ?? m[3]); if (!u || /^(data:|#)/i.test(u)) return full; try { return `url(${cssString(new URL(u, base || location.href).href)})`; } catch { return full; } };
 
   window.__dmBlocked = []; window.__dmErrors = [];
   const sourceText = new Map(); // href -> stylesheet text, filled by the caller (the extension would fetch it)
@@ -420,7 +472,7 @@
   window.__dmOklch2rgb = oklch2rgb;
 
   // inline style="" attributes -> attribute-selector rules (no DOM writes)
-  const attrSel = (attr, v) => `[${attr}="${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\a ')}"]`;
+  const attrSel = (attr, v) => `[${attr}=${cssString(v)}]`;
   function inlineStyles(root) {
     let css = ''; const done = new Set();
     for (const el of root.querySelectorAll('[style]')) {
