@@ -3,6 +3,7 @@ import { DEFAULTS } from '../core/color/roles.ts';
 import { isAnimated } from '../core/images/animated.ts';
 import { lookAt, type Use } from '../core/images/look.ts';
 import { recolour } from '../core/images/recolour.ts';
+import { sizeOf } from '../core/images/size.ts';
 import { recolourSvgFile } from '../core/images/svg.ts';
 import type { ImageReply } from '../engine/messages.ts';
 import { fetchFile } from './fetch-file.ts';
@@ -12,9 +13,15 @@ import { fetchFile } from './fetch-file.ts';
 
 /** In bytes. */
 const LIMIT = 2 * 1024 * 1024;
-/** With more pixels it is only looked at, at a smaller size. */
+/** With more pixels it is only looked at, at a smaller size. With still more it is not decoded. */
 const MAX_PIXELS = 2_000_000;
+const TOO_MANY_PIXELS = 24_000_000;
 const SAMPLE = 512;
+/** Pictures that are decoded at a time, of all tabs. */
+const AT_ONCE = 3;
+/** An icon: in pixels, and in characters of an SVG. */
+const ICON = 256;
+const ICON_SVG = 16 * 1024;
 /** In characters: a longer answer is not kept. */
 const MAX_KEPT = 512 * 1024;
 
@@ -24,11 +31,32 @@ export type Picture = {
   bytes: Uint8Array<ArrayBuffer>;
   /** The bytes are a drawing of this SVG. */
   svg?: string | undefined;
+  /** The page may read the file, so it may have a copy in other colours too. */
+  isOpen: boolean;
 };
 
+let decoding = 0;
+const queue: (() => void)[] = [];
+/** Does the work when it is its turn. */
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  if (decoding >= AT_ONCE) await new Promise<void>((go) => queue.push(go));
+  decoding++;
+  try {
+    return await work();
+  } finally {
+    decoding--;
+    queue.shift()?.();
+  }
+}
+
 /** What a page should show instead of a picture. */
-export async function remake({ bytes, svg }: Picture, use: Use): Promise<ImageReply> {
-  if (isAnimated(bytes)) return SAME;
+export async function remake(picture: Picture, use: Use): Promise<ImageReply> {
+  const size = sizeOf(picture.bytes);
+  if (!size || size.width * size.height > TOO_MANY_PIXELS || isAnimated(picture.bytes)) return SAME;
+  return inTurn(() => remakeNow(picture, use));
+}
+
+async function remakeNow({ bytes, svg, isOpen }: Picture, use: Use): Promise<ImageReply> {
   const image = await createImageBitmap(new Blob([bytes])).catch(() => null);
   if (!image) return SAME;
   const isLarge = image.width * image.height > MAX_PIXELS;
@@ -42,6 +70,12 @@ export async function remake({ bytes, svg }: Picture, use: Use): Promise<ImageRe
   const look = lookAt(bitmap, use);
   if (look.kind === 'light') return { as: 'same', light: look.level };
   if (look.kind === 'picture' || isLarge) return SAME;
+  if (!isOpen) {
+    if (!use.isGround) return { as: 'turn' };
+    // a background cannot be turned: an icon tells nobody anything, and a texture has nothing in it
+    const isIcon = svg === undefined ? Math.max(width, height) <= ICON : svg.length <= ICON_SVG;
+    if (!isIcon && look.kind !== 'surface') return SAME;
+  }
   if (svg !== undefined) {
     const text = recolourSvgFile(svg, bitmap, look, DEFAULTS);
     return text ? { as: 'svg', text } : SAME;
@@ -80,6 +114,9 @@ export type ImageRequest = {
 
 const keyOf = ({ url, use: { isLogo, isGround }, origin }: ImageRequest) =>
   `image ${isLogo} ${isGround} ${origin} ${url}`;
+/** Documents without an origin of their own all have the same name: none gets what another sent. */
+const isKept = ({ url, origin, incognito }: ImageRequest) =>
+  !!url && !incognito && /^https?:/.test(origin);
 const running = new Map<string, Promise<ImageReply>>();
 
 /** One job for the same picture at a time. */
@@ -96,16 +133,16 @@ export function getImage(request: ImageRequest): Promise<ImageReply> {
   const { url, origin, use, incognito } = request;
   const key = keyOf(request);
   return once(`get ${incognito} ${key}`, async () => {
-    const known = incognito ? undefined : await kept.get(key);
+    const known = isKept(request) ? await kept.get(key) : undefined;
     if (known) return known;
     if (URL.parse(url)?.origin === origin) return { as: 'ask' };
     const file = await fetchFile(url, origin, { accept: /^image\//i, limit: LIMIT, incognito });
     if (file.ok && /^image\/svg/i.test(file.type)) {
-      return { as: 'source', svg: new TextDecoder().decode(file.bytes) };
+      return { as: 'source', svg: new TextDecoder().decode(file.bytes), open: file.isOpen };
     }
-    const reply = file.ok ? await remake({ bytes: file.bytes }, use) : SAME;
+    const reply = file.ok ? await remake(file, use) : SAME;
     const isPassing = !file.ok && /^(?:network|timeout)$/.test(file.reason);
-    if (!incognito && !isPassing) await kept.put(key, reply);
+    if (isKept(request) && !isPassing) await kept.put(key, reply);
     return reply;
   });
 }
@@ -113,6 +150,6 @@ export function getImage(request: ImageRequest): Promise<ImageReply> {
 /** The same for a picture that the page has sent. */
 export async function makeImage(request: ImageRequest, picture: Picture): Promise<ImageReply> {
   const reply = await remake(picture, request.use);
-  if (request.url && !request.incognito) await kept.put(keyOf(request), reply);
+  if (isKept(request)) await kept.put(keyOf(request), reply);
   return reply;
 }

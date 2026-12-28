@@ -17,6 +17,9 @@ let end = Infinity;
 export const hold = (key: unknown) => holders.add(key);
 export const release = (key: unknown) => holders.delete(key);
 
+/** Do computed colours belong to the cover, and not to the page? */
+export const isCovering = () => isDown;
+
 const isPainted = () => performance.getEntriesByName('first-contentful-paint').length > 0;
 
 /** Smart mode has started. If the curtain is still down it waits for sheets, and not for long. */

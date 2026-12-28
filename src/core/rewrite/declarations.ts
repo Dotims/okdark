@@ -48,6 +48,8 @@ kinds('struct', 'box-shadow text-shadow scrollbar-color filter');
 kinds('image', 'background-image');
 kinds('clip', 'background-clip -webkit-background-clip');
 kinds('scheme', 'color-scheme');
+/** A colour scheme that is dark for everybody, or not known. */
+const ONLY_DARK = /^(?!.*light).*dark|var\(/i;
 kinds('blend', 'mix-blend-mode');
 kinds('all', 'all');
 // not mirrored, but the role of a line depends on them
@@ -263,6 +265,7 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
       continue;
     }
     if (kind === 'scheme') {
+      if (ONLY_DARK.test(value)) (ctx.stats.darkFor ??= []).push(owner?.selectorText ?? ':root');
       // a CSS-wide keyword is copied: it must still beat the mirror of an earlier rule (R30)
       const isCopied = CSS_WIDE.has(value) && value !== 'initial';
       out.push(`${property}:${isCopied ? value : 'dark'}${important}`);

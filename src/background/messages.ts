@@ -45,11 +45,11 @@ function toEntries(raw: unknown, now: number): [string, CacheEntry][] | null {
 }
 
 /** The file in the message, or null when there is none that can be read. */
-function toPicture({ data, svg }: Fields): Picture | null {
-  if (typeof data !== 'string' || data.length > MAX_IMAGE) return null;
+function toPicture({ data, svg, open }: Fields): Picture | null {
+  if (typeof data !== 'string' || data.length > MAX_IMAGE || typeof open !== 'boolean') return null;
   if (svg !== undefined && (typeof svg !== 'string' || svg.length > MAX_IMAGE)) return null;
   try {
-    return { bytes: Uint8Array.fromBase64(data), svg };
+    return { bytes: Uint8Array.fromBase64(data), svg, isOpen: open };
   } catch {
     return null;
   }

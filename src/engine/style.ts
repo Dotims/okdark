@@ -1,0 +1,34 @@
+// Questions that the world of the page has to answer first: the hook script listens. What a script
+// of the extension makes the browser load is not checked against the policy of the page.
+
+const ASK = 'okdark:style';
+
+/** Without it a computed value is the start of a transition (P31). caret-color shows the canvas. */
+export const STILL = `*,*::before,*::after{transition:none!important}
+:root{caret-color:canvas!important}`;
+
+/**
+ * Has the browser bring all styles up to date, and load what they need for the first time. To be
+ * called before the engine asks for a style. What `content-visibility` skips is not brought up to
+ * date, so nothing in there may be asked for.
+ */
+export function freshStyle() {
+  document.dispatchEvent(new Event(ASK));
+  // costs nothing now, and stands in for a hook script that is not there
+  void getComputedStyle(document.documentElement).color;
+}
+
+const PATIENCE = 1000;
+
+/** Does the policy of the page allow a picture with this address? */
+export const isAllowed = (address: string): Promise<boolean> =>
+  new Promise((tell) => {
+    document.addEventListener('okdark:load', () => tell(true), { once: true });
+    document.addEventListener('okdark:error', () => tell(false), { once: true });
+    setTimeout(() => tell(false), PATIENCE);
+    document.dispatchEvent(new CustomEvent(ASK, { detail: address }));
+  });
+
+/** Is an element shown, as far as that can be said without a layout of what is skipped? */
+export const isVisible = (element: Element, more: CheckVisibilityOptions = {}) =>
+  element.checkVisibility({ contentVisibilityAuto: true, ...more });

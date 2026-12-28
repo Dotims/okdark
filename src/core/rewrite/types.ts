@@ -19,6 +19,8 @@ export type Stats = {
   errors: number;
   /** Name of the first cascade layer that is declared, '' when it has none. */
   layer?: string;
+  /** Selectors of rules with a dark colour scheme: one for the root makes the canvas dark. */
+  darkFor?: string[];
 };
 
 export const newStats = (): Stats => ({

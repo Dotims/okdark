@@ -84,7 +84,9 @@
         { "name": "chart on a dark panel, axis", "sel": "#axis", "prop": "stroke", "is": "same" },
         { "name": "chart on a dark panel, bar", "sel": "#bar1", "prop": "fill", "is": "same" },
         { "name": "chart on a dark panel, light bar", "sel": "#bar2", "prop": "fill", "is": "same" },
-        { "name": "chart on a dark panel, text", "sel": "#tick", "prop": "fill", "is": "same" }
+        { "name": "chart on a dark panel, text", "sel": "#tick", "prop": "fill", "is": "same" },
+        { "name": "a mask with the white of the root tag", "sel": "#cutpaper", "prop": "fill", "is": "same" },
+        { "name": "white icon that this mask cuts", "sel": "#cut", "prop": "pixels", "min": 4.5 }
       ]
     }
   }

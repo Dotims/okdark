@@ -6,13 +6,16 @@ import { attribute } from './attributes.ts';
 import type { Root } from './engine.ts';
 import { guard } from './guard.ts';
 import type { ImageReply } from './messages.ts';
+import { hasLoaded, mayAsk, onOrigin } from './origins.ts';
+import { ownSheet } from './own.ts';
 import { addRule, dropRule } from './rule-list.ts';
-import { entryOf, outdate, pictures, tokens, work } from './sheets.ts';
+import { entryOf, MAX_ADDRESS, pictureName, tokens } from './sheets.ts';
+import { freshStyle, isAllowed, isVisible } from './style.ts';
 import { send } from './texts.ts';
 
 // The page's own pictures on a dark ground (docs/RUNTIME.md section 15). The worker says what a
-// picture becomes. Here it is found, and shown: an <img> by a rule for its address, a background
-// through its slot in the mirror.
+// picture becomes. Here it is found, and shown: every new picture is the value of a custom property
+// of the document, which an <img> gets by a rule for its address and a background by its mirror.
 
 /** What the engine does for the pictures. */
 type Host = {
@@ -20,23 +23,29 @@ type Host = {
   rootOf(node: Node): Root | undefined;
   /** Has a root written again before the next paint. */
   touch(root: Root): void;
+  /** Has pictureSheet() adopted. */
+  show(): void;
   /** Runs in a test build when all pictures that were found are done. */
   done(): void;
   gate: Gate;
 };
 let host: Host | null = null;
 
-/** Another picture for a file, '' when the file stays. `light`: how light the file is then. */
-type Made = { url: string; width: number; light: number };
-const SAME: Made = { url: '', width: 0, light: 0 };
+/**
+ * Another picture for a file, '' when the file stays. `light`: how light the file is then. `turns`:
+ * dark and light change places by a filter, because the page may not have or not show a copy.
+ */
+type Made = { url: string; width: number; light: number; turns: boolean };
+const SAME: Made = { url: '', width: 0, light: 0, turns: false };
+/** White becomes the ground of the default preset, and every colour keeps about its hue. */
+const TURNED = 'invert(.93) hue-rotate(180deg)';
 
 const MAX_BYTES = 2 * 1024 * 1024;
-const MAX_ADDRESS = 32 * 1024;
+/** The largest file that stands in a style sheet of ours as a data: address. */
+const MAX_DATA = 64 * 1024;
 /** Pictures of one document that are looked at. */
 const MAX_COUNT = 500;
 const AT_ONCE = 4;
-/** When its policy has stopped a picture more often, a page keeps its own backgrounds. */
-const MAX_VIOLATIONS = 5;
 /** An SVG is drawn this large to be looked at, a long one larger. */
 const SAMPLE = 256;
 const MAX_SAMPLE = 1024;
@@ -62,7 +71,7 @@ let running = 0;
 let count = 0;
 
 /** What is still to be done for the pictures of this document. */
-export const openJobs = () => jobs.length + running + changed.size + Number(isLooking);
+export const openJobs = () => jobs.length + running + Number(isLooking || isWaiting);
 const tellDone = () => {
   if (__PROBE__ && !openJobs()) host?.done();
 };
@@ -92,14 +101,48 @@ function addJob(job: () => Promise<void>) {
 // ---- from a file to what is shown ----
 
 const answers = new Map<string, Promise<Made>>();
-/** Addresses of the pictures that this document has made. */
+/** The blob: addresses of this document. */
 const made = new Set<string>();
+
+type Kind = 'data:' | 'blob:';
+const makeAddress = async (file: Blob, kind: Kind) =>
+  kind === 'blob:'
+    ? URL.createObjectURL(file)
+    : `data:${file.type};base64,${(await file.bytes()).toBase64()}`;
+
+const DOT = 'R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIA';
+const allowed = new Map<Kind, Promise<boolean>>();
+/** Does the policy of the page allow this kind of address? Tried once, with a picture of 1 pixel. */
+function allows(kind: Kind): Promise<boolean> {
+  let answer = allowed.get(kind);
+  if (!answer) {
+    const dot = new Blob([Uint8Array.fromBase64(DOT)], { type: 'image/gif' });
+    allowed.set(kind, (answer = makeAddress(dot, kind).then(isAllowed)));
+  }
+  return answer;
+}
+
+/** An address under which the page can show a picture of ours, or ''. */
+async function addressOf(file: Blob): Promise<string> {
+  // more pages allow data: than blob:, and a refusal is an error in the console of the page
+  if ((await allows('data:')) && file.size <= MAX_DATA) return makeAddress(file, 'data:');
+  if (!(await allows('blob:'))) return '';
+  const url = await makeAddress(file, 'blob:');
+  made.add(url);
+  return url;
+}
+
+/** A picture as the browser gets it for the page. Rejected when it does not get it. */
+async function decoded(address: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  image.src = address;
+  await image.decode();
+  return image;
+}
 
 /** A small bitmap of an SVG, in base64. */
 async function draw(svg: string): Promise<string> {
-  const image = new Image();
-  image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  await image.decode();
+  const image = await decoded(`data:image/svg+xml,${encodeURIComponent(svg)}`);
   const [width, height] = [image.naturalWidth || 300, image.naturalHeight || 150];
   const [long, short] = [Math.max(width, height), Math.min(width, height)];
   const scale = Math.min(MAX_SAMPLE / long, Math.max(SAMPLE / long, SAMPLE / 2 / short));
@@ -113,9 +156,13 @@ type Use = { logo: boolean; ground: boolean };
 async function load(address: string, use: Use): Promise<Made> {
   // nobody else knows a picture under an address like that
   const url = /^(?:data|blob):/i.test(address) ? '' : address;
+  // a style sheet names files that are not there, and files that a blocker has stopped
+  if (url && use.ground) await decoded(url);
   let reply: ImageReply = url
     ? await send<'image.get'>({ t: 'image.get', url, ...use })
     : { as: 'ask' };
+  // what the page can send it may read
+  const open = reply.as !== 'source' || reply.open;
   let svg = reply.as === 'source' ? reply.svg : undefined;
   let data = '';
   if (reply.as === 'ask') {
@@ -127,17 +174,18 @@ async function load(address: string, use: Use): Promise<Made> {
   if (svg !== undefined) data = await draw(svg);
   if (data) {
     const more = svg === undefined ? {} : { svg };
-    reply = await send<'image.make'>({ t: 'image.make', url, ...use, data, ...more });
+    reply = await send<'image.make'>({ t: 'image.make', url, ...use, open, data, ...more });
   }
   if (reply.as === 'same') return { ...SAME, light: reply.light };
+  if (reply.as === 'turn') return { ...SAME, turns: true };
   let file: Blob;
   if (reply.as === 'svg') file = new Blob([reply.text], { type: 'image/svg+xml' });
   else if (reply.as === 'png') {
     file = new Blob([Uint8Array.fromBase64(reply.data)], { type: 'image/png' });
   } else return SAME;
-  const shown = URL.createObjectURL(file);
-  made.add(shown);
-  return { url: shown, width: reply.as === 'png' ? reply.width : 0, light: 0 };
+  const copy = await addressOf(file);
+  const width = reply.as === 'png' ? reply.width : 0;
+  return { ...SAME, url: copy, width, turns: !copy && !use.ground };
 }
 
 /** What a file becomes. Asked for once per document. */
@@ -148,6 +196,32 @@ function remake(address: string, use: Use): Promise<Made> {
   return answer;
 }
 
+// ---- the sheet with the pictures ----
+
+/** Values of the custom properties. */
+const shown = new Map<string, string>();
+let sheet: CSSStyleSheet | null = null;
+let isWaiting = false;
+
+export const pictureSheet = () => sheet;
+
+const showNow = guard(() => {
+  isWaiting = false;
+  if (!host) return;
+  const all = [...shown].map(([name, image]) => `${name}:${image}`);
+  sheet ??= ownSheet('');
+  sheet.replaceSync(`:root{${all.join(';')}}`);
+  host.show();
+  tellDone();
+});
+
+/** Pictures that are ready at about the same time are shown together. */
+function show(name: string, image: string) {
+  shown.set(name, image);
+  if (!isWaiting) requestIdleCallback(showNow, { timeout: 500 });
+  isWaiting = true;
+}
+
 /** The part of an SVG file that is shown. */
 const fragment = (address: string) =>
   address.startsWith('data:') ? '' : (URL.parse(address)?.hash ?? '');
@@ -156,6 +230,8 @@ const fragment = (address: string) =>
 
 /** The file that is shown for a selector, by which its rule was made. */
 const files = new Map<string, string>();
+/** Custom properties of the pictures that <img> elements get, by picture. */
+const properties = new Map<string, string>();
 
 /** Selector of every <img> that shows the same file, or null. */
 function selectorOf(image: HTMLImageElement): string | null {
@@ -176,6 +252,7 @@ function selectorOf(image: HTMLImageElement): string | null {
 }
 
 function onSight(image: HTMLImageElement) {
+  if (count >= MAX_COUNT) return;
   const root = host?.rootOf(image);
   const file = image.currentSrc;
   const words = `${file.startsWith('data:') ? '' : file} ${image.alt} ${image.className} ${image.id}`;
@@ -192,11 +269,17 @@ function onSight(image: HTMLImageElement) {
   addRule(list, selector, '');
   files.set(selector, file);
   addJob(async () => {
-    const { url, width } = await remake(file, { logo, ground: false });
-    if (!url || files.get(selector) !== file || root.images !== list) return;
-    const density = width && image.naturalWidth ? width / image.naturalWidth : 1;
-    const shown = `url(${cssString(url + fragment(file))})`;
-    const text = `content:image-set(${shown} ${density}x)`;
+    const { url, width, turns } = await remake(file, { logo, ground: false });
+    if (!(url || turns) || files.get(selector) !== file || root.images !== list) return;
+    let text = `filter:${TURNED}`;
+    if (url) {
+      const density = width && image.naturalWidth ? width / image.naturalWidth : 1;
+      const picture = `image-set(url(${cssString(url + fragment(file))}) ${density}x)`;
+      const name = properties.get(picture) ?? pictureName();
+      if (!properties.has(picture)) show(name, picture);
+      properties.set(picture, name);
+      text = `content:var(${name})`;
+    }
     addRule(list, selector, host!.gate.wrap('', selector, text));
     host!.touch(root);
   });
@@ -204,11 +287,15 @@ function onSight(image: HTMLImageElement) {
 
 let sight: IntersectionObserver | null = null;
 const onSights = guard((entries: IntersectionObserverEntry[]) => {
+  freshStyle();
   for (const { isIntersecting, target, boundingClientRect: box } of entries) {
     if (!isIntersecting || Math.min(box.width, box.height) < 8) continue;
     sight?.unobserve(target);
-    // one that is not there yet reports when it is
-    if ((target as HTMLImageElement).complete) onSight(target as HTMLImageElement);
+    const image = target as HTMLImageElement;
+    // one that is not there yet reports when it is, and one that was stopped is not asked for
+    if (!image.complete || !image.naturalWidth) continue;
+    hasLoaded(image.currentSrc);
+    onSight(image);
   }
 });
 
@@ -225,13 +312,13 @@ export function imagesIn(node: ParentNode) {
 
 // ---- backgrounds ----
 
-/** Addresses that the browser says it has loaded. */
-const loaded = new Set<string>();
+/** Addresses that the browser says it has asked for. */
+const requested = new Set<string>();
 /** Tokens that were looked at. */
 const known = new Set<string>();
-const changed = new Set<string>();
+/** Tokens in use that may not be asked for: nothing was loaded from their origin so far. */
+const held = new Set<string>();
 let isLooking = false;
-let isBlocked = false;
 /** The search for tokens that an element shows, and how many tokens there were at the last one. */
 let search: Generator<string | null> | null = null;
 let searched = 0;
@@ -279,34 +366,40 @@ function isShown(rule: Rule): boolean {
   const address = urlArgument(rule.token) ?? '';
   const parts = [null, ...(rule.selector.match(PSEUDO) ?? [])];
   const isShownBy = (element: Element) =>
-    element.checkVisibility() &&
+    isVisible(element) &&
     parts.some((part) => getComputedStyle(element, part).backgroundImage.includes(address));
   return elementsOf(rule).slice(0, 4).some(isShownBy);
 }
 
 /** One step for each rule: a token that an element shows, or null. */
 function* tokensInUse(): Generator<string | null> {
-  for (const rule of rulesWith()) yield !known.has(rule.token) && isShown(rule) ? rule.token : null;
+  for (const rule of rulesWith()) {
+    const isOpen = tokens.has(rule.token) && !known.has(rule.token) && !held.has(rule.token);
+    yield isOpen && isShown(rule) ? rule.token : null;
+  }
 }
 
 function take(token: string) {
   if (known.has(token)) return;
-  known.add(token);
-  const address = urlArgument(token);
-  // an SVG in the style sheet has got its colours with it
-  if (address && /^http|^data:image\/(?!svg)/i.test(address)) {
-    addJob(() => remakeBackground(token, address));
+  const address = urlArgument(token) ?? '';
+  if (/^http/i.test(address) && !mayAsk(address)) {
+    held.add(token);
+    return;
   }
+  held.delete(token);
+  known.add(token);
+  addJob(() => remakeBackground(token, address));
 }
 
 /** Looks for backgrounds that are in use and were not looked at. */
 const lookAtBackgrounds = guard((deadline: IdleDeadline) => {
   isLooking = false;
-  if (!host || isBlocked) return;
+  if (!host) return;
   if (searched !== tokens.size) {
     searched = tokens.size;
     search = tokensInUse();
   }
+  if (search) freshStyle();
   // a page that is never idle gets on as well
   const until = performance.now() + Math.max(4, deadline.timeRemaining() - 1);
   while (search && performance.now() < until) {
@@ -314,9 +407,9 @@ const lookAtBackgrounds = guard((deadline: IdleDeadline) => {
     if (value) take(value);
     if (done) search = null;
   }
-  for (const token of tokens) {
+  for (const token of tokens.keys()) {
     const address = urlArgument(token) ?? '';
-    if (!/^http/i.test(address) || loaded.has(withoutFragment(address))) take(token);
+    if (!/^http/i.test(address) || requested.has(withoutFragment(address))) take(token);
   }
   if (search) backgroundsLater();
   tellDone();
@@ -331,7 +424,7 @@ export function backgroundsLater() {
 
 let resources: PerformanceObserver | null = null;
 const onResources = guard((list: PerformanceObserverEntryList) => {
-  for (const { name } of list.getEntries()) loaded.add(name);
+  for (const { name } of list.getEntries()) requested.add(withoutFragment(name));
   backgroundsLater();
 });
 
@@ -340,10 +433,10 @@ async function remakeBackground(token: string, address: string) {
   const isPhoto = !isDrawing(address, logo);
   if (isPhoto && !isUnderText(token)) return;
   const { url, light } = await remake(address, { logo, ground: true });
-  if (url) pictures.set(token, `url(${cssString(url + fragment(address))})`);
-  else if (light && (isPhoto || isUnderText(token))) pictures.set(token, shaded(token, light));
-  else return;
-  redrawLater(token);
+  const name = tokens.get(token);
+  if (!name || !host) return;
+  if (url) show(name, `url(${cssString(url + fragment(address))})`);
+  else if (light && (isPhoto || isUnderText(token))) show(name, shaded(token, light));
 }
 
 /** Grey byte of a lightness. */
@@ -363,67 +456,14 @@ function shaded(token: string, light: number): string {
 
 /** Is there text on it, and is it larger than an icon? */
 function isUnderText(token: string): boolean {
+  freshStyle();
   const isLarge = (element: Element) => {
+    if (!isVisible(element)) return false;
     const { width, height } = element.getBoundingClientRect();
     return width >= 200 && height >= 80 && !!element.textContent.trim();
   };
   return rulesWith(token).some((rule) => elementsOf(rule).some(isLarge));
 }
-
-/** Has every sheet written anew that has one of the changed pictures. */
-const redraw = guard(() => {
-  const list = [...changed];
-  changed.clear();
-  const isConcerned = (text: string) => list.some((token) => text.includes(token));
-  for (const root of host?.roots() ?? []) {
-    const sheets = [...root.node.styleSheets, ...root.node.adoptedStyleSheets];
-    let isHit = sheets.filter((sheet) => outdate(sheet, isConcerned)).length > 0;
-    for (const rules of [root.inline, root.attributes]) {
-      if (![...rules.rules.values()].some(isConcerned)) continue;
-      rules.version = -1;
-      isHit = true;
-    }
-    if (isHit) host!.touch(root);
-  }
-  tellDone();
-});
-
-function redrawLater(token: string) {
-  if (!changed.size) requestIdleCallback(redraw, { timeout: 500 });
-  changed.add(token);
-}
-
-// ---- the policy of the page ----
-
-let written = 0;
-/**
- * Called when sheets of ours were written. A picture that the browser loads for a style that was
- * asked for from here is not checked against the policy of the page, and it is loaded only once.
- */
-export function settle() {
-  const now = work.renders + work.edits;
-  if (!host || !made.size || written === now) return;
-  written = now;
-  void getComputedStyle(document.documentElement).color;
-  // the browser does not say what it has loaded for this question
-  searched = 0;
-}
-
-let violations = 0;
-/**
- * An element came later, with a rule that had none before: the policy of the page counts. Now the
- * rule has one, so writing it again helps.
- */
-const onViolation = guard(({ blockedURI }: SecurityPolicyViolationEvent) => {
-  if (!host || blockedURI !== 'blob' || !pictures.size) return;
-  // what comes together is written again together
-  if (!changed.size) isBlocked = ++violations > MAX_VIOLATIONS;
-  for (const [token, image] of pictures) {
-    if (!image.startsWith('url(')) continue;
-    if (isBlocked) pictures.delete(token);
-    redrawLater(token);
-  }
-});
 
 // ---- on and off ----
 
@@ -435,7 +475,7 @@ export function startImages(engine: Host) {
   for (const { node } of host.roots()) imagesIn(node);
   resources = new PerformanceObserver(onResources);
   resources.observe({ type: 'resource', buffered: true });
-  document.addEventListener('securitypolicyviolation', onViolation);
+  onOrigin(() => held.forEach(take));
 }
 
 /** The caller has every sheet written anew. */
@@ -444,14 +484,11 @@ export function stopImages() {
   host = null;
   sight?.disconnect();
   resources?.disconnect();
-  sight = resources = null;
-  isBlocked = false;
-  violations = 0;
+  sight = resources = sheet = null;
   search = null;
   searched = 0;
-  document.removeEventListener('securitypolicyviolation', onViolation);
   for (const url of made) URL.revokeObjectURL(url);
   jobs.length = 0;
   count = 0;
-  for (const all of [made, answers, files, pictures, known, changed]) all.clear();
+  for (const all of [made, answers, files, properties, shown, known, held]) all.clear();
 }

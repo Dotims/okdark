@@ -2,6 +2,7 @@ import { oklchToBytes } from '../core/color/oklch.ts';
 import { parseColor } from '../core/color/parse.ts';
 import type { AuditReply } from './messages.ts';
 import { isOurs, ownSheet } from './own.ts';
+import { freshStyle, isVisible, STILL } from './style.ts';
 
 // "Check this page": how well the text in view can be read, with our colours and without them.
 // A script of its own that the popup starts, so the engine does not carry it into every page.
@@ -9,9 +10,6 @@ import { isOurs, ownSheet } from './own.ts';
 type Rgb = [r: number, g: number, b: number];
 type Layer = { rgb: Rgb; alpha: number };
 
-/** Without it a computed value is the start of a transition (P31). caret-color shows the canvas. */
-const STILL = `*,*::before,*::after{transition:none!important}
-:root{caret-color:canvas!important}`;
 const WORSE_BY = 0.05;
 
 function layer(text: string): Layer | null {
@@ -59,11 +57,11 @@ function readPage(): Page {
 }
 
 function isInView(element: Element): boolean {
+  if (!isVisible(element, { visibilityProperty: true, opacityProperty: true })) return false;
   const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
   // a text for screen readers only is 1 pixel large
   if (width <= 1 || height <= 1) return false;
-  if (bottom <= 0 || right <= 0 || top >= innerHeight || left >= innerWidth) return false;
-  return element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+  return bottom > 0 && right > 0 && top < innerHeight && left < innerWidth;
 }
 
 /** Elements in view that hold text themselves. */
@@ -112,6 +110,7 @@ export function audit(): AuditReply {
     });
   };
   const measure = (texts: Element[]) => {
+    freshStyle();
     const canvas = layer(getComputedStyle(document.documentElement).caretColor);
     return texts.map((element) => contrastOf(element, page, canvas?.rgb ?? [255, 255, 255]));
   };
@@ -119,6 +118,7 @@ export function audit(): AuditReply {
   const reply: AuditReply = { samples: 0, below3: 0, worse: 0 };
   try {
     adopt(() => true, [still]);
+    freshStyle();
     const texts = textsInView(page);
     const now = measure(texts);
     adopt((sheet) => !isOurs(sheet), [still]);
@@ -132,9 +132,7 @@ export function audit(): AuditReply {
   } finally {
     adopt(() => true, [still]);
     // applied in every root while transitions are off, so nothing animates back
-    for (const { firstElementChild } of roots) {
-      if (firstElementChild) void getComputedStyle(firstElementChild).color;
-    }
+    freshStyle();
     adopt(() => true, []);
   }
   return reply;

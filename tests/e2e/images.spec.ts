@@ -25,20 +25,23 @@ const at = (host: string, file = '') =>
 const page = (host: string) => `<!doctype html><title>t</title>
 <style>
   body { background: url(/${GROUND}/linen.png) } p { background: url(${at(`cdn.${host}`)}${GROUND}/dots.png) }
+  h2 { background: url(${at(`cdn.${host}`)}${INK}/partner-orange.png) }
 </style>
 <img id="own" width="200" src="/${INK}/wordmark.png">
 <img id="other" width="200" src="${at(`cdn.${host}`)}${INK}/partner-plate.png">
 <img id="drawn" width="80" src="${at(`cdn.${host}`)}${INK}/search.svg">
+<img id="open" width="200" src="${at(`cdn.${host}`)}open/${INK}/wordmark-small.png">
 <img id="gone" width="80" height="20" src="${at(`cdn.${host}`)}logo-that-is-gone.png">
 <img id="moved" width="80" height="20" src="${at(`cdn.${host}`)}moved.png">
-<p>Text on a tile</p>`;
+<p>Text on a tile</p><h2></h2>`;
 
-const STRICT = `<!doctype html><title>t</title>
+/** A light plate as a background, and in an <img>. */
+const PLATES = `<!doctype html><title>t</title>
 <style>
-  b { display: inline-block; width: 48px; height: 48px } .a, .b { background: url(/${GROUND}/badge.png) }
+  b, img { display: inline-block; width: 48px; height: 48px } .a, .b { background: url(/${GROUND}/badge.png) }
   .c { background: url(/${GROUND}/badge.png) 0 0 no-repeat }
 </style>
-<b class="a"></b>`;
+<b class="a"></b><img src="/${GROUND}/badge.png" alt="logo">`;
 
 test.beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -47,22 +50,24 @@ test.beforeAll(async () => {
     if (url.pathname === '/') {
       return void res.writeHead(200, { 'content-type': 'text/html' }).end(page(url.hostname));
     }
-    if (url.pathname === '/strict') {
-      const policy = "img-src 'self'; style-src 'self' 'unsafe-inline'";
+    if (url.pathname === '/plates') {
+      const policy = `img-src 'self' ${url.search.slice(1)}; style-src 'self' 'unsafe-inline'`;
       const headers = { 'content-type': 'text/html', 'content-security-policy': policy };
-      return void res.writeHead(200, headers).end(STRICT);
+      return void res.writeHead(200, headers).end(PLATES);
     }
     requests.push({ host: url.hostname, url: url.pathname, headers: req.headers });
     if (url.pathname === '/moved.png') {
       return void res.writeHead(302, { location: `/${INK}/wordmark.png` }).end();
     }
-    const file = path.join(FIXTURES, url.pathname);
+    const isOpen = url.pathname.startsWith('/open/');
+    const file = path.join(FIXTURES, url.pathname.replace('/open/', '/'));
     if (!fs.existsSync(file)) return void res.writeHead(404).end();
     const type = TYPES[path.extname(file).slice(1) as keyof typeof TYPES];
     res.writeHead(200, {
       'content-type': type,
       'cache-control': 'max-age=3600',
       'set-cookie': `${req.headers.referer ? 'page' : 'worker'}=1; path=/`,
+      ...(isOpen ? { 'access-control-allow-origin': '*' } : {}),
     });
     res.end(fs.readFileSync(file));
   });
@@ -100,26 +105,32 @@ async function visit(host: string, file = '') {
   return page;
 }
 
-/** Which pictures of the page are shown as they are, and which as another one. */
+/** Which pictures of the page are shown as they are, as another one, or turned by a filter. */
 const shown = (page: Page) =>
   page.evaluate(() => {
-    const kind = (text: string) => (text.includes('blob:') ? 'ours' : 'own');
-    const image = (id: string) => kind(getComputedStyle(document.getElementById(id)!).content);
+    const kind = (text: string) => (/blob:|data:/.test(text) ? 'ours' : 'own');
+    const image = (id: string) => {
+      const { content, filter } = getComputedStyle(document.getElementById(id)!);
+      return filter === 'none' ? kind(content) : 'turned';
+    };
     const ground = (name: string) =>
       kind(getComputedStyle(document.querySelector(name)!).backgroundImage);
     return {
       own: image('own'),
       other: image('other'),
       drawn: image('drawn'),
+      open: image('open'),
       gone: image('gone'),
       moved: image('moved'),
       body: ground('body'),
       p: ground('p'),
+      h2: ground('h2'),
     };
   });
+/** Of files that the page may not read it gets a copy only when they are small. */
 const OURS = {
-  ...{ own: 'ours', other: 'ours', drawn: 'ours', body: 'ours', p: 'ours' },
-  ...{ gone: 'own', moved: 'own' },
+  ...{ own: 'ours', other: 'turned', drawn: 'turned', open: 'ours', gone: 'own', moved: 'own' },
+  ...{ body: 'ours', p: 'ours', h2: 'own' },
 };
 const count = (host: string) => {
   const counts: Record<string, number> = {};
@@ -204,7 +215,7 @@ test('pictures that come later, and one that the page changes', async () => {
   const contents = () =>
     page.evaluate(() =>
       ['late', 'own'].map((id) =>
-        /blob:[^"]+/.exec(getComputedStyle(document.getElementById(id)!).content)?.at(0),
+        /data:[^"]+/.exec(getComputedStyle(document.getElementById(id)!).content)?.at(0),
       ),
     );
   await expect.poll(async () => (await contents()).filter(Boolean)).toHaveLength(2);
@@ -214,31 +225,46 @@ test('pictures that come later, and one that the page changes', async () => {
   expect(count('five.test')).toMatchObject({ 'wordmark-small.png': 1 });
 });
 
-test('a page that names the hosts of its pictures: later elements get them as well', async () => {
-  const page = await visit('six.test', 'strict');
-  const reports: string[] = [];
-  page.on('console', (message) => reports.push(message.text()));
-  /** The colour in the corner of each picture, where the plate was. */
-  const corners = async () => {
-    const boxes = await page.evaluate(() =>
-      [...document.querySelectorAll('b')].map((b) => b.getBoundingClientRect().toJSON()),
-    );
-    const colors = [];
-    for (const { x, y } of boxes) {
-      const png = await page.screenshot({ clip: { x: x + 2, y: y + 2, width: 1, height: 1 } });
-      colors.push(pixelAt(decode(png), { x: 0, y: 0, width: 1, height: 1 }, [0, 0]).text);
+// Another picture has an address that the page may refuse: data: is tried first, then blob:.
+for (const [allowed, isDark, refused] of [
+  ['data:', true, 0],
+  ['blob:', true, 1],
+  ['', false, 2],
+] as const) {
+  test(`a page that allows ${allowed || 'nothing but its own files'}`, async () => {
+    const page = await ext.context.newPage();
+    const reports: string[] = [];
+    page.on('console', (message) => reports.push(message.text()));
+    await page.goto(at('six.test', `plates?${allowed}`));
+    await engineSettled(page);
+    /** The colour in the corner of each picture, where the plate was. */
+    const corners = async (selector: string) => {
+      const boxes = await page.evaluate(
+        (selector) =>
+          [...document.querySelectorAll(selector)].map((b) => b.getBoundingClientRect().toJSON()),
+        selector,
+      );
+      const colors = [];
+      for (const { x, y } of boxes) {
+        const png = await page.screenshot({ clip: { x: x + 2, y: y + 2, width: 1, height: 1 } });
+        colors.push(pixelAt(decode(png), { x: 0, y: 0, width: 1, height: 1 }, [0, 0]).text);
+      }
+      return colors;
+    };
+    const DARK = 'rgb(18, 18, 18)';
+    const plate = isDark ? DARK : 'rgb(240, 240, 240)';
+    expect(await corners('b')).toEqual([plate]);
+    // elements that come later, with the same rule, with another one, and with more than one
+    for (const name of ['a', 'b', 'c', 'a other']) {
+      await page.evaluate((name) => {
+        document.body.append(Object.assign(document.createElement('b'), { className: name }));
+      }, name);
     }
-    return colors;
-  };
-  const DARK = 'rgb(18, 18, 18)';
-  expect(await corners()).toEqual([DARK]);
-  for (const name of ['a', 'b', 'c']) {
-    await page.evaluate((name) => {
-      document.body.append(Object.assign(document.createElement('b'), { className: name }));
-    }, name);
     await page.waitForTimeout(300);
-    await expect.poll(async () => new Set(await corners())).toEqual(new Set([DARK]));
-  }
-  // the policy counts for a rule that had no element before, until the rule is written again
-  expect(reports).toHaveLength(1);
-});
+    expect(await corners('b')).toEqual(Array(5).fill(plate));
+    // an element can be turned without another picture
+    const [image] = await corners('img');
+    expect(image).toBe(isDark ? DARK : 'rgb(31, 31, 31)');
+    expect(reports).toHaveLength(refused);
+  });
+}

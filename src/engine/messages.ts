@@ -59,8 +59,10 @@ export type ImageReply =
   /** A bitmap in base64, with its width in pixels. */
   | { as: 'png'; data: string; width: number }
   | { as: 'svg'; text: string }
-  /** The file is an SVG: only a document can draw it. */
-  | { as: 'source'; svg: string }
+  /** Dark and light change places: the page may not read the file, so it gets no copy of it. */
+  | { as: 'turn' }
+  /** The file is an SVG: only a document can draw it. `open`: the page may read it. */
+  | { as: 'source'; svg: string; open: boolean }
   /** The document has to send the file: it may read it, the worker may not. */
   | { as: 'ask' };
 
@@ -82,13 +84,14 @@ export type Messages = {
     req: { t: 'image.get'; url: string; logo: boolean; ground: boolean };
     res: ImageReply;
   };
-  /** `data`: the file in base64, or a drawing of `svg`. */
+  /** `data`: the file in base64, or a drawing of `svg`. `open`: the page may read the file. */
   'image.make': {
     req: {
       t: 'image.make';
       url: string;
       logo: boolean;
       ground: boolean;
+      open: boolean;
       data: string;
       svg?: string;
     };

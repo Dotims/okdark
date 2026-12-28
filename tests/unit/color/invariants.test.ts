@@ -83,8 +83,10 @@ describe('invariants of docs/COLOR.md section 7', () => {
   });
 
   it('6: hue passes through', () => {
-    for (const { l } of sample)
-      for (const role of ROLES) expect(transform(role, l, P)[2]).toBe(l[2]);
+    const moved = sample.flatMap(({ l }) =>
+      ROLES.filter((role) => !Object.is(transform(role, l, P)[2], l[2])).map((role) => [role, l]),
+    );
+    expect(moved).toEqual([]);
   });
 
   it('7: applying a role twice changes nothing more', () => {

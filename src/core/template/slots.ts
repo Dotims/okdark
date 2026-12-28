@@ -1,5 +1,6 @@
 import { cssTail } from '../color/css-form.ts';
-import { literalOut, type Params, type Role } from '../color/roles.ts';
+import { parseColor } from '../color/parse.ts';
+import { literalOut, type Params, printColor, type Role } from '../color/roles.ts';
 
 // A slot is a colour left open in mirror text: \x01 kind role \x02 source [\x02 alpha] \x03
 // (docs/REWRITE-RULES.md section 13).
@@ -28,25 +29,35 @@ export const svgSlot = (role: Role, color: string) => `\x01U${CODE[role]}\x02${c
 /** A whole url() token: another image can take its place. */
 export const pictureSlot = (token: string) => `\x01Pb\x02${token}\x03`;
 
-export type Render = (template: string) => string;
+export type Render = {
+  (template: string): string;
+  /** The colours of the page that have become this one: remembered ones, and those given here. */
+  sourcesOf(role: Role, made: string, more: Iterable<string>): string[];
+};
 
-/** Turns template text into CSS text for one set of parameters. `pictures`: images for url() tokens. */
-export function makeRender(
-  params: Params,
-  pictures: ReadonlyMap<string, string> = new Map(),
-): Render {
+/**
+ * Turns template text into CSS text for one set of parameters. `names`: the custom property that
+ * another image for a url() token is put in, when there is one.
+ */
+export function makeRender(params: Params, names: ReadonlyMap<string, string> = new Map()): Render {
   const maker = (role: Role) => {
-    const memo = new Map<string, string>();
+    const colors = new Map<string, string>();
+    const stops = new Map<string, string>();
     const literal = (color: string, isStop = false) => {
-      const key = isStop ? `S${color}` : color;
-      let out = memo.get(key);
+      const memo = isStop ? stops : colors;
+      let out = memo.get(color);
       if (out === undefined) {
         if (memo.size >= MEMO_LIMIT) memo.clear();
-        memo.set(key, (out = literalOut(color, role, params, isStop) ?? color));
+        memo.set(color, (out = literalOut(color, role, params, isStop) ?? color));
       }
       return out;
     };
-    return { literal, tail: cssTail(role, params), sheerTail: cssTail(role, params, true) };
+    return {
+      colors,
+      literal,
+      tail: cssTail(role, params),
+      sheerTail: cssTail(role, params, true),
+    };
   };
   const makers = { b: maker('bg'), f: maker('fg'), d: maker('bd') };
 
@@ -68,8 +79,10 @@ export function makeRender(
         return `oklch(from ${body} ${made.sheerTail}${rest}`;
       case 'U':
         return encodeURIComponent(made.literal(body)) + rest;
-      case 'P':
-        return (pictures.get(body) ?? body) + rest;
+      case 'P': {
+        const name = names.get(body);
+        return (name ? `var(${name},${body})` : body) + rest;
+      }
       case 'A': {
         const [color, alpha = '1'] = body.split('\x02') as [string, string?];
         return `${made.literal(color).slice(0, -1).replaceAll(',', '')} / ${alpha})${rest}`;
@@ -78,11 +91,18 @@ export function makeRender(
         return `\x01${part}`;
     }
   };
-  return (template) => {
+  const render = (template: string) => {
     if (!template.includes('\x01')) return template;
     // cutting at the marks is much faster than a pattern with a callback
     const parts = template.split('\x01');
     for (let i = 1; i < parts.length; i++) parts[i] = fill(parts[i]!);
     return parts.join('');
   };
+  const sourcesOf = (role: Role, made: string, more: Iterable<string>) => {
+    const { colors, literal } = makers[CODE[role]];
+    const color = parseColor(made);
+    const text = color && printColor([color[0], color[1], color[2]], color[3]);
+    return [...new Set([...colors.keys(), ...more])].filter((source) => literal(source) === text);
+  };
+  return Object.assign(render, { sourcesOf });
 }

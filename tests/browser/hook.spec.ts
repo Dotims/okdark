@@ -33,10 +33,15 @@ function record() {
   }
 }
 
+type Options = { hook?: boolean; before?: () => void; policy?: string };
 /** Opens the test page. What is in "before" has run when the hook starts. */
-async function open(page: Page, { hook = true, before }: { hook?: boolean; before?: () => void }) {
+async function open(page: Page, { hook = true, before, policy = '' }: Options) {
   await page.route('https://hook.test/', (route) =>
-    route.fulfill({ contentType: 'text/html', body: HTML }),
+    route.fulfill({
+      contentType: 'text/html',
+      headers: { 'content-security-policy': policy },
+      body: HTML,
+    }),
   );
   await page.route('**/*.css', (route) =>
     route.fulfill({ contentType: 'text/css', body: 'a { color: red } b { color: red }' }),
@@ -785,6 +790,52 @@ test.describe('a shadow root on a host that is not in the page', () => {
     await framesIn(page, 100);
     expect(await framesIn(page, 200)).toBe(0);
   });
+});
+
+test.describe('when the engine asks', () => {
+  for (const hook of [true, false]) {
+    test(`styles are ${hook ? 'brought up to date' : 'not, without the hook'}`, async ({
+      page,
+    }) => {
+      await open(page, { hook });
+      const running = await page.evaluate(() => {
+        const box = document.body.appendChild(document.createElement('div'));
+        box.style.cssText = 'transition: color 9s; color: red';
+        document.dispatchEvent(new Event('okdark:style'));
+        // a new element has no transition until it has had a style
+        box.style.color = 'blue';
+        return box.getAnimations().length;
+      });
+      expect(running).toBe(hook ? 1 : 0);
+    });
+  }
+
+  for (const [policy, answers] of [
+    ['', ['load', 'load']],
+    ['img-src data:', ['load', 'error']],
+    ["img-src 'none'", ['error', 'error']],
+  ] as const) {
+    test(`it learns what this policy allows: ${policy || 'none'}`, async ({ page }) => {
+      await open(page, { policy });
+      const told = await page.evaluate(async () => {
+        const dot = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEAAAAALAAAAAABAAEAAAIA';
+        const copy = URL.createObjectURL(await (await fetch(dot)).blob());
+        const all: string[] = [];
+        for (const detail of [dot, copy]) {
+          all.push(
+            await new Promise<string>((tell) => {
+              for (const kind of ['load', 'error']) {
+                document.addEventListener(`okdark:${kind}`, () => tell(kind), { once: true });
+              }
+              document.dispatchEvent(new CustomEvent('okdark:style', { detail }));
+            }),
+          );
+        }
+        return all;
+      });
+      expect(told).toEqual(answers);
+    });
+  }
 });
 
 test('100 000 insertRule calls', async ({ context }) => {

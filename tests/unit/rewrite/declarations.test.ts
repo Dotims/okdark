@@ -66,6 +66,21 @@ describe('plain longhands (R2, R3)', () => {
 });
 
 describe('special cases', () => {
+  it('notes who gets a dark colour scheme', () => {
+    const noted = (value: string) => {
+      const ctx = context();
+      mirrorBlock(block({ 'color-scheme': value }), ctx, { selectorText: 'html.a' });
+      return ctx.stats.darkFor;
+    };
+    for (const value of ['dark', 'only dark', 'dark only', 'var(--x, light)']) {
+      expect(noted(value), value).toEqual(['html.a']);
+    }
+    // light for a user who prefers it
+    for (const value of ['light', 'normal', 'only light', 'light dark', 'dark light', 'inherit']) {
+      expect(noted(value), value).toBeUndefined();
+    }
+  });
+
   it('color-scheme turns dark, a CSS-wide keyword is copied (R30)', () => {
     expect(mirror({ 'color-scheme': 'light' })).toEqual({ 'color-scheme': 'dark' });
     expect(mirror({ 'color-scheme': 'inherit !important' })).toEqual({

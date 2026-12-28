@@ -53,14 +53,29 @@ describe('makeRender', () => {
     expect(render('')).toBe('');
   });
 
-  it('a url() token stays until there is another picture for it', () => {
-    const pictures = new Map<string, string>();
-    const draw = makeRender(DEFAULTS, pictures);
+  it('a url() token can give way to a custom property', () => {
+    const draw = makeRender(DEFAULTS, new Map([['url("b.png")', '--dm--p0']]));
     const template = `a:${pictureSlot('url("a.png")')}, ${pictureSlot('url("b.png")')};`;
-    expect(draw(template)).toBe('a:url("a.png"), url("b.png");');
-    pictures.set('url("b.png")', 'url("blob:1")');
-    expect(draw(template)).toBe('a:url("a.png"), url("blob:1");');
+    expect(draw(template)).toBe('a:url("a.png"), var(--dm--p0,url("b.png"));');
     expect(render(template)).toBe('a:url("a.png"), url("b.png");');
+  });
+
+  it('names the colours that a made one can come from', () => {
+    const draw = makeRender(DEFAULTS);
+    const from = (role: 'bg' | 'fg', made: string, ...more: string[]) =>
+      draw.sourcesOf(role, made, more);
+    expect(from('bg', 'rgb(18, 18, 18)')).toEqual([]);
+    for (const color of ['#fff', '#eee', '#121212']) draw(literalSlot('bg', color));
+    draw(stopSlot('bg', 'white'));
+    // a dark ground stays as it is, so it may be one of the page as well
+    expect(from('bg', 'rgb(18, 18, 18)')).toEqual(['#fff', '#121212']);
+    expect(from('fg', 'rgb(18, 18, 18)')).toEqual([]);
+    // a colour that the browser has made, of a variable
+    expect(from('bg', 'oklch(0.182029 0.0000398389 none)', 'hsl(0 0% 100%)', '#ddd')).toEqual([
+      ...['#fff', '#121212', 'hsl(0 0% 100%)'],
+    ]);
+    expect(from('bg', 'rgba(18, 18, 18, 0.9)', 'rgb(255 255 255 / .9)')).toHaveLength(1);
+    expect(from('bg', 'none')).toEqual([]);
   });
 
   it('gives other text for other parameters, from the same template', () => {
