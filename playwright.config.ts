@@ -7,6 +7,7 @@ export default defineConfig({
   use: { channel: 'chromium', headless: true, launchOptions: { args: ['--mute-audio'] } },
   projects: [
     { name: 'browser', testDir: 'tests/browser' },
+    { name: 'gate', testDir: 'tests/gate', timeout: 600_000 },
     { name: 'e2e', testDir: 'tests/e2e' },
   ],
 });

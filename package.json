@@ -20,7 +20,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:browser": "playwright test --project=browser",
-    "test:gate": "node harness/not-yet.mjs test:gate",
+    "test:gate": "playwright test --project=gate",
     "e2e": "node harness/e2e.mjs",
     "bench": "node harness/not-yet.mjs bench",
     "size": "node harness/size.mjs",
