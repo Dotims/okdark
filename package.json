@@ -1,0 +1,56 @@
+{
+  "name": "okdark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dark mode for every website, without touching the page",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:browser": "playwright test --project=browser",
+    "test:gate": "node harness/not-yet.mjs test:gate",
+    "e2e": "node harness/e2e.mjs",
+    "bench": "node harness/not-yet.mjs bench",
+    "size": "node harness/size.mjs",
+    "tune": "node harness/not-yet.mjs tune",
+    "sites": "node harness/not-yet.mjs sites",
+    "check": "node harness/check.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wxt-dev/module-react": "^1.2.2",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}

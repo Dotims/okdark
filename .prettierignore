@@ -2,3 +2,7 @@ research/
 .output/
 .wxt/
 pnpm-lock.yaml
+tests/fixtures/
+harness/out/
+playwright-report/
+test-results/

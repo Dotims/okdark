@@ -1,0 +1,89 @@
+import type { Mode, SiteRule, Verdict } from '../core/settings/schema.ts';
+
+/** Coverage and work of one document, docs/RUNTIME.md section 8. */
+export type Counts = {
+  /** Style sheets by state. */
+  ok: number;
+  empty: number;
+  pending: number;
+  failed: number;
+  /** Rules whose var() shorthand could not be recovered. */
+  lost: number;
+  /** @scope blocks without a prelude. */
+  unscoped: number;
+  /** Declarations and blocks the output gate refused. */
+  unclosed: number;
+  /** Questions the output gate put to the parser. */
+  asked: number;
+  rules: number;
+  roots: number;
+  /** Summed length of the mirror texts adopted in the document. */
+  mirrorChars: number;
+  /** Errors caught inside the engine. */
+  errors: number;
+};
+
+export type Status = {
+  /** What the engine does in this document right now. */
+  mode: Mode;
+  /** Smart mode, and the site is left as it is because it is dark by itself. */
+  native: boolean;
+  verdict: Verdict | 'mixed' | null;
+  /** Chrome's own "Auto Dark Mode for Web Contents" is on: the engine stands down. */
+  chromeFlag: boolean;
+  /** Something on the page could not be mirrored. */
+  degraded: boolean;
+  /** The engine failed too often in this document and took everything back. */
+  gaveUp: boolean;
+  counts: Counts;
+};
+
+/** One cached sheet, docs/RUNTIME.md section 12. The worker sets `at`. */
+export type CacheEntry = { fp: string; tpl: string; lost: number; checked: number };
+export type StoredEntry = CacheEntry & { at: number };
+export type CacheRecord = {
+  v: 1;
+  build: string;
+  browser: number;
+  at: number;
+  sheets: Record<string, StoredEntry>;
+};
+
+export type FetchReply =
+  { ok: true; text: string; finalUrl: string } | { ok: false; reason: string };
+
+/** Result of "Check this page": text samples below a contrast of 3, and samples worse than before. */
+export type AuditReply = { samples: number; below3: number; worse: number };
+
+/** Every message and its reply, docs/ARCHITECTURE.md section 7. */
+export type Messages = {
+  // engine to worker
+  'cache.get': { req: { t: 'cache.get' }; res: CacheRecord | null };
+  'cache.put': {
+    req: { t: 'cache.put'; sheets: Record<string, CacheEntry>; used: string[] };
+    res: void;
+  };
+  'verdict.put': { req: { t: 'verdict.put'; v: Verdict }; res: void };
+  'css.fetch': { req: { t: 'css.fetch'; url: string }; res: FetchReply };
+  status: { req: { t: 'status'; status: Status }; res: void };
+  // popup to the engine of the top frame
+  'status.get': { req: { t: 'status.get' }; res: Status };
+  'audit.run': { req: { t: 'audit.run' }; res: AuditReply };
+  // extension pages to worker
+  'site.set': { req: { t: 'site.set'; host: string; rule: SiteRule | null }; res: void };
+};
+
+export type MessageType = keyof Messages;
+export type Request<T extends MessageType = MessageType> = Messages[T]['req'];
+export type Reply<T extends MessageType> = Messages[T]['res'];
+
+/** What a test build writes to sessionStorage["okdark:probe"] (docs/TESTING.md section 5). */
+export type Probe = {
+  /** performance.timeOrigin of the document that wrote it. */
+  t0: number;
+  status: Status;
+  /** Named moments in ms since t0. */
+  marks: Record<string, number>;
+  /** Work counters: walks, rules walked, renders, engine milliseconds. */
+  work: Record<string, number>;
+};
