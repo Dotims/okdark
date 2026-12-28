@@ -54,8 +54,8 @@ const settings = () =>
 const rules = (...hosts: string[]): Record<string, SiteRule> =>
   Object.fromEntries(hosts.map((host) => [host, { mode: 'off' }]));
 
-/** Sends a message as the engine of that page would: from the world of our content scripts. */
-async function sendFrom(page: Page, message: unknown): Promise<unknown> {
+/** Evaluates in the world of our content scripts, which is where the engine lives. */
+async function inOurWorld(page: Page, expression: string): Promise<unknown> {
   const cdp = await page.context().newCDPSession(page);
   const { frameTree } = await cdp.send('Page.getFrameTree');
   let contextId: number | undefined;
@@ -66,7 +66,7 @@ async function sendFrom(page: Page, message: unknown): Promise<unknown> {
   await cdp.send('Runtime.enable');
   const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
     contextId,
-    expression: `chrome.runtime.sendMessage(${JSON.stringify(message)})`,
+    expression,
     awaitPromise: true,
     returnByValue: true,
   });
@@ -74,6 +74,10 @@ async function sendFrom(page: Page, message: unknown): Promise<unknown> {
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description);
   return result.value;
 }
+
+/** Sends a message as the engine of that page would. */
+const sendFrom = (page: Page, message: unknown) =>
+  inOurWorld(page, `chrome.runtime.sendMessage(${JSON.stringify(message)})`);
 
 /** What has run in this very document: the engine leaves its probe, the hook its mark. */
 const running = (page: Page) =>
@@ -101,6 +105,16 @@ test.beforeAll(async () => {
   fs.mkdirSync(path.join(root, 'page'));
   fs.writeFileSync(path.join(root, 'page/index.html'), '<!doctype html><title>t</title><p>text');
   fs.writeFileSync(path.join(root, 'page/a.css'), '.zażółć{color:red}');
+  const strict = [
+    "default-src 'none'; style-src 'unsafe-inline'",
+    "require-trusted-types-for 'script'; trusted-types 'none'",
+  ].join('; ');
+  fs.mkdirSync(path.join(root, 'strict'));
+  fs.writeFileSync(path.join(root, 'strict/index.html'), '<!doctype html><style>a{}</style>');
+  fs.writeFileSync(
+    path.join(root, 'strict/headers.json'),
+    JSON.stringify({ 'index.html': { 'Content-Security-Policy': strict } }),
+  );
   servers = await startServers({ root, ports: [0, 0] });
 
   odd = http.createServer((req, res) => {
@@ -154,6 +168,21 @@ test('registers both scripts on install, and stores valid settings', async () =>
   ]);
   expect(await settings()).toEqual(DEFAULT_SETTINGS);
   await runsIn(await visit(at('site.test')));
+});
+
+test('the hook works under any policy of the page, and our world hears it', async () => {
+  const page = await visit(at('site.test', 'strict/'));
+  await runsIn(page);
+  await inOurWorld(
+    page,
+    `heard = []; for (const type of ['okdark:sheet', 'okdark:root'])
+      document.addEventListener(type, (event) => heard.push(event.type))`,
+  );
+  await page.evaluate(() => {
+    document.styleSheets[0]!.insertRule('b{}');
+    document.body.attachShadow({ mode: 'closed' });
+  });
+  expect(await inOurWorld(page, 'heard')).toEqual(['okdark:root', 'okdark:sheet']);
 });
 
 test('a site that is off is not injected, its subdomains neither', async () => {
