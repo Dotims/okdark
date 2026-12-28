@@ -104,7 +104,7 @@ export function App({ store, tab: firstTab, status: firstStatus }: Props) {
   return (
     <div className="popup">
       <header>
-        <Mark />
+        <Mark on={settings.enabled} />
         <span>okdark</span>
         <Switch
           label="okdark on every site"

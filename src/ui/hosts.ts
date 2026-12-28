@@ -1,3 +1,4 @@
+import { toHost } from '../core/settings/host.ts';
 import { ruleFor } from '../core/settings/site-match.ts';
 import type { Settings, SiteRule } from '../core/settings/schema.ts';
 
@@ -20,12 +21,10 @@ export function parseHost(text: string): string | null {
   const whole = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed);
   const at = URL.parse(whole ? typed : `http://${typed}`);
   if (!at || !/^https?:$/.test(at.protocol)) return null;
-  const host = at.hostname.replace(/\.$/, '');
+  const host = toHost(at.hostname);
   // The URL parser reads a bare number as an address: "1" would be 0.0.0.1.
-  if (/^[\d.]+$/.test(host) && !typed.includes(host)) return null;
-  if (host.startsWith('[')) return host;
-  if (!/^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(host) || host === '__proto__') return null;
-  return whole || host.includes('.') || host === 'localhost' ? host : null;
+  if (!host || (/^[\d.]+$/.test(host) && !typed.includes(host))) return null;
+  return whole || /[.[]/.test(host) || host === 'localhost' ? host : null;
 }
 
 /** The end of a long host says whose site it is, so the start is what goes. */

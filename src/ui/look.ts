@@ -78,9 +78,3 @@ export const DIALS: readonly { title: string; dials: readonly Dial[] }[] = [
     ],
   },
 ];
-
-/** What a parameter can be set to by hand. */
-export const RANGES = Object.fromEntries([
-  ['A', { min: 0, max: DARKNESS_MAX / 1000 }],
-  ...DIALS.flatMap(({ dials }) => dials.map((dial) => [dial.name, dial])),
-]) as Record<ParamName, { min: number; max: number }>;

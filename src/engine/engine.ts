@@ -9,13 +9,14 @@ import {
   inlineRule,
   isTrackedStyle,
   PRESENTED,
+  presentedKey,
   presentedRules,
 } from './attributes.ts';
 import { CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
 import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
 import { isOurs, ownSheet } from './own.ts';
-import { addRule, newRuleList, type RuleList, sheetOf } from './rule-list.ts';
+import { addRule, keepOnly, newRuleList, type RuleList, sheetOf } from './rule-list.ts';
 import {
   currentJudge,
   currentMemo,
@@ -198,6 +199,28 @@ function grew(list: RuleList, root: Root) {
   if (!list.fresh.length) return;
   if (list.sheet) sheetOf(list);
   else touch(root);
+  if (list.rules.size > list.limit) trim(root);
+}
+
+let isTrimming = false;
+/** Script that animates a colour leaves a rule behind for every value it had. */
+function trim(root: Root) {
+  if (isTrimming) return;
+  isTrimming = true;
+  const look = guard(() => {
+    isTrimming = false;
+    if (state !== 'smart') return;
+    const texts = new Set<string>();
+    const values = new Set<string>();
+    for (const element of real(root.node).querySelectorAll(`[style],${PRESENTED}`)) {
+      texts.add(element.getAttribute('style')!);
+      for (const name of ATTRIBUTES) values.add(presentedKey(name, element.getAttribute(name)));
+    }
+    keepOnly(root.inline, texts);
+    keepOnly(root.attributes, values);
+    touch(root);
+  });
+  requestIdleCallback(look, { timeout: 2000 });
 }
 
 function addInline(element: Element, root: Root) {
@@ -215,6 +238,14 @@ function addPresented(element: Element, root: Root) {
 }
 
 const customElements = document.createExpression('descendant-or-self::*[contains(name(),"-")]');
+function* customsIn(node: Element | Document | ShadowRoot): Generator<Node> {
+  // XPath takes no shadow root
+  for (const from of node instanceof ShadowRoot ? node.children : [node]) {
+    const found = customElements.evaluate(from, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE);
+    for (let i = 0; i < found.snapshotLength; i++) yield found.snapshotItem(i)!;
+  }
+}
+
 const INTERESTING = `link,style,[style],${PRESENTED}`;
 
 /** Looks through new nodes: for sheets, inline styles, attributes and hosts of shadow roots. */
@@ -229,11 +260,7 @@ function scan(node: Element | Document | ShadowRoot, root: Root) {
   const plain = real(node);
   if (plain instanceof Element && plain.matches(INTERESTING)) look(node as Element);
   if (plain.firstElementChild) plain.querySelectorAll(INTERESTING).forEach(look);
-  // XPath takes no shadow root
-  for (const from of node instanceof ShadowRoot ? node.children : [node]) {
-    const found = customElements.evaluate(from, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE);
-    for (let i = 0; i < found.snapshotLength; i++) addHost(found.snapshotItem(i)!, false);
-  }
+  for (const host of customsIn(node)) addHost(host, false);
 }
 
 /** Takes in the shadow root of an element. `closed`: it may have one that only the extension sees. */
@@ -251,7 +278,41 @@ function addRoot(node: Document | ShadowRoot): Root {
   if (node !== document) shadows.add(new WeakRef(root));
   listen(node);
   if (state === 'smart') follow(root);
+  if (isSweeping) suspect(node);
   return root;
+}
+
+/** The hook was not there from the start: it has not seen the roots that script attached before. */
+const isLate = document.readyState !== 'loading';
+// what can have a shadow root without being a custom element
+const HOSTS =
+  'article,aside,blockquote,body,div,footer,h1,h2,h3,h4,h5,h6,header,main,nav,p,section,span';
+/** Elements that may have a root nobody reports: the parser attaches it, or the hook came late. */
+const suspects: Node[] = [];
+let isSweeping = false;
+
+function suspect(node: Document | ShadowRoot) {
+  for (const host of node.querySelectorAll(HOSTS)) suspects.push(host);
+  for (const host of customsIn(node)) suspects.push(host);
+}
+
+/** Once per document, while the browser has nothing else to do. */
+const sweep = guard((deadline: IdleDeadline) => {
+  if (state !== 'smart') return;
+  isSweeping = true;
+  while (suspects.length && deadline.timeRemaining() > 1) {
+    const host = suspects.pop() as Element;
+    // asking for a closed root is slow, and on a plain element only script attaches one
+    addHost(host, isLate || host.localName.includes('-'));
+  }
+  isSweeping = false;
+  if (suspects.length) requestIdleCallback(sweep);
+});
+
+function sweepLater() {
+  if (state !== 'smart') return;
+  suspect(document);
+  requestIdleCallback(sweep);
 }
 
 /** Starts to mirror a root. */
@@ -374,6 +435,8 @@ export function smart(params: Params) {
   for (const root of [...allRoots()]) follow(root);
   flush();
   startCountdown(() => touch(main));
+  if (document.readyState !== 'loading') sweepLater();
+  else document.addEventListener('DOMContentLoaded', guard(sweepLater), { once: true });
 }
 
 /** Takes everything back. `sheet` stays for the document: of invert mode, or of a dark site. */

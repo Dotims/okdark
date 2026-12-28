@@ -39,7 +39,7 @@ export function App({ store }: { store: Store }) {
     <div className="options">
       <aside>
         <div className="brand">
-          <Mark />
+          <Mark on={settings.enabled} />
           <span>okdark</span>
           <Switch
             label="okdark on every site"

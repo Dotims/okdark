@@ -62,6 +62,9 @@ export const ATTRIBUTES = PRESENTATIONAL.map(({ name }) => name);
 /** Every element that has a presentational attribute that counts. */
 export const PRESENTED = PRESENTATIONAL.map(owner).join(',');
 
+/** Under which the rule of an attribute value is known. */
+export const presentedKey = (name: string, value: string | null) => `${name}=${value}`;
+
 /** Calls `add` with key and template for each presentational attribute of an element that is new. */
 export function presentedRules(
   element: Element,
@@ -73,7 +76,7 @@ export function presentedRules(
     const { name, selector, property, role } = one;
     const value = element.getAttribute(name);
     if (!value) continue;
-    const key = `${name}=${value}`;
+    const key = presentedKey(name, value);
     if (known.has(key) || !element.matches(owner(one))) continue;
     let rule = '';
     if (isSelectable(value) && parseColor(value)) {

@@ -39,7 +39,7 @@ test.afterEach(async () => {
 const set = (change: Partial<Settings> | Record<string, unknown>) =>
   kit.settings({ ...DEFAULT_SETTINGS, ...change });
 const stored = async <K extends keyof Settings>(name: K): Promise<Settings[K]> =>
-  (await kit.stored())[name];
+  ((await kit.stored()) as Settings)[name];
 const willStore = <K extends keyof Settings>(name: K, value: unknown) =>
   expect.poll(() => stored(name)).toEqual(value);
 

@@ -49,7 +49,10 @@ describe('settings file', () => {
       params: { A: 9, K: 'x', T: 0.9, extra: 1 },
       unknown: true,
     };
-    expect(readSettingsFile(json)?.settings).toEqual({ ...DEFAULT_SETTINGS, params: { T: 0.9 } });
+    expect(readSettingsFile(json)?.settings).toEqual({
+      ...DEFAULT_SETTINGS,
+      params: { A: 0.35, T: 0.9 },
+    });
   });
 
   it('skips a site it cannot read and says why', () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS, PRESETS } from '../../../src/core/color/roles.ts';
+import { PARAM_RANGES } from '../../../src/core/settings/migrate.ts';
 import { DEFAULT_SETTINGS } from '../../../src/core/settings/schema.ts';
 import {
   DARKNESS_MAX,
   DIALS,
   PRESET_ORDER,
-  RANGES,
   darknessOf,
   groundHex,
   groundOf,
@@ -58,10 +58,14 @@ describe('parameters', () => {
     expect(withParam(dark, 'A', PRESETS.default.A).params).toEqual({});
   });
 
-  it('has a dial for every parameter but the darkness, and a range for all', () => {
+  it('has a dial for every parameter but the darkness, in the range that is stored', () => {
     const dials = DIALS.flatMap((group) => group.dials.map(({ name }) => name));
     expect([...dials, 'A'].sort()).toEqual(names);
-    expect(Object.keys(RANGES).sort()).toEqual(names);
+    for (const { name, min, max } of DIALS.flatMap((group) => group.dials)) {
+      const [least, most] = PARAM_RANGES[name];
+      expect(min, name).toBeGreaterThanOrEqual(least);
+      expect(max, name).toBeLessThanOrEqual(most);
+    }
   });
 
   it('gives every dial steps that meet the value of every preset', () => {

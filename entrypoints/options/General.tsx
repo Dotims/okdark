@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent } from 'react';
+import { importDarkReader } from '../../src/core/settings/dark-reader.ts';
 import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
 import type { Settings } from '../../src/core/settings/schema.ts';
 import * as api from '../../src/ui/api.ts';
 import { Button } from '../../src/ui/Button.tsx';
-import { importDarkReader } from '../../src/ui/dark-reader.ts';
 import { Fold } from '../../src/ui/Fold.tsx';
 import { Icon } from '../../src/ui/Icon.tsx';
 import {

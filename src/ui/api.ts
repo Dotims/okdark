@@ -1,6 +1,6 @@
 // The only file of the popup and the options page that calls the browser.
 import { browser } from 'wxt/browser';
-import { DEFAULT_SETTINGS } from '../core/settings/schema.ts';
+import { migrate } from '../core/settings/migrate.ts';
 import type { Settings, SiteRule } from '../core/settings/schema.ts';
 import { withRule } from '../core/settings/site-match.ts';
 import type { AuditReply, MessageType, Reply, Request, Status } from '../engine/messages.ts';
@@ -9,20 +9,15 @@ import type { Versions } from './report.ts';
 export type Tab = { id: number; url: string | undefined };
 export type Shortcut = { name: string; label: string; keys: string };
 
-const withDefaults = (stored: unknown): Settings => ({
-  ...DEFAULT_SETTINGS,
-  ...(stored as Partial<Settings> | undefined),
-});
-
 export async function readSettings(): Promise<Settings> {
-  return withDefaults((await browser.storage.local.get('settings')).settings);
+  return migrate((await browser.storage.local.get('settings')).settings);
 }
 
 export const writeSettings = (settings: Settings) => browser.storage.local.set({ settings });
 
 export function watchSettings(listener: (settings: Settings) => void) {
   const onChanged = (changes: Record<string, { newValue?: unknown }>, area: string) => {
-    if (area === 'local' && changes.settings) listener(withDefaults(changes.settings.newValue));
+    if (area === 'local' && changes.settings) listener(migrate(changes.settings.newValue));
   };
   browser.storage.onChanged.addListener(onChanged);
   return () => browser.storage.onChanged.removeListener(onChanged);
@@ -79,8 +74,17 @@ async function askPage<T extends MessageType>(tab: number, message: Request<T>) 
 }
 
 export const readStatus = (tab: number) => askPage<'status.get'>(tab, { t: 'status.get' });
-export const runAudit = (tab: number): Promise<AuditReply | null> =>
-  askPage<'audit.run'>(tab, { t: 'audit.run' });
+
+/** The check is a script of its own, so the engine does not carry it into every page. */
+export async function runAudit(tab: number): Promise<AuditReply | null> {
+  try {
+    const target = { tabId: tab };
+    const [top] = await browser.scripting.executeScript({ target, files: ['/audit.js'] });
+    return (top?.result as AuditReply | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** The engine reports every change of its status to the worker, and an open popup hears it too. */
 export function watchStatus(tab: number, listener: (status: Status) => void) {

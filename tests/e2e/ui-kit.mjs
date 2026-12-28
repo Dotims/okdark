@@ -7,17 +7,6 @@ import { chromium } from '@playwright/test';
 
 const BUILD = path.resolve(import.meta.dirname, '../../.output/test/chrome-mv3');
 
-const COMMANDS = {
-  'toggle-site': {
-    suggested_key: { default: 'Alt+Shift+A' },
-    description: 'Switch this site on or off',
-  },
-  'toggle-global': {
-    suggested_key: { default: 'Alt+Shift+D' },
-    description: 'Switch okdark on or off everywhere',
-  },
-};
-
 export const COUNTS = {
   ok: 11,
   empty: 1,
@@ -43,14 +32,14 @@ export const STATUS = {
   counts: COUNTS,
 };
 
-/** A copy of the build whose manifest names the shortcuts, if the build does not do it yet. */
+/** A copy of the build without an engine. */
 function extensionCopy(root) {
   const copy = path.join(root, 'extension');
   fs.cpSync(BUILD, copy, { recursive: true });
-  const file = path.join(copy, 'manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-  manifest.commands ??= COMMANDS;
-  fs.writeFileSync(file, JSON.stringify(manifest));
+  // these tests are about the interface: the page answers what a test wants it to answer
+  fs.writeFileSync(path.join(copy, 'engine.js'), '');
+  fs.writeFileSync(path.join(copy, 'hook.js'), '');
+  fs.writeFileSync(path.join(copy, 'audit.js'), 'globalThis.okdarkFake?.audit;');
   return copy;
 }
 
@@ -162,7 +151,6 @@ async function startEngine({ tab, answers }) {
           void modeNow().then((mode) => reply({ ...fake.status, mode: fake.stays ?? mode }));
           return true;
         }
-        if (message.t === 'audit.run' && fake.audit) reply(fake.audit);
         return false;
       });
     },

@@ -68,7 +68,6 @@ export type Messages = {
   status: { req: { t: 'status'; status: Status }; res: void };
   // popup to the engine of the top frame
   'status.get': { req: { t: 'status.get' }; res: Status };
-  'audit.run': { req: { t: 'audit.run' }; res: AuditReply };
   // extension pages to worker
   'site.set': { req: { t: 'site.set'; host: string; rule: SiteRule | null }; res: void };
 };

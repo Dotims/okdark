@@ -1,9 +1,9 @@
-/** Placeholder until the logo is chosen: the only place that draws it. */
-export function Mark({ size = 20 }: { size?: number }) {
+/** The logo. Switched off it loses its tick, like the icon in the toolbar. */
+export function Mark({ on, size = 22 }: { on: boolean; size?: number }) {
   return (
-    <svg className="icon" width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="7.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M10 2.25a7.75 7.75 0 0 1 0 15.5z" fill="currentColor" />
+    <svg className="icon mark" width={size} height={size} viewBox="0 0 128 128" aria-hidden="true">
+      <path className="edge" d="M44 4H64A60 60 0 0 1 64 124H44ZM48 8V120H64A56 56 0 0 0 64 8Z" />
+      <path className="tick" data-on={on || undefined} d="M8 56L36 84L88 32V64L36 116L8 88Z" />
     </svg>
   );
 }

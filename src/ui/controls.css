@@ -419,8 +419,29 @@
   display: block;
 }
 
+.mark {
+  overflow: visible;
+}
+
+.mark .edge {
+  fill: var(--muted);
+  fill-rule: evenodd;
+}
+
+/* The tick is drawn the way a hand does it: from the left end down and up to the right. */
+.mark .tick {
+  fill: #e64a1b;
+  clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  transition: clip-path 220ms var(--ease-in-out);
+}
+
+.mark .tick[data-on] {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .seg .lit,
+  .mark .tick,
   .switch span,
   .slider .thumb,
   .presets .ring,
