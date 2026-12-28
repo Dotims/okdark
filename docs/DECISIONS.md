@@ -4,6 +4,10 @@ Each entry: what was decided, the evidence, what was rejected. Evidence scripts 
 `research/spike/`, numbers in `research/README.md`. Add new entries at the end and never rewrite an
 old one: supersede it with a new entry that names it.
 
+"Designed, not run" and "Open" in an entry are the state of the day it was written. What is built is
+in STATUS.md. D33 and later were made while building M0 to M7: their evidence is the code, the named
+tests and the section "Numbers" of STATUS.md.
+
 ## D1. Write a new engine, do not fork Dark Reader
 
 Dark Reader 4.9.138 (MIT) injects 377 KB into every frame, ships an 865 KB list of per-site fixes,
@@ -527,6 +531,172 @@ Open:
   runs. It is safe, because `sure()` is a pure function of its text. It is not in the reference
   engine. M6 builds it and keeps it only if a measurement on a quiet machine shows the gain
   (`docs/milestones/M6-performance.md`, task 2, PITFALLS.md P53).
+
+## D33. The worker follows no redirect
+
+The plan let `css.fetch` follow redirects and check `response.url` afterwards. By then the request
+has been made: a public page could make the worker knock on an address inside the user's network
+(PITFALLS.md P71). Now the worker asks with `redirect: 'manual'` and answers `redirect`. The engine
+then asks for that sheet once itself, from inside the page and without credentials, where CORS and
+the rules of the browser for private networks hold as for any request of the page.
+
+Evidence: "follows no redirect: nothing is asked where it leads" in `tests/e2e/worker.spec.ts`,
+`tests/unit/background/fetch-css.test.ts`.
+
+Rejected: following step by step in the worker, with a check at every step. A redirect that is not
+followed is an opaque response, which tells neither its status nor its target.
+
+Price: a sheet behind a redirect whose server sends no CORS headers is not mirrored. It is counted
+in `failed`. The request of the engine is not named in product rule 6 (STATUS.md, open question 9).
+
+## D34. A drawing gets switches on its root
+
+The plan knew two cases (R43 and R44 as first written): a `rect` behind everything is a background,
+and an `svg` with more than 3 colours and a box above 64 px is a picture that gets no rules. Flags,
+logos with a white glyph, codes to scan and the bars of a chart came out wrong. A paint cannot tell
+what it belongs to, only the drawing as a whole can. Conditions with `:has()` at every paint were
+measured too, and they are slow: 274 ms per full style recalculation against 36.5 ms without
+(PITFALLS.md P60).
+
+Now the engine looks at a drawing once. One rule on its root, which may hold `:has()`, sets
+switches: `--dm--flip`, `--dm--mixed`, `--dm--keep`, `--dm--line`, `--dm--bar`. Every paint is ink
+and holds its other colour behind a switch (REWRITE-RULES.md R43 and R44).
+
+Evidence: the 4 pages of F26 with 56 probes, `tests/browser/attributes.spec.ts`.
+
+Rejected: a class or an attribute on the root (product rule 1), and a list of shapes that make a
+drawing a chart.
+
+Price: these rules depend on what is in the document, so they are in the attributes sheet and never
+in a cached or shared template. At most 100 elements of a drawing are looked at.
+
+## D35. Only colours that are not vivid make a picture
+
+Changes D25. "More than 3 colours is a picture" counted vivid colours too, so a logo in 4 bright
+colours beside a black word was left alone and its black stayed on dark. Now:
+
+- only colours that are not vivid count for the limit of 3;
+- a vivid paint beside another colour keeps its colour, and an icon in one colour is ink, a vivid
+  one too;
+- a flag, a card and a code to scan on a plate are left alone, by the tests that inline drawings get
+  (R43);
+- on a surface in the colour of the text, pale paints go dark, because that surface is light on our
+  page.
+
+Evidence: `tests/unit/rewrite/svg-data.test.ts`, checks T36 to T36l.
+
+Rejected: a higher limit. A picture in 4 greys has no more colours than such a logo.
+
+What the rule still gets wrong is limit L14.
+
+## D36. A mask in any rule makes the background ink
+
+Closes limit L11 and changes D25, which saw a mask only in the block of the colour. Real pages keep
+the two apart: the menu and search icons of Wikipedia and the chevron of MDN were dark on dark. Now
+a block with a mask sets the switch `--dm--mask`, and every mirrored background colour is written as
+a pair that listens to it (R46). A gradient or more than one layer as a mask only fades a surface
+out and sets no switch.
+
+Evidence: "the mask may come from another rule than the colour (R46)" in
+`tests/unit/rewrite/declarations.test.ts`. 22 of 23 marks of F07 are right (21 before).
+
+Rejected: a lookup of the mask in the same sheet, like the surface of a line (D23). The two rules
+are often in different sheets, and the element is where they meet.
+
+Price: mirrors are 5 to 14% larger. On a made-up page with 8000 elements and 4 background rules each
+a full style recalculation takes 19.3 ms without a mirror, 37.7 ms with one declaration and 53.2 ms
+with the pair. Idea for M6: write the pair only on pages that have such a mask.
+
+## D37. Attribute rules sit in the first cascade layer of the page
+
+Closes limit L15 and completes D29. A presentational attribute loses to every rule of the page. Zero
+specificity gave its mirror the same place outside of layers, but a page rule inside a layer lost to
+it. Now the whole attributes sheet is put into the layer that the page declares first, which loses
+to everything (R42, `firstLayer()` in `src/engine/sheets.ts`).
+
+Evidence: "the first cascade layer of a sheet is found" in `tests/browser/attributes.spec.ts`, and
+F41, whose waiver is gone.
+
+Rejected: a layer of our own. It would be declared after those of the page and win over them.
+
+## D38. A faint colour keeps its look
+
+A white highlight at 10% on a dark bar became black at 10% and disappeared. Now a background or a
+line with an alpha of up to 30% keeps its colour (COLOR.md section 4). Inside gradients, shadows and
+other values of several tokens the rule does not hold: a low alpha is one end of a fade there, and
+its colour has to fit the other end.
+
+Evidence: "a faint highlight stays, but not in a gradient or a shadow" in
+`tests/unit/rewrite/declarations.test.ts`, probes of F12 and F20.
+
+Rejected: a look at the surface below, as the line rules have it. A faint background is used over
+anything, and its rule does not say over what.
+
+Open: black films of 5 or 10% stay black, as product rule 3 asks, and cannot be seen on a dark page
+(STATUS.md, open question 2).
+
+## D39. The curtain is a layer, and hides pictures by their size
+
+The built form of D19 and D26. Page rules with `!important` and more specificity shone through the
+first curtain, and so did background pictures and `::before`. Now it is `@layer okdark` with
+`!important`, which beats every important rule outside of layers (PITFALLS.md P57), it covers
+`::before` and `::after`, and it sets `background-size: 0 0`, which hides a picture and still loads
+it (P59).
+
+Evidence: 0 light frames on F03, F49, F51 and F56/head. F56/late is only recorded: 0 as well.
+
+Rejected: `background-image: none` (the load would start when the curtain goes), and a higher
+specificity (there is always a page with more).
+
+## D40. An edited sheet is followed by the identity of its rules
+
+What became of D28. A hint of the hook still only says where to look. The engine keeps the list of
+the rule objects of a sheet, compares it with the present one from both ends, walks what is new, and
+makes the same changes in the mirror with `insertRule` and `deleteRule` (`src/engine/live.ts`). The
+mirror is written anew when more than 50 rules and more than half of the sheet changed.
+
+D28 kept the text of a rule by its object alone. That is not enough: the role of a line can depend
+on another rule of the sheet (D23). So the engine also remembers which rules asked for which
+surface, and walks those again when that surface comes, changes or goes. What D28 assumed is true:
+Chrome keeps the identity of rule objects across inserts.
+
+Evidence: 3600 random edits in `tests/browser/live.spec.ts`, each compared with a fresh walk. A
+second test proves that the comparison can fail.
+
+## D41. The harness counts what the extension can change
+
+- _Light share_ without letters: light text is what a dark page should have (PITFALLS.md P76).
+- _Light frames_ from the start of the engine on, and only where it runs. That the engine starts
+  before the first script of the page is a test of its own (P77).
+- _Engine time_ on the processor, judged only on a quiet machine (P73).
+
+Rejected: higher thresholds. They would have let a white field of the same area pass.
+
+## D42. The cache answers in two steps
+
+Changes D11 and task 4 of M6. **Designed.** The plan sent the whole record of an origin to the page
+in one answer, unless that takes more than 10 ms. The store is built (`src/background/cache-db.ts`),
+and reading a record takes 27 to 43 ms for 1 MB of templates, 112 to 146 ms for 5 MB and 240 to 297
+ms for 16 MB. So the first answer will hold only keys and fingerprints, and the page asks for the
+templates that it uses.
+
+Open: a template also depends on which custom properties earlier sheets of the document gave
+companions to (REWRITE-RULES.md R17). A cached one must not lack a reset that the page needs
+(RUNTIME.md section 12).
+
+## D43. A picture is changed by showing a recoloured copy
+
+Changes task 3 of M8, which had `filter` on an `<img>`. **Designed.** A filter treats every colour
+of an image alike: with a dark word it also turns the bright mark beside it. A copy as a `data:` URL
+can treat each paint for itself: an SVG file as text with the rules of R45, a bitmap in the service
+worker. It is shown by `content` in a rule for the `<img>` and by the mirrored `background-image`,
+so no node and no attribute changes.
+
+Evidence for what is needed: 28 pages, STATUS.md, section "Images". Evidence for the way: the policy
+test in the same section (**verified**) and PITFALLS.md P68.
+
+Not built: a dark plate under the photo of a product, and a layer over an `<img>` under text (limits
+L16 and L17).
 
 ## Later (not planned in detail)
 

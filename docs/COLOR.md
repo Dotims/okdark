@@ -1,8 +1,10 @@
 # Colour model
 
-Status: **verified**. The formulas below are the ones in `research/spike/ref-engine.js`. JavaScript
-and the browser agree within 1/255 per channel on 4527 colour and role pairs
-(`research/spike/js-vs-browser.mjs`). The invariants of section 7 were checked on 200 000 random
+Status: **verified**, unless a part is marked **designed**. The code is `src/core/color`. The
+formulas come from `research/spike/ref-engine.js`, the rule for faint colours (section 4) was added
+when the product was built. JavaScript and the browser agree within 1/255 per channel on 1509
+colours in 3 roles and on see-through colours (`tests/browser/colour.spec.ts`, first measured with
+`research/spike/js-vs-browser.mjs`). The invariants of section 7 were checked on 200 000 random
 colours (`research/spike/invariants.mjs`), the contrast numbers of section 8 come from
 `research/spike/contrast-study.mjs` and `research/spike/palette-tune.mjs`.
 
@@ -62,7 +64,8 @@ Which property gets which role: REWRITE-RULES.md, section 2. A line colour does 
 
 ## 3. Parameters
 
-Defaults (the "default" preset):
+Defaults (the "default" preset, `DEFAULTS` in `src/core/color/roles.ts`). A stored value outside of
+the range that `PARAM_RANGES` allows (`src/core/settings/migrate.ts`) is pulled into it:
 
 | Name | Value | Meaning                                                                                                          |
 | ---- | ----- | ---------------------------------------------------------------------------------------------------------------- |
@@ -143,6 +146,31 @@ A formula sees one colour. What the line is drawn on matters more: a border can 
 repeat the text colour or draw a tick. Those cases are picked out before this role is applied
 (REWRITE-RULES.md, section 16). Tuning candidate for the grey part: section 10.
 
+### Faint colours
+
+White at 10% on a dark bar is a highlight: it shows because it is lighter than the bar. `bg` turned
+it into black at 10%, and the row under the pointer or the edge of a field disappeared. So a surface
+or a line with an alpha of up to 30% keeps its look. The number is 0.305, because 30% written as a
+hex byte is 0.302:
+
+```
+faint = max(0, 1000 (0.305 - alpha))
+bg:     top = A + K (1 - L) + M C + faint
+bd:     the same top, and w = min(1, C BW + faint)
+```
+
+At 30% and below the ceiling lies above every colour, so `bg` returns the colour unchanged. `bd`
+returns a light line unchanged and still puts a dark one on the inverted line: a faint black
+hairline on white becomes a faint grey one. `fg` does not ask for the alpha: faint text is text. On
+a light page a faint light surface is hardly visible, before and after.
+
+The rule does not hold inside gradients, shadows and other values of several tokens. A low alpha is
+one end of a fade there, and white that fades out must stay a pair with the opaque white it comes
+from (REWRITE-RULES.md section 13, slot kinds `S` and `T`).
+
+Black films are the other side of it: a black background at 5 or 10% stays as it is (principle P2)
+and cannot be seen on a dark page. That is open question 2 in STATUS.md.
+
 ### A surface that stays (used by the line rules)
 
 ```
@@ -179,6 +207,11 @@ bd lightness : B0 - B1*l + min(1, c*BW) * max(0, min(l, (A+K) - K*l + M*c) - B0 
 bd chroma    : c * (DC + min(1, c*BW) * ((1-DC) - clamp(0, (1+K)*l - M*c - (A+K), 1-BC)))
 ```
 
+When the text of `X` names an alpha, the form also carries the rule for faint colours (`sheer` in
+`src/core/color/css-form.ts`). With `F = max(0, 305 - 1000 * alpha)` the ceiling `(A+K) - K*l + M*c`
+gets `+ F`, the weight `c*BW` gets `+ F`, and the first argument that is clamped in the chroma gets
+`- F`. A bare `var(--x)` names none, so it gets the short form.
+
 Print numbers with at most 4 decimals.
 
 Facts about relative colour syntax that the design relies on (all verified, see
@@ -207,7 +240,7 @@ A colour text is a **literal** when JavaScript can turn it into OKLCH without th
 | `hsl()` `hsla()`                     | hue in deg, rad, grad, turn or bare number                                                                           |
 | `hwb()`                              |                                                                                                                      |
 | `oklch()` `oklab()`                  | percent of L is of 1, percent of C, a, b is of 0.4. Needed for Tailwind 4, whose whole palette is `oklch()` literals |
-| named colours                        | 148 names. Ship a static table. The spike used a canvas to resolve names, production must not                        |
+| named colours                        | 148 names in a static table (`named.ts`). The spike used a canvas to resolve them                                    |
 
 Everything else (`lab()`, `lch()`, `color()`, `color-mix()`, `light-dark()`, anything containing
 `var()` or `calc()`) is **dynamic** and goes through the CSS form.
@@ -220,13 +253,17 @@ Never transformed, always copied as is: `transparent`, `currentcolor`, the CSS-w
 SVG of a `data:` URL `currentColor` is black, so it is replaced by black in role `fg`
 (REWRITE-RULES.md, R45).
 
+The old HTML attributes (`bgcolor`, `<font color>`) spell colours in their own way, where nearly
+every text is a colour. `legacy.ts` reads them as the browser does (REWRITE-RULES.md, R42).
+
 Output of a literal: `rgb(r, g, b)` when alpha is 1, else `rgba(r, g, b, a)` with `a` at most 4
 decimals.
 
-## 7. Invariants (unit tests in M1)
+## 7. Invariants
 
-Measured on 200 000 random sRGB colours with `research/spike/invariants.mjs`. Port that script to a
-unit test.
+Measured on 200 000 random sRGB colours with `research/spike/invariants.mjs`. Unit tests:
+`tests/unit/color/invariants.test.ts`. Number 8 is `tests/browser/colour.spec.ts`. All of them are
+about opaque colours, except number 12.
 
 1. `bg(x) == x`, bit for bit, whenever `L <= A + K(1-L) + M C` (58 906 of the sample, 0 exceptions).
 2. `fg(x) == x`, bit for bit, whenever `L >= T - S L` and `C <= FC + FU (L - (T - S L))`
@@ -258,6 +295,8 @@ unit test.
 11. For a chroma of `1 / BW` (0.1) or more, the output lightness of `bd` is never below that of
     `bg` (152 046 of the sample, 0 exceptions), and `bd(x) == bg(x)`, bit for bit, whenever the `bg`
     lightness is at least `B0 - B1 L` (127 478 of them, 0 exceptions).
+12. With an alpha of up to 30%, also written as a hex byte, `bg(x) == x` for every colour and
+    `bd(x) == x` for a light one.
 
 ## 8. Contrast behaviour (measured, not guaranteed)
 
@@ -298,7 +337,7 @@ body text on its light grey 14.63, 11.64. Muted grey on white 4.69, 8.82. Link b
 8.16. White on Bootstrap primary 4.50, 5.11. Black on amber 12.88, 8.87. Black on pure red 5.25,
 4.55.
 
-### The pair rule (designed, numbers verified, not yet in the reference engine)
+### The pair rule (designed, numbers verified, not built)
 
 When one style rule declares both `color` and `background-color` as literals, the pair is known and
 can be repaired at rewrite time:
@@ -320,10 +359,9 @@ variables. Those cases are what the parameters above and the audit of M7 are for
 ## 9. Test vectors
 
 Machine readable: `research/spike/vectors.json` (41 inputs, 3 roles, JavaScript result and browser
-result, the parameters and the CSS forms). Copy it to `tests/unit/color/vectors.json` in M1.
-Unit tests compare with the JavaScript columns (`bg`, `fg`, `bd`), exactly. The `*_browser` columns
-are what Chrome computed for the CSS form: 117 of the 123 cells are equal, 6 differ by 1/255.
-Extract:
+result, the parameters and the CSS forms). A copy is `tests/unit/color/vectors.json`. Unit tests
+compare with the JavaScript columns (`bg`, `fg`, `bd`), exactly. The `*_browser` columns are what
+Chrome computed for the CSS form: 117 of the 123 cells are equal, 6 differ by 1/255. Extract:
 
 | Input                       | bg                      | fg                         | bd                      |
 | --------------------------- | ----------------------- | -------------------------- | ----------------------- |
@@ -360,13 +398,16 @@ The defaults were chosen with the measurements of section 8 and checked by eye o
 
 Known things to look at, in this order:
 
-1. The grey part of `bd` in dark sections: a `#333` border in a dark section becomes lighter
-   (0.51) whenever the line rules do not catch it first (REWRITE-RULES.md R47: a line on a surface
-   that stays is kept, but only when that surface is found in the same sheet). Candidate:
-   `B0 0.5, B1 0.2`. The roll-off for near white borders that the first plan asked for is no longer
-   a parameter question: a border that repeats its own surface now continues it (R47).
-2. Presets (M5): "default" as above, "OLED" with `A = 0`, "soft" with `A = 0.22`, "contrast" with
-   `M = 0.3`.
+1. The grey part of `bd` in dark sections: a `#333` border in a dark section becomes lighter (0.51)
+   whenever the line rules do not catch it first (REWRITE-RULES.md R47: a line on a surface that
+   stays is kept, but only when that surface is found in the same sheet). Candidate:
+   `B0 0.5, B1 0.2`. It was tried on F07 when that fixture was built, and it hurts the marks that
+   are drawn with grey borders: a caret falls from 3.26 to 2.36, a chevron from 5.15 to 3.12. The
+   roll-off for near white borders that the first plan asked for is no longer a parameter question:
+   a border that repeats its own surface now continues it (R47).
+2. Presets: "default" as above, "oled" with `A = 0`, "soft" with `A = 0.22`, "contrast" with
+   `M = 0.3` (`PRESETS` in `roles.ts`, chosen in the popup and on the options page). They were not
+   checked on F10 and on the form pages yet (M7).
 3. A tint for neutrals (Dark Reader's warm look) is not in v1. It needs the OKLab form of the CSS
    expression, see DECISIONS.md, "Later".
 4. Mid grey ink drawn with borders. The inverted line maps mid greys to mid greys (`#888` becomes

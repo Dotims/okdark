@@ -1,8 +1,10 @@
 # Rewrite rules
 
-How one page style sheet becomes one mirror sheet. Every rule here is implemented in
-`research/spike/ref-engine.js` and proven by `research/spike/mechanisms.mjs` (118 checks, listed in
-section 12) unless it is marked **designed**.
+How one page style sheet becomes one mirror sheet. Every rule here is built in `src/core/rewrite`
+and `src/engine`. It is checked by the 118 checks of section 12, by unit tests and by the fixtures,
+unless it is marked **designed**. The reference engine of the spike (`research/spike/ref-engine.js`)
+came first and is history now: it does not know the rules that were added or changed while the
+product was built. Where this document names it, a number or a finding comes from there.
 
 Rule ids (R1, R2, ...) are stable. Tests and commits refer to them.
 
@@ -11,7 +13,8 @@ Rule ids (R1, R2, ...) are stable. Tests and commits refer to them.
 - **R1** A mirror rule has the same selector text and sits inside the same at-rules as its
   original. Importance is copied. Property order inside a block does not matter.
 - **R2** A mirror rule contains only the properties listed in section 2, plus companion custom
-  properties (section 5) and the two helper properties of section 7.
+  properties (section 5) and helper properties. The name of a helper begins with `--dm--` (section
+  10).
 - **R3** Every declaration of a tracked property is mirrored, even when the value does not change
   (`color: inherit`, `background-color: transparent`, a dark colour that maps to itself).
   Dropping "unchanged" declarations breaks the cascade proof of ARCHITECTURE.md, section 1.
@@ -34,15 +37,18 @@ Rule ids (R1, R2, ...) are stable. Tests and commits refer to them.
 
 Special: `color-scheme` (R30), `background-clip` (R27).
 
-The tables give the default role. Two properties are looked at more closely before it is used:
+The tables give the default role. Three kinds of properties are looked at more closely before it is
+used:
 
 - a border, outline or column rule colour is a **line colour**: what the line is drawn on can make
   it `bg`, `fg` or leave it unchanged (section 16, R47);
-- `background-color` is ink behind a mask (R46) and a line colour on a thin shape (R49).
+- `background-color` is ink behind a mask (R46) and a line colour on a thin shape (R49);
+- `fill`, `stroke` and `stop-color` are ink, unless the root of their drawing asks for another
+  colour (R44).
 
 Never touched: `filter`, `backdrop-filter`, `mask*`, `content`, `border-image*`, `opacity`,
-`mix-blend-mode`, and every non colour property. (`mask-image`, `width`, `height`, `transform` and
-`rotate` are read by R46, R47 and R49. They are never written.)
+`mix-blend-mode`, and every non colour property. (`mask-image`, `mask`, `width`, `height`,
+`transform` and `rotate` are read by R46, R47 and R49. They are never written.)
 
 CSSOM expands literal shorthands, so `border: 1px solid #ddd` is seen as its longhands and needs no
 special code. Shorthands that contain `var()` are the exception (section 6).
@@ -83,10 +89,12 @@ Two rewriting modes:
 Let `S` be the role suffix: `--dmbg`, `--dmfg`, `--dmbd`.
 
 - **R12 pure, top level.** `var(--x)` or `var(--x, fallback)` becomes
-  `var(--x<S>, <CSS form>(var(--x, fallback)))`.
-  The companion is used when the definition is known to us. Otherwise the browser transforms
-  whatever the variable holds. The fallback is not rewritten, because the CSS form transforms the
-  final colour.
+  `var(--x<S>, <CSS form>(var(--x, fallback)))`. The companion is used when the definition is known
+  to us. Otherwise the browser transforms whatever the variable holds. The fallback is not
+  rewritten, because the CSS form transforms the final colour. A text that names an alpha (a `/`,
+  `transparent`, `rgba(` or `hsla(`) gets the form that leaves faint colours alone (COLOR.md section
+  5). A bare `var(--x)` says nothing about its alpha, so a faint colour that only the browser sees
+  is treated like an opaque one.
 - **R13 struct.** `var(--x)` becomes `var(--x<S>, var(--x))`, and `var(--x, fallback)` becomes
   `var(--x<S>, var(--x, <fallback rewritten in struct mode>))`.
   If no companion exists the original value is used unchanged (it may be a length, not a colour).
@@ -95,15 +103,28 @@ Let `S` be the role suffix: `--dmbg`, `--dmfg`, `--dmbd`.
 - **R15** `var()` nested inside a colour function is covered by R8: the function is wrapped as a
   whole. `var()` nested inside any other function (`calc`, `linear-gradient`, ...) is rewritten by
   R13 in place.
-- **R16** Names that contain `--dm` are ours and are never rewritten.
+- **R16** Names that begin with `--dm--`, and names that end in `--dmbg`, `--dmfg`, `--dmbd`,
+  `--dmbgc`, `--dmbgi` or `--dmbdc`, are ours and are never rewritten. Every other name belongs to
+  the page, `--dm-accent` too.
 
 ## 5. Custom property definitions (companions)
 
 For each declaration `--x: V` (also `@property --x { initial-value: V }`, R36):
 
-- **R17** Rewrite `V` in struct mode once per role. If no role changed anything (no colour token,
-  no `var()`), emit nothing. Otherwise emit `--x--dmbg`, `--x--dmfg`, `--x--dmbd` with the three
-  results. Importance is copied.
+- **R17** A literal colour becomes `--x--dmbg`, `--x--dmfg` and `--x--dmbd` with that colour in the
+  three roles. Anything else is rewritten in struct mode once per role, and the three results are
+  emitted the same way. Importance is copied. When the rewriting finds nothing to change (no colour
+  token, no `var()`):
+  - the three companions hold `V` itself if another definition of the same name in the document has
+    companions, or if `V` is a colour word (`transparent`, `currentcolor`, a system colour).
+    Companions are inherited like the variable: without this a block that sets `--x: transparent`
+    would keep the companions of an outer `--x: #fff`;
+  - otherwise nothing is emitted. One exception: an image that stands beside other words goes on to
+    R19, although no colour is in the value (check T5).
+
+  Which names have companions is known in the order of the walk. A definition without a colour that
+  is walked before the first one with a colour gets no such reset.
+
 - **R18** If `V` is exactly one `var(--y)` or `var(--y, ...)` token, also emit
   `--x--dmbgc: var(--y--dmbgc)`, `--x--dmbgi: var(--y--dmbgi)`, `--x--dmbdc: var(--y--dmbdc)` so
   that alias chains keep working (check T25).
@@ -111,8 +132,13 @@ For each declaration `--x: V` (also `@property --x { initial-value: V }`, R36):
   - if any layer holds an image token (`url`, `image`, `image-set`, `cross-fade`, `element`,
     `paint`, any gradient function), emit `--x--dmbgi` = for each layer its image token rewritten in
     struct mode with role `bg`, or `none` for a layer without one, joined by `, `;
-  - if the last layer holds a colour token, emit `--x--dmbgc` = that colour as `bg`, and, when there
-    is exactly one layer, `--x--dmbdc` = that colour as `bd`.
+  - emit `--x--dmbgc` = the last colour token of the last layer as `bg`. Without one, and only if
+    `V` holds an image, it is the last `var()` of that layer;
+  - when there is exactly one layer, emit `--x--dmbdc` = that colour token as `bd`. Without one it
+    is the last `var()`, and only if a line style stands beside it (`solid`, `dashed`, `dotted`,
+    `double`, `groove`, `ridge`);
+  - if another definition of the name has these parts, the ones that this definition lacks are
+    written as `initial` (or as the CSS-wide word that `V` is), for the reason given in R17.
 
 Why three flavours: a variable holding `#fff` may be used as a background in one rule and as text in
 another. Why the extra ones: a variable may hold a whole shorthand value
@@ -143,17 +169,20 @@ tokens):
 
 - **R21 colour.** If `background-color` is pending: the last literal colour token of the last layer,
   as `bg`. If there is none, the last top level `var()` token `V` of that layer: when it is the only
-  token of the whole value, `var(--x--dmbgc, var(--x--dmbg, <CSS form bg>(V)))`, otherwise
-  `var(--x--dmbg, <CSS form bg>(V))`. If neither exists, emit nothing.
+  token of the layer, `var(--x--dmbgc, var(--x--dmbg, <CSS form bg>(V)))`, otherwise
+  `var(--x--dmbg, <CSS form bg>(V))`. If neither exists, emit nothing. Like every background colour
+  it is written as the pair of R46.
 - **R22 image.** If `background-image` is pending:
-  - the value is one `var()` token: `var(--x--dmbgi, var(--x--dmbg, <the original token>))`;
+  - the value is one layer without an image token and with exactly one `var()` token, alone or
+    beside other words: `var(--x--dmbgi, var(--x--dmbg, <the original token>))`. When the variable
+    holds no image this is invalid, which is `none`, as on the page;
   - otherwise, only when at least one layer has a gradient or an SVG in a `data:` URL (R45)
     **and** no layer has a `var()` token without an image token: for each layer its image token
     rewritten (struct, `bg`) or `none`, joined by `, `. In all other cases emit nothing, the
     original image stays.
 
-Why R22 is careful: if a layer is `var(--img) no-repeat`, we cannot know whether `--img` holds an
-image, and writing `none` for it would delete a picture.
+Why R22 is careful: if one of several layers is `var(--img) no-repeat`, we cannot know whether
+`--img` holds an image, and writing `none` for it would delete a picture.
 
 Border family, `outline`, `column-rule` (role `bd`, or the role that R47 gives a line colour),
 `text-decoration`, `-webkit-text-stroke`, `text-emphasis` (role `fg`):
@@ -163,13 +192,13 @@ Border family, `outline`, `column-rule` (role `bd`, or the role that R47 gives a
   does (1 value: all, 2: vertical and horizontal, 3: top, horizontal, bottom, 4: top, right,
   bottom, left).
 - **R24** The others: the last literal colour token as a pure colour of the role. If there is none,
-  the last top level `var()` token: when it is the only token, for the border family
-  `var(--x--dmbdc, var(--x--dmbd, <CSS form bd>(V)))`, otherwise `var(--x<S>, <CSS form>(V))`.
-  Emit the result for each pending target longhand.
-  For the `bd` shorthands the role of a literal token, and of a `var()` token that stands beside
-  other tokens (`border: 1px solid var(--c)`), is decided by R47 first: `bg` or `fg` gives
-  `var(--c--dmbg, <CSS form bg>(V))` or the `fg` twin, a kept line copies the token. A `var()` that
-  is the whole value keeps the `--dmbdc` form above: the walker cannot see the colour inside it.
+  the last top level `var()` token: when it is the only token, for the `bd` shorthands
+  `var(--x--dmbdc, var(--x--dmbd, <CSS form bd>(V)))`, otherwise `var(--x<S>, <CSS form>(V))`. Emit
+  the result for each pending target longhand. For the `bd` shorthands the role of a literal token,
+  and of a `var()` token that stands beside other tokens (`border: 1px solid var(--c)`), is decided
+  by R47 first: `bg` or `fg` gives `var(--c--dmbg, <CSS form bg>(V))` or the `fg` twin, a kept line
+  copies the token. A `var()` that is the whole value keeps the `--dmbdc` form above: the walker
+  cannot see the colour inside it.
 
 An honest limit of R21 and R24: when the last `var()` of `border: 1px solid var(--w)` is not a
 colour, the wrapped value is invalid at computed-value time and the longhand falls back to its
@@ -196,74 +225,71 @@ when the last variable held, for example, a position. No real page in the spike 
      scratch `CSSStyleSheet`, then read `tmp.cssRules[0].selectorText`.
   4. Cut the value from the original text at the offsets of the hit and remove comments from it.
      Drop the hit unless the value is closed: `closed(value, true)` of R55 (checks T49, T49b).
-  5. Index `{ prop, value, important }` by that canonical selector text.
+  5. Keep `{ property, value, important }` with its block, and the block under that canonical
+     selector text.
 
-  When a style rule has pending longhands that no readable shorthand explains, look its
-  `selectorText` up in the index and feed the entries into R20 to R24. An entry is used only if
+  The index is built when the first rule of a sheet has pending longhands that no readable shorthand
+  explains. Then the blocks with the `selectorText` of the rule are looked up. A block belongs to
+  the rule only when the browser reads the same declarations out of both: its text is parsed in the
+  scratch sheet, and its `cssText` has to equal the one of the rule. Of several equal blocks each is
+  used once, in order. So the same selector in two at-rules gets its own entries, and a rule that
+  the page has edited since recovers nothing. The entries go into R20 to R24, after the readable
+  shorthands, the last one of the block first. An entry is used only if
   `CSS.supports(property, value)` is true: the browser itself must accept the text as that
-  declaration, so a declaration that it refused on the page is never recovered (check T52). Ask
-  at this point of use and keep the answer on the entry. Asking for every hit of the scan was
-  slow (PITFALLS.md P52). What the entries produce is checked again when it is written, like
-  every declaration (R55).
+  declaration, so a declaration that it refused on the page is never recovered (check T52). Ask at
+  this point of use and keep the answer on the entry. Asking for every hit of the scan was slow
+  (PITFALLS.md P52). What the entries produce is checked again when it is written, like every
+  declaration (R55).
 
 - Source text comes from `<style>.textContent` (available at once), from the service worker fetch
   for cross-origin sheets, and for same-origin `<link>` sheets from a fetch of their URL (late, see
-  RUNTIME.md, "Late fix-up"). Constructed sheets have no source text: there the pending longhands
-  stay unmirrored and the sheet is counted in coverage as `lost` (limit L4).
-- Known imprecision: the index is keyed by selector only, so the same selector in two at-rule
-  contexts shares its entries, and a nested rule (`&`) is looked up by its own selector text. Both
-  are acceptable because R20 only ever fills longhands that are pending in the block at hand.
+  RUNTIME.md, "Late fix-up"). Constructed sheets have no source text, and none is fetched for a
+  sheet that a readable sheet imports: there the pending longhands stay unmirrored. A rule with a
+  longhand that stays unexplained is counted as `lost` (limit L4).
 
 ## 7. Gradients and gradient text
 
 - **R26** `background-image` with any colour token or `var()`: rewrite in struct mode with role
   `bg`. `url()` layers are kept (made absolute, or recoloured when they are SVG icons in a `data:`
-  URL, R45). A value without colours is still mirrored (R3).
+  URL, R45). A value without colours is still mirrored (R3). The colours of a gradient are no
+  surfaces: a stop with a low alpha is one end of a fade, so the rule for faint colours (COLOR.md
+  section 4) does not count in it.
 - **R27** Text painted with a gradient (`background-clip: text` plus transparent text fill) needs
   ink colours, not background colours, and the clip is often declared in another rule than the
-  gradient. Solution with two registered custom properties in the base sheet:
-
-  ```css
-  @property --dm-clip {
-    syntax: '*';
-    inherits: false;
-  }
-  @property --dm-g {
-    syntax: '*';
-    inherits: false;
-  }
-  ```
-  - every mirrored gradient is emitted as two declarations:
-    `--dm-g: var(--dm-clip) <gradient rewritten with role fg>;`
-    `background-image: var(--dm-g, <gradient rewritten with role bg>);`
+  gradient. The same trick serves R44 and R46, so here it is in full. Two custom properties are
+  registered in the base sheet (section 10) with the syntax `*` and `inherits: false`: the
+  **switch** `--dm--clip` and the **helper** `--dm--g`.
+  - a value that holds a gradient and a colour or a `var()` is emitted as two declarations:
+    `--dm--g: var(--dm--clip) <the value rewritten with role fg>;`
+    `background-image: var(--dm--g, <the value rewritten with role bg>);`
   - a block that declares `background-clip: text` or `-webkit-background-clip: text` gets
-    `--dm-clip: ;` (empty value).
+    `--dm--clip: ;` (empty value) as its last declaration.
 
-  On an element without the clip, `--dm-clip` is not set, `--dm-g` is invalid, and the fallback
-  (the `bg` variant) is used. On an element with the clip, `--dm-g` is the `fg` variant.
+  On an element without the clip, `--dm--clip` is not set, `--dm--g` is invalid, and the fallback
+  (the `bg` variant) is used. On an element with the clip, `--dm--g` is the `fg` variant.
   `inherits: false` stops both from leaking to children (checks T17, T17b, T17c).
 
 ## 8. Shadows
 
 - **R28** `box-shadow` and `text-shadow` colours use role `bg`: a dark shadow stays dark, a light
-  glow or inset highlight becomes dark (checks T10, T10b, T10c).
+  glow or inset highlight becomes dark, a faint one too (checks T10, T10b, T10c).
 
 ## 9. At-rules
 
-| Rule                                                                                                         | Mirror                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **R29** `@media`                                                                                             | same condition. Skipped completely when the media list is print only: **every** query of the comma separated list starts with `print` or `only print` (per query: `/^\s*(only\s+)?print\b/i`). `@media not print` and `@media print, (min-width: 1px)` apply on screen and are mirrored (checks T19 to T19d)                                                                                                                                                                                          |
-| **R30** `color-scheme: X`                                                                                    | `color-scheme: dark`. A CSS-wide keyword is copied instead, like every tracked declaration (R3): a later `color-scheme: inherit` of the page must still beat the mirror of an earlier `color-scheme: light` (checks T18, T18b)                                                                                                                                                                                                                                                                        |
-| **R31** `@supports`, `@container`                                                                            | same condition text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| **R32** `@layer name { }`                                                                                    | `@layer name { }`, which appends to the same layer. Statement form `@layer a, b;` is not copied                                                                                                                                                                                                                                                                                                                                                                                                       |
-| **R33** `@scope (start) to (end)`                                                                            | same prelude (check T45). An `@scope` without a prelude is skipped and counted as `unscoped` (limit L2, check T45b)                                                                                                                                                                                                                                                                                                                                                                                   |
-| **R34** `@starting-style`                                                                                    | same                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **R35** nesting                                                                                              | nested style rules are emitted nested, with their own `selectorText`. `CSSNestedDeclarations` (bare declarations after a nested rule) are emitted in place                                                                                                                                                                                                                                                                                                                                            |
-| **R36** `@property --x`                                                                                      | if `initial-value` yields companions (R17 to R19): `:root, :host { <companions> }`. `CSSPropertyRule.name` comes unescaped and is written escaped, and the initial value is raw text that is checked like any declaration (R55, check T53)                                                                                                                                                                                                                                                            |
-| **R37** `@keyframes`                                                                                         | if any keyframe has a colour declaration: emit the whole `@keyframes <name>` again, each keyframe with its original declarations plus the mirrored ones. The later definition of the same name replaces the page's. The original declarations come from the keyframe's `style.cssText`, which is raw text: it is split with `declList()` and every declaration is checked on its own, so one that ends open is left out and the others stay. The name is written with `CSS.escape()` (R55, check T55) |
-| **R38** `@import`                                                                                            | the imported sheet is walked in place, wrapped in the import's `@layer`, `@supports` and `@media` conditions, with URLs resolved against the imported sheet. Each wrapper is a block of R55                                                                                                                                                                                                                                                                                                           |
-| **R39** `@namespace`                                                                                         | copied to the top of the mirror when its text is closed (R55)                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| **R40** `@font-face`, `@page`, `@counter-style`, `@font-feature-values`, `@view-transition`, `@position-try` | ignored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Rule                                                                                                         | Mirror                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **R29** `@media`                                                                                             | same condition. Skipped completely when the media list is print only: **every** query of the comma separated list starts with `print` or `only print` (per query: `/^\s*(only\s+)?print\b/i`). `@media not print` and `@media print, (min-width: 1px)` apply on screen and are mirrored (checks T19 to T19d)                                                                                                                                                                                                                                                                                                             |
+| **R30** `color-scheme: X`                                                                                    | `color-scheme: dark`. A CSS-wide keyword is copied instead, like every tracked declaration (R3): a later `color-scheme: inherit` of the page must still beat the mirror of an earlier `color-scheme: light` (checks T18, T18b)                                                                                                                                                                                                                                                                                                                                                                                           |
+| **R31** `@supports`, `@container`                                                                            | same condition text                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **R32** `@layer name { }`                                                                                    | `@layer name { }`, which appends to the same layer. Statement form `@layer a, b;` is not copied. The first layer of a sheet is remembered for R42                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| **R33** `@scope (start) to (end)`                                                                            | same prelude (check T45). An `@scope` without a prelude is skipped and counted as `unscoped` (limit L2, check T45b)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **R34** `@starting-style`                                                                                    | same                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| **R35** nesting                                                                                              | nested style rules are emitted nested, with their own `selectorText`. `CSSNestedDeclarations` (bare declarations after a nested rule) are emitted in place                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **R36** `@property --x`                                                                                      | if `initial-value` yields companions (R17 to R19): `:root, :host { <companions> }`. `CSSPropertyRule.name` comes unescaped and is written escaped, and the initial value is raw text that is checked like any declaration (R55, check T53)                                                                                                                                                                                                                                                                                                                                                                               |
+| **R37** `@keyframes`                                                                                         | if any keyframe has a colour declaration: emit the whole `@keyframes <name>` again, each keyframe with its original declarations plus the mirrored ones. The later definition of the same name replaces the page's. In a frame `background-color` has no helper (R46) and no switch is set: a helper would jump where a colour fades. The original declarations come from the keyframe's `style.cssText`, which is raw text: it is split with `declList()` and every declaration is checked on its own, so one that ends open is left out and the others stay. The name is written with `escapeIdent()` (R55, check T55) |
+| **R38** `@import`                                                                                            | the imported sheet is walked in place, wrapped in the import's `@layer`, `@supports` and `@media` conditions, with URLs resolved against the imported sheet: `@supports` inside `@media` inside `@layer`. Each wrapper is a block of R55. Sheets that import each other are walked once, and at most 5 deep                                                                                                                                                                                                                                                                                                              |
+| **R39** `@namespace`                                                                                         | copied to the top of the mirror when its text is closed (R55), in front of a `@media` wrapper                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **R40** `@font-face`, `@page`, `@counter-style`, `@font-feature-values`, `@view-transition`, `@position-try` | ignored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 A `<style media="...">`, `<link media="...">` or sheet with a `media` list: the whole mirror is
 wrapped in `@media <that list>`, and dropped if it is print only. "Print only" is always the test
@@ -272,22 +298,21 @@ asked "contains `print`, and neither `screen` nor `all`", which wrongly dropped 
 (PITFALLS.md P35). A disabled sheet has no mirror.
 
 Every sheet we adopt (curtain, base, attributes, mirrors, inline) is created with
-`new CSSStyleSheet({ media: 'screen' })`, so printing uses the page's original colours (check
-T31).
+`new CSSStyleSheet({ media: 'screen, okdark' })`, so printing uses the page's original colours
+(check T31). The unknown media type `okdark` never applies. It marks a sheet as ours, also for an
+engine of another version of the extension that starts in the same document (`src/engine/own.ts`).
 
 ## 10. Base sheet
 
-First of our sheets in the document (not repeated in shadow roots):
+First of our sheets in the document (not repeated in shadow roots). `BASE` in
+`src/engine/attributes.ts`:
 
 ```css
 :root {
   color-scheme: dark !important;
 }
-@property --dm-clip {
-  syntax: '*';
-  inherits: false;
-}
-@property --dm-g {
+/* the same for each helper: --dm--clip, --dm--g, --dm--mask, --dm--m, --dm--f, --dm--s, --dm--o, --dm--f1 */
+@property --dm--clip {
   syntax: '*';
   inherits: false;
 }
@@ -302,52 +327,131 @@ First of our sheets in the document (not repeated in shadow roots):
 - `fill: currentColor` at zero specificity: SVG shapes without any fill are black by default and
   would vanish. `fill` is inherited, so this makes them follow the text colour. Explicit
   `fill="none"`, fill attributes and inherited fills still win (4 checks T16).
+- The helpers belong to one element, so they must not reach its children:
+
+  | Name                                        | Kind   | Rule | Holds                                               |
+  | ------------------------------------------- | ------ | ---- | --------------------------------------------------- |
+  | `--dm--clip`                                | switch | R27  | the background is clipped to the text               |
+  | `--dm--g`                                   | helper | R27  | the gradient in ink colours                         |
+  | `--dm--mask`                                | switch | R46  | the element is painted through the mask of an icon  |
+  | `--dm--m`                                   | helper | R46  | the background colour as ink                        |
+  | `--dm--f`, `--dm--f1`, `--dm--s`, `--dm--o` | helper | R44  | another colour of `fill`, `stroke` and `stop-color` |
+
+- Not registered on purpose, because they have to reach every shape of a drawing: the switches
+  `--dm--flip`, `--dm--mixed`, `--dm--line`, `--dm--keep` and `--dm--bar` of R44. They are set at
+  the root of a drawing and inherited.
 
 ## 11. Inline styles and presentational attributes
 
-- **R41 inline `style=""`.** For each distinct attribute text that mentions a colour property, run
-  the block rules on `element.style` and emit
-  `:where([style="<exact attribute text>"]) { <declarations, all !important> }`. The attribute
-  text is written with `cssString()` (R51), never pasted: a form feed in it would otherwise end
-  the string (check T46). An attribute text with U+0000 or half a surrogate pair gets no rule
-  (R51). `!important` is needed to beat the inline declaration, which is not
-  important itself. The `:where()` keeps the specificity at zero, so every mirrored page rule with
+- **R41 inline `style=""`.** For each distinct attribute text of at most 2000 characters that
+  mentions a tracked property, a mask or a custom property, run the block rules on `element.style`
+  and emit `:where([style="<exact attribute text>"]) { <declarations, all !important> }`. The
+  attribute text is written with `cssString()` (R51), never pasted: a form feed in it would
+  otherwise end the string (check T46). An attribute text with U+0000 or half a surrogate pair gets
+  no rule (R51). `!important` is needed to beat the inline declaration, which is not important
+  itself. The `:where()` keeps the specificity at zero, so every mirrored page rule with
   `!important` and a specificity above zero still wins, as it does on the page:
-  `.x { color: red !important }` beats an inline `color` (check T14c). With a bare
-  `[style="..."]`, specificity (0,1,0), our later rule won that tie (PITFALLS.md P36). One tie
-  remains: a page rule with `!important` and zero specificity (`*`, `:where()`) loses to ours,
-  because ours comes later (rare). One rule serves every element with the same text.
-- **R42 presentational attributes.** `bgcolor` (any element) gives `background-color` as `bg`;
-  `body[text]` gives `color` as `fg`; `font[color]` gives `color` as `fg`; inside `svg`: `fill`,
-  `stroke`, `stop-color` as `fg`. Emitted as `:where([attr="value"]) { ... }`, the value written
-  with `cssString()` (R51, check T46c). The rule has zero specificity like the attribute itself,
-  and sits in a sheet placed **before** the mirrors so that the mirror of any unlayered page rule
-  still overrides it. A page rule inside a cascade layer does not: unlayered beats layered (limit
-  L15).
+  `.x { color: red !important }` beats an inline `color` (check T14c). With a bare `[style="..."]`,
+  specificity (0,1,0), our later rule won that tie (PITFALLS.md P36). One tie remains: a page rule
+  with `!important` and zero specificity (`*`, `:where()`) loses to ours, because ours comes later
+  (rare). One rule serves every element with the same text.
+- **R42 presentational attributes.** Emitted as `:where([attr="value"]) { ... }`, the value written
+  with `cssString()` (R51, check T46c):
+
+  | Attribute                               | On                                 | Property                                 | Role |
+  | --------------------------------------- | ---------------------------------- | ---------------------------------------- | ---- |
+  | `bgcolor`                               | any element                        | `background-color`                       | `bg` |
+  | `bordercolor`                           | `table`                            | the 4 border colours                     | `bd` |
+  | `text`                                  | `body`                             | `color`                                  | `fg` |
+  | `link`, `vlink`, `alink`                | `body`, applies to the links in it | `color`                                  | `fg` |
+  | `color`                                 | `font`                             | `color`                                  | `fg` |
+  | `color`                                 | `hr`                               | `background-color`, the 4 border colours | `bd` |
+  | `color`, `fill`, `stroke`, `stop-color` | `svg` and everything in it         | the property of the same name            | `fg` |
+  - The HTML attributes are read the old way (`src/core/color/legacy.ts`): every text is a colour
+    except an empty one and `transparent`. An SVG value has to be a literal colour, a `var()` or a
+    colour function.
+  - The rules for `fill`, `stroke` and `stop-color` name no `svg` ancestor. The copy that `<use>`
+    makes of a drawing has none (PITFALLS.md P55).
+  - **Their place in the cascade.** On the page an attribute loses to every rule. Zero specificity
+    and a place **before** the mirrors do the same for rules outside of layers, but a rule inside a
+    layer would lose to ours. So when a sheet of the root declares a cascade layer, the whole
+    attributes sheet is put into the **first** one, the layer that loses to everything (`firstLayer`
+    in `src/engine/sheets.ts`, checked as a prelude like any other name). This took limit L15 away.
+  - One more rule joins the sheet when an element has a `placeholder`:
+    `::placeholder { color: #a8a8a8 }`. The browser's own colour for it is made for a white field
+    and stays the same in a dark one.
+
 - Limits and the runtime side (changes, cost caps): RUNTIME.md, "Inline styles".
 
-### SVG pictures (designed, not in the reference engine)
+### Inline SVG
 
-The reference engine treats every SVG paint as ink (`fg`). That is right for icons and wrong for
-pictures: in a chart with a white background rect and black bars, the bars turn light and the rect
-stays white. Two rules to try in M4, each kept only if fixture F26 proves it:
+Icons are ink, pictures are not: in a chart with a white plate and black bars, ink would turn the
+bars light and leave the plate white. The same `fill="#333"` can stand in an icon and in a chart,
+and no element may be marked. So a paint is written together with the other colours that it may
+need, and a rule for the root of a drawing sets the switches that choose one of them (the trick of
+R27). A **drawing** is an outermost `svg` or a `symbol`. Code: `src/engine/drawings.ts`, `paints.ts`
+and `shapes.ts` in `src/core/rewrite`. The reference engine has neither rule. Fixture F26.
 
-- **R43 background rect.** A `rect` that is the first painted child of an `svg` (or of its first
-  `g`) and whose `width` and `height` are `100%` or equal the `viewBox` size is a background. Its
-  fill uses role `bg`. The rule names the rect by its own attribute values, for example
-  `:where(svg > rect[fill="#fff"][width="100%"][height="100%"])`.
-- **R44 pictures are left alone.** An `svg` with more than 3 distinct paint values (attributes and
-  inline styles) and a rendered box above 64 px is a picture, like an `img`: no attribute rules for
-  it. To make that possible without marking elements, attribute rules for SVG are emitted per
-  `svg` signature (its `viewBox`, `width`, `height` and `class` attribute values) instead of for all
-  `svg` elements, and only for icons.
+- **R44 paints.** A literal `fill`, `stroke` or `stop-color` is ink with another colour behind a
+  helper, wherever it comes from: an attribute, an inline style or a page rule. The first row that
+  fits:
 
-Paints set by page CSS rules (`.icon { fill: #333 }`) always go through the normal mirror.
+  | The paint                                                                  | Switch at the root | Its other colour         |
+  | -------------------------------------------------------------------------- | ------------------ | ------------------------ |
+  | _pale_: alpha 0.5 or more, L 0.8 or more, C below 0.05                     | `--dm--flip`       | role `bg`, a stroke `bd` |
+  | _vivid_: L 0.5 or more, C 0.1 or more                                      | `--dm--mixed`      | the colour of the page   |
+  | any other `stroke`                                                         | `--dm--line`       | the colour of the page   |
+  | any other `fill` or `stop-color`                                           | `--dm--keep`       | the colour of the page   |
+  | the same, a dark grey `fill`: alpha 0.5 or more, L below 0.6, C below 0.06 | also `--dm--bar`   | role `bd`                |
+
+  `fill: #333` is written as:
+
+  ```css
+  --dm--f: var(--dm--keep) #333;
+  --dm--f1: var(--dm--bar) <#333 as bd>;
+  fill: var(--dm--f1, var(--dm--f, <#333 as fg>));
+  ```
+
+  A paint that goes through `var()` has no helper: its colour is not known, so it is always ink.
+
+- **R43 what a drawing is.** A drawing is looked at as a whole when the paints that were met in it
+  weigh 2 or more: a literal paint or `currentColor` weighs 1, a pale one 2, and so do a text, a
+  mask, a pattern, a `<style>` and `preserveAspectRatio="none"`. Below that it is an icon in one
+  colour and needs no rule. The first class that fits:
+
+  1. every text in it is pale: it was made for a dark ground. _Keep_;
+  2. the first shape that can be seen covers the whole drawing (within 2%), and its colour stays
+     (COLOR.md section 4), or it is the plate of a code to scan with at most 2 colours. _Keep_;
+  3. it has a text: a chart. _Flip_, and `--dm--bar` for its shapes and for groups without a text,
+     because the bars of a chart are large and must not be as light as its text;
+  4. it has more than 3 colours that are not vivid: a picture. _Keep_;
+  5. it is 1.2 to 2.2 times wider than high, has more than one colour, one of them with a C of 0.08
+     or more, and a plate or a stripe from edge to edge: a flag or a card. _Keep_;
+  6. it has a pale and a dark paint: an icon with inner contrast. A shape that names no paint is
+     black. _Flip_;
+  7. it has a vivid paint and another one: a logo. Only `--dm--mixed` is set;
+  8. anything else is ink.
+
+  _Flip_ sets `--dm--flip` and `--dm--mixed`. _Keep_ sets `--dm--mixed`, `--dm--keep` and
+  `--dm--line` and takes `--dm--flip` back. A code to scan is a path of 200 characters or more that
+  holds only straight lines and 30 outlines or more, or 25 `rect` or `use` elements of one height.
+
+  The rule is `svg:where(<what decided>)`: the selector names the attribute values of the paints
+  that made the decision, with `:has()`, so all drawings with these paints share one rule. The rule
+  of a _keep_ is `svg:not(a):where(...)`, one step stronger, because a picture has pairs of colours
+  that also occur in icons. It adds `fill: #000` when a shape in the drawing names no paint. At most
+  100 elements of a drawing are looked at. Three rules are always there: a `mask` keeps its paints
+  and is black by default (they are luminance, not colour), a `pattern` flips, and a drawing that is
+  stretched with `preserveAspectRatio="none"` flips and keeps the rest, because it is the edge of a
+  section.
+
+  Why at the root: a condition with `:has()` at every paint made a style recalculation 7 times
+  slower (DECISIONS.md D34).
 
 ## 12. Acceptance: the mechanism checks
 
-`research/spike/mechanisms.html` plus `mechanisms.mjs` are the answer key for M2. Port them into
-`tests/browser/` and keep the names:
+`tests/browser/mechanisms.spec.ts` runs them against the product. They were ported from
+`research/spike/mechanisms.html` and `mechanisms.mjs` and kept their names:
 
 T1 literal background, text, border. T2 variable as background and as text, literal companion keeps
 `rgb()` serialisation. T3 `background: var(colour)`. T3b `background: var(gradient)` stops, colour
@@ -409,19 +513,28 @@ keyframe whose last declaration ends open keeps its closed declarations. T56 a `
 
 118 checks in all: several ids hold more than one.
 
-## 13. Template format (designed)
+## 13. Template format
 
-The reference engine emits final CSS text. Production must emit a **template**: the same text with
-colour slots left open, so that a parameter change or a cached sheet needs no CSSOM walk.
+A walk gives a **template**: mirror text with colour slots left open, so that a parameter change
+needs no CSSOM walk. (The reference engine emits final CSS text.) Code: `src/core/template/slots.ts`
+and `src/engine/walker.ts`. Keeping templates between visits belongs to M6 (**designed**).
 
-Four slot kinds, written with control characters that cannot survive in CSSOM text:
+Six slot kinds, written with control characters that page text cannot bring in:
 
 ```
 \x01 L <role> \x02 <colour source text> \x03                      literal        (R7)
-\x01 A <role> \x02 <"R G B" source> \x02 <alpha var text> \x03    literal + alpha var (R9)
+\x01 S <role> \x02 <colour source text> \x03                      faint literal in struct mode
+\x01 A <role> \x02 <"rgb(R G B)"> \x02 <alpha var text> \x03      literal + alpha var (R9)
 \x01 D <role> \x02 <expression text> \x03                         dynamic, wrapped in the CSS form (R8, R12)
+\x01 T <role> \x02 <expression text> \x03                         dynamic, its text names an alpha
 \x01 U <role> \x02 <colour source text> \x03                      literal inside a data URL (R45)
 ```
+
+`S` and `T` exist because of faint colours (COLOR.md section 4). An `L` slot with a low alpha keeps
+its look. In struct mode (section 4: gradients, shadows, values of several tokens) a low alpha is
+taken for one end of a fade, so that colour is an `S` slot and is transformed like an opaque one. A
+`T` slot gets the CSS form that looks at the alpha, a `D` slot the shorter one. Role `f` and struct
+mode always take `D`.
 
 A `U` slot is rendered like `L` and then passed through `encodeURIComponent`, because it sits
 inside the percent-encoded SVG of R45. The SVG text around the slots is encoded at walk time. The
@@ -429,20 +542,20 @@ ink of black that R45 writes for `currentColor` and for the root `fill` is a `U`
 source `#000`. A `U` slot carries role `f`, or `b` for a pale paint that the inner contrast rule
 of R45 flipped.
 
-`<role>` is one character: `b`, `f`, `d`. Slots never nest. If a source text contains one of the
-three control characters, that declaration is emitted without slots through the direct path and the
-sheet is marked as not cacheable.
+`<role>` is one character: `b`, `f`, `d`. Slots never nest. Page text that holds one of the three
+control characters is refused by the output gate like open text and counted in `unclosed` (R52), so
+a slot in a template is always ours.
 
-`render(template, params)` is one pass that replaces each slot (regular expression with a memo per
-slot text). It lives in the core library and is the only place that calls the role transforms at
-run time.
+`makeRender(params)` gives the function that turns template text into CSS text: it cuts the text at
+the slot marks and fills each part, with a memo of 4096 colours per role. It lives in the core
+library and is the only place that calls the role transforms at run time.
 
-A template is plain data: `{ v: 1, text: string, stats }`, where `stats` is
-`{ rules, mirrored, literal, dynamic, lost, unscoped, unclosed, asked }`.
-`unclosed` counts the declarations and blocks that the writers of R55 refused, `asked` the
-questions they put to the parser (R52). (The reference engine also counts line decisions as
-`lineBg`, `lineFg`, `lineKeep`. Keep them in `stats` through M2: they make the differential test
-readable.)
+A template is plain data: `{ head, parts, stats }`. `parts` holds the text of each top-level rule,
+empty for a rule that needs no mirror, so that an edited sheet can replace single rules (RUNTIME.md
+section 6). `head` holds the `@namespace` rules, which have to stay in front of a media wrapper.
+`stats` is `{ rules, lost, unscoped, unclosed, asked, errors, layer }`. `unclosed` counts the
+declarations and blocks that the writers of R55 refused, `asked` the questions they put to the
+parser (R52), `layer` is the name of the first cascade layer (R42).
 
 The writers of R55 check a declaration as it will be written: the walker renders the declaration
 with the current parameters and checks that text. The verdict does not depend on the parameters,
@@ -451,42 +564,51 @@ prelude holds no slot and is checked as it is. A cached template was judged by t
 browser that built it, so a cache record is bound to the browser's major version as well as to
 the build: a record from another version is not used (RUNTIME.md, section 12).
 
+What one declaration becomes is remembered per property, role and importance for up to 20 000 values
+of a document, because style sheets repeat themselves. A value with a `url()` is not remembered: the
+same relative URL is another file in another sheet.
+
 The decisions of sections 15 and 16 are made at walk time and frozen into the template: a line that
 became `bg`, `fg` or `bd` is an ordinary slot with that role character, a kept line is plain text
-without a slot. This works because none of those rules reads a parameter (the "stays" test has
-fixed numbers for exactly this reason) and because the surface lookup of R48 reads only the sheet
-that is being walked. A template stays a function of one sheet's text, which is what the cache
-keys on (RUNTIME.md, section 12).
+without a slot. This works because none of those rules reads a parameter (the "stays" test has fixed
+numbers for exactly this reason) and because the surface lookup of R48 reads only the sheet that is
+being walked. One thing reaches further than its own sheet: the resets of R17 depend on the names
+that earlier sheets of the document gave companions to. A cached template has to take that into
+account (M6).
 
 ## 14. Known limits
 
-| Id  | Limit                                                                                                                                                                                          | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Plan                                                                                |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| L1  | anonymous `@layer { }` and anonymous layered imports cannot be reopened                                                                                                                        | their mirror lands in a new, last layer and can beat a later named layer for the same property                                                                                                                                                                                                                                                                                                                                                                                                                                             | accept, fixture documents it                                                        |
-| L2  | `@scope` without a prelude (scoped to the parent of its `<style>`)                                                                                                                             | cannot be expressed in a constructed sheet, rules stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | accept, counted as `unscoped`, not as `lost` (check T45b). The document is degraded |
-| L3  | inline `style` with `!important`                                                                                                                                                               | cannot be overridden by any sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | accept                                                                              |
-| L4  | lost shorthands inside constructed sheets                                                                                                                                                      | no source text, those longhands stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | accept, count as `lost`                                                             |
-| L5  | computed values of dynamic colours serialise as `oklch(...)`                                                                                                                                   | page scripts that parse computed colours with an `rgb(` pattern fail on them                                                                                                                                                                                                                                                                                                                                                                                                                                                               | companions keep most values literal                                                 |
-| L6  | transforms are per colour, not per text and background pair                                                                                                                                    | contrast can drop on vivid backgrounds (COLOR.md, section 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | parameters, pair rule and audit in M7                                               |
-| L7  | images, canvas, video, cross-origin iframes we may not script                                                                                                                                  | untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | M8 for images                                                                       |
-| L8  | `attr()` colours, `border-image`, CSS `paint()` worklets                                                                                                                                       | untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | none                                                                                |
-| L9  | a page edits a rule through `rule.style` (CSSOM declaration edits), or a sheet's media through its `MediaList` object (`sheet.media.mediaText = ...`, `appendMedium`)                          | not noticed until that sheet is walked again                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | accept, RUNTIME.md section 9                                                        |
-| L10 | SVG paints are treated as ink                                                                                                                                                                  | multi-colour pictures and charts drawn in inline SVG can lose internal contrast                                                                                                                                                                                                                                                                                                                                                                                                                                                            | R43 and R44 in M4, measured on F26                                                  |
-| L11 | a mask and the colour behind it are declared in different rules (`.icon { mask: ... }` plus `.dark { background-color: #212529 }`)                                                             | R46 does not see the pair: the colour is treated as a background, a dark icon ends up dark on dark (measured 15.43 to 1.21)                                                                                                                                                                                                                                                                                                                                                                                                                | accept in v1, waiver in F07. Revisit in M7 if dogfooding shows it                   |
-| L12 | a line and a surface that R48 cannot connect: different sheets, no shared selector path (Bootstrap 4: `.tooltip-inner` and `.bs-tooltip-top .arrow::before`), a surface inside a feature query | the line gets role `bd`: the arrow of a black tooltip is grey beside a black bubble                                                                                                                                                                                                                                                                                                                                                                                                                                                        | accept, no run-time probing (DECISIONS.md, D23)                                     |
-| L13 | a light shape on a light surface, both of them backgrounds (white knob on the grey track of a switch that is off)                                                                              | both go dark and stay close: 1.61 before, 1.27 after. On a vivid track 3.12 to 2.8                                                                                                                                                                                                                                                                                                                                                                                                                                                         | M7 tuning (COLOR.md section 10, item 5)                                             |
-| L14 | R45 tells an icon from a picture only by its colours and its `viewBox`, and sees default black only in simple SVGs. SVG files referenced by a normal URL are images                            | a large decorative shape in a `data:` URL with at most 3 colours and a near square `viewBox` is treated as an icon: its dark paints turn light. Default black is not detected when any `<g>` carries a `fill` or the SVG has a `<style>` element, so there pale paints are not flipped. An SVG with a mask whose outer shapes name no paint keeps those shapes black. A pale glyph with a dark outline on a surface that stays dark comes out as a dark glyph with a light outline (readable, changed). Icons in SVG files are not touched | accept in v1. SVG files belong to M8                                                |
-| L15 | a presentational attribute and a page rule inside a cascade layer set the same property                                                                                                        | our attribute rule (R42) is unlayered, so it beats the mirror of the layered rule, while on the page the layered rule beats the attribute                                                                                                                                                                                                                                                                                                                                                                                                  | accept, fixture F41 documents it                                                    |
+| Id  | Limit                                                                                                                                                                                          | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Plan                                                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| L1  | anonymous `@layer { }` and anonymous layered imports cannot be reopened                                                                                                                        | their mirror lands in a new, last layer and can beat a later named layer for the same property                                                                                                                                                                                                                                                                                                                                                                                                                                                                | accept, fixture documents it                                                        |
+| L2  | `@scope` without a prelude (scoped to the parent of its `<style>`)                                                                                                                             | cannot be expressed in a constructed sheet, rules stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | accept, counted as `unscoped`, not as `lost` (check T45b). The document is degraded |
+| L3  | inline `style` with `!important`                                                                                                                                                               | cannot be overridden by any sheet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | accept                                                                              |
+| L4  | lost shorthands inside constructed sheets and inside sheets that a readable sheet imports                                                                                                      | no source text, those longhands stay unmirrored                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | accept, count as `lost`                                                             |
+| L5  | computed values of dynamic colours serialise as `oklch(...)`                                                                                                                                   | page scripts that parse computed colours with an `rgb(` pattern fail on them                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | companions keep most values literal                                                 |
+| L6  | transforms are per colour, not per text and background pair                                                                                                                                    | contrast can drop on vivid backgrounds (COLOR.md, section 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | parameters, pair rule and audit in M7                                               |
+| L7  | images, canvas, video, cross-origin iframes we may not script                                                                                                                                  | untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | M8 for images. What stays: L16, L17                                                 |
+| L8  | `attr()` colours, `border-image`, CSS `paint()` worklets                                                                                                                                       | untouched                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | none                                                                                |
+| L9  | a page edits a rule through `rule.style` (CSSOM declaration edits), or a sheet's media through its `MediaList` object (`sheet.media.mediaText = ...`, `appendMedium`)                          | not noticed until that sheet is walked again                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | accept, RUNTIME.md section 9                                                        |
+| L10 | gone: SVG paints were treated as ink everywhere                                                                                                                                                | R43 and R44 tell icons, charts and pictures apart (fixture F26). Left: a paint through `var()` is always ink, and a drawing is judged by its first 100 elements                                                                                                                                                                                                                                                                                                                                                                                               | closed                                                                              |
+| L11 | gone: a mask and the colour behind it in different rules                                                                                                                                       | R46 joins them with a switch. Left: a mask set by script through `rule.style` (L9)                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | closed                                                                              |
+| L12 | a line and a surface that R48 cannot connect: different sheets, no shared selector path (Bootstrap 4: `.tooltip-inner` and `.bs-tooltip-top .arrow::before`), a surface inside a feature query | the line gets role `bd`: the arrow of a black tooltip is grey beside a black bubble                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | accept, no run-time probing (DECISIONS.md, D23)                                     |
+| L13 | a light shape on a light surface, both of them backgrounds (white knob on the grey track of a switch that is off)                                                                              | both go dark and stay close: 1.61 before, 1.27 after. On a vivid track 3.12 to 2.8                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | M7 tuning (COLOR.md section 10, item 5)                                             |
+| L14 | R45 tells an icon from a picture only by its colours, its size and the shapes that R45 names, and sees default black only in simple SVGs. SVG files referenced by a normal URL are images      | a large decorative shape in a `data:` URL with at most 3 colours that are not vivid and a near square `viewBox` is treated as an icon: its dark paints turn light. Default black is not detected when any `<g>` carries a `fill` or the SVG has a `<style>` element, so there pale paints are not flipped. An SVG with a mask whose outer shapes name no paint keeps those shapes black. A pale glyph with a dark outline on a surface that stays dark comes out as a dark glyph with a light outline (readable, changed). Icons in SVG files are not touched | accept in v1. SVG files belong to M8                                                |
+| L15 | gone: a presentational attribute beat a page rule inside a cascade layer                                                                                                                       | R42 puts the attribute rules into the first layer of the page (fixture F41)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | closed                                                                              |
+| L16 | text over an `<img>` photo                                                                                                                                                                     | light text can end up on a light photo. A picture under text is not known from any style sheet, and 0 of 28 pages needed it (STATUS.md, "Images")                                                                                                                                                                                                                                                                                                                                                                                                             | accept                                                                              |
+| L17 | a photo on a light plate (a product on white)                                                                                                                                                  | the plate stays light. A dark plate would need the product cut out                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | accept                                                                              |
 
 ## 15. Icons written into the style sheet
 
 Checks T36 to T37b. Style sheets carry small pictures as text: the arrow of a select, check marks,
 close buttons. Before these two rules they stayed dark on a dark page
-(`research/spike/controls.mjs`, PITFALLS.md P30, DECISIONS.md D25).
+(`research/spike/controls.mjs`, PITFALLS.md P30, DECISIONS.md D25). Both rules go further in the
+product than in the reference engine (D35, D36).
 
 - **R45 SVG in a `data:` URL.** A `url(...)` token of at most 16 384 characters that holds
   `data:image/svg+xml` (plain, percent-encoded or `;base64`, quoted or not) is decoded and treated
-  as an icon: its paints are ink, whatever property holds it.
+  as an icon: its paints are ink, whatever property holds it. _Pale_, _vivid_ and _dark_ mean the
+  same as in R44: dark is opaque with L below 0.6 and not vivid.
   - Masks first. The SVG text is split at `/(<mask\b[\s\S]*?<\/mask>)/i`. Paints inside a mask
     are luminance, not colour: they are not counted, not classified and never rewritten (check
     T36l). Everything below is about the text outside masks.
@@ -500,28 +622,33 @@ close buttons. Before these two rules they stayed dark on a dark page
     `fill="<ink of black>"` is added to the root tag. Shapes that name no paint are black by
     default. Now they inherit this fill. With a mask in the SVG nothing is added: the shapes
     inside the mask would inherit the fill too, and that would change what the mask hides.
-  - Inner contrast. Literal paints are classified from their OKLCH values: **dark** is opaque
-    (alpha 0.5 or more) with L below 0.6, **pale** is opaque with L 0.8 or more and C below 0.05.
-    The icon also has a dark paint when it has a `currentColor` paint, or when its shapes are
-    black by default: the root is bare (as above), the SVG has no `<g>` tag with a `fill`
-    attribute and no `<style>` element, and at least one shape tag has no fill of its own, pattern
+  - Inner contrast. The icon has a dark paint when a literal one is dark, when it has a
+    `currentColor` paint, or when its shapes are black by default: the root is bare (as above), the
+    SVG has no `<g>` tag with a `fill` attribute and no `<style>` element, and at least one shape
+    tag has no fill of its own, pattern
     `/<(?:path|circle|rect|ellipse|polygon|polyline|text)\b(?![^>]*[\s"';]fill\s*[=:])[^>]*>/i`.
     When the icon has a dark paint and at least one pale paint, every pale paint takes role `bg`
-    instead of `fg` (white becomes `rgb(18, 18, 18)`). Every other paint stays `fg`. Why: with
-    plain `fg` a dark badge with a white glyph came out as a light badge with a white glyph, and
-    a white plate with a dark glyph as a white plate with a light glyph. Both are unreadable
-    (PLAN.md, principle P1). Flipped, the icon keeps its inner contrast (checks T36i, T36k). A
-    translucent dark paint (alpha below 0.5) does not trigger the flip (check T36j). Without a
-    dark paint nothing flips: a white tick stays white (check T36b).
+    instead of `fg` (white becomes `rgb(18, 18, 18)`). Why: with plain `fg` a dark badge with a
+    white glyph came out as a light badge with a white glyph, and a white plate with a dark glyph as
+    a white plate with a light glyph. Both are unreadable (PLAN.md, principle P1). Flipped, the icon
+    keeps its inner contrast (checks T36i, T36k). A translucent dark paint (alpha below 0.5) does
+    not trigger the flip (check T36j). Without a dark paint nothing flips: a white tick stays white
+    (check T36b).
+  - On a surface in the colour of the text (the surface of R48 is `currentcolor`, in a checked box
+    for example) every pale paint takes role `bg` too: that surface is light on our page.
+  - A vivid paint keeps its colour when the icon has another paint beside it: the blue of a logo. An
+    icon in one colour is ink like a link, a vivid one too.
   - The result is written back as `url("data:image/svg+xml,<encodeURIComponent(svg)>")` whenever
     the SVG text changed.
   - Decoding: a quoted body is CSS-unescaped first. A `;base64` body is decoded as UTF-8. Any
     other body is percent-decoded, and a `%` that starts no escape is kept.
-  - Left alone: a longer token; more than 3 distinct literal paint colours outside masks (a
-    picture, not an icon: flags, illustrations); a root `viewBox` that is more than 3 times wider
-    than high, or the reverse (a band: dividers, waves); no root `<svg>` tag; a body that cannot
-    be decoded. The band test reads only the `viewBox` attribute of the root tag, not `width` and
-    `height`. Without a `viewBox` there is no such test.
+  - Left alone: a longer token; more than 3 distinct literal paint colours outside masks that are
+    not vivid (a picture, not an icon); a flag or a card, and a code to scan on a plate, by the
+    tests of R43; a root `viewBox` that is more than 3 times wider than high, or the reverse (a
+    band: dividers, waves); no root `<svg>` tag; a body that cannot be decoded, that is not
+    well-formed text or that holds one of the characters of section 13. The band test reads only the
+    `viewBox` attribute of the root tag, not `width` and `height`. Without a `viewBox` there is no
+    such test.
   - The rule lives in the value scanner, so it applies wherever a value is rewritten:
     `background-image` (R26), the image layers of a pending `background` shorthand (R22) and
     custom property values (R17, R19). Bootstrap 5 keeps its select arrow in
@@ -529,11 +656,24 @@ close buttons. Before these two rules they stayed dark on a dark page
   - It amends R10 and R11. Other `data:` URLs (PNG, fonts) are still left alone, and so is an SVG
     file that is referenced by its URL: that is an image (limits L7 and L14).
   - What it still gets wrong is limit L14.
-- **R46 mask.** An element that is painted through a mask shows its `background-color` as the ink
-  of the icon. In a block that declares `mask-image` or `-webkit-mask-image` with a value other
-  than `none`, or a `mask` shorthand that is pending (section 6), `background-color` gets role `fg`
-  instead of `bg`. The mask itself is never rewritten. This rule comes before R49. When the mask
-  and the colour sit in different rules the pair is not seen (limit L11).
+- **R46 mask.** An element that is painted through a mask shows its `background-color` as the ink of
+  the icon. The mask and the colour often come from two rules (`.icon { mask: ... }` and
+  `.dark { background-color: #212529 }`), so they meet on the element, with the trick of R27
+  (`src/core/rewrite/masks.ts`):
+  - a block that declares `mask-image`, or `mask` with a `var()`, sets the switch `--dm--mask` as
+    its last declaration: to the empty value when the mask is an icon, to `initial` when it is not,
+    and to the same word when the value is a CSS-wide keyword. Importance is copied. No icon:
+    `none`, a mask with a gradient (it only fades a surface out) and a mask with more than one
+    layer;
+  - every mirrored background colour, of the longhand and of a `background` with `var()`, is the
+    pair
+    `--dm--m: var(--dm--mask) <the colour as fg>; background-color: var(--dm--m, <the colour as bg>)`.
+    When both texts are equal it is one declaration;
+  - in the block that has the icon mask itself the colour is `fg` at once, before R49 is asked.
+
+  Keyframes get neither the pair nor the switch: a helper property jumps at the middle of an
+  animation where a colour changes smoothly. The mask itself is never rewritten. The rule works for
+  `style` attributes too. What the pair costs is in STATUS.md, "Cost". This took limit L11 away.
 
 ## 16. Line colours
 
@@ -583,19 +723,19 @@ the same alpha.
 **R48 surface of a block.** Read from the sheet text only, never from the page:
 
 - _Edge colours._ The block's own `background-color` when it is an opaque literal (alpha 0.95 or
-  more) or one `var()` token. If the block has another background colour of its own (translucent,
-  any other function) or a pending `background` shorthand, the surface is unknown. If it has no
-  background colour of its own (nothing declared, or a keyword of R6): the lookup.
+  more), one `var()` token or `currentcolor`. If the block has another background colour of its own
+  (translucent, any other function) or a pending `background` shorthand, the surface is unknown. If
+  it has no background colour of its own (nothing declared, or a keyword of R6): the lookup.
 - _Thin shapes._ Always the lookup. Their own background is the line itself.
 - _Lookup._ One index per style sheet, built in one pass before the walk: selector text to
-  `background-color`, for every style rule whose `background-color` is an opaque literal or one
-  `var()` token. Selector lists are split at top level commas. A later rule replaces an earlier one
-  with the same selector. Indexed: top level rules, and rules inside `@supports`, `@layer` blocks
-  and `@media` with media types only (not print only, by the test of R29). Not indexed: rules inside
-  `@media` with a feature condition (the media text contains a parenthesis) and inside `@container`,
-  because such a condition can stop matching; rules inside `@scope` and `@starting-style`; nested
-  style rules. An imported sheet (R38) has its own index. For each selector of the rule at hand, the
-  first hit wins:
+  `background-color`, for every style rule whose `background-color` is an opaque literal, one
+  `var()` token or `currentcolor`. Selector lists are split at top level commas. A later rule
+  replaces an earlier one with the same selector. Indexed: top level rules, and rules inside
+  `@supports`, `@layer` blocks and `@media` with media types only (not print only, by the test of
+  R29). Not indexed: rules inside `@media` with a feature condition (the media text contains a
+  parenthesis) and inside `@container`, because such a condition can stop matching; rules inside
+  `@scope` and `@starting-style`; nested style rules. An imported sheet (R38) has its own index. For
+  each selector of the rule at hand, the first hit wins:
   1. edge colours only: the selector itself, exactly as written. A background that another block
      of the sheet gives to the very same selector is the element's own background. A thin shape
      skips this step, because the index holds its own colour under that selector;
@@ -633,7 +773,8 @@ Cost and effect, measured with the reference engine:
   Every other line colour kept role `bd`. All 9 pages: 0 errors, 0 blocked.
 
 When a sheet changes after it was walked, a line decision can become stale, because it depends on
-other rules of the same sheet. The handling is **designed, not run**: RUNTIME.md, section 6.
+other rules of the same sheet. The rules that asked are walked again (**verified**:
+`src/engine/live.ts`, `tests/browser/live.spec.ts`, fixture F47, RUNTIME.md section 6).
 
 ## 17. Output safety
 
@@ -656,14 +797,14 @@ These 2 principles bind every milestone:
 The parts that decide (`sure()`, `judge()` and the writers of R55) are called the output gate in
 the other documents. It is not the start-up gate of RUNTIME.md section 4, which reads settings.
 
-Everything in this section is implemented in the reference engine and **verified** by checks T46
-to T56 and by the tests under "How it is tested", unless it is marked **designed**. Browser facts
-were checked on Chrome for Testing 161. The design took 3 steps, each one after an automatic
-security review of the step before (DECISIONS.md D30 and D32, `research/README.md`, "Output
-safety"). The first reference engine gets 102 of today's 118 checks
-(`DM_ENGINE=/path/to/older/engine.js node mechanisms.mjs`). Among its failures are real
-injections: a probe element that no rule of the page touches got the colour `rgb(1, 2, 3)` from a
-rule that existed only inside page text.
+Everything in this section is built in the product as in the reference engine
+(`src/core/rewrite/gate.ts`, `src/engine/judge.ts`, `src/engine/walker.ts`) and **verified** by
+checks T46 to T56 and by the tests under "How it is tested". Browser facts were checked on Chrome
+for Testing 161. The design took 3 steps, each one after an automatic security review of the step
+before (DECISIONS.md D30 and D32, `research/README.md`, "Output safety"). The first reference engine
+gets 102 of today's 118 checks (`DM_ENGINE=/path/to/older/engine.js node mechanisms.mjs`). Among its
+failures are real injections: a probe element that no rule of the page touches got the colour
+`rgb(1, 2, 3)` from a rule that existed only inside page text.
 
 - **R50 Where page text comes from and how it is prepared.** Every kind below ends at the writers
   of R55. No text is written because of where it came from. The kinds only say how a text is
@@ -688,7 +829,7 @@ rule that existed only inside page text.
      `style[i]`, `CSSPropertyRule.name`, `CSSKeyframesRule.name`. Also `CSSCounterStyleRule.name`
      and `CSSFontPaletteValuesRule.name`, which are not mirrored. A name written as `--e\;x\}y`
      reads back as `--e;x}y`, while `cssText` keeps the escapes. Written as is, the `}` closes our
-     rule and the rest of the name is a rule. Such a name is written with `CSS.escape()` (R55,
+     rule and the rest of the name is a rule. Such a name is written with `escapeIdent()` (R55,
      checks T50 and T53).
   5. Text cut out of style sheet source by pattern (R25). The pattern runs on a copy of the source
      in which comments, the inside of strings, the inside of bare `url()` and escapes are blanked,
@@ -712,9 +853,9 @@ rule that existed only inside page text.
   rule after it was lost too. This is reachable from plain markup: `&#12;` and `&#13;` give a form
   feed and a carriage return inside an attribute value. Checks T46, T46b, T46c.
 
-  An attribute value with U+0000 or half a surrogate pair gets no rule at all (reference:
-  `selectable()`). CSS text cannot hold either, so no selector matches such a value: U+0000
-  becomes U+FFFD before tokens are read (**verified**).
+  An attribute value with U+0000 or half a surrogate pair gets no rule at all (`isSelectable()`).
+  CSS text cannot hold either, so no selector matches such a value: U+0000 becomes U+FFFD before
+  tokens are read (**verified**).
 
 - **R52 Closed text, `sure()` and `judge()`.** Page text is **closed** when a CSS parser that
   meets it between two tokens reads it to its end and is left where it began: nothing open,
@@ -747,10 +888,10 @@ rule that existed only inside page text.
      same in a url token and in a function;
   6. a `<` that is not the start of `<!--` (a comparison in a media query).
 
-  It is not sure about: `{`, `}`, `;`, `@`, `<!--`, the start of a comment, an escape anywhere in
-  the name directly before a `(` (it may spell `url`), a backslash before a line end or at the
-  end, any other text in `url(`, more than 64 open brackets, a string or bracket that is not
-  closed.
+  It is not sure about: `{`, `}`, `;`, `@`, `<!--`, one of the slot marks U+0001 to U+0003 (section
+  13), the start of a comment, an escape anywhere in the name directly before a `(` (it may spell
+  `url`), a backslash before a line end or at the end, any other text in `url(`, more than 64 open
+  brackets, a string or bracket that is not closed.
 
   Why "every reading": whether `url(` is one raw token or a function depends on where the name
   before it starts, and that is where every disagreement with the browser was. `sure()` does not
@@ -769,8 +910,9 @@ rule that existed only inside page text.
   once and adopted nowhere: nothing in it loads or applies, and the page cannot see it. An
   `@import` in it is dropped (**verified**). One random name `M` is made once per engine start
   with `crypto.getRandomValues` (reference: the letter `k` and 3 numbers of 32 bits in base 36).
-  1. A text that ends in an odd number of backslashes is refused. The last backslash would take
-     the character written after the text, our `{` or `;`.
+  1. A text that ends in an odd number of backslashes is refused before the parser is asked. The
+     last backslash would take the character written after the text, our `{` or `;`. So is a text
+     that holds a slot mark of section 13: it could write a slot of ours.
   2. `replaceSync('a{P:var(--Ma) TEXT var(--Mb)}M{}')`. `P` is `color` when `strict`, else the
      custom property `--M`.
   3. True only if the sheet has exactly 2 rules, the second has the selector `M`, and the value of
@@ -799,10 +941,9 @@ rule that existed only inside page text.
   fuzz below finds no text that breaks a sheet. It is kept as a direct statement of what is asked.
   One question costs about 13 microseconds (10 000 questions, on a loaded machine).
 
-  The gate, the judge, the scratch sheet and the random name live only in the engine, so only in
-  the isolated world. In the page's own world a script could replace `replaceSync`, `startsWith`
-  or `crypto.getRandomValues` and so steer the judge or read the name (**designed**,
-  ARCHITECTURE.md section 8).
+  The gate, the judge, the scratch sheet and the random name live only in the engine, so only in the
+  isolated world. In the page's own world a script could replace `replaceSync`, `startsWith` or
+  `crypto.getRandomValues` and so steer the judge or read the name (ARCHITECTURE.md section 8).
 
 - **R53 Units.** A backslash and the character after it are one unit everywhere: in the scanner
   (R10), in the search for a closing parenthesis, in a split at commas or spaces, in the search
@@ -838,10 +979,10 @@ rule that existed only inside page text.
     `o{-x:hover{}}` (one dash) is a nested rule and `x--y:hover{}` is a normal rule.
   - `wrap(head, text, inner)` writes `head text { inner }` if `fits(head, text)`. Otherwise it
     writes nothing and counts `unclosed`. Every block the engine writes goes through it: style
-    rules, `@media`, `@supports`, `@container`, `@layer`, `@scope`, `@keyframes` and each
-    keyframe, the wrappers of an `@import`, the `:where()` rules of inline styles and
-    presentational attributes, the media wrapper of a whole sheet. Only `@starting-style` and the
-    `:root, :host` rule of R36 are written directly: their preludes hold no page text.
+    rules, `@media`, `@supports`, `@container`, `@layer`, `@scope`, `@keyframes` and each keyframe,
+    the wrappers of an `@import`, the `:where()` rules of inline styles and presentational
+    attributes, the rules for the root of a drawing, the layer of R42, the media wrapper of a whole
+    sheet. Only the `:root, :host` rule of R36 is written directly: its prelude holds no page text.
   - `whole(declarations)` checks each declaration text as one unit, the property name included:
     `sure`, or else `judge` with our own `!important` taken off first. It is strict unless the
     declaration starts with `--`. In the walk over a block, what one page declaration adds is
@@ -850,24 +991,25 @@ rule that existed only inside page text.
     in `unclosed`. Check T54: the inline value `env(t54, 'open` is not written, and the next
     inline rule is mirrored. Step 1 did not have `env()` on its list of raw inputs.
   - Text built only from numbers and our own words skips the check: a literal colour declaration,
-    `color-scheme`, the 3 companions of a single literal colour. Nothing of the page is in it.
-  - Names. A name of R50 kind 4 is written with `CSS.escape()` (reference: `propName()`, which
-    leaves a name of only `[A-Za-z0-9_-]` unchanged). Check T50 for `style[i]`, check T53 for
-    `CSSPropertyRule.name`: `@property --t53\}\#t53p\{...` became a live rule in step 1. A `var()`
-    name found in raw text is already escaped, and it must be a whole custom property name
-    (pattern `VAR_NAME`, escapes allowed). It ends at the first top-level comma (`topComma()`),
-    never at a plain split: step 1 split `var(") } #p{...} x{ , " y)` at the comma inside the
-    string and wrote the text before it as a name (check T52). A `var()` whose first part is not a
-    name is not rewritten.
+    `color-scheme`, the switches of R27 and R46, the 3 companions of a single literal colour.
+    Nothing of the page is in it.
+  - Names. A name of R50 kind 4 is written with `escapeIdent()` of `src/core/rewrite/tokens.ts`. It
+    gives what `CSS.escape()` gives, which the core cannot call (reference: `propName()`). Check T50
+    for `style[i]`, check T53 for `CSSPropertyRule.name`: `@property --t53\}\#t53p\{...` became a
+    live rule in step 1. A `var()` name found in raw text is already escaped, and it must be a whole
+    custom property name (pattern `VAR_NAME`, escapes allowed). It ends at the first top-level comma
+    (`topComma()`), never at a plain split: step 1 split `var(") } #p{...} x{ , " y)` at the comma
+    inside the string and wrote the text before it as a name (check T52). A `var()` whose first part
+    is not a name is not rewritten.
   - A declaration cut out of source text (R25) is used only if `CSS.supports(property, value)`
     says yes. The question is asked at the point of use and the answer is kept on the entry:
     asking for every hit of the scan was slow (PITFALLS.md P52). A declaration that the browser
     refused on the page is so never recovered from the source (check T52).
   - A keyframe (R37). Its own declarations come from `kf.style.cssText`, which is raw text. It is
     split with `declList()` and each declaration is checked with `whole`. A piece that was cut in
-    the wrong place is not closed and is refused. Check T55: a keyframe that ends with
-    `--t55:"open` keeps its `color` declaration. The name of the `@keyframes` rule is written with
-    `CSS.escape()`.
+    the wrong place is not closed and is refused. Check T55: a keyframe that ends with `--t55:"open`
+    keeps its `color` declaration. The name of the `@keyframes` rule is written with
+    `escapeIdent()`.
   - The initial value of `@property` (R36) and the text of `@namespace` (R39) go through the same
     checks: `whole` on the companions, `closed(text, true)` on the text after the `@namespace`
     keyword. A refusal is counted in `unclosed`.
@@ -879,16 +1021,20 @@ rule that existed only inside page text.
     always a whole declaration or a whole prelude.
   - Counters in `stats`: `unclosed` (refused, not written) and `asked` (questions put to the
     parser).
-  - **Designed** for production. `src/core/rewrite/gate.ts` holds `sure(text)` and
-    `makeGate(judge)`, which returns `{ closed, fits, wrap, whole }` and the 2 counters. It is
-    pure: the judge is a parameter. `src/engine/judge.ts` holds `makeJudge()`: the random name,
-    the scratch sheet and the function. `mirrorBlock` (core) and the walker (engine) get the gate
-    as a parameter, so product rule 5 of `CLAUDE.md` holds. The Node unit tests pass `() => false`
-    as the judge: what `sure()` cannot decide is refused there. With templates the check runs on
-    the declaration as it will be written (section 13).
+  - Where it is. `src/core/rewrite/gate.ts` holds `sure(text)` and `makeGate(judge)`, which returns
+    `{ closed, fits, wrap, whole }` and the 2 counters. It is pure: the judge is a parameter.
+    `src/engine/judge.ts` holds `makeJudge()`: the random name, the scratch sheet and the function.
+    `mirrorBlock` (core) and the walker (engine) get the gate as a parameter, so product rule 5 of
+    `CLAUDE.md` holds. Every walk has a gate of its own, so its counters belong to that sheet. The
+    rules for inline styles and attributes share one. The Node unit tests pass `() => false` as the
+    judge: what `sure()` cannot decide is refused there. The check runs on the declaration as it
+    will be written (section 13).
 
-**How it is tested.** All of it is **verified** on the reference engine. The commands are in
-`research/README.md`.
+**How it is tested.** The same tests exist twice: for the reference engine in `research/spike`
+(commands in `research/README.md`), with the numbers below, and for the product in `tests/browser`
+(`pnpm test:browser`) and `tests/gate` (`pnpm test:gate`). The product gives the same results
+(STATUS.md, "Test runs"), and its gate fuzz also demands that as many texts get through as with the
+reference, so that the gate cannot become safe by refusing everything.
 
 - `mechanisms.mjs`: checks T46 to T56 (section 12). The check page ends with `unclosed` 4 (T51,
   T54, T55, T56) and `asked` 4.
@@ -918,20 +1064,18 @@ rule that existed only inside page text.
   24 saved github.com sheets the mirror text of the final engine is byte for byte the text of
   step 2.
 
-**Designed** for production: the unit tests of the helpers and of `sure()`, the 3 tests above in
-the browser layer, `pnpm test:gate` (`docs/milestones/M2-rewriter-walker.md`, tasks 1, 11 and 18,
-TESTING.md section 2), and fixture F59 from M4. The invariant in words: the parsed mirror has
-exactly the rules the walker wrote, with the same selector texts, and nothing else.
+The helpers and `sure()` also have unit tests (`tests/unit/rewrite`), and fixture F59 brings hostile
+text to the real extension. The invariant in words: the parsed mirror has exactly the rules the
+walker wrote, with the same selector texts, and nothing else.
 
-**Cost.** It was measured on one page with 17 556 rules and on a busy machine, so it is known
-only as a band (`research/README.md`, "Output safety", "Cost"). The output gate adds between a
-fifth and a third to a first walk, and about a third to a warm one. The gate of step 2 was in
-the same band. On a calmer machine, measured in another way, the whole first walk took 12.6 ms
-per 1000 rules with the first engine, which has no gate, and 18.6 ms with the final one. That is
-more than the band, and above the budget of PLAN.md section 9. The final gate was chosen for
-correctness, not for speed, and it may cost more than the gate of step 2 on a first walk. The
-cost is paid once for each version of a sheet: a cached template and a parameter change need no
-new check (section 13). A memo of the answers of `sure()` by text took about half of the cost
-away in 3 of 4 runs. It is safe, because `sure()` is a pure function of its text. It is not in
-the reference engine: it is a task of M6 (**designed**, `docs/milestones/M6-performance.md`,
-task 2).
+**Cost.** It was measured on one page with 17 556 rules and on a busy machine, so it is known only
+as a band (`research/README.md`, "Output safety", "Cost"). The output gate adds between a fifth and
+a third to a first walk, and about a third to a warm one. The gate of step 2 was in the same band.
+On a calmer machine, measured in another way, the whole first walk took 12.6 ms per 1000 rules with
+the first engine, which has no gate, and 18.6 ms with the final one. That is more than the band, and
+above the budget of PLAN.md section 9. The final gate was chosen for correctness, not for speed, and
+it may cost more than the gate of step 2 on a first walk. The cost is paid once for each version of
+a sheet: a cached template and a parameter change need no new check (section 13). A memo of the
+answers of `sure()` by text took about half of the cost away in 3 of 4 runs. It is safe, because
+`sure()` is a pure function of its text. It is not in the product yet: it is a task of M6
+(**designed**, `docs/milestones/M6-performance.md`, task 2).

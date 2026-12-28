@@ -35,16 +35,17 @@ other `bench-*.mjs`.
    - avoid reading a value twice, avoid string concatenation in loops;
    - the output gate: a memo of the answers of `sure()` ("The output gate" below).
 
-   Stop when the budget of 15 ms per 1000 style rules is met.
+   The first three are built (`9bee8b0`, numbers in STATUS.md, "Cost"). The memo of `sure()` is
+   open. Stop when the budget of 15 ms per 1000 style rules is met.
 
    Two notes for the line rules of REWRITE-RULES.md sections 15 and 16, which made the reference
    walk 7 to 22% slower. Both are **designed, not run**, and each is kept only if the differential
    test of M2 stays equal:
 
-   - the surface index reads `selectorText` and `background-color` of every style rule in a pass
-     of its own. Build it from the blocks that already passed the prefilter (their text mentions
-     `background`), and read the block facts (`color`, `width`, `height`, `transform`, `rotate`,
-     `mask-image`) only in a block that has a line colour or a background colour;
+   - the surface index reads `selectorText` and `background-color` of every style rule in a pass of
+     its own. Build it from the blocks that already passed the prefilter (their text mentions
+     `background`). The block facts (`color`, `width`, `height`, `transform`, `rotate`,
+     `mask-image`) are read only in a block that needs them already;
    - a companion whose only change is a recoloured `data:` URL has the same text for all three
      roles. Emit it once, as `--x--dmbg`: only `background-image` reads it (R14).
 
@@ -140,18 +141,18 @@ other `bench-*.mjs`.
    The limits are settled (RUNTIME.md section 12, **designed**): 16 MB of template text for one
    origin, which then loses its oldest entries first, and 256 MB for the whole store, which then
    loses whole origins, the oldest first. They rest on one expectation that is not measured: a
-   template is about the size of its mirror. So before building the store, measure the template
-   text of the bench pages. If the 2 limits are off, correct them by a plan correction in
+   template is about the size of its mirror. So before the engine uses the store, measure the
+   template text of the bench pages. If the 2 limits are off, correct them by a plan correction in
    `docs/STATUS.md`. This is a check of settled numbers, not an open design.
 
-   A measured decision (**designed**, cost not known). `cache.get` hands the whole record of the
-   origin to every document of that origin at document start, including the templates that the
-   page does not use. Build that simple form first. Then measure the time of `cache.get`, from
-   the send to the answer in the engine, for a record of 5 MB and for one of 16 MB. If it is
-   more than 10 ms, split the answer: `cache.get` returns only the keys with their fingerprints,
-   and the engine asks for the templates of the entries that match, in one batched message.
-   Write the numbers and the decision into `docs/STATUS.md`, and the new message into
-   ARCHITECTURE.md section 7 if the answer is split.
+   The store is built (`src/background/cache-db.ts`, `tests/browser/cache-db.spec.ts`), and
+   `cache.get` hands the whole record of the origin to every document of that origin. That is too
+   slow: from the send to the answer it takes 112 to 146 ms for a record of 5 MB and 240 to 297 ms
+   for one of 16 MB, and the limit was 10 ms. So the answer is split (**designed**, DECISIONS.md
+   D42): `cache.get` returns only the keys with their fingerprints, and the engine asks for the
+   templates of the entries that match, in one batched message. Write the new message into
+   ARCHITECTURE.md section 7. A template from the cache must also not lack a reset that depends on
+   earlier sheets of the document (RUNTIME.md section 12, "What a template depends on").
 
 5. **Parameter change** re-renders templates without a walk (assert with the probe counter).
 6. **Idle check**: on a loaded fixture, 5 seconds without input: 0 engine callbacks.

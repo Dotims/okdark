@@ -28,21 +28,19 @@ P36, P38, P39 and P44, `docs/DECISIONS.md` D26, D28, D29 and D30.
 3. **`adoptedStyleSheets`**: page assignments keep our sheets (same task), page adopted sheets are
    mirrored, `push` is caught by the next reconcile.
 4. **CSSOM edits** (RUNTIME.md section 6, "Changes to a known sheet"): hook events are hints that
-   name the sheet. On a hint the sheet is walked again over its top-level rules with the per rule
-   memo. `okdark:group` first drops the memo entries of that sheet's at-rules. Hints of one task
-   are handled once, in a microtask. There is no change detector. First test whether Chrome keeps
-   `CSSRule` object identity across `insertRule` and `deleteRule`. If not, key the memo by
-   `cssText` and write that under "Plan corrections".
-   A line decision depends on other rules of the same sheet (REWRITE-RULES.md R48), so the memo
-   needs the record of looked up selectors described in RUNTIME.md section 6, "Line decisions and
-   the memo". That part is **designed, not run**: build it test first. The test inserts a rule
-   that gives a bubble its background after the rule of its arrow was walked, and compares the
-   mirror with a fresh walk of the same sheet.
+   name the sheet. On a hint the engine compares the rule objects of the sheet with the ones it
+   knows and walks what is new. `okdark:group` walks that sheet's at-rules again. Hints of one task
+   are handled once, in a microtask. There is no change detector. (DECISIONS.md D40. Chrome keeps
+   `CSSRule` object identity across `insertRule` and `deleteRule`: `tests/browser/live.spec.ts`.) A
+   line decision depends on other rules of the same sheet (REWRITE-RULES.md R48), so the engine
+   keeps a record of looked up selectors (RUNTIME.md section 6, "Line decisions"). The test inserts
+   a rule that gives a bubble its background after the rule of its arrow was walked, and compares
+   the mirror with a fresh walk of the same sheet.
 5. **Cross-origin sheets**: `css.fetch` in the service worker with every check of ARCHITECTURE.md
-   section 8, `@import` extraction, state handling, curtain condition 2. Unit tests for the worker's
-   validation, each of which must give no body: a wrong content type, a scheme that is not `http:`
-   or `https:`, a private host asked for by a page on another host, a public URL that redirects to a
-   private host (the check on `response.url`), an `http:` URL asked for by an `https:` page, a body
+   section 8, the imports of a fetched text, state handling, curtain condition 2. Unit tests for the
+   worker's validation, each of which must give no body: a wrong content type, a scheme that is not
+   `http:` or `https:`, a private host asked for by a page on another host, a URL that redirects
+   (the worker follows none, DECISIONS.md D33), an `http:` URL asked for by an `https:` page, a body
    over 5 MB. The fetch starts when the `<link>` is seen, not at `load`, and the link is `pending`
    from that moment (RUNTIME.md section 6). The entry is keyed by the link element until its sheet
    exists. An unreadable `@import` inside a readable sheet is fetched the same way and walked in
@@ -55,18 +53,18 @@ P36, P38, P39 and P44, `docs/DECISIONS.md` D26, D28, D29 and D30.
    `gate.wrap` and its declarations pass `gate.whole`, as in M2 (R55, pitfalls P39 and P44): the
    incremental path has no shorter way into a sheet. An inline block has no selector: its line
    colours are judged by the block's own facts only (R48).
-7. **SVG**: F26 has three cases: an icon set, a chart with a white background rect and dark
-   bars, a multi-colour illustration. Probes assert that icons follow the text colour and that
-   shapes keep a contrast of at least 3 against what is behind them. The plain rules pass the
-   icons and fail the other two (limit L10). Try R43 and R44 (REWRITE-RULES.md section 11), keep
-   each only if F26 improves and nothing else regresses, and record the outcome.
+7. **SVG**: F26 has three cases: an icon set, a chart with a white background rect and dark bars, a
+   multi-colour illustration. Probes assert that icons follow the text colour and that shapes keep a
+   contrast of at least 3 against what is behind them. The plain rules pass the icons and fail the
+   other two. Outcome: R43 and R44 as they stand in REWRITE-RULES.md section 11 (DECISIONS.md D34).
+   They closed limit L10, and F26 has a fourth case, `drawings`.
 8. **Frames**: decision by top origin, `about:blank`, `srcdoc`, sandboxed frames, cross-origin
    frames (each runs its own engine).
 9. **Page tricks**: `<base href>` (R11), `document.write`, `document.open` after load, a
    single page app route change.
-10. **Fixtures**: F06, F26, F40 to F45, F47 to F49, F52, F56, F57, F59. F41 records limit L15
-    with a waived probe. F59 is the hostile text page (TESTING.md, "F59 in detail"): it has no
-    waiver.
+10. **Fixtures**: F06, F26, F40 to F45, F47 to F49, F52, F56, F57, F59. F41 also holds an attribute
+    against a rule in a cascade layer (R42). F59 is the hostile text page (TESTING.md, "F59 in
+    detail"): it has no waiver.
 
 ## Acceptance
 
@@ -81,9 +79,9 @@ P36, P38, P39 and P44, `docs/DECISIONS.md` D26, D28, D29 and D30.
 - F49 and case (a) of F56: no light frame on a cold load (`flashFrames` 0), the curtain covers the
   fetch. Case (b) of F56: `flashFrames` is recorded in `docs/STATUS.md`, not enforced (RUNTIME.md
   section 14).
-- `css.fetch` refuses: `file:`, `chrome-extension:`, a private address from a public page, a
-  public URL that redirects to a private address, an `http:` URL from an `https:` page, a
-  response that is not `text/css`, a body over 5 MB.
+- `css.fetch` refuses: `file:`, `chrome-extension:`, a private address from a public page, a URL
+  that redirects, an `http:` URL from an `https:` page, a response that is not `text/css`, a body
+  over 5 MB.
 - F59 (hostile text): every probe passes with the real extension. No probe element has
   `rgb(1, 2, 3)`, and the document reports `unclosed` 4 (the open texts of T51, T54, T55 and T56)
   and nothing else degraded.

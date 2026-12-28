@@ -26,8 +26,8 @@ options page, his site list imported, hotkeys.
 2. **Registration** follows list mode, site list and the global switch. Test with 500 sites in the
    list that registration still succeeds and how long it takes. If Chrome limits the number of
    patterns, fall back to "match everything, decide at the gate" above that number and record it.
-3. **Invert mode** (RUNTIME.md section 11): `src/engine/invert.ts` with the one sheet (created
-   with `media: 'screen'` like every sheet of ours), the `invert` branch of the gate, and
+3. **Invert mode** (RUNTIME.md section 11): `src/engine/invert.ts` with the one sheet (created with
+   the media text `screen, okdark` like every sheet of ours), the `invert` branch of the gate, and
    subframes: every frame runs the same sheet and the parent re-inverts the `<iframe>` element.
    Switching between Smart, Invert and Off works without a reload.
 4. **Popup** (about 340 px wide):

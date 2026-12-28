@@ -44,10 +44,10 @@ D27.
    status counters, mode, verdict. No page content, no full URL.
 7. **Presets** `oled`, `soft`, `contrast` checked on the palette and form fixtures.
 8. **Open limits of drawn controls.** Sort the owner's reports about icons, ticks and arrows by
-   limit: L11 (mask and colour in different rules), L12 (surface out of reach of the lookup), L14
-   (a picture that R45 takes for an icon, what its inner contrast rule does not see, icons in SVG
-   files). A limit is closed only by a general rule with a fixture that fails without it, never
-   by a rule for one site.
+   limit: L12 (surface out of reach of the lookup), L13 (a light knob on a light track), L14 (a
+   picture that R45 takes for an icon, what its inner contrast rule does not see, icons in SVG
+   files). A limit is closed only by a general rule with a fixture that fails without it, never by a
+   rule for one site.
 
 ## Acceptance
 

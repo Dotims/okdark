@@ -43,7 +43,9 @@ handling. Do: clamp linear RGB per channel, as in COLOR.md section 1. Do not "im
 
 **P9. A constructed sheet has no base URL and ignores `@import`.**
 You see: mirrored `url(img.png)` loads from the page URL, imports vanish. Do: make URLs absolute
-(R11), walk imports yourself (R38, RUNTIME.md section 6).
+(R11). For the imports of a fetched text do not look for `@import` with a pattern: put the text into
+a `<style>` of an inert document (`document.implementation.createHTMLDocument('')`), where the
+parser gives the imports as rules and nothing is loaded or run (R38, RUNTIME.md section 6).
 
 **P10. `selectorText` is canonical, source selectors are not.**
 You see: a source lookup by selector misses (`a>b` versus `a > b`). Do: canonicalise the source
@@ -67,8 +69,8 @@ You see: "the engine did nothing" on tailwindcss.com, MDN, Bootstrap 5.3 docs. W
 tests that are meant to exercise the engine.
 
 **P14. `print` mirrors would darken printouts.**
-Do: every sheet we adopt gets `media: 'screen'`, print-only rules are skipped (R29). What "print
-only" means: P35.
+Do: every sheet we adopt gets the media text `screen, okdark`, which never applies in print.
+Print-only rules are skipped (R29). What "print only" means: P35.
 
 ## Extension platform
 
@@ -100,7 +102,8 @@ An event dispatched there never reaches `document`. Do: retry list in the hook.
 
 **P21. Page code replaces `adoptedStyleSheets` wholesale.**
 Lit assigns a new array and our sheets are gone. Do: the hook reports the assignment, reconcile puts
-ours back in the same task. `push()` cannot be observed.
+ours back in the same task. A `push()` calls no setter, but the page has to read the list first, so
+the hook reports the getter too.
 
 **P22. Branded Chrome ignores `--load-extension`.**
 Use Playwright's Chromium (Chrome for Testing) for extension tests.
@@ -143,12 +146,12 @@ by colour, and do not probe the page at run time (DECISIONS.md, D23).
 
 **P30. Icons hide inside strings and behind masks.**
 You see: the arrow of a select, a check mark or a close button stays dark on a dark page although
-every colour declaration was mirrored. Why: the icon is an SVG inside a `data:` URL, which a
-colour scanner skips as a string, or it is a `background-color` seen through a `mask-image`, where
-the "background" is the ink. Inside such an image `currentColor` and a missing paint are black,
-whatever the text colour of the page is. Do: REWRITE-RULES.md R45 and R46. What still slips
-through: a mask and its colour in different rules (limit L11) and icons in SVG files behind a
-normal URL (limit L14, which also names the opposite error: a plain picture taken for an icon).
+every colour declaration was mirrored. Why: the icon is an SVG inside a `data:` URL, which a colour
+scanner skips as a string, or it is a `background-color` seen through a `mask-image`, where the
+"background" is the ink. Inside such an image `currentColor` and a missing paint are black, whatever
+the text colour of the page is. The mask and the colour often come from two different rules. Do:
+REWRITE-RULES.md R45 and R46. What still slips through: icons in SVG files behind a normal URL
+(limit L14, which also names the opposite error: a plain picture taken for an icon).
 
 ## Found by the review of the plan
 
@@ -392,3 +395,151 @@ stayed in the plan as limits, with no command next to them. Do: when the engine 
 measure the budgets again, on a page of literals and on a page of variables, and write the
 command next to the number (`research/spike/bench-mirror.mjs` for these 2). A reference number
 without a command that gives it again is not trusted.
+
+## Found while building M0 to M7
+
+All of them are **verified**, on Chromium 161 unless something else is said. Where a test holds the
+fact, it is named.
+
+### CSS
+
+**P55. The copy that `<use>` makes has no `svg` around it.**
+You see: an icon from a sprite (`<use href="#icon">`) keeps its dark paint, although a rule for it
+is in our sheet. Why: the copy lives in a shadow tree of its own, and rules are matched inside that
+tree. `[fill="#333"]`, `symbol[...] [fill]` and `symbol:has(...)` reach it, `svg [fill]` does not.
+Do: name the paint alone, or its `symbol`, never an `svg` ancestor (REWRITE-RULES.md R42 and R43).
+
+**P56. `revert-layer` does not mean "as the page has it".**
+You see: a paint that was meant to stay falls back to another colour. Why: `fill: revert-layer` in
+our rule shows a presentational attribute again, but `revert-layer !important` does not bring back
+an inline style. Do: write the colour of the page into the rule, as the branch of the switch that
+keeps it (R43).
+
+**P57. `!important` turns the order of cascade layers around.**
+You see: a cover with `!important` and the specificity of `*` is beaten by a page rule like
+`#top .bar { background: #fff !important }`. Why: outside of layers specificity decides. An
+important rule inside a layer beats every important rule outside of layers, whatever its
+specificity. Do: the curtain is in a layer (RUNTIME.md section 3). An important rule in an earlier
+layer of the page and an important inline style still win.
+
+**P58. A rule in the first cascade layer of the page loses to every other rule.**
+You see: our rule for `bgcolor` beats a page rule in a layer, which an attribute never does. Why: a
+rule outside of layers beats all layers, also with zero specificity. Do: put such rules into the
+layer that the page names first (R42, `tests/browser/attributes.spec.ts`). A layer of our own would
+come last and win.
+
+**P59. `background-image: none` stops the load, `background-size: 0 0` does not.**
+You see: the pictures of a page start to load only when the curtain goes. Why: the browser asks only
+for the pictures of the computed style. Do: hide a background by its size (RUNTIME.md section 3).
+
+**P60. A rule with `:has()` for every paint makes the page slow.**
+Measured: 300 such rules on 8404 elements with 300 icons take 274 ms per full style recalculation.
+The page alone takes 36.5 ms, with plain attribute rules 34.4 ms, with `:is(svg, symbol):has(...)`
+385 ms, with a list of selectors 723 ms. Do: one rule with `:has()` per kind of drawing, on its
+root, and switches for the rest (DECISIONS.md D34).
+
+**P61. A style sheet that is off says `disabled: false`.**
+You see: a page gets the colours of its "night" sheet that nobody has chosen. Why:
+`document.styleSheets` lists alternate sheets and titled sheets of another set, and Chrome says
+`disabled: false` for them although they do not apply. A sheet with a title applies only when the
+title is the preferred one, which is the first title of a sheet that is not alternate. Setting
+`link.disabled` to true and back to false switches such a sheet on. Do: `inUse()` in
+`src/engine/sheets.ts` (fixture F24).
+
+**P62. A sheet with an `@import` is painted before its `load` event.**
+You see: one light frame of an imported sheet. Why: Chrome paints the sheet when the import arrives,
+and the `load` event comes a task later. Do: look for an import that is on its way in every frame,
+as long as there is one (`tests/e2e/loading.spec.ts`).
+
+**P63. `mask-image` is empty when `mask` holds a `var()`.**
+You see: an icon with `mask: var(--icon) center / contain no-repeat` is not known as one. Why:
+longhands of a shorthand with `var()` read as an empty text (as in P1, but here the shorthand itself
+can be read). Do: read `mask` when `mask-image` is empty (R46).
+
+**P64. A page can have variables that look like ours.**
+You see: a page variable `--dm-accent` is not mirrored. Why: the reference engine took every name
+with `--dm` in front for its own. Do: ours are only names that begin with `--dm--` or end like a
+companion (`--x--dmbg`, `--x--dmfg` and so on): `isOurs()` in `src/core/rewrite/tokens.ts`.
+
+**P65. The placeholder of a field keeps a colour that is made for white.**
+You see: the text in an empty dark field can hardly be read, although the page sets no colour for
+it. Why: the browser's own `::placeholder` colour is made for a white field, and it is the same in a
+dark one. Do: one rule with a lighter grey as soon as an element has a `placeholder` (R42).
+
+**P66. A pattern with two ways to read an escape can hang the tab.**
+You see: the walk of a sheet with a custom property name full of escapes does not end. Why: a hex
+escape has 1 to 6 digits, and a pattern that lets each of them also be a normal character of the
+name tries every combination before it gives up, which is exponential in the number of escapes. Do:
+a pattern in which every text can be read in one way only (`ESCAPE` in
+`src/core/rewrite/tokens.ts`). The unit test "reads a name full of escapes in linear time" gives it
+5000 of them.
+
+### Pages
+
+**P67. A form hides its own members behind its inputs.**
+You see: the engine stops on a page with `<input name="style">` or `<input name="getAttribute">`.
+Why: `form.style` is then the input. Do: read a form through the prototype (`real()` in
+`src/engine/form.ts`).
+
+**P68. A picture in our sheet is judged by the policy of the page.**
+You see: under `img-src 'self'` a `data:` picture in a sheet of ours is blocked: `content` on an
+`<img>` falls back to the original, a `background-image` goes blank, and each is reported as a
+violation. `blob:` URLs and `filter: url(data:...)` are blocked too. Why: the sheet belongs to the
+document. The picture is not blocked when the engine asks for the style of the element with
+`getComputedStyle()` from the isolated world, right after the sheet was adopted. An element that
+came later still gave a violation. Do: STATUS.md, section "Images".
+
+### Extension platform
+
+**P69. `updateContentScripts` resets what it is not told.**
+You see: registered scripts are gone after a restart of the browser. Why: an update without
+`persistAcrossSessions` sets it to false. And Chrome hands the patterns back in an order of its own,
+so a plain comparison finds a difference every time. Do: pass the complete script, and compare
+sorted lists (`tests/unit/background/registration.test.ts`).
+
+**P70. `SetIcon({ path })` throws in a service worker.**
+You see: the worker cannot make a `declarativeContent` action that changes the icon. Do: decode the
+files with `createImageBitmap` and pass `imageData` (`src/background/icon.ts`).
+
+**P71. Checking `response.url` after a redirect is too late.**
+You see: nothing. The worker followed a public URL to an address inside the user's network, and the
+check then refused the answer. Why: by that time the request has been made. Do: `redirect: 'manual'`
+(DECISIONS.md D33, "follows no redirect: nothing is asked where it leads" in
+`tests/e2e/worker.spec.ts`).
+
+**P72. Frames of one origin share `sessionStorage`.**
+You see: the report of the engine in the top page is that of a frame. Do: one key per document, with
+`performance.timeOrigin` in it (TESTING.md section 5).
+
+### Testing
+
+**P73. The clock says nothing on a busy machine, and the processor time is not the whole truth.**
+You see: the time of the engine triples while another program runs. Do: read `ScriptDuration` with
+two CDP sessions at once, one with `timeDomain: 'threadTicks'` and one with `'timeTicks'`: their
+ratio is the share of the processor that the scripts had. Each session has to set the media
+emulation itself, or the next navigation forgets it. Even the processor time is up to 3 times higher
+on a loaded machine, so such a value is reported and not judged (TESTING.md section 5).
+
+**P74. Chrome prerenders nothing while a debugger is attached.**
+You see: a speculation rule is there and the page is never prerendered (reason
+`PrerenderingDisabledByDevTools`). Playwright is such a debugger. Do: play the event
+`prerenderingchange`, and say that a real activation is not tested (`tests/e2e/returning.spec.ts`).
+
+**P75. Playwright switches the back/forward cache off.**
+You see: going back loads the page again. Do: launch with
+`ignoreDefaultArgs: ['--disable-back-forward-cache']`, and prove in the test that the document was
+kept (`tests/e2e/returning.spec.ts`).
+
+**P76. Letters are light area.**
+You see: a dark page that is right has a `lightShare` of 1 to 3%, and a page with much text is above
+the limit. Do: count on a second screenshot without letters (TESTING.md section 5).
+
+**P77. A flash before the engine starts is not ours, and hiding it from the metric hides a late engine.**
+You see: a white frame at the start of some loads. Why: the browser may paint the empty page before
+any script runs. Do: count frames from the start of the engine on, and prove apart from that that it
+starts before the first script of the page (`tests/e2e/loading.spec.ts`).
+
+**P78. An event at the first call of a burst comes too early.**
+You see: a rule that a page inserted is not mirrored, once in many runs. Why: the hook sent its
+event at the first call and the engine looked at once, before the second call came. Do: send it in a
+microtask, after the last call ("a burst of calls" in `tests/browser/hook.spec.ts`).

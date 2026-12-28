@@ -16,21 +16,24 @@ Seen in the spike:
 ## Tasks
 
 1. **Measure prevalence.** On the owner's real pages count, per page: images over 100 px that are
-   mostly light, transparent images that are mostly dark, text elements whose nearest background
-   is an image. Decide from the numbers which of the three problems are worth solving. Write the
-   table and the decision into `docs/STATUS.md` **before** building anything.
+   mostly light, transparent images that are mostly dark, text elements whose nearest background is
+   an image. Decide from the numbers which of the three problems are worth solving. Write the table
+   and the decision into `docs/STATUS.md` **before** building anything. **Done:** STATUS.md, section
+   "Images", on 28 public pages, because the owner's list is not there yet. It changes the tasks
+   below as they say.
 2. **Image analysis service** (only if task 1 says so): the service worker fetches the image
    (same rules as `css.fetch`, `content-type` must be an image), decodes it with
    `createImageBitmap` on an `OffscreenCanvas` at reduced size, and returns: share of transparent
    pixels, mean lightness of opaque pixels, share of light pixels. Results are cached by URL.
-3. **Dark transparent logos**: for `img` elements whose analysis says "mostly transparent, opaque
-   pixels dark", add a rule to the attributes sheet keyed by the `src` attribute value that applies
-   `filter: invert(1) hue-rotate(180deg)`. No DOM write is needed.
+3. **Dark ink on a clear ground, and drawings on a light plate** (problems 2 and 3): a rule in the
+   attributes sheet, keyed by the `src` attribute value, shows a recoloured copy of the image with
+   `content` (DECISIONS.md D43, which replaces the `filter` of the first plan). No DOM write is
+   needed. A photo stays as it is, and so does an image whose class is not sure.
 4. **Light CSS background photos under text**: for rules whose `background-image` is a `url()` to
    an opaque, large, light image, the mirror puts a translucent dark gradient layer in front of the
    image. Never for small or transparent images (sprites and icons would get a dark box).
-5. **`<img>` photos under text**: research only. Report what can be done without DOM writes and
-   what it would cost.
+5. **`<img>` photos under text**: not built. 0 of the 28 pages have one (limit L16). Photos of
+   products on a white plate are not built either (limit L17).
 6. Setting `processImages` switches all of this off.
 7. Fixtures F60, F61, F62.
 

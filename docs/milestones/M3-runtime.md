@@ -70,11 +70,11 @@ Shadow roots, hook script, CSS-in-JS, cross-origin sheets without CORS (they are
     the built extension. Variants `none` and `okdark`, optional `flag` and `darkreader`, a wait of
     1.5 s after `load` (pitfall P12), one side by side picture per URL and the table in
     `harness/out/sites/`. Report only, no thresholds. Until the owner gives his list (STATUS.md,
-    open question 4), try it on a few pages of `research/README.md`. The tool drives the built
+    open question 7), try it on a few pages of `research/README.md`. The tool drives the built
     extension and nothing else: it never fetches a URL itself and never hands text to page script
-    (pitfall P43, DECISIONS.md D31). The extension gets every style sheet text the way it does
-    for a user. Do not port `sheetBodies` or `isolatedWorld` of `research/spike/_env.mjs`: they
-    exist only because the reference engine runs without an extension.
+    (pitfall P43, DECISIONS.md D31). The extension gets every style sheet text the way it does for a
+    user. Do not port `sheetBodies` or `isolatedWorld` of `research/spike/_env.mjs`: they exist only
+    because the reference engine runs without an extension.
 16. **Tuning pass 1.** Run `pnpm tune` on F10 and on the form fixtures. Confirm the default
     parameters or change them by the rules of COLOR.md section 10. Record the tables.
 
