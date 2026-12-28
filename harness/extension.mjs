@@ -16,6 +16,8 @@ export async function launchBrowser({ args = [], ...options } = {}) {
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     headless: true,
+    // pnpm sites opens real pages, and Playwright switches the sandbox off unless told otherwise
+    chromiumSandbox: true,
     // a light scrollbar on a dark page is a defect, so the bars must be in the pictures
     ignoreDefaultArgs: ['--hide-scrollbars'],
     args: ['--mute-audio', ...args],

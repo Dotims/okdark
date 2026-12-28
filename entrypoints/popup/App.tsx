@@ -236,7 +236,8 @@ function Foot({ tab, page, mode, status, line }: FootProps) {
   const [checking, setChecking] = useState(false);
   const [audit, setAudit] = useState<{ of: string; line: Line } | null>(null);
   const [copied, setCopied] = useState(false);
-  const running = Boolean(status) && mode !== 'off';
+  // an inverted page has its own computed colours: there is nothing to compare
+  const canCheck = Boolean(status) && mode === 'smart';
   // The numbers hold for the page and the mode they were counted in.
   const of = `${mode} ${tab?.url}`;
   const result = !checking && audit?.of === of ? audit : null;
@@ -275,7 +276,7 @@ function Foot({ tab, page, mode, status, line }: FootProps) {
         <Fold open={result !== null}>{result && <StatusRow line={result.line} />}</Fold>
       </div>
       <nav>
-        <Button disabled={!running} onClick={check}>
+        <Button disabled={!canCheck} onClick={check}>
           <Swap labels={['Check this page', 'Checking']} at={checking ? 1 : 0} />
         </Button>
         <Button onClick={copy}>

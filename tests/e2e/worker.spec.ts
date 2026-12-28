@@ -82,9 +82,8 @@ const sendFrom = (page: Page, message: unknown) =>
 /** What has run in this very document: the engine leaves its probe, the hook its mark. */
 const running = (page: Page) =>
   page.evaluate(() => {
-    const probe = JSON.parse(sessionStorage.getItem('okdark:probe') ?? '{}') as { t0?: number };
     return {
-      engine: probe.t0 === performance.timeOrigin,
+      engine: `okdark:probe:${performance.timeOrigin}` in sessionStorage,
       hook: Symbol.for('okdark.hook') in (CSSStyleSheet.prototype as object),
     };
   });

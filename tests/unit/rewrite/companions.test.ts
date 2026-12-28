@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { companions } from '../../../src/core/rewrite/companions.ts';
-import { css, literal, render } from './helpers.ts';
+import { companions, type Level } from '../../../src/core/rewrite/companions.ts';
+import { context, css, literal, mirror, render } from './helpers.ts';
 
-const run = (value: string, name = '--x', important = '') => {
-  const { declarations, ours } = companions(name, value, important);
+const run = (value: string, name = '--x', important = '', known: Level = 0) => {
+  const { declarations, ours } = companions(name, value, important, { known });
   return { ours, all: declarations.map(render) };
 };
 const WHITE = { bg: literal('#fff', 'bg'), fg: literal('#fff', 'fg'), bd: literal('#fff', 'bd') };
@@ -59,6 +59,64 @@ describe('companions (R17 to R19)', () => {
     const { all } = run('0 1px #fff, 0 2px #fff');
     expect(all.some((d) => d.includes('--dmbgi'))).toBe(false);
     expect(all).toContain(`--x--dmbgc:${WHITE.bg}`);
+  });
+
+  it('a line gives the colour of its last variable (R19)', () => {
+    const { all } = run('var(--w) solid var(--c)');
+    expect(all).toContain(`--x--dmbdc:var(--c--dmbd, ${css('bd', 'var(--c)')})`);
+    expect(all.some((d) => d.startsWith('--x--dmbgc'))).toBe(false);
+    expect(run('var(--a) var(--b)').all).toHaveLength(3);
+  });
+
+  it('a background gives the colour of its last variable, when it has an image (R19)', () => {
+    const { all } = run('url(a.png) no-repeat var(--c)');
+    expect(all).toContain(`--x--dmbgc:var(--c--dmbg, ${css('bg', 'var(--c)')})`);
+    expect(all).toContain('--x--dmbgi:url(a.png)');
+  });
+
+  it('an image among other words is found without a colour (R19)', () => {
+    expect(run('url(a.png) no-repeat').all).toEqual(['--x--dmbgi:url(a.png)']);
+    expect(run('url(a.png) top, url(b.png) left').all).toEqual([
+      '--x--dmbgi:url(a.png), url(b.png)',
+    ]);
+    expect(run('url(a.png)').all).toEqual([]);
+  });
+
+  it('a word replaces the companions that would be inherited (R17)', () => {
+    for (const word of ['transparent', 'currentcolor', 'Canvas']) {
+      expect(run(word).all).toEqual(['bg', 'fg', 'bd'].map((role) => `--x--dm${role}:${word}`));
+    }
+  });
+
+  it('a value without a colour does so where the name has companions', () => {
+    for (const value of ['none', '0', 'initial', '']) {
+      expect(run(value, '--x', '', 1).all).toEqual(
+        ['bg', 'fg', 'bd'].map((role) => `--x--dm${role}:${value}`),
+      );
+    }
+  });
+
+  it('the parts of a shorthand are taken back where the name has them', () => {
+    expect(run('#fff', '--x', '!important', 2).all.slice(3)).toEqual(
+      ['bgc', 'bgi', 'bdc'].map((part) => `--x--dm${part}:initial!important`),
+    );
+    expect(run('1px solid #fff', '--x', '', 2).all.at(-1)).toBe('--x--dmbgi:initial');
+    expect(run('var(--y)', '--x', '', 2).all).not.toContain('--x--dmbgc:initial');
+  });
+
+  it('a block learns from the blocks before it which names have companions', () => {
+    const ctx = context();
+    expect(mirror({ '--card': 'none' }, { ctx })).toEqual({});
+    mirror({ '--card': '#fff url(a.png) no-repeat' }, { ctx });
+    expect(mirror({ '--card': 'none' }, { ctx })).toEqual({
+      '--card--dmbg': 'none',
+      '--card--dmfg': 'none',
+      '--card--dmbd': 'none',
+      '--card--dmbgc': 'initial',
+      '--card--dmbgi': 'initial',
+      '--card--dmbdc': 'initial',
+    });
+    expect(mirror({ '--card': '#fff' }, { ctx })).toMatchObject({ '--card--dmbgi': 'initial' });
   });
 
   it('a dynamic colour stays dynamic in all three roles', () => {

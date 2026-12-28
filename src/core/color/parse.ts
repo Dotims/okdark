@@ -6,15 +6,17 @@ export type Color = readonly [l: number, c: number, h: number, alpha: number];
 
 export const CSS_WIDE = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
 
-/** Words that are never transformed (docs/REWRITE-RULES.md R6). System colours follow color-scheme. */
-export const KEEP = new Set([
-  ...CSS_WIDE,
-  ...(
-    'none auto transparent currentcolor canvas canvastext linktext visitedtext activetext ' +
+/** Colours that are never transformed. System colours follow color-scheme. */
+export const COLOR_WORDS = new Set(
+  (
+    'transparent currentcolor canvas canvastext linktext visitedtext activetext ' +
     'buttonface buttontext buttonborder field fieldtext highlight highlighttext selecteditem ' +
     'selecteditemtext mark marktext graytext accentcolor accentcolortext'
   ).split(' '),
-]);
+);
+
+/** Words that are never transformed (docs/REWRITE-RULES.md R6). */
+export const KEEP = new Set([...CSS_WIDE, 'none', 'auto', ...COLOR_WORDS]);
 
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/;
 const ANGLE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|rad|grad|turn)?$/;

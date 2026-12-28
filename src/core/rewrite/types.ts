@@ -17,6 +17,8 @@ export type Stats = {
   unclosed: number;
   asked: number;
   errors: number;
+  /** Name of the first cascade layer that is declared, '' when it has none. */
+  layer?: string;
 };
 
 export const newStats = (): Stats => ({

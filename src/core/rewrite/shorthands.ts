@@ -1,7 +1,7 @@
 import type { Role } from '../color/roles.ts';
 import { dynamicSlot } from '../template/slots.ts';
 import type { Gate } from './gate.ts';
-import { type BlockFacts, lineRole } from './lines.ts';
+import { type BlockFacts, isOnInk, lineRole } from './lines.ts';
 import {
   isColorToken,
   isImageToken,
@@ -96,7 +96,7 @@ export function expandShorthand(
     if (targets.includes('background-color')) {
       add('background-color', lastColor(layers.at(-1)!, 'bg', 'bgc', ctx));
     }
-    if (targets.includes('background-image')) add('background-image', images(value, layers, ctx));
+    if (targets.includes('background-image')) add('background-image', images(layers, ctx));
     return out;
   }
 
@@ -141,17 +141,21 @@ function lastColor(
 }
 
 /** The image layers of a background shorthand (R22), or null: the page's image stays. */
-function images(value: string, layers: string[][], ctx: ShorthandContext): string | null {
-  if (layers.length === 1 && layers[0]!.length === 1 && isVarToken(value)) {
-    const name = varName(value);
-    return name && `var(${name}--dmbgi, var(${name}--dmbg, ${value}))`;
-  }
+function images(layers: string[][], ctx: ShorthandContext): string | null {
   const found = layers.map((tokens) => tokens.find(isImageToken));
+  const variables = layers.length === 1 && !found[0] ? layers[0]!.filter(isVarToken) : [];
+  if (variables.length === 1) {
+    // if it holds no image this is invalid, which is "none", as on the page
+    const [token] = variables as [string];
+    const name = varName(token);
+    return name && `var(${name}--dmbgi, var(${name}--dmbg, ${token}))`;
+  }
   const drawn = found.some((t) => t && /gradient\(|^url\(\s*["']?data:image\/svg\+xml/i.test(t));
   const unknown = layers.some((tokens, i) => !found[i] && tokens.some(isVarToken));
   if (!drawn || unknown) return null;
   const { absolutize } = ctx;
+  const onInk = isOnInk(ctx.facts());
   return found
-    .map((t) => (t ? rewriteValue(t, { role: 'bg', mode: 'struct', absolutize }) : 'none'))
+    .map((t) => (t ? rewriteValue(t, { role: 'bg', mode: 'struct', absolutize, onInk }) : 'none'))
     .join(', ');
 }

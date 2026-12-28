@@ -2,6 +2,7 @@ import type { Params } from '../core/color/roles.ts';
 import { newMemo } from '../core/rewrite/declarations.ts';
 import { makeRender, type Render } from '../core/template/slots.ts';
 import { hold, release } from './curtain.ts';
+import { fail, guard, spent } from './guard.ts';
 import { makeJudge } from './judge.ts';
 import { type Live, startLive } from './live.ts';
 import { ownSheet } from './own.ts';
@@ -24,6 +25,8 @@ export type Entry = {
   shared: boolean;
   /** Imported sheets that could not be read. */
   missing: number;
+  /** An imported sheet was not there yet: the walk has to be done again when it is. */
+  isPartial: boolean;
 };
 
 const SLICE = 40;
@@ -38,7 +41,6 @@ let version = 0;
 let until = 0;
 let render: Render;
 let changed: () => void;
-let failed: (error: unknown) => void;
 let options: WalkOptions;
 export const work = { walks: 0, rules: 0, renders: 0, edits: 0 };
 
@@ -49,14 +51,9 @@ export function setParams(params: Params) {
   options = { ...options, render };
 }
 
-/** `onChange` runs when a sheet that was pending is ready, `onFail` when work on one has failed. */
-export function startSheets(
-  params: Params,
-  onChange: () => void,
-  onFail: (error: unknown) => void,
-) {
+/** `onChange` runs when a sheet that was pending is ready. */
+export function startSheets(params: Params, onChange: () => void) {
   changed = onChange;
-  failed = onFail;
   options = { judge: makeJudge(), render, memo: newMemo(), open: openImport };
   setParams(params);
 }
@@ -110,11 +107,14 @@ function fetched(url: string): Content | SheetText | null {
   return text.text === null ? null : fromText(text);
 }
 
+/** Does the page load what this rule imports? In a text of ours nobody does. */
+const isLoadedByPage = ({ parentStyleSheet: parent }: CSSImportRule) =>
+  !!(parent?.ownerNode || parent?.ownerRule);
+
 function importContent(rule: CSSImportRule, base: string): Content | SheetText | null {
-  const { styleSheet, parentStyleSheet } = rule;
-  if (styleSheet) return contentOf(styleSheet);
-  // the page has not loaded it: the load event of its owner follows, or it has failed there too
-  if (parentStyleSheet?.ownerNode || parentStyleSheet?.ownerRule) return { rules: [], base };
+  if (rule.styleSheet) return contentOf(rule.styleSheet);
+  // it is still on its way, or it has failed there too
+  if (isLoadedByPage(rule)) return { rules: [], base };
   try {
     return fetched(new URL(rule.href, base).href);
   } catch {
@@ -141,6 +141,7 @@ function missingImports(content: Content, entry: Entry, chain: string[] = []): P
       if (isText(next)) waiting.push(next.ready);
       else if (!next) entry.missing++;
       else if (!path.includes(next.base)) waiting.push(...missingImports(next, entry, path));
+      if (isAwaited(rule)) entry.isPartial = true;
     } else if (!(rule instanceof CSSLayerStatementRule)) break;
   }
   return waiting;
@@ -157,6 +158,7 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
     return;
   }
   entry.missing = 0;
+  entry.isPartial = false;
   const waiting = isText(content) ? [content.ready] : missingImports(content, entry);
   if (waiting.length || isText(content)) {
     later(entry, Promise.all(waiting), () => fill(entry, sheet));
@@ -180,7 +182,9 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
     const slices = async () => {
       while (!done) {
         await scheduler.yield();
-        done = walk.run(performance.now() + SLICE);
+        const start = performance.now();
+        done = walk.run(start + SLICE);
+        if (__PROBE__) spent.ms += performance.now() - start;
       }
     };
     later(entry, slices(), () => finish(done!));
@@ -192,14 +196,14 @@ function later(entry: Entry, ready: Promise<unknown>, next: () => void) {
   const started = entries;
   entry.state = 'pending';
   hold(entry);
-  const go = () => {
+  const go = guard(() => {
     release(entry);
     if (started !== entries) return;
     startSlice();
     next();
     changed();
-  };
-  ready.then(go).catch(failed);
+  });
+  ready.then(go).catch(fail);
 }
 
 /** Fetches the text of a linked sheet that has lost shorthands, and walks it again (R25). */
@@ -208,14 +212,17 @@ function recover(entry: Entry, sheet: CSSStyleSheet) {
   if (!url || sources.has(url) || !(sheet.ownerNode instanceof HTMLLinkElement)) return;
   const text = textOf(url);
   sources.set(url, text);
+  // until then what was lost has the colour of the page
+  hold(text);
   const started = entries;
-  const again = () => {
-    if (text.text === null || started !== entries) return;
+  const again = guard(() => {
+    release(text);
+    if (started !== entries) return;
     startSlice();
-    fill(entry, sheet);
+    if (text.text !== null) fill(entry, sheet);
     changed();
-  };
-  text.ready.then(again).catch(failed);
+  });
+  text.ready.then(again).catch(fail);
 }
 
 /** Length of the text of a mirror, for the test report. */
@@ -243,6 +250,7 @@ function newEntry(sheet: CSSStyleSheet, media: string): Entry {
     version,
     shared: false,
     missing: 0,
+    isPartial: false,
   };
   entries.set(sheet, entry);
   return entry;
@@ -281,6 +289,36 @@ export function mirrorOf(sheet: CSSStyleSheet): CSSStyleSheet | null {
   return entry.mirror;
 }
 
+const isAlternate = ({ ownerNode }: CSSStyleSheet) =>
+  ownerNode instanceof HTMLLinkElement && ownerNode.relList.contains('alternate');
+
+/** Links that script has switched on: their title does not matter any more. */
+const switchedOn = new WeakSet<Node>();
+export const switchOn = (link: HTMLLinkElement) => switchedOn.add(link);
+
+/** Without the sheets of a document that are off for their title: "disabled" does not tell. */
+export function inUse(sheets: StyleSheetList): CSSStyleSheet[] {
+  const list = [...sheets];
+  const preferred = list.find((sheet) => sheet.title && !isAlternate(sheet))?.title;
+  return list.filter(
+    (sheet) =>
+      (sheet.title ? sheet.title === preferred : !isAlternate(sheet)) ||
+      switchedOn.has(sheet.ownerNode!),
+  );
+}
+
+/**
+ * Name of the first cascade layer of a root, or ''. Everything else of the page wins over what is
+ * in it, as everything wins over an attribute.
+ */
+export function firstLayer(sheets: Iterable<CSSStyleSheet>): string {
+  for (const sheet of sheets) {
+    const layer = entries.get(sheet)?.template?.stats.layer;
+    if (layer !== undefined) return layer;
+  }
+  return '';
+}
+
 /** Forgets what is known about a sheet: it is read again when its root is reconciled. */
 export const forget = (sheet: CSSStyleSheet) => entries.delete(sheet);
 
@@ -296,19 +334,32 @@ export function edited(sheet: CSSStyleSheet, groups: boolean) {
   }
   work.edits++;
   live.update(Array.from(sheet.cssRules), groups);
+  entry.isPartial ||= isImporting(sheet);
   const list = mirror && entry.media ? (mirror.cssRules[0] as CSSMediaRule) : mirror;
   if (!list || entry.version !== version || !live.replay(list, render)) draw(entry);
 }
 
-/** Does a sheet import others? Their rules are there only after the load event of its owner. */
-export function hasImports(sheet: CSSStyleSheet): boolean {
+/** Is what this rule imports still on its way? */
+function isAwaited(rule: CSSImportRule): boolean {
+  if (isPrintOnly(rule.media.mediaText)) return false;
+  return rule.styleSheet ? isImporting(rule.styleSheet) : isLoadedByPage(rule);
+}
+
+/** Does a sheet wait for one that it imports? */
+export function isImporting(sheet: CSSStyleSheet): boolean {
   try {
     for (const rule of sheet.cssRules) {
-      if (rule instanceof CSSImportRule) return true;
-      if (!(rule instanceof CSSLayerStatementRule)) return false;
+      if (rule instanceof CSSImportRule) {
+        if (isAwaited(rule)) return true;
+      } else if (!(rule instanceof CSSLayerStatementRule)) return false;
     }
   } catch {
     // not readable: its imports are fetched with its text
   }
   return false;
+}
+
+/** What a sheet imports has arrived. */
+export function forgetPartial(sheet: CSSStyleSheet) {
+  if (entries.get(sheet)?.isPartial) forget(sheet);
 }

@@ -14,7 +14,6 @@ describe('plain longhands (R2, R3)', () => {
         color: '#222',
         'border-top-color': '#ddd',
         'outline-color': '#ddd',
-        fill: '#222',
         'accent-color': '#fff',
         display: 'block',
         width: '10px',
@@ -24,9 +23,29 @@ describe('plain longhands (R2, R3)', () => {
       color: literal('#222', 'fg'),
       'border-top-color': literal('#ddd', 'bd'),
       'outline-color': literal('#ddd', 'bd'),
-      fill: literal('#222', 'fg'),
       'accent-color': WHITE,
     });
+  });
+
+  it('a paint of an SVG is ink, unless the root of its drawing asks for another colour (R44)', () => {
+    expect(mirror({ fill: '#fff !important' })).toEqual({
+      '--dm--f': `var(--dm--flip) ${WHITE}!important`,
+      fill: `var(--dm--f, ${literal('#fff', 'fg')})!important`,
+    });
+    expect(mirror({ stroke: '#e4572e' })).toEqual({
+      '--dm--s': 'var(--dm--mixed) #e4572e',
+      stroke: `var(--dm--s, ${literal('#e4572e', 'fg')})`,
+    });
+    expect(mirror({ fill: '#222' })).toEqual({
+      '--dm--f': 'var(--dm--keep) #222',
+      '--dm--f1': `var(--dm--bar) ${literal('#222', 'bd')}`,
+      fill: `var(--dm--f1, var(--dm--f, ${literal('#222', 'fg')}))`,
+    });
+    // no literal: nobody knows what kind of paint it is
+    expect(mirror({ fill: 'var(--a)' })).toEqual({
+      fill: `var(--a--dmfg, ${css('fg', 'var(--a)')})`,
+    });
+    expect(mirror({ 'stop-color': 'currentcolor' })).toEqual({ 'stop-color': 'currentcolor' });
   });
 
   it('mirrors what does not change, with its importance', () => {
@@ -90,6 +109,19 @@ describe('special cases', () => {
     });
   });
 
+  it('a faint highlight stays, but not in a gradient or a shadow', () => {
+    const faint = 'rgba(255, 255, 255, 0.1)';
+    expect(mirror({ 'background-color': faint, 'border-top-color': faint })).toEqual({
+      'background-color': 'rgba(255, 255, 255, 0.1)',
+      'border-top-color': 'rgba(255, 255, 255, 0.1)',
+    });
+    expect(mirror({ 'box-shadow': `0 0 2px ${faint}` })).toEqual({
+      'box-shadow': '0 0 2px rgba(18, 18, 18, 0.1)',
+    });
+    const [image] = Object.values(mirror({ 'background-image': `linear-gradient(${faint}, red)` }));
+    expect(image).toContain(literal('#fff', 'fg').replace(/\)$/, '').slice(4));
+  });
+
   it('comments inside raw text do not get in the way', () => {
     expect(mirror({ '--a': '/* x */ #fff /* ; */' })['--a--dmbg']).toBe(WHITE);
   });
@@ -120,10 +152,30 @@ describe('shorthands with var() (R20 to R24)', () => {
   it('background: an image we know nothing about stays (R22)', () => {
     expect(mirror(back, { shorthands: { background: 'var(--img) no-repeat' } })).toEqual({
       'background-color': `var(--img--dmbg, ${css('bg', 'var(--img)')})`,
+      'background-image': 'var(--img--dmbgi, var(--img--dmbg, var(--img)))',
     });
+    for (const background of [
+      'linear-gradient(red, blue), var(--img) 0 0',
+      'var(--color) var(--img) no-repeat',
+      'url(a.png) var(--position)',
+    ]) {
+      expect(mirror(back, { shorthands: { background } })).not.toHaveProperty('background-image');
+    }
+  });
+
+  it('a word is the colour of a shorthand like any other', () => {
     expect(
-      mirror(back, { shorthands: { background: 'linear-gradient(red, blue), var(--img) 0 0' } }),
-    ).not.toHaveProperty('background-image');
+      mirror(back, { shorthands: { background: 'transparent var(--icon) center/1em' } }),
+    ).toEqual({
+      'background-color': 'transparent',
+      'background-image': 'var(--icon--dmbgi, var(--icon--dmbg, var(--icon)))',
+    });
+    expect(mirror(box(), { shorthands: { border: 'var(--w) solid transparent' } })).toEqual(
+      box('transparent'),
+    );
+    expect(mirror(box(), { shorthands: { border: 'var(--w) solid currentcolor' } })).toEqual(
+      box('currentcolor'),
+    );
   });
 
   it('border: 1px solid var()', () => {

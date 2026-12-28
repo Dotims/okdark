@@ -44,18 +44,27 @@ export const PRESETS = {
 
 export type PresetName = keyof typeof PRESETS;
 
+/**
+ * Up to this alpha a light surface or line is a highlight on something darker, and stays. A little
+ * above 0.3, because 30% written as a hex byte is 0.302.
+ */
+export const FAINT = 0.305;
+/** Lifts the ceiling of a faint colour out of the way. */
+export const faintness = (alpha: number) => Math.max(0, 1000 * (FAINT - alpha));
+
 /** The role formulas of docs/COLOR.md section 4. Hue and alpha never change. */
-export function transform(role: Role, [L, C, h]: Lch, P: Params): Lch {
+export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch {
   if (role === 'fg') {
     const low = P.T - P.S * L;
     const above = Math.max(0, L - low);
     return [Math.max(L, low), Math.min(C, P.FC + P.FU * above), h];
   }
-  const top = P.A + P.K * (1 - L) + P.M * C;
+  const faint = faintness(alpha);
+  const top = P.A + P.K * (1 - L) + P.M * C + faint;
   const cut = Math.min(1 - P.BC, Math.max(0, L - top));
   if (role === 'bg') return [Math.min(L, top), C * (1 - cut), h];
   const inverted = P.B0 - P.B1 * L;
-  const vivid = Math.min(1, C * P.BW);
+  const vivid = Math.min(1, C * P.BW + faint);
   return [
     inverted + vivid * Math.max(0, Math.min(L, top) - inverted),
     C * (P.DC + vivid * (1 - cut - P.DC)),
@@ -74,8 +83,18 @@ export function printColor(lch: Lch, alpha: number): string {
   return alpha < 1 ? `rgba(${r}, ${g}, ${b}, ${short(alpha)})` : `rgb(${r}, ${g}, ${b})`;
 }
 
-/** A literal colour text transformed for a role, or null when it is not a literal. */
-export function literalOut(text: string, role: Role, params: Params): string | null {
+/**
+ * A literal colour text transformed for a role, or null when it is not a literal. `isStop`: it is
+ * a stop of a gradient or the colour of a shadow, where a low alpha is part of a fade.
+ */
+export function literalOut(
+  text: string,
+  role: Role,
+  params: Params,
+  isStop = false,
+): string | null {
   const color = parseColor(text);
-  return color && printColor(transform(role, [color[0], color[1], color[2]], params), color[3]);
+  if (!color) return null;
+  const [l, c, h, alpha] = color;
+  return printColor(transform(role, [l, c, h], params, isStop ? 1 : alpha), alpha);
 }

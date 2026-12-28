@@ -1,14 +1,14 @@
-import { parseColor } from '../core/color/parse.ts';
+import { KEEP, parseColor } from '../core/color/parse.ts';
+import { legacyColor } from '../core/color/legacy.ts';
 import type { Role } from '../core/color/roles.ts';
-import { type BlockContext, mirrorBlock } from '../core/rewrite/declarations.ts';
-import { cssString } from '../core/rewrite/tokens.ts';
+import { type BlockContext, declarationsFor, mirrorBlock } from '../core/rewrite/declarations.ts';
+import { HELPERS, PAINTS } from '../core/rewrite/paints.ts';
+import { cssString, isColorToken, isVarToken } from '../core/rewrite/tokens.ts';
 import type { StyleBlock } from '../core/rewrite/types.ts';
-import { literalSlot } from '../core/template/slots.ts';
 
 /** First of our sheets in a document (docs/REWRITE-RULES.md section 10). */
 export const BASE = `:root{color-scheme:dark!important}
-@property --dm--clip{syntax:'*';inherits:false}
-@property --dm--g{syntax:'*';inherits:false}
+${['--dm--clip', '--dm--g', ...HELPERS].map((name) => `@property ${name}{syntax:'*';inherits:false}`).join('\n')}
 :where(:root){fill:currentColor}`;
 
 const MAX_STYLE = 2000;
@@ -17,7 +17,9 @@ const TRACKED = /color|background|border|outline|fill|stroke|shadow|--/i;
 // CSS text cannot hold U+0000 or half a surrogate pair: no selector matches such a value
 const isSelectable = (value: string) => value.isWellFormed() && !value.includes('\0');
 
-const attribute = (name: string, value: string) => `[${name}=${cssString(value)}]`;
+/** Selector of the elements with this value of an attribute, or null when there is none. */
+export const attribute = (name: string, value: string) =>
+  isSelectable(value) ? `[${name}=${cssString(value)}]` : null;
 
 /** Can this style="" text need a rule of ours? */
 export const isTrackedStyle = (text: string) =>
@@ -35,35 +37,61 @@ export function inlineRule(text: string, style: StyleBlock, ctx: BlockContext): 
 
 type Presentational = {
   name: string;
-  /** Where the attribute counts and what it styles: "@" stands for the attribute selector. */
-  selector: string;
-  property: string;
+  /** Elements on which it counts. */
+  owner: string;
+  /** What it styles: "@" stands for the selector of the attribute. */
+  target: string;
+  properties: string[];
   role: Role;
+  /** Is its value read the old HTML way? */
+  legacy: boolean;
 };
 
-const SVG = '@:is(svg,svg *)';
+const html = (
+  name: string,
+  owner: string,
+  role: Role,
+  properties: string[],
+  target = owner,
+): Presentational => ({
+  ...{ name, target, properties, role, legacy: true },
+  owner: owner.replace('@', `[${name}]`),
+});
+const svg = (name: string, target = '@'): Presentational => ({
+  ...html(name, '@:is(svg,svg *)', 'fg', [name], target),
+  legacy: false,
+});
+
+const EDGES = ['top', 'right', 'bottom', 'left'].map((side) => `border-${side}-color`);
 /** Presentational attributes of HTML and SVG (R42). */
-const PRESENTATIONAL: Presentational[] = [
-  { name: 'bgcolor', selector: '@', property: 'background-color', role: 'bg' },
-  { name: 'text', selector: 'body@', property: 'color', role: 'fg' },
-  { name: 'link', selector: 'body@ a:link', property: 'color', role: 'fg' },
-  { name: 'vlink', selector: 'body@ a:visited', property: 'color', role: 'fg' },
-  { name: 'alink', selector: 'body@ a:active', property: 'color', role: 'fg' },
-  { name: 'color', selector: '@:is(font,svg,svg *)', property: 'color', role: 'fg' },
-  { name: 'fill', selector: SVG, property: 'fill', role: 'fg' },
-  { name: 'stroke', selector: SVG, property: 'stroke', role: 'fg' },
-  { name: 'stop-color', selector: SVG, property: 'stop-color', role: 'fg' },
+const PRESENTATIONAL = [
+  html('bgcolor', '@', 'bg', ['background-color']),
+  html('bordercolor', 'table@', 'bd', EDGES),
+  html('text', 'body@', 'fg', ['color']),
+  html('link', 'body@', 'fg', ['color'], 'body@ a:link'),
+  html('vlink', 'body@', 'fg', ['color'], 'body@ a:visited'),
+  html('alink', 'body@', 'fg', ['color'], 'body@ a:active'),
+  html('color', 'font@', 'fg', ['color']),
+  html('color', 'hr@', 'bd', ['background-color', ...EDGES]),
+  svg('color', '@:is(svg,svg *)'),
+  // the copy that <use> makes is in no svg, so nothing asks for one
+  ...[...PAINTS.keys()].map((name) => svg(name)),
 ];
 
-const owner = ({ name, selector }: Presentational) =>
-  selector.replace(/ a:.*/, '').replace('@', `[${name}]`);
+export const ATTRIBUTES = [...new Set(PRESENTATIONAL.map(({ name }) => name))];
+/** Every element that has a presentational attribute that counts, or a placeholder. */
+export const PRESENTED = `${PRESENTATIONAL.map(({ owner }) => owner).join(',')},[placeholder]`;
 
-export const ATTRIBUTES = PRESENTATIONAL.map(({ name }) => name);
-/** Every element that has a presentational attribute that counts. */
-export const PRESENTED = PRESENTATIONAL.map(owner).join(',');
+// the browser's own colour for it is made for a white field, also in a dark one
+const PLACEHOLDER = '::placeholder{color:#a8a8a8}';
 
-/** Under which the rule of an attribute value is known. */
-export const presentedKey = (name: string, value: string | null) => `${name}=${value}`;
+/** A colour that needs a rule, or null. */
+function colorOf(value: string, legacy: boolean): string | null {
+  if (legacy) return legacyColor(value);
+  const text = value.trim();
+  if (KEEP.has(text.toLowerCase())) return null;
+  return parseColor(text) || isVarToken(text) || isColorToken(text) ? text : null;
+}
 
 /** Calls `add` with key and template for each presentational attribute of an element that is new. */
 export function presentedRules(
@@ -72,18 +100,21 @@ export function presentedRules(
   add: (key: string, template: string) => void,
   ctx: BlockContext,
 ) {
-  for (const one of PRESENTATIONAL) {
-    const { name, selector, property, role } = one;
+  if (element.hasAttribute('placeholder') && !known.has('')) add('', PLACEHOLDER);
+  PRESENTATIONAL.forEach(({ name, owner, properties, role, legacy, target }, i) => {
     const value = element.getAttribute(name);
-    if (!value) continue;
-    const key = presentedKey(name, value);
-    if (known.has(key) || !element.matches(owner(one))) continue;
+    if (!value) return;
+    const key = `${i} ${value}`;
+    if (known.has(key) || !element.matches(owner)) return;
+    const where = attribute(name, value);
+    const color = where && colorOf(value, legacy);
     let rule = '';
-    if (isSelectable(value) && parseColor(value)) {
+    if (color && (parseColor(color) || ctx.supports(properties[0]!, color))) {
+      const texts = properties.flatMap((property) => declarationsFor(property, role, color, ctx));
       // a function: "$" in page text means nothing here
-      const where = selector.replace('@', () => attribute(name, value));
-      rule = ctx.gate.wrap('', `:where(${where})`, `${property}:${literalSlot(role, value)}`);
+      const selector = `:where(${target.replace('@', () => where)})`;
+      if (texts.length) rule = ctx.gate.wrap('', selector, texts.join(';'));
     }
     add(key, rule);
-  }
+  });
 }

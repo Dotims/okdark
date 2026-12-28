@@ -47,6 +47,54 @@ test('the CSS forms equal the JavaScript transform on 1509 colours', async ({ pa
   }
 });
 
+test('the CSS forms equal the JavaScript transform on see-through colours', async ({ page }) => {
+  const { cases, worst } = await page.evaluate(() => {
+    const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const probe = document.body.appendChild(document.createElement('div'));
+    // the colour without its alpha: a pixel of a faint one would hold too few steps
+    const solid = (color: string) => {
+      probe.style.backgroundColor = '';
+      probe.style.backgroundColor = `color(from ${color} srgb r g b / 1)`;
+      cx.fillStyle = getComputedStyle(probe).backgroundColor;
+      cx.fillRect(0, 0, 1, 1);
+      return [...cx.getImageData(0, 0, 1, 1).data];
+    };
+    const alpha = (color: string) => {
+      probe.style.backgroundColor = '';
+      probe.style.backgroundColor = `color(from ${color} srgb alpha alpha alpha / 1)`;
+      return parseFloat(getComputedStyle(probe).backgroundColor.slice(11));
+    };
+    let seed = 11;
+    const rnd = (n: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % n;
+    };
+    const worst = { by: 0, at: '' };
+    let cases = 0;
+    for (let i = 0; i < 300; i++) {
+      const rgb = i ? [rnd(256), rnd(256), rnd(256)] : [255, 255, 255];
+      for (const a of [0.02, 0.1, 0.2, 0.3, 0.302, 0.306, 0.31, 0.5, 0.9]) {
+        const color = `rgba(${rgb.join(', ')}, ${a})`;
+        for (const role of ['bg', 'bd'] as const) {
+          const [js, css] = [window.__dmLiteral(color, role)!, window.__dmRCS[role](color, true)];
+          const [x, y] = [solid(js), solid(css)];
+          const by = Math.max(
+            ...x.map((v, k) => Math.abs(v - y[k]!)),
+            100 * Math.abs(alpha(js) - alpha(css)),
+          );
+          cases++;
+          if (by > worst.by)
+            Object.assign(worst, { by, at: `${color} as ${role}: ${x} in JS, ${y} in CSS` });
+        }
+      }
+    }
+    return { cases, worst };
+  });
+  console.log(`${cases} cases, largest difference per channel`, worst);
+  expect(cases).toBe(5400);
+  expect(worst.by, worst.at).toBeLessThanOrEqual(1);
+});
+
 test('every named colour means what the browser means by it', async ({ page }) => {
   const wrong = await page.evaluate((names) => {
     const cx = document.createElement('canvas').getContext('2d')!;

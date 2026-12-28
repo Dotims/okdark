@@ -51,6 +51,36 @@
         { "name": "tower on the rock", "pair": ["#tower", "#rock"], "props": ["fill", "fill"], "min": 3 },
         { "name": "small icon beside the picture", "pair": ["#smallpath", "body"], "props": ["fill", "background-color"], "min": 4.5 }
       ]
+    },
+    "drawings": {
+      "url": "/F26-svg/drawings.html",
+      "viewport": { "width": 900, "height": 470 },
+      "thresholds": { "lightShare": 0.04 },
+      "probes": [
+        { "name": "bright mark of a logo keeps its colour", "sel": "#mark", "prop": "fill", "is": "same" },
+        { "name": "dark word beside it", "pair": ["#word", "body"], "props": ["fill", "background-color"], "min": 4.5 },
+        { "name": "icon in one bright colour is ink", "sel": "#monopath", "prop": "fill", "is": "rgb(109, 174, 255)" },
+        { "name": "fill attribute with a variable", "pair": ["#varpath", "body"], "props": ["fill", "background-color"], "min": 4.5 },
+        { "name": "edge of a section has the colour of the section", "pair": ["#edgepath", ".white"], "props": ["fill", "background-color"], "max": 1.02 },
+        { "name": "the same, painted by a class", "pair": ["#classedge", ".white"], "props": ["fill", "background-color"], "max": 1.02 },
+        { "name": "paper of a code to scan", "sel": "#qrpaper", "prop": "fill", "is": "same" },
+        { "name": "ink of a code to scan", "sel": "#qrcode", "prop": "fill", "is": "same" },
+        { "name": "paper of a card", "sel": "#cardpaper", "prop": "fill", "is": "dark" },
+        { "name": "word on the card", "pair": ["#cardword", "#cardpaper"], "props": ["fill", "fill"], "min": 4.5 },
+        { "name": "dark badge of a class", "pair": ["#badgeink", ".white"], "props": ["fill", "background-color"], "min": 4.5 },
+        { "name": "white tick of a class on it", "pair": ["#badgetick", "#badgeink"], "props": ["fill", "fill"], "min": 4.5 },
+        { "name": "white mark of an inline style on a dark group", "pair": ["#stampmark", "#stampink"], "props": ["fill", "fill"], "min": 4.5 },
+        { "name": "white in a mask is no colour", "sel": "#holepaper", "prop": "fill", "is": "same" },
+        { "name": "black by default in a mask", "sel": "#holeink", "prop": "fill", "is": "rgb(0, 0, 0)" },
+        { "name": "what the mask cuts", "pair": ["#ringpath", ".white"], "props": ["fill", "background-color"], "min": 4.5 },
+        { "name": "small picture, light", "sel": "#house", "prop": "fill", "is": "same" },
+        { "name": "small picture, dark", "sel": "#door", "prop": "fill", "is": "same" },
+        { "name": "dots of a pattern", "pair": ["#dot", ".white"], "props": ["fill", "background-color"], "max": 2 },
+        { "name": "chart on a dark panel, axis", "sel": "#axis", "prop": "stroke", "is": "same" },
+        { "name": "chart on a dark panel, bar", "sel": "#bar1", "prop": "fill", "is": "same" },
+        { "name": "chart on a dark panel, light bar", "sel": "#bar2", "prop": "fill", "is": "same" },
+        { "name": "chart on a dark panel, text", "sel": "#tick", "prop": "fill", "is": "same" }
+      ]
     }
   }
 }

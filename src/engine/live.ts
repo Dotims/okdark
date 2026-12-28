@@ -30,8 +30,27 @@ function difference(a: SurfaceIndex, b: SurfaceIndex): string[] {
   return changed;
 }
 
+/** Indexes of growing lists of rules. What a single rule adds is read once. */
+function indexer() {
+  const known = new WeakMap<CSSRule, SurfaceIndex | null>();
+  const read = (rule: CSSRule) => {
+    const own = surfaceIndex([rule]);
+    known.set(rule, own.size ? own : null);
+  };
+  const indexOf = (rules: Iterable<CSSRule>): SurfaceIndex => {
+    const index: SurfaceIndex = new Map();
+    for (const rule of rules) {
+      if (!known.has(rule)) read(rule);
+      known.get(rule)?.forEach((value, selector) => index.set(selector, value));
+    }
+    return index;
+  };
+  return { read, indexOf };
+}
+
 export function startLive(content: Content, options: WalkOptions): Live {
-  const track: Track = { index: surfaceIndex(content.rules), rule: null, asked: new Map() };
+  const { read, indexOf } = indexer();
+  const track: Track = { index: indexOf(content.rules), rule: null, asked: new Map() };
   const walk = startWalk(content, options, track);
   let rules = Array.from(content.rules);
   let template: Template | null = null;
@@ -66,9 +85,12 @@ export function startLive(content: Content, options: WalkOptions): Live {
       const come = now.slice(start, now.length - end);
 
       const again = new Set<CSSRule>();
-      if (groups) for (const rule of now) if (!(rule instanceof CSSStyleRule)) again.add(rule);
-      if (groups || surfaceIndex([...gone, ...come]).size) {
-        const index = surfaceIndex(now);
+      if (groups) {
+        for (const rule of now) if (!(rule instanceof CSSStyleRule)) again.add(rule);
+        again.forEach(read);
+      }
+      if (groups || indexOf([...gone, ...come]).size) {
+        const index = indexOf(now);
         for (const selector of difference(track.index, index)) {
           for (const rule of track.asked.get(selector) ?? []) again.add(rule);
         }

@@ -1,4 +1,5 @@
 // Loads one page in one browser and brings back everything the metrics need.
+import os from 'node:os';
 import { distance } from './colour.mjs';
 import { LIGHT_FRAME } from './config.mjs';
 import { measureFrame, settled } from './page.mjs';
@@ -44,22 +45,28 @@ async function recordFrames(page, cdp) {
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
   const frames = [];
-  cdp.on('Page.screencastFrame', ({ data, sessionId }) => {
+  const times = [];
+  cdp.on('Page.screencastFrame', ({ data, sessionId, metadata }) => {
     frames.push(Buffer.from(data, 'base64'));
+    times.push(metadata.timestamp * 1000);
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
   await cdp.send('Page.startScreencast', { format: 'png', maxWidth: 450, maxHeight: 450 });
-  /** The light share of each frame, and the lightest one as PNG when it counts as light. */
-  return async () => {
+  /**
+   * The light share of each frame since a time, and the lightest one as PNG when it counts as light.
+   * What the browser painted before the engine was started nobody can prevent: an empty white page.
+   */
+  return async (since = 0) => {
     await cdp.send('Page.stopScreencast');
     const pictures = frames.map(decode);
     // the browser can still send the blank tab that was there before the start page
     const first = pictures.findIndex(
       (picture) => distance(pixelAt(picture, picture, [0.5, 0.5]).colours[0], START_COLOUR) < 9,
     );
-    const shares = pictures.slice(Math.max(0, first)).map((picture) => lightShare(picture));
+    const counted = frames.map((_, i) => i).filter((i) => i >= first && times[i] >= since);
+    const shares = counted.map((i) => lightShare(pictures[i]));
     const most = Math.max(...shares);
-    const lightest = most > LIGHT_FRAME ? frames[Math.max(0, first) + shares.indexOf(most)] : null;
+    const lightest = most > LIGHT_FRAME ? frames[counted[shares.indexOf(most)]] : null;
     return { shares, lightest };
   };
 }
@@ -80,6 +87,28 @@ export async function engineSettled(page) {
     await page.waitForTimeout(60);
   }
 }
+
+/** Which share of the time that scripts took the processor was theirs: other programs had the rest. */
+async function watchProcessor(context, page, emulated) {
+  const sessions = [];
+  for (const timeDomain of ['threadTicks', 'timeTicks']) {
+    const session = await context.newCDPSession(page);
+    await session.send('Emulation.setEmulatedMedia', emulated);
+    await session.send('Performance.enable', { timeDomain });
+    sessions.push(session);
+  }
+  const scripts = async (session) => {
+    const { metrics } = await session.send('Performance.getMetrics');
+    return metrics.find(({ name }) => name === 'ScriptDuration').value;
+  };
+  return async () => {
+    const [processor, clock] = await Promise.all(sessions.map(scripts));
+    return clock > 0 ? Math.min(1, processor / clock) : 1;
+  };
+}
+
+/** Then even the time on the processor is up to 3 times that of a quiet machine. */
+const isBusy = () => os.loadavg()[0] > os.availableParallelism() / 2;
 
 // letters gone, everything else as it was. An inspector sheet is no node of the page and no CSP stops it.
 const NO_LETTERS = `*, *::before, *::after { -webkit-text-fill-color: transparent !important;
@@ -129,21 +158,28 @@ export async function capture(browser, fixture, origin, { flash = false } = {}) 
     const { scheme, media = '' } = fixture;
     await page.emulateMedia({ colorScheme: scheme, media: media || null });
     const cdp = await browser.context.newCDPSession(page);
-    // a second session forgets the emulation of the first one on navigation, so it is told as well
+    // another session forgets the emulation of the first one on navigation, so each is told
     const features = [{ name: 'prefers-color-scheme', value: scheme }];
     await cdp.send('Emulation.setEmulatedMedia', { media, features });
     const errors = await watchErrors(page, cdp);
     await browser.beforeLoad?.(page);
+    const share = browser.engine
+      ? await watchProcessor(browser.context, page, { media, features })
+      : null;
     const stop = flash ? await recordFrames(page, cdp) : null;
     await page.goto(new URL(fixture.url, origin).href, { waitUntil: 'load', timeout: 20000 });
     if (flash) await page.waitForTimeout(fixture.record);
     if (browser.pause) await page.waitForTimeout(browser.pause);
     let problem = await page.evaluate(settled, PATIENCE);
-    const { shares: frames, lightest } = stop ? await stop() : {};
     let engine = null;
     if (browser.engine && fixture.engine !== false) engine = await engineSettled(page);
+    const born = await page.evaluate(() => performance.timeOrigin);
+    const { shares: frames, lightest } = stop
+      ? await stop(engine?.marks.start && born + engine.marks.start)
+      : {};
     if (browser.afterLoad) engine = await browser.afterLoad(page);
     if (engine) problem ??= await page.evaluate(settled, PATIENCE);
+    if (share && engine?.work) engine.work.ms *= await share();
     const png = await screenshot(cdp);
     const parts = [];
     for (const frame of page.frames()) {
@@ -157,7 +193,7 @@ export async function capture(browser, fixture, origin, { flash = false } = {}) 
     }
     if (browser.engine && engine) {
       const probes = parts.map(({ probe }) => probe).filter(Boolean);
-      engine = { ...engine.status, work: engine.work, marks: engine.marks };
+      engine = { ...engine.status, work: engine.work, marks: engine.marks, busy: isBusy() };
       engine.counts = sum(probes.map(({ status }) => status.counts));
       engine.documents = probes.length;
     }

@@ -1,17 +1,19 @@
 import { CSS_WIDE, KEEP, parseColor } from '../color/parse.ts';
 import type { Role } from '../color/roles.ts';
 import { literalSlot, type Render } from '../template/slots.ts';
-import { companions } from './companions.ts';
+import { companions, type Level } from './companions.ts';
 import type { Gate } from './gate.ts';
 import {
   type BlockFacts,
   blockFacts,
   INK,
+  isOnInk,
   lineRole,
   SIZE,
   type SurfaceLookup,
   TURN,
 } from './lines.ts';
+import { otherPaints, PAINTS } from './paints.ts';
 import { expandShorthand, type LostEntry, readableShorthands } from './shorthands.ts';
 import { escapeIdent, stripComments } from './tokens.ts';
 import type { Stats, StyleBlock, StyleOwner } from './types.ts';
@@ -51,11 +53,16 @@ const kindOf = (property: string) => (property.startsWith('--') ? 'custom' : KIN
 
 /** What one declaration becomes, and how much of it the gate has refused. */
 type Made = { texts: string[]; unclosed: number };
-/** By property and role, then by value: a style sheet says the same thing many times. */
-export type Memo = { tables: Map<string, Map<string, Made>>; size: number };
+export type Memo = {
+  /** By property and role, then by value: a style sheet says the same thing many times. */
+  tables: Map<string, Map<string, Made>>;
+  size: number;
+  /** Custom properties that have companions somewhere in the document. */
+  names: Map<string, Level>;
+};
 
 const MEMO_LIMIT = 20_000;
-export const newMemo = (): Memo => ({ tables: new Map(), size: 0 });
+export const newMemo = (): Memo => ({ tables: new Map(), size: 0, names: new Map() });
 
 export type BlockContext = {
   gate: Gate;
@@ -82,6 +89,7 @@ function rewrite(
   value: string,
   important: string,
   ctx: BlockContext,
+  onInk = false,
 ): string[] {
   const { gate, absolutize } = ctx;
   const checked = (...texts: string[]) => {
@@ -90,15 +98,18 @@ function rewrite(
     return NOTHING;
   };
   if (kind === 'custom') {
-    const { declarations, ours } = companions(escapeIdent(property), value, important, absolutize);
-    return ours ? declarations : checked(...declarations);
+    const { names } = ctx.memo;
+    const known = names.get(property) ?? 0;
+    const made = companions(escapeIdent(property), value, important, { absolutize, known });
+    if (made.level > known) names.set(property, made.level);
+    return made.ours ? made.declarations : checked(...made.declarations);
   }
   const declare = (text: string) => `${property}:${text}${important}`;
   const word = value.toLowerCase();
   if (KEEP.has(word)) return [declare(word)];
   if (kind === 'struct' || kind === 'image') {
     const as = (role: Role): [string, boolean] => {
-      const how: Rewrite = { role, mode: 'struct', absolutize, image: kind === 'image' };
+      const how: Rewrite = { role, mode: 'struct', absolutize, image: kind === 'image', onInk };
       return [rewriteValue(value, how), !!how.changed];
     };
     const [text, changed] = as('bg');
@@ -109,9 +120,23 @@ function rewrite(
       declare(`var(--dm--g, ${text})`),
     );
   }
-  if (role && parseColor(value)) return [declare(literalSlot(role, value))];
-  return checked(declare(role ? rewriteColor(value, role) : value));
+  const color = role && parseColor(value);
+  if (!color) return checked(declare(role ? rewriteColor(value, role) : value));
+  const helper = PAINTS.get(property);
+  if (!helper) return [declare(literalSlot(role, value))];
+  const out: string[] = [];
+  let text = literalSlot(role, value);
+  otherPaints(property, color).forEach(([toggle, other], i) => {
+    const name = helper + (i || '');
+    out.push(`${name}:var(${toggle}) ${other ? literalSlot(other, value) : value}${important}`);
+    text = `var(${name}, ${text})`;
+  });
+  return checked(...out, declare(text));
 }
+
+/** The declarations for a colour that does not come from a declaration block. */
+export const declarationsFor = (property: string, role: Role, value: string, ctx: BlockContext) =>
+  rewrite(property, role, role, value, '', ctx);
 
 /** The same, answered from the memo when this declaration was seen before. */
 function rewritten(
@@ -123,7 +148,9 @@ function rewritten(
   ctx: BlockContext,
 ): string[] {
   const { gate, memo } = ctx;
-  const slot = role === kind ? property + important : `${property}|${role}${important}`;
+  // what a custom property becomes depends on what is known about its name
+  const how = kind === 'custom' ? (memo.names.get(property) ?? 0) : role;
+  const slot = how === kind ? property + important : `${property}|${how}${important}`;
   let table = memo.tables.get(slot);
   if (!table) memo.tables.set(slot, (table = new Map()));
   let made = table.get(value);
@@ -139,6 +166,7 @@ function rewritten(
   if (memo.size++ >= MEMO_LIMIT) {
     memo.tables.clear();
     memo.size = 0;
+    memo.names.clear();
   } else table.set(value, made);
   return texts;
 }
@@ -187,6 +215,10 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
     if (kind === 'scheme') {
       // a CSS-wide keyword is copied: it must still beat the mirror of an earlier rule (R30)
       out.push(`${property}:${CSS_WIDE.has(value) ? value : 'dark'}${important}`);
+      continue;
+    }
+    if (kind === 'image' && /svg/i.test(value) && isOnInk(facts())) {
+      out.push(...rewrite(property, kind, 'bg', value, important, ctx, true));
       continue;
     }
     let role: Role | null = 'bg';

@@ -1,7 +1,7 @@
 import { decide, type Decision } from '../core/settings/decide.ts';
 import { DEFAULT_SETTINGS, type Verdicts } from '../core/settings/schema.ts';
 import { marks, onFlush, rest, smart, start } from './engine.ts';
-import { errors, guard } from './guard.ts';
+import { errors, guard, spent } from './guard.ts';
 import { INVERT } from './invert.ts';
 import type { Request, Status } from './messages.ts';
 import { groundKey, look, measure, NATIVE } from './native.ts';
@@ -137,6 +137,16 @@ const currentStatus = (): Status => {
   };
 };
 
+/** The report of a test build. Frames of one origin share the storage, a sandboxed one has none. */
+function writeProbe(report: object) {
+  const t0 = performance.timeOrigin;
+  try {
+    sessionStorage.setItem(`okdark:probe:${t0}`, JSON.stringify({ t0, ...report }));
+  } catch {
+    // nobody asks for the numbers of such a frame
+  }
+}
+
 let sent = false;
 let isReportQueued = false;
 /** Tells the worker when the state of the page is worth a mark on the icon, or no longer is. */
@@ -146,12 +156,11 @@ function report() {
   setTimeout(() => {
     isReportQueued = false;
     const now = currentStatus();
-    if (__PROBE__) {
-      const probe = { t0: performance.timeOrigin, status: now, marks, work };
-      sessionStorage.setItem('okdark:probe', JSON.stringify(probe));
-    }
+    if (__PROBE__) writeProbe({ status: now, marks, work: { ...work, ms: spent.ms } });
     const isMarked = now.degraded || now.chromeFlag || now.gaveUp;
-    if (!isTop || isMarked === sent) return;
+    // the icon of the tab belongs to the page that is shown, not to one that waits for a click
+    if (!isTop || isMarked === sent || (document as { prerendering?: boolean }).prerendering)
+      return;
     sent = isMarked;
     send<'status'>({ t: 'status', status: now }).catch(() => {});
   }, 250);
@@ -183,6 +192,7 @@ export function run() {
     if (!chrome.runtime?.id) stop();
   });
 
+  if (__PROBE__) marks.start = performance.now();
   chromeFlag = hasChromeFlag();
   onFlush(report);
   start(!chromeFlag && document.readyState === 'loading');
@@ -197,9 +207,16 @@ export function run() {
     // our own dark scheme hides the change from a comparison
     soon(100, guard(check));
   });
+  /** The icon forgot this page when the tab moved on, or never had it: it is told again. */
+  const back = () => {
+    sent = false;
+    again();
+    report();
+  };
   addEventListener('pageshow', (event) => {
-    if (event.persisted) again();
+    if (event.persisted) back();
   });
+  document.addEventListener('prerenderingchange', back);
   if (isTop) {
     chrome.runtime.onMessage.addListener((message: Request, _sender, reply) => {
       if (message.t === 'status.get') reply(currentStatus());

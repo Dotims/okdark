@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Two-step sign-in</title>
+<style>
+:root { --brand-ink: #2b2b33; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #2b2b33; background: #eef3ff; }
+header { display: flex; gap: 14px; align-items: center; padding: 10px 24px; }
+header b { margin-left: auto; }
+.edge { display: block; width: 100%; height: 46px; }
+.shape-fill { fill: #ffffff; }
+.white { background: #ffffff; padding: 4px 24px 16px; }
+.row { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+.row svg { flex: none; }
+.panel { background: #1b1f2a; padding: 10px 24px; }
+p { margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>
+<svg id="logo" width="120" height="28" viewBox="0 0 120 28"><path id="mark" fill="#e4572e" d="M2 14L14 2l12 12-12 12z"/><path id="word" fill="#1d1c1d" d="M36 6h6v16h-6zM48 6h20v5H54v2h12v4H54v5h-6zM74 6h6v11h10v5H74zM96 6h20v16H96zM102 11v6h8v-6z"/></svg>
+<svg id="mono" width="20" height="20" viewBox="0 0 20 20"><path id="monopath" fill="#0d6efd" d="M3 9h14v2H3zM9 3h2v14H9z"/></svg>
+<svg id="byvar" width="20" height="20" viewBox="0 0 20 20"><path id="varpath" fill="var(--brand-ink)" d="M4 4h12v12H4z"/></svg>
+<b>Step 2 of 3</b>
+</header>
+<svg id="edge1" class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none"><path id="edgepath" fill="#ffffff" d="M0 60C240 120 480 0 720 40s480 80 720 0v80H0z"/></svg>
+<div class="white">
+<p>Scan the code with the app on your phone.</p>
+<div class="row">
+<svg id="qr" width="116" height="116" viewBox="0 0 25 25" shape-rendering="crispEdges"><path id="qrpaper" fill="#FFFFFF" d="M0,0 h25v25H0z"/><path id="qrcode" fill="#000000" d="M2 2h7v1H2zM16 2h7v1H16zM2 3h1v1H2zM8 3h1v1H8zM10 3h1v1H10zM12 3h2v1H12zM16 3h1v1H16zM22 3h1v1H22zM2 4h1v1H2zM4 4h3v1H4zM8 4h1v1H8zM10 4h1v1H10zM12 4h3v1H12zM16 4h1v1H16zM18 4h3v1H18zM22 4h1v1H22zM2 5h1v1H2zM4 5h3v1H4zM8 5h1v1H8zM11 5h4v1H11zM16 5h1v1H16zM18 5h3v1H18zM22 5h1v1H22zM2 6h1v1H2zM4 6h3v1H4zM8 6h1v1H8zM11 6h1v1H11zM13 6h2v1H13zM16 6h1v1H16zM18 6h3v1H18zM22 6h1v1H22zM2 7h1v1H2zM8 7h1v1H8zM10 7h1v1H10zM16 7h1v1H16zM22 7h1v1H22zM2 8h7v1H2zM12 8h2v1H12zM16 8h7v1H16zM10 9h2v1H10zM13 9h1v1H13zM2 10h1v1H2zM5 10h2v1H5zM13 10h1v1H13zM15 10h1v1H15zM17 10h1v1H17zM2 11h1v1H2zM5 11h3v1H5zM9 11h2v1H9zM12 11h6v1H12zM22 11h1v1H22zM2 12h1v1H2zM6 12h5v1H6zM14 12h4v1H14zM19 12h1v1H19zM22 12h1v1H22zM3 13h1v1H3zM7 13h2v1H7zM10 13h1v1H10zM12 13h2v1H12zM16 13h1v1H16zM18 13h5v1H18zM2 14h3v1H2zM6 14h1v1H6zM8 14h1v1H8zM11 14h1v1H11zM13 14h1v1H13zM15 14h1v1H15zM17 14h1v1H17zM21 14h1v1H21zM15 15h3v1H15zM19 15h1v1H19zM22 15h1v1H22zM2 16h7v1H2zM13 16h1v1H13zM15 16h3v1H15zM20 16h1v1H20zM22 16h1v1H22zM2 17h1v1H2zM8 17h1v1H8zM16 17h1v1H16zM21 17h1v1H21zM2 18h1v1H2zM4 18h3v1H4zM8 18h1v1H8zM10 18h2v1H10zM15 18h4v1H15zM2 19h1v1H2zM4 19h3v1H4zM8 19h1v1H8zM10 19h3v1H10zM15 19h1v1H15zM17 19h1v1H17zM2 20h1v1H2zM4 20h3v1H4zM8 20h1v1H8zM12 20h1v1H12zM16 20h1v1H16zM18 20h1v1H18zM2 21h1v1H2zM8 21h1v1H8zM10 21h2v1H10zM16 21h3v1H16zM22 21h1v1H22zM2 22h7v1H2zM15 22h2v1H15zM19 22h1v1H19z"/></svg>
+<svg id="card" width="57" height="36" viewBox="0 0 38 24"><path opacity=".07" d="M35 0H3C1.300 0 0 1.300 0 3v18c0 1.700 1.400 3 3 3h32c1.700 0 3-1.300 3-3V3c0-1.700-1.400-3-3-3z"/><path id="cardpaper" fill="#fff" d="M35 1c1.100 0 2 .9 2 2v18c0 1.100-.9 2-2 2H3c-1.100 0-2-.9-2-2V3c0-1.100.9-2 2-2h32"/><path id="cardword" fill="#142688" d="M7 8h3l2 5 2-5h3l-4 9h-2zM19 8h3v9h-3zM25 8h6v2h-4v1h4v6h-6v-2h4v-1h-4z"/></svg>
+<svg id="badge" width="36" height="36" viewBox="0 0 36 36"><style>.st0{fill:#0b3d2e;}.st1{fill:#ffffff;}</style><circle id="badgeink" class="st0" cx="18" cy="18" r="16"/><path id="badgetick" class="st1" d="M10 18l3-3 4 4 8-8 3 3-11 11z"/></svg>
+<svg id="stamp" width="36" height="36" viewBox="0 0 36 36"><g id="stampink" style="fill:#223344"><path d="M4 4h28v28H4z"/></g><path id="stampmark" style="fill:#ffffff" d="M12 8h12v20l-6-6-6 6z"/></svg>
+<svg id="ring" width="36" height="36" viewBox="0 0 36 36"><mask id="hole"><rect id="holepaper" width="36" height="36" fill="#ffffff"/><circle id="holeink" cx="18" cy="18" r="9"/></mask><circle id="ringpath" cx="18" cy="18" r="16" fill="#333333" mask="url(#hole)"/></svg>
+<svg id="scene" width="72" height="48" viewBox="0 0 72 48"><path id="hill" fill="#8a9a86" d="M0 48L20 20l16 28z"/><path id="house" fill="#efe6d8" d="M34 26h24v22H34z"/><path id="roof" fill="#5a4a42" d="M30 26l16-14 16 14z"/><path id="door" fill="#2f2a26" d="M42 36h8v12h-8z"/><path id="snow" fill="#ffffff" d="M16 26l4-6 4 6z"/></svg>
+<svg id="dots" width="90" height="48"><defs><pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><circle id="dot" cx="5" cy="5" r="1.500" fill="#d0d7de"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/></svg>
+</div>
+</div>
+<svg id="edge2" class="edge" viewBox="0 0 1440 120" preserveAspectRatio="none"><path id="classedge" class="shape-fill" d="M0 0h1440v40C1200 120 960 20 720 60S240 120 0 60z"/></svg>
+<div class="panel"><svg id="load" width="320" height="80" viewBox="0 0 320 80"><path id="axis" stroke="#3a4152" fill="none" d="M30 4v60h280"/><rect id="bar1" x="44" y="24" width="30" height="40" fill="#5b8def"/><rect id="bar2" x="92" y="36" width="30" height="28" fill="#e8eaf2"/><text id="tick" x="44" y="77" font-size="11" fill="#d7dcea">Mon</text><text x="92" y="77" font-size="11" fill="#d7dcea">Tue</text></svg></div>
+</body>
+</html>

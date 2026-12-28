@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { type Lch, oklchToBytes, rgbToOklch } from '../../../src/core/color/oklch.ts';
 import {
   DEFAULTS as P,
+  FAINT,
   PRESETS,
   type Role,
   stays,
@@ -129,6 +130,24 @@ describe('invariants of docs/COLOR.md section 7', () => {
       equal++;
     }
     expect(equal).toBeGreaterThan(N / 3);
+  });
+});
+
+describe('faint colours', () => {
+  const white = lch([255, 255, 255]);
+  const at = (role: Role, alpha: number, l = white) => transform(role, l, P, alpha)[0];
+
+  it('a light surface or line stays up to an alpha of 30%, also written as a hex byte', () => {
+    for (const role of ['bg', 'bd'] as const) {
+      for (const alpha of [0, 0.02, 0.1, 0.3, 77 / 255]) expect(at(role, alpha)).toBe(white[0]);
+      expect(at(role, FAINT)).toBe(at(role, 1));
+      expect(at(role, 0.5)).toBe(at(role, 1));
+    }
+  });
+
+  it('text does not ask for its alpha', () => {
+    const grey = lch([120, 120, 120]);
+    for (const alpha of [0, 0.1, 1]) expect(at('fg', alpha, grey)).toBe(at('fg', 1, grey));
   });
 });
 

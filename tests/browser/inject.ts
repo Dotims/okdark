@@ -1,4 +1,5 @@
 import { cssForm } from '../../src/core/color/css-form.ts';
+import { legacyColor } from '../../src/core/color/legacy.ts';
 import { parseColor } from '../../src/core/color/parse.ts';
 import { DEFAULTS, literalOut, type Params, type Role } from '../../src/core/color/roles.ts';
 import { newMemo } from '../../src/core/rewrite/declarations.ts';
@@ -32,7 +33,7 @@ const texts: string[] = [];
 let extra: Extra[] = [];
 
 const count = (stats: Stats) => {
-  for (const key of Object.keys(total) as (keyof Stats)[]) total[key] += stats[key];
+  for (const key of Object.keys(total) as Exclude<keyof Stats, 'layer'>[]) total[key] += stats[key];
 };
 
 function open(sheet: CSSStyleSheet, text?: string): Content | null {
@@ -136,9 +137,16 @@ page.__dmErrors = errors;
 page.__dmBlocked = blocked;
 page.__dmLiteral = (text: string, role: Role) => literalOut(text, role, params);
 page.__dmParse = parseColor;
+page.__dmLegacy = legacyColor;
+page.__dmLayer = (css) => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  return walk({ rules: sheet.cssRules, base: document.baseURI, source: () => css }, options).stats
+    .layer;
+};
 page.__dmRCS = {
-  bg: (expression) => cssForm('bg', expression, params),
-  fg: (expression) => cssForm('fg', expression, params),
-  bd: (expression) => cssForm('bd', expression, params),
+  bg: (expression, sheer) => cssForm('bg', expression, params, sheer),
+  fg: (expression, sheer) => cssForm('fg', expression, params, sheer),
+  bd: (expression, sheer) => cssForm('bd', expression, params, sheer),
 };
 page.__dmGate = { closed: gate.closed, fits: gate.fits, whole: gate.whole, sure };

@@ -25,10 +25,12 @@ function sameColour(a: string, b: string | null): boolean {
   return !!y && sameKey(x) === sameKey(y);
 }
 
-/** One var() token, or an opaque literal: a background that can be compared with. */
+const isInk = (value: string | null) => !!value && /^currentcolor$/i.test(value);
+
+/** One var() token, an opaque literal or the text colour: a background that is known. */
 export function isSurface(value: string): boolean {
   const color = parseColor(value);
-  return color ? color[3] >= 0.95 : isVarToken(value);
+  return color ? color[3] >= 0.95 : isVarToken(value) || isInk(value);
 }
 
 /** '.a > .b .c' gives '.a > .b', '.a' gives ''. */
@@ -97,7 +99,7 @@ export function blockFacts(
 ): BlockFacts {
   const read = (property: string) => style.getPropertyValue(property);
   const background = read('background-color');
-  const own = !!background && !KEEP.has(background.toLowerCase());
+  const own = !!background && (isInk(background) || !KEEP.has(background.toLowerCase()));
   return {
     background: own && isSurface(background) ? background : '',
     covered: own || (!background && /var\(/i.test(read('background'))),
@@ -122,14 +124,19 @@ export function blockFacts(
   };
 }
 
+/** What the lines and icons of a block are drawn on, or null when it is not known. */
+const groundOf = (facts: BlockFacts) =>
+  facts.background || (facts.covered ? null : facts.surface(true));
+
+/** Is it drawn on a surface in the colour of the text? */
+export const isOnInk = (facts: BlockFacts) => isInk(groundOf(facts));
+
 const SURFACE_NAME = /(?:^|[-_])(?:bg|background|surface|canvas)(?:[-_]|$)/i;
 
 /** Role of a line colour, or null: the line is copied as it is (R47). */
 export function lineRole(value: string, facts: BlockFacts, isShape: boolean): Role | null {
   if (KEEP.has(value.toLowerCase())) return 'bd';
-  const surface = isShape
-    ? facts.surface(false)
-    : facts.background || (facts.covered ? null : facts.surface(true));
+  const surface = isShape ? facts.surface(false) : groundOf(facts);
   const named = !isShape && isVarToken(value) && SURFACE_NAME.test(varName(value));
   if (named || sameColour(value, surface)) return 'bg';
   if (!isShape && sameColour(value, facts.color)) return 'fg';

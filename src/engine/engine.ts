@@ -9,26 +9,37 @@ import {
   inlineRule,
   isTrackedStyle,
   PRESENTED,
-  presentedKey,
   presentedRules,
 } from './attributes.ts';
 import { CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
+import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
 import { isOurs, ownSheet } from './own.ts';
-import { addRule, keepOnly, newRuleList, type RuleList, sheetOf } from './rule-list.ts';
+import {
+  addRule,
+  clearRules,
+  newRuleList,
+  raiseLimit,
+  type RuleList,
+  setLayer,
+  sheetOf,
+} from './rule-list.ts';
 import {
   currentJudge,
   currentMemo,
   currentRender,
   edited,
-  forget,
-  hasImports,
+  firstLayer,
+  forgetPartial,
+  inUse,
+  isImporting,
   mirrorOf,
   setParams,
   startSheets,
   startSlice,
   stopSheets,
+  switchOn,
 } from './sheets.ts';
 import { textOf } from './texts.ts';
 
@@ -88,11 +99,13 @@ function reconcile(root: Root) {
   const next: (CSSStyleSheet | null)[] = [...page];
   root.sheets = node.styleSheets.length;
   if (state === 'smart') {
+    // titles count only in a document
+    const sheets = [...(node === document ? inUse(node.styleSheets) : node.styleSheets), ...page];
+    const mirrors = sheets.map(mirrorOf);
+    const layer = firstLayer(sheets);
+    setLayer(root.attributes, context!.gate.fits('@layer ', layer) ? layer : '');
     if (root === main) next.push(base);
-    next.push(sheetOf(root.attributes));
-    for (const sheet of node.styleSheets) next.push(mirrorOf(sheet));
-    for (const sheet of page) next.push(mirrorOf(sheet));
-    next.push(sheetOf(root.inline));
+    next.push(sheetOf(root.attributes), ...mirrors, sheetOf(root.inline));
   }
   if (root === main) {
     next.push(extra);
@@ -171,7 +184,11 @@ function onMutations(records: MutationRecord[]) {
     }
     targets.add(root);
     // new text in a <style>: it has a new sheet
-    if (type === 'characterData' || isStyle(target)) touch(root);
+    const style = type === 'characterData' ? target.parentNode : target;
+    if (isStyle(style)) {
+      watch(style);
+      touch(root);
+    }
     // document.open() has removed the listeners
     if (target === document) listen(document);
     for (const node of addedNodes) if (node instanceof Element) added.add(node);
@@ -182,17 +199,18 @@ function onMutations(records: MutationRecord[]) {
     const root = rootOf(element);
     if (root) scan(element, root);
   }
+  addDrawings();
   for (const root of targets) if (root.node.styleSheets.length !== root.sheets) touch(root);
   if (isQueued) flush();
 }
 
 function onAttribute(element: Element, name: string, root: Root) {
   if (element instanceof HTMLLinkElement) {
+    if (name === 'disabled' && !element.disabled) switchOn(element);
     watch(element);
     touch(root);
   } else if (isStyle(element) && name !== 'style') touch(root);
-  if (name === 'style') addInline(real(element), root);
-  else if (ATTRIBUTES.includes(name)) addPresented(real(element), root);
+  if (name === 'style' || ATTRIBUTES.includes(name)) addPaint(real(element), root);
 }
 
 function grew(list: RuleList, root: Root) {
@@ -210,14 +228,11 @@ function trim(root: Root) {
   const look = guard(() => {
     isTrimming = false;
     if (state !== 'smart') return;
-    const texts = new Set<string>();
-    const values = new Set<string>();
-    for (const element of real(root.node).querySelectorAll(`[style],${PRESENTED}`)) {
-      texts.add(element.getAttribute('style')!);
-      for (const name of ATTRIBUTES) values.add(presentedKey(name, element.getAttribute(name)));
-    }
-    keepOnly(root.inline, texts);
-    keepOnly(root.attributes, values);
+    const lists = [root.inline, root.attributes];
+    lists.forEach(clearRules);
+    for (const element of real(root.node).querySelectorAll(PAINTED)) addPaint(element, root);
+    addDrawings();
+    lists.forEach(raiseLimit);
     touch(root);
   });
   requestIdleCallback(look, { timeout: 2000 });
@@ -237,25 +252,58 @@ function addPresented(element: Element, root: Root) {
   grew(root.attributes, root);
 }
 
+/** What was met in each drawing so far. */
+const weights = new WeakMap<Element, number>();
+/** Drawings that have to be looked at as a whole. */
+const drawings = new Map<Element, Root>();
+
+/** Rules for the colours that an element names itself. */
+function addPaint(element: Element, root: Root) {
+  addInline(element, root);
+  addPresented(element, root);
+  const weight = element instanceof SVGElement ? weightOf(element) : 0;
+  const drawing = weight && drawingOf(element);
+  if (!drawing) return;
+  const sum = (weights.get(drawing) ?? 0) + weight;
+  weights.set(drawing, sum);
+  if (sum > 1) drawings.set(drawing, root);
+}
+
+function addDrawings() {
+  for (const [drawing, { attributes: list }] of drawings) {
+    const add = (key: string, rule: string) => {
+      if (!list.rules.has(key)) addRule(list, key, rule);
+    };
+    for (const rule of DRAWINGS) add(rule, rule);
+    drawingRule(drawing, add, context!.gate);
+  }
+  for (const root of new Set(drawings.values())) grew(root.attributes, root);
+  drawings.clear();
+}
+
 const customElements = document.createExpression('descendant-or-self::*[contains(name(),"-")]');
 function* customsIn(node: Element | Document | ShadowRoot): Generator<Node> {
   // XPath takes no shadow root
   for (const from of node instanceof ShadowRoot ? node.children : [node]) {
+    if (!from.firstElementChild) {
+      if (from instanceof Element && from.localName.includes('-')) yield from;
+      continue;
+    }
     const found = customElements.evaluate(from, XPathResult.UNORDERED_NODE_SNAPSHOT_TYPE);
     for (let i = 0; i < found.snapshotLength; i++) yield found.snapshotItem(i)!;
   }
 }
 
-const INTERESTING = `link,style,[style],${PRESENTED}`;
+/** What has colours of its own, or says something about the colours of a drawing. */
+const PAINTED = `[style],${TELLING},${PRESENTED}`;
+const INTERESTING = `link,style,${PAINTED}`;
 
 /** Looks through new nodes: for sheets, inline styles, attributes and hosts of shadow roots. */
 function scan(node: Element | Document | ShadowRoot, root: Root) {
   const look = (element: Element) => {
-    if (element instanceof HTMLLinkElement) watch(element);
-    else if (isStyle(element)) observer.observe(element, { characterData: true, subtree: true });
-    const plain = real(element);
-    addInline(plain, root);
-    addPresented(plain, root);
+    if (isStyle(element)) observer.observe(element, { characterData: true, subtree: true });
+    if (element instanceof HTMLLinkElement || isStyle(element)) watch(element);
+    addPaint(real(element), root);
   };
   const plain = real(node);
   if (plain instanceof Element && plain.matches(INTERESTING)) look(node as Element);
@@ -319,60 +367,76 @@ function sweepLater() {
 function follow(root: Root) {
   observer.observe(root.node, OBSERVED);
   scan(root.node, root);
+  addDrawings();
   touch(root);
 }
 
-// ---- links ----
+// ---- sheets that are loading ----
 
-/** Style sheet links that are still loading. */
-const loading = new Set<HTMLLinkElement>();
+type Owner = HTMLLinkElement | HTMLStyleElement | SVGStyleElement;
+/** Owners of sheets that are not complete, with the sheet that each had at the last look. */
+const loading = new Map<Owner, CSSStyleSheet | null>();
 const PATIENCE = 10_000;
 let patientUntil = 0;
 let isLooping = false;
 
-const isSheetLink = (link: HTMLLinkElement) =>
-  link.relList.contains('stylesheet') && !!link.href && !link.disabled;
+const isSheetLink = (owner: Owner): owner is HTMLLinkElement =>
+  owner instanceof HTMLLinkElement &&
+  owner.relList.contains('stylesheet') &&
+  !!owner.href &&
+  !owner.disabled;
 
-function watch(link: HTMLLinkElement) {
-  if (link.sheet || loading.has(link) || !isSheetLink(link)) return;
-  loading.add(link);
+const isLoading = (owner: Owner) =>
+  owner.isConnected && (owner.sheet ? isImporting(owner.sheet) : isSheetLink(owner));
+
+function watch(owner: Owner) {
+  if (loading.has(owner) || !isLoading(owner)) return;
+  loading.set(owner, owner.sheet);
   patientUntil = performance.now() + PATIENCE;
-  if (!isLooping) requestAnimationFrame(lookAtLinks);
+  if (!isLooping) requestAnimationFrame(lookAtLoading);
   isLooping = true;
-  const url = new URL(link.href);
-  // its rules are not readable: the text is fetched in parallel with the browser's own load
-  if (/^http/.test(url.protocol) && url.origin !== self.origin && link.crossOrigin === null) {
-    const text = textOf(link.href);
-    if (text.done || !matchMedia(link.media || 'all').matches) return;
-    hold(link);
-    const go = () => {
-      release(link);
-      touch(main);
-    };
-    text.ready.then(go).catch(fail);
-  }
+  if (!owner.sheet) fetchForeign(owner as HTMLLinkElement);
 }
 
-/** Runs on every frame while a link is loading: its sheet can be there before its load event. */
-const lookAtLinks = guard(() => {
-  for (const link of loading) {
-    if (link.isConnected && !link.sheet && isSheetLink(link)) continue;
-    loading.delete(link);
-    const root = rootOf(link);
-    if (root) touch(root);
+/** The rules of a sheet of another origin are not readable: its text is fetched in parallel. */
+function fetchForeign(link: HTMLLinkElement) {
+  const url = new URL(link.href);
+  if (!/^http/.test(url.protocol) || url.origin === self.origin || link.crossOrigin !== null)
+    return;
+  const text = textOf(link.href);
+  if (text.done || !matchMedia(link.media || 'all').matches) return;
+  hold(link);
+  const go = () => {
+    release(link);
+    touch(main);
+  };
+  text.ready.then(go).catch(fail);
+}
+
+/** The sheet of an owner is there, or what it imports. */
+function arrived(owner: Owner) {
+  if (owner.sheet) forgetPartial(owner.sheet);
+  const root = rootOf(owner);
+  if (root) touch(root);
+}
+
+/** Runs on every frame while a sheet is loading: it can be there before the load event. */
+const lookAtLoading = guard(() => {
+  for (const [owner, sheet] of loading) {
+    const isSame = owner.sheet === sheet;
+    if (isLoading(owner)) loading.set(owner, owner.sheet);
+    else loading.delete(owner);
+    if (!isSame || !loading.has(owner)) arrived(owner);
   }
   if (isQueued) flush();
   isLooping = state === 'smart' && loading.size > 0 && performance.now() < patientUntil;
-  if (isLooping) requestAnimationFrame(lookAtLinks);
+  if (isLooping) requestAnimationFrame(lookAtLoading);
 });
 
 const onLoad = guard(({ target }: Event) => {
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
-  const owner = target as HTMLLinkElement;
-  loading.delete(owner);
-  if (owner.sheet && hasImports(owner.sheet)) forget(owner.sheet);
-  const root = rootOf(owner);
-  if (root) touch(root);
+  loading.delete(target as Owner);
+  arrived(target as Owner);
 });
 
 // ---- hints of the hook script ----
@@ -422,7 +486,7 @@ export function smart(params: Params) {
   }
   state = 'smart';
   extra = null;
-  startSheets(params, touchAll, fail);
+  startSheets(params, touchAll);
   base ??= ownSheet(BASE);
   context = {
     gate: makeGate(currentJudge()),

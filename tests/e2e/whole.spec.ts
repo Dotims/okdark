@@ -129,7 +129,8 @@ test('a tab that was loaded while its site was off gets the engine at once', asy
   await first.popup.close();
 
   const { site, popup } = await open('two');
-  expect(await site.evaluate(() => sessionStorage.getItem('okdark:probe'))).toBeNull();
+  const reports = () => Object.keys(sessionStorage).filter((key) => key.startsWith('okdark'));
+  expect(await site.evaluate(reports)).toEqual([]);
   await expect(status(popup)).toHaveText('The page keeps its own colours');
   await pick(popup, 'Smart');
   await expect.poll(ground(site)).toBe(DARK);
@@ -147,11 +148,9 @@ test('the check of a page counts what can be read, now and without okdark', asyn
   expect(await site.evaluate(() => document.adoptedStyleSheets.length)).toBe(before);
   expect(await ground(site)()).toBe(DARK);
 
-  // the page itself makes a text unreadable that was fine
-  await site.evaluate(() => {
-    const sheet = new CSSStyleSheet({ media: 'screen, okdark' });
-    sheet.replaceSync('.card { color: #222 !important }');
-    document.adoptedStyleSheets.push(sheet);
+  // an inline !important is stronger than any rule of ours
+  await site.locator('.card').evaluate((card) => {
+    card.style.setProperty('color', '#222', 'important');
   });
   await popup.getByRole('button', { name: 'Check this page' }).click();
   await expect(status(popup)).toContainText('1 worse than before');

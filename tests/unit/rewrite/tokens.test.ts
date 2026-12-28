@@ -123,7 +123,10 @@ describe('token kinds', () => {
     for (const t of ['#fff', 'red', 'RGB(1 2 3)', 'color-mix(in srgb, red, blue)', 'lab(1 2 3)']) {
       expect(isColorToken(t)).toBe(true);
     }
-    for (const t of ['#ff', 'none', 'transparent', 'solid', 'var(--a)', '1px', 'calc(1px)']) {
+    for (const t of ['transparent', 'currentColor', 'ButtonFace']) {
+      expect(isColorToken(t)).toBe(true);
+    }
+    for (const t of ['#ff', 'none', 'inherit', 'solid', 'var(--a)', '1px', 'calc(1px)']) {
       expect(isColorToken(t)).toBe(false);
     }
   });

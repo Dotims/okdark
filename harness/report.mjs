@@ -57,10 +57,10 @@ export function printTable({ fixtures, judged, absent }, ids, log = console.log)
         ({ metric, value: v, status }) =>
           !['lightShare', 'worse'].includes(metric) && (status === 'fail' || v),
       )
-      .map(
-        ({ metric, value: v, status }) =>
-          `${metric} ${value(metric, v)}${status === 'waived' ? ' (waived)' : ''}`,
-      );
+      .map(({ metric, value: v, status, note }) => {
+        const aside = status === 'waived' ? 'waived' : status === 'info' && note;
+        return `${metric} ${value(metric, v)}${aside ? ` (${aside})` : ''}`;
+      });
     const failed = checks.filter(({ status }) => status === 'fail').map(({ metric }) => metric);
     return [
       `${id} ${fixtures[id].name}`,

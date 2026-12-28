@@ -319,6 +319,12 @@ describe('metrics of a capture', () => {
     const status = (metric) =>
       judge(named, { metrics }, { engineMs: 1 }).find((row) => row.metric === metric).status;
     expect([status('walks'), status('engineMs')]).toEqual(['fail', 'ok']);
+    const slow = (busy) =>
+      judge(named, { metrics: { engineMs: 51 }, details: { engine: { busy } } }).find(
+        ({ metric }) => metric === 'engineMs',
+      );
+    expect(slow(false).status).toBe('fail');
+    expect(slow(true)).toMatchObject({ status: 'info', note: expect.stringContaining('busy') });
   });
 
   it('counts light frames and reads the counters of the engine', () => {

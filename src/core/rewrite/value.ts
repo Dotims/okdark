@@ -1,6 +1,6 @@
 import { KEEP, parseColor } from '../color/parse.ts';
-import type { Role } from '../color/roles.ts';
-import { alphaSlot, dynamicSlot, literalSlot } from '../template/slots.ts';
+import { FAINT, type Role } from '../color/roles.ts';
+import { alphaSlot, dynamicSlot, literalSlot, stopSlot } from '../template/slots.ts';
 import { recolourSvg } from './svg-data.ts';
 import { COLOR_FUNCTIONS, ESCAPE, isOurs, matchParen, nameIn, tidy, topComma } from './tokens.ts';
 
@@ -12,6 +12,8 @@ export type Rewrite = {
   absolutize?: ((token: string) => string) | undefined;
   /** The value of background-image: a top level var() may hold an image (R14). */
   image?: boolean;
+  /** Its icons lie on a surface in the colour of the text (R45). */
+  onInk?: boolean | undefined;
   /** Set when a colour, a var() or an icon was found. */
   changed?: boolean;
 };
@@ -51,17 +53,19 @@ export function rewriteValue(text: string, ctx: Rewrite, depth = 0): string {
   }
 }
 
-function literal(color: string, ctx: Rewrite): string | null {
-  if (!parseColor(color)) return null;
+function literal(text: string, ctx: Rewrite): string | null {
+  const color = parseColor(text);
+  if (!color) return null;
   ctx.changed = true;
-  return literalSlot(ctx.role, color);
+  const isFading = ctx.mode === 'struct' && ctx.role !== 'fg' && color[3] < FAINT;
+  return (isFading ? stopSlot : literalSlot)(ctx.role, text);
 }
 
 function rewriteCall(name: string, inner: string, full: string, ctx: Rewrite, depth: number) {
   const low = name.toLowerCase();
   if (low === 'var') return rewriteVar(inner, ctx, depth);
   if (low === 'url') {
-    const icon = recolourSvg(full);
+    const icon = recolourSvg(full, ctx.onInk);
     if (!icon) return ctx.absolutize ? ctx.absolutize(full) : full;
     ctx.changed = true;
     return icon;
@@ -73,7 +77,7 @@ function rewriteCall(name: string, inner: string, full: string, ctx: Rewrite, de
   const alpha = ALPHA_VAR.exec(full);
   const color = alpha && `rgb(${alpha[1]} ${alpha[2]} ${alpha[3]})`;
   if (color && parseColor(color)) return alphaSlot(ctx.role, color, alpha[4]!);
-  return dynamicSlot(ctx.role, full);
+  return dynamicSlot(ctx.role, full, ctx.mode === 'struct');
 }
 
 function rewriteVar(inner: string, ctx: Rewrite, depth: number): string {

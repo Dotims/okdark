@@ -6,13 +6,14 @@ import {
   dynamicSlot,
   literalSlot,
   makeRender,
+  stopSlot,
   svgSlot,
 } from '../../../src/core/template/slots.ts';
 
 const render = makeRender(DEFAULTS);
 
 describe('makeRender', () => {
-  it('fills the four kinds of slots', () => {
+  it('fills every kind of slot', () => {
     expect(render(`a:${literalSlot('bg', '#fff')};b`)).toBe('a:rgb(18, 18, 18);b');
     expect(render(alphaSlot('bg', 'rgb(255 255 255)', 'var(--a)'))).toBe(
       'rgb(18 18 18 / var(--a))',
@@ -23,6 +24,27 @@ describe('makeRender', () => {
     expect(render(svgSlot('fg', '#000'))).toBe(
       encodeURIComponent(literalOut('#000', 'fg', DEFAULTS)!),
     );
+  });
+
+  it('knows a faint colour, and where it is part of a fade', () => {
+    const faint = 'rgba(255, 255, 255, 0.1)';
+    expect(render(literalSlot('bg', faint))).toBe('rgba(255, 255, 255, 0.1)');
+    expect(render(stopSlot('bg', faint))).toBe('rgba(18, 18, 18, 0.1)');
+    // the same text in one template, whichever comes first
+    expect(render(stopSlot('bg', faint) + literalSlot('bg', faint))).toBe(
+      'rgba(18, 18, 18, 0.1)rgba(255, 255, 255, 0.1)',
+    );
+  });
+
+  it('asks for the alpha only of an expression that can have one', () => {
+    const sheer = (role: 'bg' | 'fg', text: string, isStop?: boolean) =>
+      render(dynamicSlot(role, text, isStop)).includes('* alpha');
+    expect(sheer('bg', 'rgb(var(--a) / .1)')).toBe(true);
+    expect(sheer('bg', 'color-mix(in srgb, red 5%, transparent)')).toBe(true);
+    expect(sheer('bg', 'rgba(var(--a), .1)')).toBe(true);
+    expect(sheer('bg', 'var(--a)')).toBe(false);
+    expect(sheer('fg', 'rgb(var(--a) / .1)')).toBe(false);
+    expect(sheer('bg', 'rgb(var(--a) / .1)', true)).toBe(false);
   });
 
   it('leaves text without slots alone', () => {

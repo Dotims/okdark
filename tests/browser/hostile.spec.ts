@@ -163,7 +163,7 @@ const checkPage = (cases: Case[]) => {
     }
     if (!top) return false;
     // the engine's own base sheet
-    if (/^(:root|:where\(:root\)|CSSPropertyRule:--dm--?(clip|g))$/.test(name)) return true;
+    if (/^(:root|:where\(:root\)|CSSPropertyRule:--dm--?(clip|g|f1?|s|o))$/.test(name)) return true;
     // companions of a registered property
     if (name === ':root, :host' && registered-- > 0) return true;
     // a rule for an attribute: it must be one selector that matches

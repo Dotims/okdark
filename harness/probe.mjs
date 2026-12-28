@@ -4,7 +4,7 @@ import { readEngineProbe } from './page.mjs';
 const COUNTS =
   'ok empty pending failed lost unscoped unclosed asked rules roots mirrorChars errors'.split(' ');
 const WORK = 'walks rules renders edits ms'.split(' ');
-const MARKS = 'gate flushed'.split(' ');
+const MARKS = 'start gate flushed'.split(' ');
 
 const numbers = (source, names) => {
   const out = {};

@@ -1,4 +1,4 @@
-import { parseColor } from '../color/parse.ts';
+import { COLOR_WORDS, CSS_WIDE, parseColor } from '../color/parse.ts';
 import type { Role } from '../color/roles.ts';
 import { literalSlot } from '../template/slots.ts';
 import {
@@ -13,11 +13,25 @@ import {
 import { rewriteColor, rewriteValue } from './value.ts';
 
 const ROLES: Role[] = ['bg', 'fg', 'bd'];
+/** Of a variable that holds a whole shorthand value: its background colour, image and line colour. */
+const PARTS = ['bgc', 'bgi', 'bdc'] as const;
+const LINE_STYLE = /^(?:solid|dashed|dotted|double|groove|ridge)$/i;
+const IMAGE = /(?:url|gradient|image|image-set|cross-fade)\(/i;
+
+/** Which companions a name has: none, one per role, or also those for the parts of a shorthand. */
+export type Level = 0 | 1 | 2;
 
 export type Companions = {
   declarations: string[];
+  level: Level;
   /** Built from numbers and our own words only: nothing of the page is in the values. */
   ours: boolean;
+};
+
+export type CompanionContext = {
+  absolutize?: ((token: string) => string) | undefined;
+  /** What another definition of the name has. Without a value of its own it would be inherited. */
+  known?: Level | undefined;
 };
 
 /** Companion properties of one custom property (docs/REWRITE-RULES.md R17 to R19). */
@@ -25,18 +39,25 @@ export function companions(
   name: string,
   source: string,
   important: string,
-  absolutize?: (token: string) => string,
+  { absolutize, known = 0 }: CompanionContext = {},
 ): Companions {
   const value = tidy(source);
   const declarations: string[] = [];
-  const result = { declarations, ours: false };
-  const add = (suffix: string, text: string) =>
+  if (isOurs(name) || (!value && !known)) return { declarations, level: 0, ours: false };
+  const missing = new Set<string>(PARTS);
+  const add = (suffix: string, text: string) => {
+    missing.delete(suffix);
     declarations.push(`${name}--dm${suffix}:${text}${important}`);
-  if (!value || isOurs(name)) return result;
+  };
+  const result = (level: Level, ours: boolean): Companions => {
+    const none = CSS_WIDE.has(value) ? value : 'initial';
+    if (known === 2) for (const part of missing) add(part, none);
+    return { declarations, level, ours };
+  };
 
   if (parseColor(value)) {
     for (const role of ROLES) add(role, literalSlot(role, value));
-    return { declarations, ours: true };
+    return result(1, true);
   }
 
   const texts: string[] = [];
@@ -46,24 +67,34 @@ export function companions(
     if (!ctx.changed) break;
     texts.push(text);
   }
-  if (texts.length === ROLES.length) ROLES.forEach((role, i) => add(role, texts[i]!));
+  if (!texts.length) {
+    // no colour in it: the companions follow, where the name has some
+    if (known || COLOR_WORDS.has(value.toLowerCase())) texts.push(value, value, value);
+    else if (!/\s/.test(value) || !IMAGE.test(value)) return result(0, false);
+  }
+  texts.forEach((text, i) => add(ROLES[i]!, text));
 
   const layers = splitTop(value, ',');
   const last = splitTop(layers.at(-1) ?? '', ' ');
   if (layers.length === 1 && last.length === 1) {
     const alias = isVarToken(value) && varName(value);
-    if (alias) for (const s of ['bgc', 'bgi', 'bdc']) add(s, `var(${alias}--dm${s})`);
-    return result;
+    if (alias) for (const part of PARTS) add(part, `var(${alias}--dm${part})`);
+    return result(declarations.length ? 1 : 0, false);
   }
   const images = layers.map((layer) => splitTop(layer, ' ').find(isImageToken));
-  if (images.some(Boolean)) {
+  const hasImage = images.some(Boolean);
+  if (hasImage) {
     const ctx = { role: 'bg' as const, mode: 'struct' as const, absolutize };
     add('bgi', images.map((image) => (image ? rewriteValue(image, ctx) : 'none')).join(', '));
   }
   const color = last.findLast(isColorToken);
-  if (color) {
-    add('bgc', rewriteColor(color, 'bg'));
-    if (layers.length === 1) add('bdc', rewriteColor(color, 'bd'));
+  // without a colour it is the last variable, if the value is a background or a line at all
+  const variable = color ? undefined : last.findLast(isVarToken);
+  const ground = color ?? (hasImage ? variable : undefined);
+  if (ground) add('bgc', rewriteColor(ground, 'bg'));
+  if (layers.length === 1) {
+    const line = color ?? (last.some((token) => LINE_STYLE.test(token)) ? variable : undefined);
+    if (line) add('bdc', rewriteColor(line, 'bd'));
   }
-  return result;
+  return result(missing.size < PARTS.length ? 2 : 1, false);
 }

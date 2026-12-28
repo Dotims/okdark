@@ -212,6 +212,9 @@ export function judge(fixture, { metrics, details = {} }, baseline = {}, cannot 
       }
       if (limit === null) return { ...row, status: 'info' };
       if (value <= limit) return { ...row, status: 'ok' };
+      if (metric === 'engineMs' && details.engine?.busy) {
+        return { ...row, status: 'info', note: 'not judged: the machine was busy' };
+      }
       const reason = fixture.waive[metric];
       return reason ? { ...row, status: 'waived', note: reason } : { ...row, status: 'fail' };
     });

@@ -1,6 +1,11 @@
-// Dark cover for the time before the mirrors are there (docs/RUNTIME.md section 3).
+const COVERED = ':is(html,body,body *:not(img,picture,video,canvas,svg,svg *,iframe,embed,object))';
+/**
+ * Dark cover for the time before the mirrors are there (docs/RUNTIME.md section 3). In a layer:
+ * there !important beats that of every rule outside. A background image is hidden by its size, so
+ * the page still loads it.
+ */
 export const CURTAIN = `:root{color-scheme:dark!important}
-html,body,body *:not(img,picture,video,canvas,svg,svg *,iframe,embed,object){background-color:#121212!important;color:#e8e8e8!important;border-color:#3a3a3a!important}`;
+@layer okdark{${COVERED},${COVERED}::before,${COVERED}::after{background-color:#121212!important;background-size:0 0!important;color:#e8e8e8!important;border-color:#3a3a3a!important}}`;
 
 const LIMIT = 1500;
 

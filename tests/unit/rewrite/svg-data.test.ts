@@ -57,12 +57,12 @@ describe('recolourSvg (R45): how the text is found', () => {
 describe('recolourSvg (R45): paints', () => {
   it('attributes, styles, names, functions and currentColor are ink', () => {
     const svg = box(
-      "<path fill='red' stroke='currentColor' style='stroke: rgb(1,2,3); fill:none'/>",
+      "<path fill='maroon' stroke='currentColor' style='stroke: rgb(1,2,3); fill:none'/>",
       "fill='none'",
     );
     expect(run(plain(svg))).toBe(
       box(
-        `<path fill='${literal('red', 'fg')}' stroke='${INK}' style='stroke: ${literal('rgb(1,2,3)', 'fg')}; fill:none'/>`,
+        `<path fill='${literal('maroon', 'fg')}' stroke='${INK}' style='stroke: ${literal('rgb(1,2,3)', 'fg')}; fill:none'/>`,
         "fill='none'",
       ),
     );
@@ -83,6 +83,19 @@ describe('recolourSvg (R45): paints', () => {
     expect(run(plain(box(paths(4))))).toBeNull();
     // the same colour in two spellings is one colour
     expect(run(plain(box(`${paths(3)}<path fill='#111111'/>`)))).not.toBeNull();
+  });
+
+  it('a flag stays, and so does a code to scan', () => {
+    const flag =
+      "<path fill='#fff' d='M0 0h640v480H0z'/><path fill='#000091' d='M0 0h213v480H0z'/>";
+    expect(run(plain(box(flag, "viewBox='0 0 640 480'")))).toBeNull();
+    expect(run(plain(box(flag, "width='640' height='480'")))).toBeNull();
+    expect(run(plain(box(flag)))).not.toBeNull();
+    const steps = Array.from({ length: 50 }, (_, i) => `M${i % 25} ${i >> 1}h1v1H${i % 25}z`);
+    const code = `<path fill='#fff' d='M0 0h25v25H0z'/><path d='${steps.join('')}'/>`;
+    expect(run(plain(box(code, "viewBox='0 0 25 25'")))).toBeNull();
+    const unseen = code.replace('#fff', 'none');
+    expect(run(plain(box(unseen, "viewBox='0 0 25 25'")))).not.toBeNull();
   });
 
   it.each([
@@ -111,6 +124,21 @@ describe('recolourSvg (R45): inner contrast and masks', () => {
     const out = run(plain(box("<rect fill='#fff'/><path d='M0 0h9v9z'/>")))!;
     expect(out).toContain(`<rect fill='${PLATE}'/>`);
     expect(out).toContain(`<svg fill="${INK}"`);
+  });
+
+  it('a logo keeps its vivid colour and its white, an icon in one colour is ink', () => {
+    const badge = box("<circle fill='#0d6efd'/><path fill='#fff'/>", "fill='none'");
+    expect(run(plain(badge))).toBe(badge.replace('#fff', PALE));
+    const word = run(plain(box("<circle fill='red'/><path fill='#282828'/>", "fill='none'")))!;
+    expect(word).toContain("<circle fill='red'/>");
+    expect(word).toContain(`<path fill='${literal('#282828', 'fg')}'/>`);
+    const alone = run(plain(box("<circle fill='#0d6efd'/>", "fill='none'")))!;
+    expect(alone).toContain(`<circle fill='${literal('#0d6efd', 'fg')}'/>`);
+  });
+
+  it('a white tick on a surface in the colour of the text turns dark', () => {
+    const out = recolourSvg(plain(box("<path fill='white'/>", "fill='none'")), true)!;
+    expect(decodeURIComponent(render(out))).toContain(`fill='${literal('white', 'bg')}'`);
   });
 
   it('a translucent dark paint does not flip the glyph', () => {

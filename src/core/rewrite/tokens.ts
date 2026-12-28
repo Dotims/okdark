@@ -1,4 +1,4 @@
-import { parseColor } from '../color/parse.ts';
+import { COLOR_WORDS, parseColor } from '../color/parse.ts';
 
 // Helpers that prepare text. None of them decides what is safe: that is the gate (R55).
 // A backslash and the character after it are one unit everywhere (R53).
@@ -110,7 +110,8 @@ export const isImageToken = (token: string) =>
 
 export function isColorToken(token: string): boolean {
   const call = /^([a-z-]+)\(/i.exec(token);
-  return call ? COLOR_FUNCTIONS.has(call[1]!.toLowerCase()) : parseColor(token) !== null;
+  if (call) return COLOR_FUNCTIONS.has(call[1]!.toLowerCase());
+  return COLOR_WORDS.has(token.toLowerCase()) || parseColor(token) !== null;
 }
 
 const COMMENTS =

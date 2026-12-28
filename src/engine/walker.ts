@@ -60,6 +60,8 @@ type Env = BlockContext & {
 type Frame = {
   rules: Rules;
   env: Env;
+  /** Name of the cascade layer that it is in, '' outside of all. Null: only under a condition. */
+  layer: string | null;
   next: number;
   out: string[];
   close: (inner: string) => string;
@@ -87,9 +89,15 @@ function environment(
   };
 }
 
-const frame = (rules: Rules, env: Env, close: Frame['close'] = (inner) => inner): Frame => ({
+const frame = (
+  rules: Rules,
+  env: Env,
+  close: Frame['close'] = (inner) => inner,
+  layer: Frame['layer'] = '',
+): Frame => ({
   rules,
   env,
+  layer,
   next: 0,
   out: [],
   close,
@@ -188,11 +196,23 @@ function walkRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
   }
 }
 
+/** The full name of a layer. Notes the first one of the sheet: what is in it loses to all else. */
+function enterLayer(name: string, outer: Frame['layer'], stats: Stats): Frame['layer'] {
+  if (outer === null) return null;
+  const full = outer && name ? `${outer}.${name}` : name;
+  // a layer inside of the first one comes before the rules beside it
+  if (stats.layer === undefined || full.startsWith(`${stats.layer}.`)) stats.layer = full;
+  // nothing can be put into a layer without a name
+  return name ? full : null;
+}
+
 function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
   const { gate, stats } = env;
-  const block = (head: string, prelude: string) => {
+  const { layer } = stack.at(-1)!;
+  const block = (head: string, prelude: string, inLayer: Frame['layer'] = null) => {
     const { cssRules } = rule as CSSGroupingRule;
-    stack.push(frame(cssRules, env, (inner) => gate.wrap(head, prelude, inner)));
+    const close = (inner: string) => gate.wrap(head, prelude, inner);
+    stack.push(frame(cssRules, env, close, inLayer));
     return null;
   };
   if (rule instanceof CSSStyleRule) {
@@ -217,8 +237,13 @@ function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
       return block('@supports ', (rule as CSSSupportsRule).conditionText);
     case 'CSSContainerRule':
       return block('@container ', (rule as CSSContainerRule).conditionText);
-    case 'CSSLayerBlockRule':
-      return block('@layer ', (rule as CSSLayerBlockRule).name);
+    case 'CSSLayerStatementRule':
+      enterLayer((rule as CSSLayerStatementRule).nameList[0]!, layer, stats);
+      return '';
+    case 'CSSLayerBlockRule': {
+      const { name } = rule as CSSLayerBlockRule;
+      return block('@layer ', name, enterLayer(name, layer, stats));
+    }
     case 'CSSScopeRule': {
       const { start, end } = rule as CSSScopeRule;
       // without a prelude it is scoped to the parent of its <style>: a constructed sheet has none
@@ -247,7 +272,7 @@ function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
 function registeredProperty(rule: CSSPropertyRule, { gate, render, absolutize }: Env) {
   if (!rule.initialValue) return '';
   const value = stripComments(rule.initialValue);
-  const { declarations } = companions(escapeIdent(rule.name), value, '', absolutize);
+  const { declarations } = companions(escapeIdent(rule.name), value, '', { absolutize });
   if (!declarations.length) return '';
   if (declarations.every((text) => gate.whole(render(text)))) {
     return `:root,:host{${declarations.join(';')}}`;
@@ -281,6 +306,8 @@ function imported(rule: CSSImportRule, env: Env, stack: Frame[]): string | null 
   if (!content || env.chain.includes(content.base)) return '';
   const { gate } = env;
   const { supportsText, layerName } = rule;
+  let layer = media || supportsText ? null : stack.at(-1)!.layer;
+  if (layerName !== null) layer = enterLayer(layerName, layer, env.stats);
   const close = (inner: string) => {
     let css = inner;
     if (supportsText) css = gate.wrap('@supports ', `(${supportsText})`, css);
@@ -288,6 +315,6 @@ function imported(rule: CSSImportRule, env: Env, stack: Frame[]): string | null 
     if (css && layerName !== null) css = gate.wrap('@layer ', layerName, css);
     return css;
   };
-  stack.push(frame(content.rules, environment(content, env), close));
+  stack.push(frame(content.rules, environment(content, env), close, layer));
   return null;
 }

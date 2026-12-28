@@ -76,7 +76,7 @@ export type MessageType = keyof Messages;
 export type Request<T extends MessageType = MessageType> = Messages[T]['req'];
 export type Reply<T extends MessageType> = Messages[T]['res'];
 
-/** What a test build writes to sessionStorage["okdark:probe"] (docs/TESTING.md section 5). */
+/** What a test build writes to sessionStorage["okdark:probe:<timeOrigin>"] (docs/TESTING.md section 5). */
 export type Probe = {
   /** performance.timeOrigin of the document that wrote it. */
   t0: number;

@@ -9,13 +9,18 @@ const MEMO_LIMIT = 4096;
 /** A literal colour. */
 export const literalSlot = (role: Role, color: string) => `\x01L${CODE[role]}\x02${color}\x03`;
 
+/** A literal colour in a gradient or a shadow: a low alpha is part of a fade there. */
+export const stopSlot = (role: Role, color: string) => `\x01S${CODE[role]}\x02${color}\x03`;
+
 /** Literal channels with a variable alpha (R9). `color` is the opaque colour. */
 export const alphaSlot = (role: Role, color: string, alpha: string) =>
   `\x01A${CODE[role]}\x02${color}\x02${alpha}\x03`;
 
-/** Any colour expression, transformed by the browser (R8, R12). */
-export const dynamicSlot = (role: Role, expression: string) =>
-  `\x01D${CODE[role]}\x02${expression}\x03`;
+const SHEER = /\/|transparent|\b(?:rgb|hsl)a\(/i;
+
+/** Any colour expression, transformed by the browser (R8, R12). `isStop`: as in stopSlot(). */
+export const dynamicSlot = (role: Role, expression: string, isStop = false) =>
+  `\x01${!isStop && role !== 'fg' && SHEER.test(expression) ? 'T' : 'D'}${CODE[role]}\x02${expression}\x03`;
 
 /** A literal colour inside the percent-encoded SVG of a data: URL (R45). */
 export const svgSlot = (role: Role, color: string) => `\x01U${CODE[role]}\x02${color}\x03`;
@@ -26,15 +31,16 @@ export type Render = (template: string) => string;
 export function makeRender(params: Params): Render {
   const maker = (role: Role) => {
     const memo = new Map<string, string>();
-    const literal = (color: string) => {
-      let out = memo.get(color);
+    const literal = (color: string, isStop = false) => {
+      const key = isStop ? `S${color}` : color;
+      let out = memo.get(key);
       if (out === undefined) {
         if (memo.size >= MEMO_LIMIT) memo.clear();
-        memo.set(color, (out = literalOut(color, role, params) ?? color));
+        memo.set(key, (out = literalOut(color, role, params, isStop) ?? color));
       }
       return out;
     };
-    return { literal, tail: cssTail(role, params) };
+    return { literal, tail: cssTail(role, params), sheerTail: cssTail(role, params, true) };
   };
   const makers = { b: maker('bg'), f: maker('fg'), d: maker('bd') };
 
@@ -48,8 +54,12 @@ export function makeRender(params: Params): Render {
     switch (part[0]) {
       case 'L':
         return made.literal(body) + rest;
+      case 'S':
+        return made.literal(body, true) + rest;
       case 'D':
         return `oklch(from ${body} ${made.tail}${rest}`;
+      case 'T':
+        return `oklch(from ${body} ${made.sheerTail}${rest}`;
       case 'U':
         return encodeURIComponent(made.literal(body)) + rest;
       case 'A': {

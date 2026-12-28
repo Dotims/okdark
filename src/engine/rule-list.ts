@@ -3,11 +3,13 @@ import { currentRender, currentVersion } from './sheets.ts';
 
 /** A sheet of ours that grows rule by rule: for inline styles and for attributes. */
 export type RuleList = {
-  /** Text of the attribute, to the template of its rule or ''. */
+  /** Text of the attribute or another key, to the template of its rule or ''. */
   rules: Map<string, string>;
   /** Templates that are not in the sheet yet. */
   fresh: string[];
   sheet: CSSStyleSheet | null;
+  /** Cascade layer that the rules are in, or ''. */
+  layer: string;
   version: number;
   /** Above this many rules it is time to look which ones are still needed. */
   limit: number;
@@ -19,6 +21,7 @@ export const newRuleList = (): RuleList => ({
   rules: new Map(),
   fresh: [],
   sheet: null,
+  layer: '',
   version: currentVersion(),
   limit: LIMIT,
 });
@@ -28,12 +31,18 @@ export function addRule(list: RuleList, key: string, template: string) {
   if (template) list.fresh.push(template);
 }
 
-/** Drops the rules of texts that no element has any more. The sheet is written anew. */
-export function keepOnly(list: RuleList, used: Set<string>) {
-  for (const key of list.rules.keys()) if (!used.has(key)) list.rules.delete(key);
-  // a page that needs more than the limit does not get here after every new rule
-  list.limit = Math.max(LIMIT, 2 * list.rules.size);
+/** Forgets every rule: the caller adds again what is still needed. The sheet is written anew. */
+export function clearRules(list: RuleList) {
+  list.rules.clear();
   list.version = -1;
+}
+
+/** A page that needs more than the limit does not get there after every new rule. */
+export const raiseLimit = (list: RuleList) => (list.limit = Math.max(LIMIT, 2 * list.rules.size));
+
+export function setLayer(list: RuleList, layer: string) {
+  if (list.layer !== layer) list.version = -1;
+  list.layer = layer;
 }
 
 /** The sheet of a list with all its rules, or null when there is none. */
@@ -44,11 +53,15 @@ export function sheetOf(list: RuleList): CSSStyleSheet | null {
     list.version = currentVersion();
     list.fresh = [...list.rules.values()].filter(Boolean);
   }
-  if (list.fresh.length) {
-    const { sheet, fresh } = list;
-    if (!sheet) list.sheet = ownSheet(render(fresh.join('\n')));
-    else if (isStale) sheet.replaceSync(render(fresh.join('\n')));
-    else for (const rule of fresh) sheet.insertRule(render(rule), sheet.cssRules.length);
+  const { sheet, fresh, layer } = list;
+  if (fresh.length || (isStale && sheet)) {
+    const text = () => render(layer ? `@layer ${layer}{${fresh.join('\n')}}` : fresh.join('\n'));
+    if (!sheet) list.sheet = ownSheet(text());
+    else if (isStale) sheet.replaceSync(text());
+    else {
+      const rules = layer ? (sheet.cssRules[0] as CSSLayerBlockRule) : sheet;
+      for (const rule of fresh) rules.insertRule(render(rule), rules.cssRules.length);
+    }
     list.fresh = [];
   }
   return list.sheet;

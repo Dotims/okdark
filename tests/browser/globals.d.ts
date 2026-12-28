@@ -21,7 +21,10 @@ interface Window {
   __dmErrors: string[];
   __dmBlocked: (string | null)[];
   __dmLiteral(text: string, role: DmRole): string | null;
-  __dmRCS: Record<DmRole, (expression: string) => string>;
+  __dmRCS: Record<DmRole, (expression: string, sheer?: boolean) => string>;
+  __dmLegacy(value: string): string | null;
+  /** First cascade layer of a sheet with this text. */
+  __dmLayer(css: string): string | undefined;
   __dmParse(text: string): readonly [L: number, C: number, h: number, alpha: number] | null;
   __dmGate: {
     closed(text: string, strict?: boolean): boolean;
