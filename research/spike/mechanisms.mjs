@@ -98,7 +98,11 @@ const res = await page.evaluate((before) => {
   eq('T49 text inside a string is never read as a lost declaration', 't49', 'border-right-color', '#0d6efd', 'bd');
   t('T49b a lost declaration is written only when its text is whole', same('t49p', '#343a40') && same('t49n', '#343a40'), 'probe ' + cs('t49p', 'color') + ' next ' + cs('t49n', 'color'), L('#343a40', 'fg'));
   t('T50 a custom property name is written escaped', same('t50p', '#343a40') && same('t50', '#343a40'), 'probe ' + cs('t50p', 'color') + ' next ' + cs('t50', 'color'), L('#343a40', 'fg'));
-  t('T51 raw text that ends open is not written and is counted', same('t51', '#343a40') && window.__dmStats.unclosed === 1, cs('t51', 'color') + ' unclosed ' + window.__dmStats.unclosed, L('#343a40', 'fg') + ' unclosed 1');
+  t('T51 raw text that ends open is not written and is counted', same('t51', '#343a40') && window.__dmStats.unclosed === 3, cs('t51', 'color') + ' unclosed ' + window.__dmStats.unclosed, L('#343a40', 'fg') + ' unclosed 3 (T51, T54, T55)');
+  t('T52 a declaration the browser refused is never recovered from the source', same('t52p', '#343a40') && same('t52', '#343a40'), 'probe ' + cs('t52p', 'color') + ' next ' + cs('t52', 'color'), L('#343a40', 'fg'));
+  t('T53 the name of a registered property is written escaped', same('t53p', '#343a40') && same('t53', '#fff', 'bg', 'background-color'), 'probe ' + cs('t53p', 'color') + ' background ' + cs('t53', 'background-color'), L('#343a40', 'fg') + ' background ' + L('#fff', 'bg'));
+  t('T54 a value that ends open inside env() is not written: the next inline rule is mirrored', same('t54n', '#343a42') && same('t54', '#333'), cs('t54', 'color') + ' next ' + cs('t54n', 'color'), L('#333', 'fg') + ' next ' + L('#343a42', 'fg'));
+  eq('T55 a keyframe whose last declaration ends open keeps its closed declarations', 't55', 'color', '#343a40', 'fg');
   t('T30 no DOM changes', document.documentElement.outerHTML === before, '', '');
   return out;
 }, before);

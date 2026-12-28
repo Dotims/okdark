@@ -104,26 +104,69 @@
   // Page text is only ever cut between tokens: a backslash and the character after it are one unit, inside and outside strings.
   const cssString = (v) => '"' + v.replace(/[\\"]/g, '\\$&').replace(/[\u0000-\u001f\u007f]/g, (c) => '\\' + c.charCodeAt(0).toString(16) + ' ') + '"'; // CSSOM "serialize a string": a raw newline, CR or FF would end the string
   const tidy = (v) => { const t = v.trim(); if (t.charCodeAt(t.length - 1) !== 92) return t; let k = 0; while (t[t.length - 1 - k] === '\\') k++; return k % 2 ? t + ' ' : t; }; // trim() must not cut an escaped space in half
-  const uncomment = (t) => { // comments out of raw value text, strings and escapes left alone
-    if (!t.includes('/*')) return t; let out = '';
-    for (let i = 0; i < t.length; i++) { const c = t[i];
-      if (c === '\\') { out += t.slice(i, i + 2); i++; }
-      else if (c === '"' || c === "'") { let j = i + 1; while (j < t.length && t[j] !== c) j += t[j] === '\\' ? 2 : 1; out += t.slice(i, j + 1); i = j; }
-      else if (c === '/' && t[i + 1] === '*') { const e = t.indexOf('*/', i + 2); out += ' '; i = e < 0 ? t.length : e + 1; }
-      else out += c; }
-    return out;
-  };
-  function closed(t) { // raw value text may be written only when every string, comment and bracket in it is closed
-    if (!/["'\\[\]{};]|\/\*/.test(t)) { let d = 0; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); if (c === 40) d++; else if (c === 41 && --d < 0) return false; } return d === 0; } // the usual case: only parentheses can be open
-    const st = [];
-    for (let i = 0; i < t.length; i++) { const c = t[i];
-      if (c === '\\') { if (++i >= t.length) return false; continue; }
-      if (c === '"' || c === "'") { for (i++; ; i++) { if (i >= t.length || /[\n\r\f]/.test(t[i])) return false; if (t[i] === '\\') i++; else if (t[i] === c) break; } continue; }
-      if (c === '/' && t[i + 1] === '*') { const e = t.indexOf('*/', i + 2); if (e < 0) return false; i = e + 1; continue; }
-      if (c === '(' || c === '[' || c === '{') st.push(c === '(' ? ')' : c === '[' ? ']' : '}');
-      else if (c === ')' || c === ']' || c === '}') { if (st.pop() !== c) return false; }
-      else if (c === ';' && !st.length) return false; }
+  const COMMENTS = /"(?:[^"\\]|\\[\s\S])*"?|'(?:[^'\\]|\\[\s\S])*'?|\\[\s\S]|\burl\(\s*(?!["'])[^)\\]*(?:\\[\s\S][^)\\]*)*\)|\/\*[\s\S]*?(?:\*\/|$)/gi;
+  const uncomment = (t) => (t.includes('/*') ? t.replace(COMMENTS, (m) => (m.charCodeAt(0) === 47 ? ' ' : m)) : t); // comments out of value text; strings, escapes and unquoted urls are left alone
+  const VAR_NAME = /^--(?:[\w-]|[^\x00-\x7f]|\\(?:[0-9a-fA-F]{1,6}[ \t]?|[^\n\r\f0-9a-fA-F]))+$/; // a whole custom property name, escapes allowed
+  const topComma = (t) => { let d = 0; for (let i = 0; i < t.length; i++) { const c = t[i]; if (c === '\\') i++; else if (c === '"' || c === "'") { for (i++; i < t.length && t[i] !== c; i++) if (t[i] === '\\') i++; } else if (c === '(' || c === '[' || c === '{') d++; else if (c === ')' || c === ']' || c === '}') d--; else if (c === ',' && d === 0) return i; } return -1; }; // first comma outside strings and brackets
+  // What may be written. A piece of text is closed when a CSS tokenizer that reads it alone ends with nothing open:
+  // no open or broken string, url or comment, every bracket matched in order, no top-level ';', no lone backslash.
+  // Rules are put together from closed pieces only, so a mirror holds the rules the walker wrote and no others.
+  const HOT = /["'\\()[\]{};@]|\/\*/g; // the only places where something can open or close
+  const STR = /"(?:[^"\\\n\r\f]|\\[\s\S])*"|'(?:[^'\\\n\r\f]|\\[\s\S])*'/y;
+  const ESC = /\\(?:[0-9a-fA-F]{1,6}[ \t\n\r\f]?|[^\n\r\f0-9a-fA-F])/y;
+  const URL_BODY = /[ \t\n\r\f]*(?:(["'])|(?:[^"'()\\\s\u0000-\u0008\u000b\u000e-\u001f\u007f]|\\[^\n\r\f])*[ \t\n\r\f]*\))/y; // after "url(": a quote, or a whole unquoted url
+  const isName = (c) => c === '-' || c === '_' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '\u0000' || c >= '\u0080'; // U+0000 is read as U+FFFD
+  const nameFrom = (t, i, floor) => { while (i > floor && isName(t[i - 1])) i--; return i; }; // where the run of name characters that ends at i starts
+  const isUrl = (id) => (id.length === 3 ? /^url$/i.test(id) : id.includes('\\') && cssUnescape(id).toLowerCase() === 'url');
+  // The usual text has only brackets and plain strings: one pass answers. Anything rarer goes to the exact reading below.
+  const KIND = new Uint8Array(128); for (const ch of '([') KIND[ch.charCodeAt(0)] = 1; for (const ch of ')]') KIND[ch.charCodeAt(0)] = 2; for (const ch of '"\'') KIND[ch.charCodeAt(0)] = 3; for (const ch of '\\{};@*') KIND[ch.charCodeAt(0)] = 4;
+  const DEPTH = new Uint8Array(64);
+  function closed(t, strict) { // strict (everything but a custom property): a top-level {} block or @ is refused too
+    const n = t.length; let d = 0;
+    for (let i = 0; i < n; i++) {
+      const c = t.charCodeAt(i); if (c > 127) continue;
+      const k = KIND[c]; if (k === 0) continue;
+      if (k === 1) { // ( [
+        if (d === 64) return closedExact(t, strict);
+        if (c === 40 && i > 2 && (t.charCodeAt(i - 1) | 32) === 108 && (t.charCodeAt(i - 2) | 32) === 114 && (t.charCodeAt(i - 3) | 32) === 117) { let j = i + 1; let q = t.charCodeAt(j); while (q === 32 || q === 9 || q === 10 || q === 13 || q === 12) q = t.charCodeAt(++j); if (q !== 34 && q !== 39) return closedExact(t, strict); } // url( without a quote
+        DEPTH[d++] = c;
+      } else if (k === 2) { if (d === 0 || DEPTH[--d] !== (c === 41 ? 40 : 91)) return false; } // ) ] in the order they were opened
+      else if (k === 3) { let j = i + 1; for (; j < n; j++) { const e = t.charCodeAt(j); if (e === c) break; if (e === 92 || e === 10 || e === 13 || e === 12) return closedExact(t, strict); } if (j >= n) return false; i = j; }
+      else if (c !== 42 || (i > 0 && t.charCodeAt(i - 1) === 47)) return closedExact(t, strict); // a backslash, a brace, a semicolon, an @, a comment
+    }
+    return d === 0;
+  }
+  function closedExact(t, strict) {
+    const st = []; let escFrom = 0; let escTo = 0; let m; HOT.lastIndex = 0;
+    while ((m = HOT.exec(t))) {
+      const i = m.index; const c = t[i];
+      if (c === '"' || c === "'") { STR.lastIndex = i; if (!STR.test(t)) return false; HOT.lastIndex = STR.lastIndex; } // a string that ends, without a raw line break
+      else if (c === '\\') { ESC.lastIndex = i; if (!ESC.test(t)) return false; const from = nameFrom(t, i, escTo); if (from !== escTo) escFrom = from; escTo = HOT.lastIndex = ESC.lastIndex; } // an escape belongs to the name around it
+      else if (c === '/') { const e = t.indexOf('*/', i + 2); if (e < 0) return false; HOT.lastIndex = e + 2; }
+      else if (c === '(') {
+        let from = nameFrom(t, i, escTo); if (from === escTo && escTo) from = escFrom;
+        if (t[from - 1] !== '#' && t[from - 1] !== '@' && isUrl(t.slice(from, i))) { URL_BODY.lastIndex = i + 1; const u = URL_BODY.exec(t); if (!u) return false; if (!u[1]) { HOT.lastIndex = URL_BODY.lastIndex; continue; } } // an unquoted url is one token, whatever is in it
+        st.push(')');
+      } else if (c === '[') st.push(']');
+      else if (c === '{') { if (strict && !st.length) return false; st.push('}'); }
+      else if (c === '@') { if (strict && !st.length) return false; } // text that starts a rule must not start an at-rule
+      else if (c === ';') { if (!st.length) return false; }
+      else if (st.pop() !== c) return false; // ) ] } in the order they were opened
+    }
     return !st.length;
+  }
+  const wrap = (head, text, inner) => { if (!closed(text, true)) { stats.unclosed++; return ''; } return `${head}${text}{${inner}}`; }; // every block the engine writes: its own keyword, the page's text, the content
+  const whole = (list, from) => { for (let k = from; k < list.length; k++) if (!closed(list[k], list[k].charCodeAt(0) !== 45 || list[k].charCodeAt(1) !== 45)) return false; return true; }; // declarations, from index `from`
+  const propName = (p) => (/^[\w-]+$/.test(p) ? p : CSS.escape(p)); // CSSOM gives a custom property name unescaped
+  function declList(text) { // a declaration block as the browser serialises it -> its declarations
+    const out = []; let depth = 0; let start = 0; let m; HOT.lastIndex = 0;
+    while ((m = HOT.exec(text))) { const i = m.index; const c = text[i];
+      if (c === '"' || c === "'") { STR.lastIndex = i; if (STR.test(text)) HOT.lastIndex = STR.lastIndex; }
+      else if (c === '\\') HOT.lastIndex = i + 2;
+      else if (c === '/') { const e = text.indexOf('*/', i + 2); HOT.lastIndex = e < 0 ? text.length : e + 2; }
+      else if (c === '(' || c === '[' || c === '{') depth++; else if (c === ')' || c === ']' || c === '}') depth--;
+      else if (c === ';' && depth <= 0) { out.push(text.slice(start, i)); start = i + 1; } }
+    out.push(text.slice(start)); return out.map((d) => d.trim()).filter(Boolean);
   }
   function matchParen(t, open) { let d = 0, q = null; for (let j = open; j < t.length; j++) { const c = t[j]; if (c === '\\') { j++; continue; } if (q) { if (c === q) q = null; continue; } if (c === '"' || c === "'") q = c; else if (c === '(') d++; else if (c === ')' && --d === 0) return j; } return t.length - 1; }
   function splitTop(v, sep) { // split at depth 0, sep ',' or ' '
@@ -147,9 +190,9 @@
     ctx.changed = true; stats.dynamic++; return RCS[ctx.role](full);
   }
   function rwVar(inner, ctx, depth) {
-    const cut = (() => { let d = 0; for (let i = 0; i < inner.length; i++) { const c = inner[i]; if (c === '\\') i++; else if (c === '(') d++; else if (c === ')') d--; else if (c === ',' && d === 0) return i; } return -1; })();
+    const cut = topComma(inner);
     const name = tidy(cut < 0 ? inner : inner.slice(0, cut)); const orig = `var(${inner})`;
-    if (!name.startsWith('--') || name.includes('--dm')) return orig;
+    if (!VAR_NAME.test(name) || name.includes('--dm')) return orig; // not a name: the token is left as it is
     ctx.changed = true; stats.dynamic++;
     const sfx = '--dm' + ctx.role;
     if (ctx.mode === 'pure' && depth === 0) return `var(${name}${sfx}, ${RCS[ctx.role](orig)})`;
@@ -224,13 +267,15 @@
   // ---------- custom property definition -> companion declarations ----------
   function companions(name, value, imp, abs) {
     const v = tidy(value); const out = []; if (!v || name.includes('--dm')) return out;
+    const lit = literalOut(v, 'bg');
+    if (lit) { out.push(`${name}--dmbg:${lit}${imp}`, `${name}--dmfg:${literalOut(v, 'fg')}${imp}`, `${name}--dmbd:${literalOut(v, 'bd')}${imp}`); stats.literal += 3; stats.companions++; out.lit = true; return out; } // one colour: built from numbers
     const layers = splitTop(v, ','); const lastToks = splitTop(layers[layers.length - 1] || '', ' ');
     const single = layers.length === 1 && lastToks.length === 1;
     const texts = {};
     for (const role of ['bg', 'fg', 'bd']) { const ctx = { role, mode: 'struct', abs }; texts[role] = rw(v, ctx); if (!ctx.changed) { texts.none = true; break; } }
     if (!texts.none) { for (const role of ['bg', 'fg', 'bd']) out.push(`${name}--dm${role}:${texts[role]}${imp}`); stats.companions++; }
     if (single) {
-      if (isVarTok(v)) { const inner = v.slice(4, -1); const ref = tidy(inner.split(',')[0]); if (ref.startsWith('--')) for (const s of ['bgc', 'bgi', 'bdc']) out.push(`${name}--dm${s}:var(${ref}--dm${s})${imp}`); }
+      if (isVarTok(v)) { const ref = varName(v); if (ref) for (const s of ['bgc', 'bgi', 'bdc']) out.push(`${name}--dm${s}:var(${ref}--dm${s})${imp}`); }
       return out;
     }
     const imgs = layers.map((layer) => splitTop(layer, ' ').find(isImageTok));
@@ -313,11 +358,11 @@
     outline: ['outline-color'], 'column-rule': ['column-rule-color'] };
   const FG_LONG = { 'text-decoration': ['text-decoration-color'], '-webkit-text-stroke': ['-webkit-text-stroke-color'], 'text-emphasis': ['text-emphasis-color'] };
   const SHORTHANDS = ['background', ...Object.keys(BD_LONG), ...Object.keys(FG_LONG)];
-  const varName = (tok) => tidy(tok.slice(4, -1).split(',')[0]);
+  const varName = (tok) => { const inner = tok.slice(4, -1); const cut = topComma(inner); const name = tidy(cut < 0 ? inner : inner.slice(0, cut)); return VAR_NAME.test(name) ? name : ''; }; // '' when the text before the comma is not a name
   function colourOfTokens(toks, role, comp, env) { // shorthand tokens -> colour expression or null
     const lit = toks.filter(isColorTok).pop(); if (lit) return env ? lineValue(lit, env) : pure(lit, role);
     const vars = toks.filter(isVarTok); const v = vars.pop(); if (!v) return null;
-    const name = varName(v); if (!name.startsWith('--')) return null;
+    const name = varName(v); if (!name) return null;
     stats.dynamic++;
     if (env && toks.length > 1) { const r = lineRole(v, env, false); if (r === 'keep') return v; if (r !== 'bd') return `var(${name}--dm${r}, ${RCS[r](v)})`; }
     return toks.length === 1 && comp ? `var(${name}--dm${comp}, var(${name}--dm${role}, ${RCS[role](v)}))` : `var(${name}--dm${role}, ${RCS[role](v)})`;
@@ -326,8 +371,8 @@
   // otherwise it comes from the stylesheet source text (lost[])
   function pendingShorthands(style, abs, pendingSet, lost, env) {
     const out = []; const sources = [];
-    for (const sh of SHORTHANDS) { const text = style.getPropertyValue(sh); const v = tidy(uncomment(text)); if (v && /var\(/i.test(v) && closed(text)) sources.push({ prop: sh, value: v, imp: !!style.getPropertyPriority(sh) }); }
-    if (lost) for (const c of lost) if (!sources.some((o) => o.prop === c.prop)) { sources.push(c); stats.recovered++; }
+    for (const sh of SHORTHANDS) { const text = style.getPropertyValue(sh); const v = tidy(uncomment(text)); if (v && /var\(/i.test(v) && closed(text, true)) sources.push({ prop: sh, value: v, imp: !!style.getPropertyPriority(sh) }); }
+    if (lost) for (const c of lost) if (!sources.some((o) => o.prop === c.prop) && (c.ok ??= CSS.supports(c.prop, c.value))) { sources.push(c); stats.recovered++; } // text cut from the source is used only if the browser itself accepts it as this declaration
     let covered = false;
     for (const { prop, value, imp: important } of sources) {
       const imp = important ? '!important' : '';
@@ -336,7 +381,7 @@
         if (pendingSet.has('background-color')) { covered = true; const col = colourOfTokens(last, 'bg', 'bgc'); if (col) out.push(`background-color:${col}${imp}`); }
         if (pendingSet.has('background-image')) {
           covered = true;
-          if (layers.length === 1 && last.length === 1 && isVarTok(value)) { const name = varName(value); out.push(`background-image:var(${name}--dmbgi, var(${name}--dmbg, ${value}))${imp}`); }
+          if (layers.length === 1 && last.length === 1 && isVarTok(value)) { const name = varName(value); if (name) out.push(`background-image:var(${name}--dmbgi, var(${name}--dmbg, ${value}))${imp}`); }
           else {
             const per = layers.map((layer) => { const toks = splitTop(layer, ' '); return { img: toks.find(isImageTok), vars: toks.some(isVarTok) }; });
             if (per.some((p) => p.img && /gradient\(|^url\(\s*["']?data:image\/svg\+xml/i.test(p.img)) && !per.some((p) => p.vars && !p.img)) out.push(`background-image:${per.map((p) => (p.img ? rw(p.img, { role: 'bg', mode: 'struct', abs }) : 'none')).join(', ')}${imp}`);
@@ -363,29 +408,34 @@
     const out = []; const pendingSet = new Set(); let clip = false; let facts; const env = () => facts || (facts = lineEnv(style, sel, idx)); // read lazily: most blocks have no line colour
     const mask = style.getPropertyValue('mask-image') || style.getPropertyValue('-webkit-mask-image'); const masked = mask ? mask !== 'none' : !!style.getPropertyValue('mask'); // an element painted through a mask: its background colour is the ink
     for (let i = 0; i < style.length; i++) {
-      const prop = style[i]; let value = style.getPropertyValue(prop); const imp = style.getPropertyPriority(prop) ? '!important' : '';
-      const raw = prop.startsWith('--') || (value.includes('(') && /var\(/i.test(value)); // text the browser hands back unparsed
-      if (raw && !closed(value)) { stats.unclosed++; continue; } // the last declaration of a sheet can end in an open string or bracket
-      if (raw) value = uncomment(value);
-      if (prop.startsWith('--')) { out.push(...companions(/^[\w-]+$/.test(prop) ? prop : CSS.escape(prop), value, imp, abs)); continue; } // style[i] gives the name unescaped
-      if (value === '') { pendingSet.add(prop); continue; }
-      if (prop === 'background-clip' || prop === '-webkit-background-clip') { if (/\btext\b/.test(value)) clip = true; continue; }
-      if (prop === 'color-scheme') { out.push(`color-scheme:${CSSWIDE.has(value) ? value : 'dark'}${imp}`); continue; } // a CSS-wide keyword is copied, like every tracked declaration
-      let role = PURE[prop] || (BD.test(prop) ? 'bd' : null);
-      if (prop === 'background-color') role = masked ? 'fg' : env().thin ? lineRole(value, env(), true) : 'bg';
-      else if (role === 'bd') role = lineRole(value, env(), false);
-      if (role) { out.push(`${prop}:${role === 'keep' ? value : pure(value, role)}${imp}`); continue; }
-      if (STRUCT[prop]) { out.push(`${prop}:${KEEP.has(value.toLowerCase()) ? value : rw(value, { role: STRUCT[prop], mode: 'struct', abs })}${imp}`); continue; }
-      if (prop === 'background-image') {
-        if (KEEP.has(value.toLowerCase())) { out.push(`${prop}:${value}${imp}`); continue; }
-        const ctx = { role: 'bg', mode: 'struct', abs, img: true }; const text = rw(value, ctx);
-        if (ctx.changed && /gradient\(/i.test(value)) { // gradient text: the element with background-clip:text gets the ink variant
-          const ink = rw(value, { role: 'fg', mode: 'struct', abs, img: true });
-          out.push(`--dm-g:var(--dm-clip) ${ink}${imp}`, `${prop}:var(--dm-g, ${text})${imp}`);
-        } else out.push(`${prop}:${text}${imp}`);
+      let from = out.length; // what is added from here on holds page text and is checked
+      one: {
+        const prop = style[i]; const value = uncomment(style.getPropertyValue(prop)); const imp = style.getPropertyPriority(prop) ? '!important' : '';
+        if (prop.startsWith('--')) { const c = companions(propName(prop), value, imp, abs); out.push(...c); if (c.lit) from = out.length; break one; }
+        if (value === '') { pendingSet.add(prop); break one; }
+        if (prop === 'background-clip' || prop === '-webkit-background-clip') { if (/\btext\b/.test(value)) clip = true; break one; }
+        if (prop === 'color-scheme') { out.push(`color-scheme:${CSSWIDE.has(value) ? value : 'dark'}${imp}`); from = out.length; break one; } // a CSS-wide keyword is copied, like every tracked declaration
+        let role = PURE[prop] || (BD.test(prop) ? 'bd' : null);
+        if (prop === 'background-color') role = masked ? 'fg' : env().thin ? lineRole(value, env(), true) : 'bg';
+        else if (role === 'bd') role = lineRole(value, env(), false);
+        if (role) {
+          const lit = role === 'keep' ? null : literalOut(value, role);
+          if (lit) { stats.literal++; out.push(`${prop}:${lit}${imp}`); from = out.length; break one; } // one colour: its text is built from numbers, nothing of the page is in it
+          out.push(`${prop}:${role === 'keep' ? value : pure(value, role)}${imp}`); break one;
+        }
+        if (STRUCT[prop]) { out.push(`${prop}:${KEEP.has(value.toLowerCase()) ? value : rw(value, { role: STRUCT[prop], mode: 'struct', abs })}${imp}`); break one; }
+        if (prop === 'background-image') {
+          if (KEEP.has(value.toLowerCase())) { out.push(`${prop}:${value}${imp}`); break one; }
+          const ctx = { role: 'bg', mode: 'struct', abs, img: true }; const text = rw(value, ctx);
+          if (ctx.changed && /gradient\(/i.test(value)) { // gradient text: the element with background-clip:text gets the ink variant
+            const ink = rw(value, { role: 'fg', mode: 'struct', abs, img: true });
+            out.push(`--dm-g:var(--dm-clip) ${ink}${imp}`, `${prop}:var(--dm-g, ${text})${imp}`);
+          } else out.push(`${prop}:${text}${imp}`);
+        }
       }
+      if (out.length > from && !whole(out, from)) { out.length = from; stats.unclosed++; } // what one page declaration adds is written whole or not at all
     }
-    if (pendingSet.size) out.push(...pendingShorthands(style, abs, pendingSet, lost, env));
+    if (pendingSet.size) { const from = out.length; out.push(...pendingShorthands(style, abs, pendingSet, lost, env)); for (let k = out.length - 1; k >= from; k--) if (!whole([out[k]], 0)) { out.splice(k, 1); stats.unclosed++; } }
     if (clip) out.push('--dm-clip:');
     return out;
   }
@@ -423,7 +473,7 @@
       let canon = null; try { tmp.replaceSync(prelude + '{}'); canon = tmp.cssRules[0] && tmp.cssRules[0].selectorText; } catch { /* not a selector */ }
       if (!canon) continue;
       const end = m.index + m[0].length; let value = tidy(uncomment(t.slice(end - m[3].length, end))); const imp = /!\s*important\s*$/i.test(value); value = tidy(value.replace(/!\s*important\s*$/i, ''));
-      if (!closed(value)) continue; // text cut out of the source by pattern is written only when it is whole
+      if (!closed(value, true)) continue; // text cut out of the source by pattern: it must be whole (and is asked of the browser before use)
       if (!map.has(canon)) map.set(canon, []); map.get(canon).push({ prop: m[2].toLowerCase(), value, imp });
     }
     return map;
@@ -439,23 +489,28 @@
         stats.rules++;
         const decls = styleDecls(rule.style, abs, lost && lost.get(rule.selectorText), rule.selectorText, idx);
         const nested = rule.cssRules && rule.cssRules.length ? walkRules(rule.cssRules, abs, pre, lost, idx) : '';
-        if (decls.length || nested) { stats.mirrored++; css += `${rule.selectorText}{${decls.join(';')}${decls.length && nested ? ';' : ''}${nested}}\n`; }
+        if (decls.length || nested) { const text = wrap('', rule.selectorText, `${decls.join(';')}${decls.length && nested ? ';' : ''}${nested}`); if (text) { stats.mirrored++; css += text + '\n'; } }
       } else if (name === 'CSSNestedDeclarations') { const decls = styleDecls(rule.style, abs); if (decls.length) css += decls.join(';') + ';'; }
-      else if (name === 'CSSMediaRule') { if (printOnly(rule.media.mediaText)) continue; const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += `@media ${rule.media.mediaText}{${inner}}\n`; }
-      else if (name === 'CSSSupportsRule') { const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += `@supports ${rule.conditionText}{${inner}}\n`; }
-      else if (name === 'CSSContainerRule') { const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += `@container ${rule.conditionText}{${inner}}\n`; }
-      else if (name === 'CSSLayerBlockRule') { const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += `@layer ${rule.name}{${inner}}\n`; }
+      else if (name === 'CSSMediaRule') { if (printOnly(rule.media.mediaText)) continue; const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += wrap('@media ', rule.media.mediaText, inner) + '\n'; }
+      else if (name === 'CSSSupportsRule') { const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += wrap('@supports ', rule.conditionText, inner) + '\n'; }
+      else if (name === 'CSSContainerRule') { const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += wrap('@container ', rule.conditionText, inner) + '\n'; }
+      else if (name === 'CSSLayerBlockRule') { const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += wrap('@layer ', rule.name, inner) + '\n'; }
       else if (name === 'CSSScopeRule') { if (!rule.start) { stats.unscoped++; continue; } // no prelude: scoped to the parent of its <style>, which a constructed sheet cannot say
-        const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += `@scope ${rule.start ? `(${rule.start})` : ''}${rule.end ? ` to (${rule.end})` : ''}{${inner}}\n`; }
+        const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += wrap('@scope ', `(${rule.start})${rule.end ? ` to (${rule.end})` : ''}`, inner) + '\n'; }
       else if (name === 'CSSStartingStyleRule') { const inner = walkRules(rule.cssRules, abs, pre, lost, idx); if (inner) css += `@starting-style{${inner}}\n`; }
-      else if (name === 'CSSNamespaceRule') pre.push(rule.cssText);
-      else if (name === 'CSSPropertyRule') { if (rule.initialValue) { const c = companions(rule.name, rule.initialValue, '', abs); if (c.length) css += `:root,:host{${c.join(';')}}\n`; } }
-      else if (name === 'CSSKeyframesRule') {
+      else if (name === 'CSSNamespaceRule') { const text = rule.cssText.replace(/;\s*$/, ''); if (closed(text.replace(/^@namespace\s/, ''), true)) pre.push(text + ';'); else stats.unclosed++; }
+      else if (name === 'CSSPropertyRule') {
+        if (rule.initialValue) { const c = companions(propName(rule.name), uncomment(rule.initialValue), '', abs); if (c.length && !whole(c, 0)) { c.length = 0; stats.unclosed++; } if (c.length) css += `:root,:host{${c.join(';')}}\n`; }
+      } else if (name === 'CSSKeyframesRule') {
         let any = false; let inner = '';
-        for (const kf of rule.cssRules) { const d = styleDecls(kf.style, abs); if (d.length) any = true; inner += `${kf.keyText}{${kf.style.cssText}${d.join(';')}}`; }
-        if (any) css += `@keyframes ${CSS.escape(rule.name)}{${inner}}\n`;
+        for (const kf of rule.cssRules) {
+          const d = styleDecls(kf.style, abs); if (d.length) any = true;
+          const own = declList(kf.style.cssText).filter((x) => whole([x], 0) || (stats.unclosed++, false)); // the frame's own declarations: a mirror replaces the whole @keyframes
+          inner += wrap('', kf.keyText, own.concat(d).join(';'));
+        }
+        if (any) css += wrap('@keyframes ', CSS.escape(rule.name), inner) + '\n';
       } else if (name === 'CSSImportRule') {
-        try { if (rule.styleSheet) { if (printOnly(rule.media.mediaText)) continue; let inner = walkRules(rule.styleSheet.cssRules, absFor(rule.styleSheet.href), pre, lostIndex(window.__dmSource(rule.styleSheet)), contextIndex(rule.styleSheet.cssRules)); if (inner) { if (rule.supportsText) inner = `@supports (${rule.supportsText}){${inner}}`; if (rule.media.mediaText) inner = `@media ${rule.media.mediaText}{${inner}}`; if (rule.layerName !== null && rule.layerName !== undefined) inner = `@layer ${rule.layerName}{${inner}}`; css += inner + '\n'; } } } catch { window.__dmBlocked.push(rule.href); }
+        try { if (rule.styleSheet) { if (printOnly(rule.media.mediaText)) continue; let inner = walkRules(rule.styleSheet.cssRules, absFor(rule.styleSheet.href), pre, lostIndex(window.__dmSource(rule.styleSheet)), contextIndex(rule.styleSheet.cssRules)); if (inner) { if (rule.supportsText) inner = wrap('@supports ', `(${rule.supportsText})`, inner); if (inner && rule.media.mediaText) inner = wrap('@media ', rule.media.mediaText, inner); if (inner && rule.layerName !== null && rule.layerName !== undefined) inner = wrap('@layer ', rule.layerName, inner); css += inner + '\n'; } } } catch { window.__dmBlocked.push(rule.href); }
       }
     } catch (e) { window.__dmErrors.push('rule ' + e + ' :: ' + String(rule.cssText).slice(0, 120)); } }
     return css;
@@ -469,18 +524,19 @@
   window.__dmSource = (sheet, text) => text ?? (sheet.ownerNode && sheet.ownerNode.tagName === 'STYLE' ? sheet.ownerNode.textContent : sourceText.get(sheet.href));
   window.__dmWalk = (sheet, base, text) => { const pre = []; const body = walkRules(sheet.cssRules, absFor(base || sheet.href || location.href), pre, lostIndex(window.__dmSource(sheet, text)), contextIndex(sheet.cssRules)); return pre.join('\n') + body; };
   window.__dmStats = stats; window.__dmLiteral = literalOut; window.__dmRCS = RCS; window.__dmParse = parseColor; window.__dmRole = ROLE; window.__dmParams = P;
-  window.__dmOklch2rgb = oklch2rgb;
+  window.__dmOklch2rgb = oklch2rgb; window.__dmClosed = closed;
 
   // inline style="" attributes -> attribute-selector rules (no DOM writes)
   const attrSel = (attr, v) => `[${attr}=${cssString(v)}]`;
+  const selectable = (v) => v.isWellFormed() && !v.includes('\u0000'); // CSS text cannot hold U+0000 or half a surrogate pair: no selector matches such a value
   function inlineStyles(root) {
     let css = ''; const done = new Set();
     for (const el of root.querySelectorAll('[style]')) {
       const txt = el.getAttribute('style');
-      if (done.has(txt) || txt.length > 2000 || !/color|background|border|outline|fill|stroke|shadow|--/i.test(txt)) continue;
+      if (done.has(txt) || txt.length > 2000 || !selectable(txt) || !/color|background|border|outline|fill|stroke|shadow|--/i.test(txt)) continue;
       done.add(txt);
       const decls = styleDecls(el.style, absFor(location.href)).map((d) => (d.endsWith('!important') ? d : d + '!important'));
-      if (decls.length) css += `:where(${attrSel('style', txt)}){${decls.join(';')}}\n`; // zero specificity: !important beats the inline style, and a mirrored page rule with !important still beats this
+      if (decls.length) css += wrap('', `:where(${attrSel('style', txt)})`, decls.join(';')) + '\n'; // zero specificity: !important beats the inline style, and a mirrored page rule with !important still beats this
     }
     return css;
   }
@@ -490,7 +546,7 @@
     const add = (attr, prop, role, sel = '') => {
       for (const el of root.querySelectorAll(`${sel}[${attr}]`)) {
         const v = el.getAttribute(attr); const key = attr + '|' + v + '|' + sel; if (seen.has(key)) continue; seen.add(key);
-        const lit = literalOut(v, role); if (lit) css += `:where(${sel}${attrSel(attr, v)}){${prop}:${lit}}\n`;
+        const lit = selectable(v) && literalOut(v, role); if (lit) css += wrap('', `:where(${sel}${attrSel(attr, v)})`, `${prop}:${lit}`) + '\n';
       }
     };
     add('bgcolor', 'background-color', 'bg'); add('text', 'color', 'fg', 'body'); add('color', 'color', 'fg', 'font');
@@ -517,7 +573,7 @@
       } else window.__dmErrors.push('walk ' + (sheet.href || 'inline') + ' ' + e);
     }
     const media = sheet.media && sheet.media.mediaText;
-    if (media && css) css = printOnly(media) ? '' : `@media ${media}{${css}}`;
+    if (media && css) css = printOnly(media) ? '' : wrap('@media ', media, css);
     const m = css ? make(css) : null; mirrorOf.set(sheet, m); return m;
   }
   function roots() { const out = [document]; const visit = (r) => { for (const el of r.querySelectorAll('*')) if (el.shadowRoot) { out.push(el.shadowRoot); visit(el.shadowRoot); } }; visit(document); return out; }
