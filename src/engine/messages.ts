@@ -52,15 +52,21 @@ export type CacheRecord = {
 export type FetchReply =
   { ok: true; text: string; finalUrl: string } | { ok: false; reason: string };
 
+/**
+ * What can be done to the page's own picture: a filter can have dark and light change places, and a
+ * picture that covers what is behind it can be made darker.
+ */
+export type Own = { turns: boolean; dims: boolean };
+
 /** What a document should show instead of a picture, docs/RUNTIME.md section 15. */
 export type ImageReply =
   /** It stays. `light`: how light its light parts are, 0 for a picture that is not light. */
   | { as: 'same'; light: number }
   /** A bitmap in base64, with its width in pixels. */
-  | { as: 'png'; data: string; width: number }
-  | { as: 'svg'; text: string }
-  /** Dark and light change places: the page may not read the file, so it gets no copy of it. */
-  | { as: 'turn' }
+  | ({ as: 'png'; data: string; width: number } & Own)
+  | ({ as: 'svg'; text: string } & Own)
+  /** The page may not read the file, so it gets no copy of it. */
+  | ({ as: 'own' } & Own)
   /** The file is an SVG: only a document can draw it. `open`: the page may read it. */
   | { as: 'source'; svg: string; open: boolean }
   /** The document has to send the file: it may read it, the worker may not. */

@@ -160,14 +160,15 @@ function fetched(url: string, isNested = false): Content | SheetText | null {
   return text.text === null ? null : fromText(text);
 }
 
-/** Does the page load what this rule imports? In a text of ours nobody does. */
+/** Does the page load what this rule imports? In a text of ours nobody does, but it has a sheet. */
 const isLoadedByPage = ({ parentStyleSheet: parent }: CSSImportRule) =>
   !!(parent?.ownerNode || parent?.ownerRule);
 
 function importContent(rule: CSSImportRule, base: string): Content | SheetText | null {
-  if (rule.styleSheet) return contentOf(rule.styleSheet);
-  // it is still on its way, or it has failed there too
-  if (isLoadedByPage(rule)) return { rules: [], base };
+  if (isLoadedByPage(rule)) {
+    // without a sheet it is still on its way, or it has failed there too
+    return rule.styleSheet ? contentOf(rule.styleSheet) : { rules: [], base };
+  }
   try {
     return fetched(new URL(rule.href, base).href, true);
   } catch {

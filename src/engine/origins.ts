@@ -63,12 +63,12 @@ export const untilKnown = (address: string): Promise<boolean> =>
   });
 
 /**
- * Finds out whether the browser can load a file. The request is made in the tab, so a blocker sees
- * it, and it is answered from the HTTP cache when the page has the file.
+ * Finds out whether the browser can load a file that an element or a sheet of the page names. The
+ * request is made in the tab, so a blocker sees it, and it is answered from the HTTP cache when the
+ * page has the file.
  */
 export async function tryLoading(address: string): Promise<boolean> {
-  noteReports();
-  if (isStopped(address)) return false;
+  if (!noteReports() || isStopped(address)) return false;
   try {
     await fetch(address, { mode: 'no-cors', credentials: 'include', cache: 'force-cache' });
     hasLoaded(address);
@@ -84,13 +84,17 @@ export const onPolicy = guard(({ disposition, blockedURI }: SecurityPolicyViolat
   if (disposition === 'enforce') hasFailed(blockedURI);
 });
 
-/** Notes what the policy of the page has stopped so far. The browser keeps the last 100 reports. */
-function noteReports() {
+/** So many reports the browser keeps, the latest ones. */
+const MAX_REPORTS = 100;
+/** Notes what the policy of the page has stopped so far. False: there can have been more. */
+function noteReports(): boolean {
   const observer = new ReportingObserver(() => {}, { types: ['csp-violation'], buffered: true });
   observer.observe();
-  for (const { body } of observer.takeRecords()) {
+  const reports = observer.takeRecords();
+  observer.disconnect();
+  for (const { body } of reports) {
     const { disposition, blockedURL } = body as { disposition?: string; blockedURL?: string };
     if (disposition === 'enforce' && blockedURL) hasFailed(blockedURL);
   }
-  observer.disconnect();
+  return reports.length < MAX_REPORTS;
 }

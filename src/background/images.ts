@@ -19,9 +19,6 @@ const TOO_MANY_PIXELS = 24_000_000;
 const SAMPLE = 512;
 /** Pictures that are decoded at a time, of all tabs. */
 const AT_ONCE = 3;
-/** An icon: in pixels, and in characters of an SVG. */
-const ICON = 256;
-const ICON_SVG = 16 * 1024;
 /** In characters: a longer answer is not kept. */
 const MAX_KEPT = 512 * 1024;
 
@@ -70,20 +67,16 @@ async function remakeNow({ bytes, svg, isOpen }: Picture, use: Use): Promise<Ima
   const look = lookAt(bitmap, use);
   if (look.kind === 'light') return { as: 'same', light: look.level };
   if (look.kind === 'picture' || isLarge) return SAME;
-  if (!isOpen) {
-    if (!use.isGround) return { as: 'turn' };
-    // a background cannot be turned: an icon tells nobody anything, and a texture has nothing in it
-    const isIcon = svg === undefined ? Math.max(width, height) <= ICON : svg.length <= ICON_SVG;
-    if (!isIcon && look.kind !== 'surface') return SAME;
-  }
+  const own = { turns: look.kind !== 'surface', dims: look.kind !== 'ink' };
+  if (!isOpen) return { as: 'own', ...own };
   if (svg !== undefined) {
     const text = recolourSvgFile(svg, bitmap, look, DEFAULTS);
-    return text ? { as: 'svg', text } : SAME;
+    return text ? { as: 'svg', text, ...own } : SAME;
   }
   recolour(bitmap, look, DEFAULTS);
   context.putImageData(bitmap, 0, 0);
   const png = await canvas.convertToBlob();
-  return { as: 'png', data: (await png.bytes()).toBase64(), width };
+  return { as: 'png', data: (await png.bytes()).toBase64(), width, ...own };
 }
 
 /** What was answered in this browser session. It lies in memory only. */

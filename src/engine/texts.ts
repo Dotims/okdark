@@ -1,5 +1,5 @@
 import type { Reply, Request, MessageType } from './messages.ts';
-import { mayAsk, tryLoading, untilKnown } from './origins.ts';
+import { mayAsk, untilKnown } from './origins.ts';
 
 // Texts of style sheets whose rules the page may not read (docs/RUNTIME.md section 6).
 
@@ -33,8 +33,8 @@ async function load(entry: SheetText, url: string, isNested: boolean) {
   try {
     const isOwn = new URL(url).origin === self.origin;
     if (isOwn && (await ask(entry, url, { credentials: 'same-origin' }))) return;
-    // no element of the page tells whether a sheet was loaded that another site's sheet imports
-    if (!(await (isNested && !mayAsk(url) ? tryLoading(url) : untilKnown(url)))) {
+    // nothing tells whether the browser has loaded what the sheet of another site imports
+    if (!(isNested ? mayAsk(url) : await untilKnown(url))) {
       entry.text = '';
       // the page can try again
       if (!isNested) texts.delete(url);

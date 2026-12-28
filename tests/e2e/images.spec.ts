@@ -22,18 +22,31 @@ const at = (host: string, file = '') =>
   `http://${host}:${(server.address() as AddressInfo).port}/${file}`;
 
 /** Every site has a second host for some of its files, and no test finds files of another one. */
-const page = (host: string) => `<!doctype html><title>t</title>
+const page = (host: string) => {
+  const [cdn, open] = [at(`cdn.${host}`), at(`cdn.${host}`, 'open/')];
+  const icon = `background: url(${cdn}${INK}/search.svg) no-repeat`;
+  return `<!doctype html><title>t</title>
 <style>
-  body { background: url(/${GROUND}/linen.png) } p { background: url(${at(`cdn.${host}`)}${GROUND}/dots.png) }
-  h2 { background: url(${at(`cdn.${host}`)}${INK}/partner-orange.png) }
+  body { background: url(/${GROUND}/linen.png) }
+  p { background: url(${cdn}${GROUND}/dots.png) }
+  h2 { background: url(${cdn}${INK}/partner-plate.png); width: 400px; height: 96px }
+</style>
+<style id="icons">
+  i { display: inline-block; height: 40px }
+  .icon { ${icon}; width: 40px }
+  .mark::before { ${icon}; content: ""; display: inline-block; width: 40px; height: 40px }
+  .word { ${icon}; padding-left: 40px }
+  .away { ${icon}; width: 40px; overflow: hidden; text-indent: -999px }
 </style>
 <img id="own" width="200" src="/${INK}/wordmark.png">
-<img id="other" width="200" src="${at(`cdn.${host}`)}${INK}/partner-plate.png">
-<img id="drawn" width="80" src="${at(`cdn.${host}`)}${INK}/search.svg">
-<img id="open" width="200" src="${at(`cdn.${host}`)}open/${INK}/wordmark-small.png">
-<img id="gone" width="80" height="20" src="${at(`cdn.${host}`)}logo-that-is-gone.png">
-<img id="moved" width="80" height="20" src="${at(`cdn.${host}`)}moved.png">
-<p>Text on a tile</p><h2></h2>`;
+<img id="other" width="200" src="${cdn}${INK}/partner-plate.png">
+<img id="drawn" width="80" src="${cdn}${INK}/search.svg">
+<img id="open" width="200" src="${open}${INK}/wordmark-small.png">
+<img id="gone" width="80" height="20" src="${cdn}logo-that-is-gone.png">
+<img id="moved" width="80" height="20" src="${cdn}moved.png">
+<p>Text on a tile</p><h2>Text on a plate</h2>
+<i class="icon"></i><i class="mark">Text</i><i class="word">Text</i><i class="away">Text</i>`;
+};
 
 /** A light plate as a background, and in an <img>. */
 const PLATES = `<!doctype html><title>t</title>
@@ -43,12 +56,26 @@ const PLATES = `<!doctype html><title>t</title>
 </style>
 <b class="a"></b><img src="/${GROUND}/badge.png" alt="logo">`;
 
+/** 400 rules for one icon, most of them in use, and script that adds an element all the time. */
+const busy = (host: string) => {
+  const icon = `${at(`cdn.${host}`)}${INK}/search.svg`;
+  const rules = Array.from({ length: 400 }, (_, i) => `.i${i} { background: url(${icon}) }`);
+  const icons = Array.from({ length: 1500 }, (_, i) => `<b class="i${i % 300}"></b>`);
+  return `<!doctype html><title>t</title>
+<style>b { display: inline-block; width: 20px; height: 20px } ${rules.join('\n')}</style>
+<img src="${icon}" alt=""><script>setInterval(() => document.body.append(document.createElement('p')), 20)</script>
+${icons.join('')}`;
+};
+
 test.beforeAll(async () => {
   server = http.createServer((req, res) => {
     const url = new URL(req.url!, `http://${req.headers.host}`);
     if (url.pathname === '/favicon.ico') return void res.writeHead(204).end();
     if (url.pathname === '/') {
       return void res.writeHead(200, { 'content-type': 'text/html' }).end(page(url.hostname));
+    }
+    if (url.pathname === '/busy') {
+      return void res.writeHead(200, { 'content-type': 'text/html' }).end(busy(url.hostname));
     }
     if (url.pathname === '/plates') {
       const policy = `img-src 'self' ${url.search.slice(1)}; style-src 'self' 'unsafe-inline'`;
@@ -105,16 +132,22 @@ async function visit(host: string, file = '') {
   return page;
 }
 
-/** Which pictures of the page are shown as they are, as another one, or turned by a filter. */
+/** Which pictures are shown as they are, as another one, turned by a filter or under black. */
 const shown = (page: Page) =>
   page.evaluate(() => {
-    const kind = (text: string) => (/blob:|data:/.test(text) ? 'ours' : 'own');
+    const kind = (picture: string, filter: string) => {
+      if (filter !== 'none') return 'turned';
+      if (picture.includes('cross-fade')) return 'dimmed';
+      return /blob:|data:/.test(picture) ? 'ours' : 'own';
+    };
     const image = (id: string) => {
       const { content, filter } = getComputedStyle(document.getElementById(id)!);
-      return filter === 'none' ? kind(content) : 'turned';
+      return kind(content, filter);
     };
-    const ground = (name: string) =>
-      kind(getComputedStyle(document.querySelector(name)!).backgroundImage);
+    const ground = (name: string, part?: string) => {
+      const style = getComputedStyle(document.querySelector(name)!, part);
+      return kind(style.backgroundImage, style.filter);
+    };
     return {
       own: image('own'),
       other: image('other'),
@@ -125,12 +158,17 @@ const shown = (page: Page) =>
       body: ground('body'),
       p: ground('p'),
       h2: ground('h2'),
+      icon: ground('.icon'),
+      mark: ground('.mark', '::before'),
+      word: ground('.word'),
+      away: ground('.away'),
     };
   });
-/** Of files that the page may not read it gets a copy only when they are small. */
+/** The page gets a copy only of files that it may read. A filter would turn the text as well. */
 const OURS = {
   ...{ own: 'ours', other: 'turned', drawn: 'turned', open: 'ours', gone: 'own', moved: 'own' },
-  ...{ body: 'ours', p: 'ours', h2: 'own' },
+  ...{ body: 'ours', p: 'dimmed', h2: 'dimmed' },
+  ...{ icon: 'turned', mark: 'turned', word: 'own', away: 'turned' },
 };
 const count = (host: string) => {
   const counts: Record<string, number> = {};
@@ -225,6 +263,54 @@ test('pictures that come later, and one that the page changes', async () => {
   expect(count('five.test')).toMatchObject({ 'wordmark-small.png': 1 });
 });
 
+test('the page gets no copy of a file that it may not read', async () => {
+  const page = await visit('seven.test');
+  const copies = await page.evaluate(() => {
+    const texts = document.adoptedStyleSheets.flatMap((sheet) =>
+      [...sheet.cssRules].map((rule) => rule.cssText),
+    );
+    return new Set(texts.join().match(/(?:data:image|blob:)[^"]+/g)).size;
+  });
+  // a logo and the texture of its own server, and a file for everybody
+  expect(copies).toBe(3);
+});
+
+test('a filter for a background comes with its elements and goes with its rule', async () => {
+  const page = await visit('eight.test');
+  const filter = () =>
+    page.evaluate(() => getComputedStyle(document.querySelector('.late')!).filter);
+  await page.evaluate(
+    (url) => {
+      const style = document.createElement('style');
+      style.textContent = `.late { width: 40px; height: 40px; background: url(${url}) }`;
+      document.head.append(style);
+    },
+    `${at('cdn.eight.test')}${INK}/search.svg`,
+  );
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    document.body.append(Object.assign(document.createElement('div'), { className: 'late' }));
+  });
+  await expect.poll(filter).toContain('invert');
+  await page.evaluate(() => document.head.lastElementChild!.remove());
+  await expect.poll(filter).toBe('none');
+  expect((await shown(page)).icon).toBe('turned');
+  await page.evaluate(() => document.getElementById('icons')!.remove());
+  await expect.poll(async () => (await shown(page)).icon).toBe('own');
+});
+
+test('a page with many icons that never rests gets them too', async () => {
+  const page = await visit('nine.test', 'busy');
+  const all = await page.evaluate(() => document.querySelectorAll('b').length);
+  const turned = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('b')].filter((b) => getComputedStyle(b).filter !== 'none')
+          .length,
+    );
+  await expect.poll(turned, { timeout: 5000 }).toBe(all);
+});
+
 // Another picture has an address that the page may refuse: data: is tried first, then blob:.
 for (const [allowed, isDark, refused] of [
   ['data:', true, 0],
@@ -251,20 +337,16 @@ for (const [allowed, isDark, refused] of [
       }
       return colors;
     };
-    const DARK = 'rgb(18, 18, 18)';
-    const plate = isDark ? DARK : 'rgb(240, 240, 240)';
-    expect(await corners('b')).toEqual([plate]);
+    // without another picture a filter turns the one of the page
+    const plate = isDark ? 'rgb(18, 18, 18)' : 'rgb(31, 31, 31)';
+    expect(await corners('b, img')).toEqual([plate, plate]);
     // elements that come later, with the same rule, with another one, and with more than one
     for (const name of ['a', 'b', 'c', 'a other']) {
       await page.evaluate((name) => {
         document.body.append(Object.assign(document.createElement('b'), { className: name }));
       }, name);
     }
-    await page.waitForTimeout(300);
-    expect(await corners('b')).toEqual(Array(5).fill(plate));
-    // an element can be turned without another picture
-    const [image] = await corners('img');
-    expect(image).toBe(isDark ? DARK : 'rgb(31, 31, 31)');
+    await expect.poll(() => corners('b')).toEqual(Array(5).fill(plate));
     expect(reports).toHaveLength(refused);
   });
 }

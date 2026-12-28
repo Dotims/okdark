@@ -111,3 +111,15 @@ it('looks at older reports of the policy before it tries', async () => {
   expect(asked).toEqual([]);
   await expect(tryLoading('https://fine.example/a.css')).resolves.toBe(true);
 });
+
+it('tries nothing when the browser has forgotten some of the reports', async () => {
+  const { isStopped, tryLoading } = await on('https://site.example');
+  const report = { disposition: 'report', blockedURL: 'https://fine.example/a.css' };
+  kept = Array(99).fill(report);
+  await expect(tryLoading('https://other.example/a.css')).resolves.toBe(true);
+  kept.push(report);
+  await expect(tryLoading(CDN)).resolves.toBe(false);
+  expect(asked).toEqual(['https://other.example/a.css']);
+  // it can still turn out to be fine
+  expect(isStopped(CDN)).toBe(false);
+});

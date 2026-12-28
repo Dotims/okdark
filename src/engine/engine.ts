@@ -16,6 +16,7 @@ import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
 import {
   backgroundsLater,
+  elementsCame,
   imageLoaded,
   imagesIn,
   pictureSheet,
@@ -68,7 +69,7 @@ export type Root = {
 };
 
 /** waiting: the settings are not known yet. */
-type State = 'waiting' | 'smart' | 'off';
+export type State = 'waiting' | 'smart' | 'off';
 
 let state: State = 'waiting';
 /** One more sheet for the document: the one of invert mode, or of a site that is dark by itself. */
@@ -122,9 +123,7 @@ function reconcile(root: Root) {
   }
   if (root === main) {
     next.push(pictureSheet(), extra);
-    if (state !== 'off' && needsCurtain(state === 'waiting')) {
-      next.push((curtain ??= ownSheet(CURTAIN)));
-    }
+    if (needsCurtain(state)) next.push((curtain ??= ownSheet(CURTAIN)));
   }
   const list = next.filter((sheet) => sheet !== null);
   if (list.length !== now.length || list.some((sheet, i) => sheet !== now[i])) {
@@ -214,6 +213,7 @@ function onMutations(records: MutationRecord[]) {
     if (root) scan(element, root);
   }
   addDrawings();
+  if (added.size) elementsCame();
   for (const root of targets) if (root.node.styleSheets.length !== root.sheets) touch(root);
   if (isQueued) flush();
 }

@@ -42,7 +42,8 @@ const naming = (host: string) => `<!doctype html><title>t</title>
 const SHEETS: Record<string, (host: string) => string> = {
   '/link.css': () => 'body { background: #fff; color: #222 } h1 { color: #333 }',
   '/import.css': () => 'p { color: #444; background: #eee }',
-  '/nested.css': () => `@import url(${at('third.test', 'import.css')}); h1 { color: #333 }`,
+  '/nested.css': () =>
+    `@import url(${at('third.test', 'import.css')}); @import url(slow.css); h2 { color: #333 }`,
   '/slow.css': () => 'h1 { color: #333 }',
 };
 
@@ -52,7 +53,9 @@ const PAGES: Record<string, (host: string) => string> = {
   '/loaded': () =>
     `<!doctype html><title>t</title><link rel="stylesheet" href="${at('other.test', 'slow.css')}"><h1>Title</h1>`,
   '/nested': () =>
-    `<!doctype html><title>t</title><link rel="stylesheet" href="${at('other.test', 'nested.css')}"><h1>Title</h1><p>Text</p>`,
+    `<!doctype html><title>t</title><link rel="stylesheet" href="${at('other.test', 'nested.css')}"><h1>Title</h1><h2>Title</h2><p>Text</p>`,
+  '/both': (host) =>
+    `<img src="${at('third.test', `${INK}/badge.png`)}" alt="">${PAGES['/nested']!(host)}`,
   '/gone': () =>
     `<!doctype html><title>t</title><link rel="stylesheet" href="http://other.test:9/a.css"><link rel="stylesheet" href="${at('other.test', 'gone.css')}"><h1>Title</h1>`,
 };
@@ -172,10 +175,17 @@ test('a sheet of another site is read once the browser has loaded it', async () 
   expect(await colorOf(page, 'h1')).not.toBe('rgb(51, 51, 51)');
 });
 
-test('what such a sheet imports from a third site is read as well', async () => {
+test('what such a sheet imports is read when the browser has loaded something from there', async () => {
   const page = await visit('five.test', 'nested');
-  expect(await colorOf(page, 'p')).not.toBe('rgb(68, 68, 68)');
-  expect(from('third.test').some(({ byPage }) => !byPage)).toBe(true);
+  const grey = 'rgb(51, 51, 51)';
+  for (const name of ['h1', 'h2']) expect(await colorOf(page, name), name).not.toBe(grey);
+  // nothing tells whether the browser has got this one, or a blocker has stopped it
+  expect(await colorOf(page, 'p')).toBe('rgb(68, 68, 68)');
+  expect(from('third.test').every(({ byPage }) => byPage)).toBe(true);
+  expect((await engineSettled(page))!.status.counts).toMatchObject({ failed: 0, pending: 0 });
+
+  const other = await visit('seven.test', 'both');
+  expect(await colorOf(other, 'p')).not.toBe('rgb(68, 68, 68)');
 });
 
 test('a sheet that the browser could not load is no failure of ours', async () => {

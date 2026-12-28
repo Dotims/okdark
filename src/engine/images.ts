@@ -1,3 +1,4 @@
+import { parseColor } from '../core/color/parse.ts';
 import { effectOf } from '../core/rewrite/filters.ts';
 import type { Gate } from '../core/rewrite/gate.ts';
 import { cssString, urlArgument } from '../core/rewrite/tokens.ts';
@@ -5,11 +6,11 @@ import { pictureSlot } from '../core/template/slots.ts';
 import { attribute } from './attributes.ts';
 import type { Root } from './engine.ts';
 import { guard } from './guard.ts';
-import type { ImageReply } from './messages.ts';
+import type { ImageReply, Own } from './messages.ts';
 import { hasLoaded, mayAsk, onOrigin } from './origins.ts';
 import { ownSheet } from './own.ts';
 import { addRule, dropRule } from './rule-list.ts';
-import { entryOf, MAX_ADDRESS, pictureName, tokens } from './sheets.ts';
+import { entryOf, MAX_ADDRESS, pictureName, tokens, work } from './sheets.ts';
 import { freshStyle, isAllowed, isVisible } from './style.ts';
 import { send } from './texts.ts';
 
@@ -32,13 +33,15 @@ type Host = {
 let host: Host | null = null;
 
 /**
- * Another picture for a file, '' when the file stays. `light`: how light the file is then. `turns`:
- * dark and light change places by a filter, because the page may not have or not show a copy.
+ * Another picture for a file, '' when the page may not have or not show one: then something can be
+ * done to its own. `light`: how light a file is that stays.
  */
-type Made = { url: string; width: number; light: number; turns: boolean };
-const SAME: Made = { url: '', width: 0, light: 0, turns: false };
+type Made = { url: string; width: number; light: number } & Own;
+const SAME: Made = { url: '', width: 0, light: 0, turns: false, dims: false };
 /** White becomes the ground of the default preset, and every colour keeps about its hue. */
 const TURNED = 'invert(.93) hue-rotate(180deg)';
+/** With so much black on it white becomes the same. */
+const DIMMED = 0.93;
 
 const MAX_BYTES = 2 * 1024 * 1024;
 /** The largest file that stands in a style sheet of ours as a data: address. */
@@ -177,15 +180,15 @@ async function load(address: string, use: Use): Promise<Made> {
     reply = await send<'image.make'>({ t: 'image.make', url, ...use, open, data, ...more });
   }
   if (reply.as === 'same') return { ...SAME, light: reply.light };
-  if (reply.as === 'turn') return { ...SAME, turns: true };
-  let file: Blob;
-  if (reply.as === 'svg') file = new Blob([reply.text], { type: 'image/svg+xml' });
-  else if (reply.as === 'png') {
-    file = new Blob([Uint8Array.fromBase64(reply.data)], { type: 'image/png' });
-  } else return SAME;
-  const copy = await addressOf(file);
-  const width = reply.as === 'png' ? reply.width : 0;
-  return { ...SAME, url: copy, width, turns: !copy && !use.ground };
+  if (reply.as === 'ask' || reply.as === 'source') return SAME;
+  const own = { ...SAME, turns: reply.turns, dims: reply.dims };
+  if (reply.as === 'own') return own;
+  const [content, type, width] =
+    reply.as === 'svg'
+      ? [reply.text, 'image/svg+xml', 0]
+      : [Uint8Array.fromBase64(reply.data), 'image/png', reply.width];
+  const copy = await addressOf(new Blob([content], { type }));
+  return copy ? { ...SAME, url: copy, width } : own;
 }
 
 /** What a file becomes. Asked for once per document. */
@@ -318,10 +321,30 @@ const requested = new Set<string>();
 const known = new Set<string>();
 /** Tokens in use that may not be asked for: nothing was loaded from their origin so far. */
 const held = new Set<string>();
+/** Tokens whose own picture is turned where an element shows nothing else. */
+const turned = new Set<string>();
 let isLooking = false;
-/** The search for tokens that an element shows, and how many tokens there were at the last one. */
+/** The search for tokens that an element shows, and what there was to search when it began. */
 let search: Generator<string | null> | null = null;
-let searched = 0;
+let searched = '';
+/** After a search the page has rest for this many times as long as it took. */
+const REST = 20;
+let spent = 0;
+let restUntil = 0;
+let rest: ReturnType<typeof setTimeout> | undefined;
+/** Tokens at the last search: new ones do not wait. */
+let searchedTokens = 0;
+/** Is there a rule with a turned picture that is for no element so far? */
+let isShort = false;
+/** How often elements came while that was so. */
+let arrivals = 0;
+
+/** Changes when the search has to begin again. */
+function matter(): string {
+  const all: number[] = [tokens.size, turned.size, arrivals];
+  if (turned.size) all.push(work.walks, work.edits, ...Array.from(host!.roots(), (r) => r.sheets));
+  return all.join();
+}
 
 const withoutFragment = (address: string) => address.replace(/#.*/s, '');
 
@@ -362,20 +385,86 @@ function elementsOf({ selector, node }: Rule): Element[] {
   }
 }
 
+const showsPicture = (element: Element, part: string | null, address: string) =>
+  getComputedStyle(element, part).backgroundImage.includes(address);
+
 function isShown(rule: Rule): boolean {
   const address = urlArgument(rule.token) ?? '';
   const parts = [null, ...(rule.selector.match(PSEUDO) ?? [])];
   const isShownBy = (element: Element) =>
-    isVisible(element) &&
-    parts.some((part) => getComputedStyle(element, part).backgroundImage.includes(address));
+    isVisible(element) && parts.some((part) => showsPicture(element, part, address));
   return elementsOf(rule).slice(0, 4).some(isShownBy);
 }
 
-/** One step for each rule: a token that an element shows, or null. */
+const CONTENT = 'img,svg,picture,video,canvas,iframe,input,select,textarea';
+const TYPED = 'input:not([type=checkbox],[type=radio],[type=image]),select,textarea';
+const isClear = (color: string) => parseColor(color)?.[3] === 0;
+
+/** Does an element, or its ::before, show this picture and nothing else? */
+function isBare(element: Element, part: string | null, address: string): boolean {
+  const style = getComputedStyle(element, part);
+  const isAlone = style.backgroundImage.replace(address, '') === 'url("")';
+  const isPlain = isClear(style.backgroundColor) && /^none$|^invert\(0\.93\)/.test(style.filter);
+  if (!isAlone || !isPlain) return false;
+  if (part) return style.content === '""' && !showsPicture(element, null, address);
+  if (element.matches(TYPED)) return false;
+  const isTextHidden =
+    Math.abs(parseFloat(style.textIndent)) > 99 ||
+    parseFloat(style.fontSize) < 2 ||
+    isClear(style.color);
+  if (isTextHidden) return !element.querySelector(CONTENT);
+  // text for screen readers is in a box of 1 pixel
+  const isTiny = (inside: Element) => {
+    const { width, height } = inside.getBoundingClientRect();
+    return Math.min(width, height) <= 1;
+  };
+  return [...element.childNodes].every((node) =>
+    node instanceof Element ? isTiny(node) : !(node instanceof Text && node.data.trim()),
+  );
+}
+
+/** Do the elements of a rule show nothing but its picture? null: there are none. */
+function isBareRule(rule: Rule): boolean | null {
+  const elements = elementsOf(rule).slice(0, 50);
+  const parts = new Set(rule.selector.match(PSEUDO));
+  const [part = null] = parts;
+  const address = urlArgument(rule.token) ?? '';
+  if (!elements.length) return null;
+  return parts.size < 2 && elements.every((element) => isBare(element, part, address));
+}
+
+const GROUND = 'ground ';
+
+/**
+ * One step for each rule: a token that an element shows, or null. On the way it turns own pictures,
+ * and at the end it takes the filters back that belong to no rule any more.
+ */
 function* tokensInUse(): Generator<string | null> {
+  const right = new Map<Root, Set<string>>();
+  for (const root of host!.roots()) right.set(root, new Set());
+  isShort = false;
   for (const rule of rulesWith()) {
-    const isOpen = tokens.has(rule.token) && !known.has(rule.token) && !held.has(rule.token);
-    yield isOpen && isShown(rule) ? rule.token : null;
+    const { token, selector, node } = rule;
+    const isRight = turned.has(token) && isBareRule(rule);
+    isShort ||= isRight === null;
+    const root = isRight && host!.rootOf(node);
+    if (root) {
+      const key = GROUND + selector;
+      right.get(root)?.add(key);
+      if (!root.images.rules.has(key)) {
+        addRule(root.images, key, host!.gate.wrap('', selector, `filter:${TURNED}`));
+        host!.touch(root);
+      }
+    }
+    const isOpen = tokens.has(token) && !known.has(token) && !held.has(token);
+    yield isOpen && isShown(rule) ? token : null;
+  }
+  for (const [root, keys] of right) {
+    for (const key of root.images.rules.keys()) {
+      if (!key.startsWith(GROUND) || keys.has(key)) continue;
+      dropRule(root.images, key);
+      host!.touch(root);
+    }
   }
 }
 
@@ -395,8 +484,12 @@ function take(token: string) {
 const lookAtBackgrounds = guard((deadline: IdleDeadline) => {
   isLooking = false;
   if (!host) return;
-  if (searched !== tokens.size) {
-    searched = tokens.size;
+  const start = performance.now();
+  // one that is on its way gets to its end, however fast the page changes
+  if (!search && searched !== matter()) {
+    searched = matter();
+    searchedTokens = tokens.size;
+    spent = 0;
     search = tokensInUse();
   }
   if (search) freshStyle();
@@ -407,19 +500,36 @@ const lookAtBackgrounds = guard((deadline: IdleDeadline) => {
     if (value) take(value);
     if (done) search = null;
   }
+  const now = performance.now();
+  spent += now - start;
+  if (!search) restUntil = now + REST * spent;
   for (const token of tokens.keys()) {
     const address = urlArgument(token) ?? '';
     if (!/^http/i.test(address) || requested.has(withoutFragment(address))) take(token);
   }
-  if (search) backgroundsLater();
+  if (search || searched !== matter()) backgroundsLater();
   tellDone();
 });
 
 /** Called when a sheet was walked or a file was loaded. */
 export function backgroundsLater() {
-  if (!host || isLooking || known.size === tokens.size) return;
+  if (!host || isLooking) return;
+  if (!search && known.size === tokens.size && searched === matter()) return;
+  const wait = search || tokens.size !== searchedTokens ? 0 : restUntil - performance.now();
+  if (wait > 0) {
+    clearTimeout(rest);
+    rest = setTimeout(backgroundsLater, wait);
+    return;
+  }
   isLooking = true;
   requestIdleCallback(lookAtBackgrounds, { timeout: 1000 });
+}
+
+/** There are new elements in the page. */
+export function elementsCame() {
+  if (!isShort) return;
+  arrivals++;
+  backgroundsLater();
 }
 
 let resources: PerformanceObserver | null = null;
@@ -432,11 +542,22 @@ async function remakeBackground(token: string, address: string) {
   const logo = !address.startsWith('data:') && LOGO.test(address);
   const isPhoto = !isDrawing(address, logo);
   if (isPhoto && !isUnderText(token)) return;
-  const { url, light } = await remake(address, { logo, ground: true });
+  const { url, light, turns, dims } = await remake(address, { logo, ground: true });
   const name = tokens.get(token);
   if (!name || !host) return;
   if (url) show(name, `url(${cssString(url + fragment(address))})`);
-  else if (light && (isPhoto || isUnderText(token))) show(name, shaded(token, light));
+  else if (turns && (!dims || isBareEverywhere(token))) {
+    turned.add(token);
+    backgroundsLater();
+  } else if (dims) show(name, dimmed(token, DIMMED));
+  else if (light && (isPhoto || isUnderText(token))) {
+    show(name, dimmed(token, Math.max(0, 1 - READABLE / greyOf(light))));
+  }
+}
+
+function isBareEverywhere(token: string): boolean {
+  freshStyle();
+  return !rulesWith(token).some((rule) => isBareRule(rule) === false);
 }
 
 /** Grey byte of a lightness. */
@@ -447,12 +568,9 @@ const greyOf = (lightness: number) => {
 /** The lightest grey that text of any kind can be read on. */
 const READABLE = 74;
 
-/** A light picture that is dark enough for light text. It stays one layer, whatever is around it. */
-function shaded(token: string, light: number): string {
-  const share = Math.max(0, 1 - READABLE / greyOf(light));
-  const black = 'linear-gradient(#000,#000)';
-  return `-webkit-cross-fade(${token},${black},${share.toFixed(2)})`;
-}
+/** The page's own picture with a share of black. It stays one layer, whatever is around it. */
+const dimmed = (token: string, share: number) =>
+  `-webkit-cross-fade(${token},linear-gradient(#000,#000),${share.toFixed(2)})`;
 
 /** Is there text on it, and is it larger than an icon? */
 function isUnderText(token: string): boolean {
@@ -486,9 +604,11 @@ export function stopImages() {
   resources?.disconnect();
   sight = resources = sheet = null;
   search = null;
-  searched = 0;
+  searched = '';
+  searchedTokens = restUntil = 0;
+  clearTimeout(rest);
   for (const url of made) URL.revokeObjectURL(url);
   jobs.length = 0;
   count = 0;
-  for (const all of [made, answers, files, properties, shown, known, held]) all.clear();
+  for (const all of [made, answers, files, properties, shown, known, held, turned]) all.clear();
 }

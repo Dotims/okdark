@@ -1,3 +1,5 @@
+import type { State } from './engine.ts';
+
 const COVERED = ':is(html,body,body *:not(img,picture,video,canvas,svg,svg *,iframe,embed,object))';
 /**
  * Dark cover for the time before the mirrors are there (docs/RUNTIME.md section 3). In a layer:
@@ -28,9 +30,10 @@ export function startCountdown(onEnd: () => void) {
   if (isDown) setTimeout(onEnd, LIMIT);
 }
 
-/** Should the document be covered now? `waiting`: the settings are not known yet. */
-export function needsCurtain(waiting: boolean): boolean {
-  const wanted = waiting || (holders.size > 0 && performance.now() < end);
+/** Should the document be covered now? */
+export function needsCurtain(state: State): boolean {
+  const isLoading = state === 'smart' && holders.size > 0 && performance.now() < end;
+  const wanted = state === 'waiting' || isLoading;
   // once something was painted it does not come back
   isDown = wanted && (isDown || !isPainted());
   return isDown;

@@ -90,8 +90,8 @@
     "okdark": {"lightShare":0.0185,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F26/drawings": {
-    "none": {"lightShare":0.7539,"consoleErrors":0,"samples":6,"under45":0,"under3":0},
-    "okdark": {"lightShare":0.0323,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+    "none": {"lightShare":0.7553,"consoleErrors":0,"samples":6,"under45":0,"under3":0},
+    "okdark": {"lightShare":0.0338,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F26/icons": {
     "none": {"lightShare":0.8809,"consoleErrors":0,"samples":11,"under45":0,"under3":0},
@@ -215,7 +215,7 @@
   },
   "F60": {
     "none": {"lightShare":0.8907,"consoleErrors":0,"samples":15,"under45":0,"under3":0},
-    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":2}
+    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":1}
   },
   "F61/page": {
     "none": {"lightShare":0.8806,"consoleErrors":0,"samples":18,"under45":0,"under3":0},
@@ -227,7 +227,7 @@
   },
   "F62": {
     "none": {"lightShare":0.9902,"consoleErrors":0,"samples":16,"under45":0,"under3":0},
-    "okdark": {"lightShare":0.0006,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":7}
+    "okdark": {"lightShare":0.0011,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":4}
   },
   "F70/image": {
     "none": {"lightShare":0,"consoleErrors":0,"samples":0,"under45":0,"under3":0},

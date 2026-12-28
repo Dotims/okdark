@@ -21,6 +21,14 @@ const png = (body = 'not a picture') =>
   answerWith(body, { headers: { 'content-type': 'image/png' } });
 const same = { as: 'same', light: 0 };
 const file = (size: number) => ({ bytes: new Uint8Array(size), isOpen: true });
+/** The start of a PNG file of this size. */
+function pngOf(width: number, height: number) {
+  const bytes = new Uint8Array(33);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  new DataView(bytes.buffer).setUint32(16, width);
+  new DataView(bytes.buffer).setUint32(20, height);
+  return { bytes, isOpen: true };
+}
 const kept = () => Object.keys(chrome.storage.session.data);
 
 beforeEach(async () => {
@@ -106,15 +114,6 @@ it('decodes no picture that is too large, or of a kind that it does not know', a
     decoded++;
     throw new Error('no picture');
   });
-  const pngOf = (width: number, height: number) => {
-    const bytes = new Uint8Array(33);
-    bytes.set([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
-    ]);
-    new DataView(bytes.buffer).setUint32(16, width);
-    new DataView(bytes.buffer).setUint32(20, height);
-    return { bytes, isOpen: true };
-  };
   await images.makeImage(request, pngOf(60_000, 60_000));
   await images.makeImage(request, file(100));
   expect(decoded).toBe(0);
@@ -127,10 +126,8 @@ it('decodes three pictures at a time', async () => {
   vi.stubGlobal('createImageBitmap', () => {
     return new Promise((_, no) => waiting.push(() => no(new Error('no picture'))));
   });
-  const bytes = new Uint8Array(33);
-  bytes.set([0x89, 0x50, 0x4e, 0x47]);
   const all = Array.from({ length: 5 }, (_, i) =>
-    images.makeImage({ ...request, url: `${LOGO}?${i}` }, { bytes, isOpen: true }),
+    images.makeImage({ ...request, url: `${LOGO}?${i}` }, pngOf(60, 60)),
   );
   const settle = () => new Promise((done) => setTimeout(done));
   await settle();
@@ -143,6 +140,51 @@ it('decodes three pictures at a time', async () => {
     await settle();
   }
   expect(await Promise.all(all)).toEqual(Array(5).fill(same));
+});
+
+it('makes no copy of a file that the page may not read', async () => {
+  // a drawing in black on nothing, on a white plate, and a plate with nothing on it
+  const pixels = { ink: [0, 0, 0, 0], plate: [255, 255, 255, 255], surface: [255, 255, 255, 255] };
+  const answers: Record<string, unknown> = {};
+  for (const [kind, ground] of Object.entries(pixels)) {
+    const [width, height] = [40, 40];
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      const isInk = kind !== 'surface' && i % 160 > 60 && i % 160 < 90 && i > 1600 && i < 4800;
+      data.set(isInk ? [0, 0, 0, 255] : ground, i);
+    }
+    vi.stubGlobal('createImageBitmap', async () => ({ width, height, close() {} }));
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext = () => ({
+          drawImage() {},
+          putImageData() {},
+          getImageData: () => ({ data: data.slice(), width, height }),
+        });
+        convertToBlob = async () => new Blob(['new']);
+      },
+    );
+    const job = { ...request, use: { isLogo: false, isGround: true } };
+    for (const isOpen of [true, false]) {
+      const name = `${kind} ${isOpen ? 'open' : 'closed'}`;
+      answers[name] = await images.makeImage(job, { ...pngOf(width, height), isOpen });
+    }
+  }
+  const copy = { as: 'png', data: 'bmV3', width: 40 };
+  const [ink, plate, surface] = [
+    { turns: true, dims: false },
+    { turns: true, dims: true },
+    { turns: false, dims: true },
+  ];
+  expect(answers).toEqual({
+    'ink open': { ...copy, ...ink },
+    'ink closed': { as: 'own', ...ink },
+    'plate open': { ...copy, ...plate },
+    'plate closed': { as: 'own', ...plate },
+    'surface open': { ...copy, ...surface },
+    'surface closed': { as: 'own', ...surface },
+  });
 });
 
 it('makes room when the storage is full', async () => {
