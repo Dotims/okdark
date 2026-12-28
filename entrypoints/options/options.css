@@ -1,0 +1,763 @@
+.options {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 64px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 40px 72px;
+}
+
+.options aside {
+  position: sticky;
+  top: 40px;
+  align-self: start;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.brand .switch {
+  margin-left: auto;
+}
+
+.options nav {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 2px;
+  margin: 26px 0 0 -10px;
+  font-weight: 550;
+}
+
+.options nav a,
+.options nav .lit span {
+  justify-self: start;
+  padding: 7px 10px;
+  border-radius: 7px;
+}
+
+.options nav a {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+
+/* The light passes behind the names, each one cuts its own shape out of it. */
+.options nav .lit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 2px;
+  color: var(--lit-ink);
+  pointer-events: none;
+  --l: calc(100% / var(--n) * var(--at));
+  --r: calc(100% / var(--n) * (var(--n) - 1 - var(--at)));
+  clip-path: inset(var(--l) 0 var(--r) 0);
+  transition:
+    --l 180ms var(--ease-out),
+    --r 180ms var(--ease-out);
+}
+
+.options nav .lit span {
+  background: var(--lit);
+}
+
+.options #version {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.options main {
+  min-width: 0;
+}
+
+html[data-live] .options main {
+  transition: opacity 140ms ease;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.options h1 {
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.options h1 small {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.options h2 {
+  font-size: 16px;
+}
+
+/* A round light that moves to what is selected. */
+.bead {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: transform 200ms var(--ease-out);
+}
+
+.bead::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--lit);
+  transition: transform 140ms var(--ease-out);
+}
+
+/* Sites */
+.sites {
+  max-width: 720px;
+}
+
+.choice {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  padding: 4px 0;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.choice label:has(:checked) {
+  color: var(--text);
+}
+
+.choice input,
+.beads input {
+  flex: none;
+  display: grid;
+  place-items: center;
+  appearance: none;
+  margin: 0;
+  cursor: pointer;
+}
+
+.choice input {
+  width: 12px;
+  height: 20px;
+  margin-top: -2px;
+  border-radius: 6px;
+}
+
+.choice input::before,
+.beads input::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--faint);
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms ease;
+}
+
+.choice .bead {
+  inset: -1px auto calc(50% + 1px) 0;
+  width: 12px;
+  transform: translateY(calc(100% * var(--at)));
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 5px 5px 5px 14px;
+  border-radius: 10px;
+  background: var(--well);
+  color: var(--muted);
+}
+
+.find:has(input:focus-visible) {
+  outline: 2px solid var(--lit);
+  outline-offset: -2px;
+}
+
+.find input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+}
+
+.find input::placeholder {
+  color: var(--muted);
+}
+
+.find input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  justify-content: end;
+  padding: 18px 32px 8px 0;
+  background: var(--ground);
+  color: var(--muted);
+  font-size: var(--small);
+  text-align: center;
+}
+
+.sites li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 45px;
+  border-top: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 45px;
+  scroll-margin: 60px 0;
+}
+
+.sites .who {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The end of a host says whose site it is, so a long one is cut at the start. */
+.sites .host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+
+.sites .note {
+  color: var(--muted);
+}
+
+.sites li[data-gone] .host {
+  color: var(--muted);
+}
+
+.sites li[data-fresh] {
+  animation: arrive 1400ms ease;
+}
+
+@keyframes arrive {
+  from {
+    background: color-mix(in oklch, var(--lit) 28%, transparent);
+  }
+}
+
+.beads {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+}
+
+.beads input {
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.beads .bead {
+  inset: 0 auto 0 0;
+  width: calc(100% / 3);
+  transform: translateX(calc(100% * var(--at)));
+}
+
+.beads:active .bead::after {
+  transform: scale(0.82);
+}
+
+.sites .remove {
+  width: 32px;
+  margin-left: -12px;
+  padding: 0;
+  color: var(--faint);
+}
+
+.empty {
+  margin-top: 28px;
+  color: var(--muted);
+}
+
+/* Look */
+.options .look {
+  display: grid;
+  grid-template-columns: 312px minmax(0, 1fr);
+  gap: 56px;
+}
+
+.dials h1 {
+  margin-bottom: 22px;
+}
+
+.dials .dial {
+  margin-top: 18px;
+}
+
+.dials .more {
+  margin: 14px 0 0 -10px;
+}
+
+.more .icon {
+  transition: transform 180ms var(--ease-out);
+}
+
+.more[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.dials section {
+  padding: 14px 0 6px;
+}
+
+.dials section .dial {
+  margin-top: 10px;
+}
+
+.dial small {
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.dial .back {
+  align-self: center;
+  min-height: 0;
+  width: 24px;
+  margin: -4px 0;
+  padding: 4px;
+  color: var(--muted);
+  visibility: hidden;
+}
+
+.dial[data-changed] .back {
+  visibility: visible;
+}
+
+.compare {
+  position: sticky;
+  top: 40px;
+  align-self: start;
+  overflow: hidden;
+  border-radius: 10px;
+  container-type: inline-size;
+}
+
+.shot {
+  clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+}
+
+.shot.after {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 var(--cut));
+}
+
+.shot.after::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.compare .cut {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--lit);
+  translate: calc(var(--cut) / 100% * 100cqw);
+  pointer-events: none;
+}
+
+.compare .cut::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 40px;
+  border-radius: 4px;
+  background: var(--lit);
+  translate: -50% -50%;
+  transition: transform 160ms var(--ease-out);
+}
+
+.compare:active .cut::after {
+  transform: scale(1.25, 0.85);
+}
+
+.compare > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.compare:has(> :focus-visible) {
+  outline: 2px solid var(--lit);
+  outline-offset: 3px;
+}
+
+/* The sample page: an ordinary light page, painted with --s-* */
+.sample {
+  height: 100%;
+  padding: 30px 32px 34px;
+  background: var(--s-page);
+  color: var(--s-ink);
+}
+
+.sample,
+.sample * {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.options .sample h2 {
+  margin-bottom: 6px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.sample a {
+  color: var(--s-link);
+  text-decoration: underline;
+}
+
+.s-card {
+  margin: 20px 0;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--s-edge);
+  border-radius: 6px;
+  background: var(--s-card);
+}
+
+.s-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
+}
+
+.s-fields input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 10px;
+  border: 1px solid var(--s-rim);
+  border-radius: 4px;
+  background: var(--s-field);
+  color: var(--s-ink);
+}
+
+.s-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  accent-color: var(--s-primary);
+}
+
+.s-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.s-buttons b {
+  padding: 7px 14px;
+  border-radius: 4px;
+  color: var(--s-on);
+  font-weight: 500;
+}
+
+.s-buttons [data-kind='primary'] {
+  background: var(--s-primary);
+}
+
+.s-buttons [data-kind='success'] {
+  background: var(--s-success);
+}
+
+.s-buttons [data-kind='danger'] {
+  background: var(--s-danger);
+}
+
+.sample table {
+  width: 100%;
+  margin-bottom: 20px;
+  border-collapse: collapse;
+}
+
+.sample th,
+.sample td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--s-edge);
+  text-align: left;
+}
+
+.sample th {
+  color: var(--s-soft);
+  font-weight: 500;
+}
+
+.sample :is(th, td):last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sample code {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--s-code);
+  color: var(--s-codeink);
+  font-family: ui-monospace, monospace;
+  font-size: var(--small);
+}
+
+/* General */
+.general {
+  max-width: 640px;
+}
+
+.general section {
+  margin-top: 36px;
+}
+
+.general h1 + section {
+  margin-top: 18px;
+}
+
+.general h2 {
+  margin-bottom: 8px;
+}
+
+.general .line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+
+.general label.line {
+  cursor: pointer;
+}
+
+.general kbd {
+  font: inherit;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.general .line + .btn {
+  margin-top: 14px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.buttons .btn:last-child {
+  margin-left: auto;
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 4px 4px 0;
+}
+
+.notice {
+  padding-top: 14px;
+}
+
+.notice p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notice .icon {
+  color: var(--muted);
+}
+
+.notice[data-bad] .icon {
+  color: var(--lit);
+}
+
+.notice ul {
+  max-height: 200px;
+  margin: 6px 0 0 24px;
+  overflow: auto;
+}
+
+.notice li {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 5px 0;
+}
+
+.notice li span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice li span:last-child {
+  flex: none;
+  color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .options nav a:hover,
+  .choice label:hover {
+    color: var(--text);
+  }
+
+  .sites li:hover .beads input::before {
+    background: var(--muted);
+  }
+
+  .beads input:not(:checked):hover::before,
+  .choice label:hover input:not(:checked)::before {
+    background: var(--text);
+    transform: scale(1.7);
+  }
+
+  .sites li:hover .remove {
+    color: var(--muted);
+  }
+
+  .sites li .remove:hover {
+    color: var(--text);
+  }
+
+  .compare:hover .cut::after {
+    transform: scale(1.25, 1.1);
+  }
+}
+
+@media (max-width: 1040px) {
+  .options .look {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .compare {
+    position: relative;
+    top: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding: 20px 20px 56px;
+  }
+
+  .options aside {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .options .brand {
+    grid-column: 1 / -1;
+  }
+
+  .options nav {
+    justify-self: start;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    margin-top: 0;
+  }
+
+  .options nav .lit {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    clip-path: inset(0 var(--r) 0 var(--l));
+  }
+
+  .options #version {
+    margin: 0;
+  }
+
+  .sites .who {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 6px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .options nav .lit,
+  .bead,
+  .bead::after,
+  .compare .cut::after,
+  .more .icon,
+  .choice input::before,
+  .beads input::before {
+    transition-property: opacity;
+  }
+}

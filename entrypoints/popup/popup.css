@@ -1,0 +1,135 @@
+body {
+  width: 340px;
+}
+
+.popup {
+  padding: 14px 20px 12px;
+}
+
+.popup header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.popup header .switch {
+  margin-left: auto;
+}
+
+.popup main {
+  transition: opacity 160ms ease;
+}
+
+.popup main[inert] {
+  opacity: 0.38;
+}
+
+.site {
+  margin-top: 22px;
+}
+
+.site h1 {
+  margin-bottom: 12px;
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+  overflow-wrap: anywhere;
+}
+
+.site h1[data-long] {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.site h1 span {
+  transition: color 160ms ease;
+}
+
+.site h1 [data-sub] {
+  color: var(--muted);
+}
+
+.row {
+  padding-top: 8px;
+}
+
+.scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.scope span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope .btn {
+  margin-right: -10px;
+}
+
+.look {
+  margin-top: 24px;
+}
+
+.look h2 {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 500;
+}
+
+.look .dial {
+  margin-top: 14px;
+}
+
+.popup footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--muted);
+}
+
+.status span span {
+  display: inline-block;
+}
+
+.status b {
+  color: var(--text);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.status[data-tone='alert'] {
+  color: var(--text);
+}
+
+.status[data-tone='alert'] .icon {
+  color: var(--lit);
+}
+
+.status .btn {
+  margin-left: auto;
+}
+
+.popup nav {
+  display: flex;
+  margin: 4px -10px 0;
+}
+
+.popup nav .btn:last-child {
+  margin-left: auto;
+}

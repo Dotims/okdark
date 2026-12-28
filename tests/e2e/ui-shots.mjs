@@ -1,0 +1,163 @@
+// Pictures of the popup and the options page in every state, for the owner and for review.
+// usage: OKDARK_PROBE=1 pnpm build && node tests/e2e/ui-shots.mjs [out folder] [only names that contain this]
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { COUNTS, STATUS, launchUi } from './ui-kit.mjs';
+/* global chrome */
+
+const out = process.argv[2] ?? path.join(os.homedir(), 'Pictures/okdark-ui');
+const only = process.argv[3] ?? '';
+
+const BASE = {
+  v: 1,
+  enabled: true,
+  listMode: 'off-list',
+  sites: {},
+  preset: 'default',
+  params: {},
+  detectNativeDark: true,
+  processImages: true,
+  onlyWhenSystemDark: false,
+};
+const off = (...hosts) => Object.fromEntries(hosts.map((host) => [host, { mode: 'off' }]));
+const SITES = {
+  ...off('app.diagrams.net', 'claude.ai', 'docs.google.com', 'figma.com', 'github.com'),
+  ...off('linear.app', 'open.spotify.com', 'usosweb.uj.edu.pl', 'www.youtube.com'),
+  'mail.google.com': { mode: 'smart', forceSmart: true },
+  'www.rossmann.pl': { mode: 'invert' },
+};
+const LONG = 'release-candidate-4711.customer-portal.eu-west-1.compute.internal.example.com';
+const counts = (change) => ({ ...STATUS, degraded: true, counts: { ...COUNTS, ...change } });
+
+/** name: [url, settings, status or null, what to do before the picture, page options] */
+const POPUPS = {
+  smart: ['https://github.com/', {}, STATUS],
+  invert: ['https://www.rossmann.pl/', { sites: SITES }, STATUS],
+  off: ['https://github.com/', { sites: SITES }, STATUS],
+  'dark-by-itself': ['https://linear.app/', {}, { ...STATUS, native: true, verdict: 'dark' }],
+  'darken-anyway': ['https://mail.google.com/', { sites: SITES }, { ...STATUS, verdict: 'dark' }],
+  'rule-of-parent': ['https://docs.google.com/', { sites: off('google.com') }, STATUS],
+  'own-rule': [
+    'https://docs.google.com/',
+    { sites: { ...off('google.com'), 'docs.google.com': { mode: 'smart' } } },
+    STATUS,
+  ],
+  degraded: ['https://github.com/', {}, counts({ failed: 2 })],
+  'degraded-more': ['https://github.com/', {}, counts({ failed: 2, lost: 31 })],
+  'chrome-dark-flag': ['https://github.com/', {}, { ...STATUS, chromeFlag: true }],
+  stopped: ['https://github.com/', {}, { ...STATUS, gaveUp: true }],
+  'no-engine-yet': ['https://github.com/', {}, null],
+  'chrome-page': ['chrome://version/', {}, null],
+  'off-everywhere': ['https://github.com/', { enabled: false }, STATUS],
+  'system-light': ['https://github.com/', { onlyWhenSystemDark: true }, STATUS],
+  checked: ['https://github.com/', {}, STATUS, (popup) => check(popup)],
+  oled: ['https://github.com/', { preset: 'oled' }, STATUS],
+  lightest: ['https://github.com/', { params: { A: 0.25 } }, STATUS],
+  'long-host': [`https://${LONG}/`, { sites: off('example.com') }, STATUS],
+};
+
+const many = Object.fromEntries(
+  Array.from({ length: 500 }, (_, i) => [
+    `${['app', 'docs', 'shop', 'www', 'panel'][i % 5]}.site-${String(i).padStart(3, '0')}.example`,
+    { mode: ['off', 'off', 'off', 'invert', 'smart'][i % 5] },
+  ]),
+);
+
+/** name: [hash, settings, what to do before the picture, viewport] */
+const OPTIONS = {
+  sites: ['#sites', { sites: SITES }],
+  'sites-removed': [
+    '#sites',
+    { sites: SITES },
+    (page) => page.getByRole('button', { name: 'Remove figma.com' }).click(),
+  ],
+  'sites-add': [
+    '#sites',
+    { sites: SITES },
+    (page) => page.getByRole('searchbox').fill('https://calendar.google.com/week'),
+  ],
+  'sites-none': ['#sites', {}],
+  'sites-500': ['#sites', { sites: many }],
+  look: ['#look', {}],
+  'look-advanced': [
+    '#look',
+    { preset: 'soft', params: { S: 0.45, B0: 0.5 } },
+    (page) => page.getByRole('button', { name: 'Advanced' }).click(),
+  ],
+  'look-oled': ['#look', { preset: 'oled' }],
+  general: ['#general', {}],
+  'general-import': [
+    '#general',
+    {},
+    (page) =>
+      page.locator('input[type=file]').setInputFiles({
+        name: 'Dark-Reader-Settings.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+          JSON.stringify({
+            enabledByDefault: true,
+            enabledFor: [],
+            disabledFor: ['github.com', 'docs.google.com/*', '/^https:.*test/', '*.figma.com', '*'],
+          }),
+        ),
+      }),
+  ],
+  'general-reset': [
+    '#general',
+    {},
+    (page) => page.locator('.buttons').getByRole('button', { name: 'Reset' }).click(),
+  ],
+  'narrow-sites': ['#sites', { sites: SITES }, null, { width: 480, height: 860 }],
+  'narrow-look': ['#look', {}, null, { width: 480, height: 860 }],
+};
+
+/** Runs in the page: keys as a user has them. Chrome gives a test profile none of these two. */
+const withKeys = () => {
+  chrome.commands.getAll = async () => [
+    { name: 'toggle-global', description: 'Switch okdark on or off', shortcut: 'Alt+Shift+D' },
+    { name: 'toggle-site', description: 'Switch this site on or off', shortcut: 'Alt+Shift+A' },
+  ];
+};
+
+async function check(popup) {
+  await popup.getByRole('button', { name: 'Check this page' }).click();
+  await popup.getByText('hard to read').waitFor();
+}
+
+async function shoot(folder, minimumFont) {
+  const kit = await launchUi({ scale: 2, minimumFont, colorScheme: 'light' });
+  fs.mkdirSync(folder, { recursive: true });
+  try {
+    for (const [name, [url, settings, status, act]] of Object.entries(POPUPS)) {
+      if (!`popup-${name}`.includes(only)) continue;
+      await kit.settings({ ...BASE, ...settings });
+      const { page, tab } = await kit.site(url);
+      if (status) await kit.engine(tab, { status, audit: { samples: 212, below3: 4, worse: 1 } });
+      const popup = await kit.popup(tab);
+      await popup.waitForTimeout(status || url.startsWith('chrome') ? 150 : 1500);
+      await act?.(popup);
+      await popup.waitForTimeout(350);
+      await popup.locator('.popup').screenshot({ path: path.join(folder, `popup-${name}.png`) });
+      await popup.close();
+      await page.close();
+    }
+    for (const [name, [hash, settings, act, size]] of Object.entries(OPTIONS)) {
+      if (!`options-${name}`.includes(only)) continue;
+      await kit.settings({ ...BASE, ...settings });
+      const page = await kit.options(hash, size, withKeys);
+      await page.waitForTimeout(150);
+      await act?.(page);
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(1600);
+      await page.screenshot({ path: path.join(folder, `options-${name}.png`) });
+      await page.close();
+    }
+  } finally {
+    await kit.close();
+  }
+}
+
+await shoot(out, 0);
+await shoot(path.join(out, 'minimum-font-14'), 14);
+console.log(`pictures in ${out}`);
