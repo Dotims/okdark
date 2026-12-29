@@ -91,6 +91,21 @@ function isClear(): boolean {
   return isSurelyLight(currentRender(), currentMemo().names.keys(), mayBeDark);
 }
 
+/** Questions about styles. Right before a paint they cost nothing: the browser needs them too. */
+const questions = new Set<() => void>();
+const ask = guard(() => {
+  const all = [...questions];
+  questions.clear();
+  for (const question of all) question();
+});
+function inFrame(question: () => void) {
+  if (!questions.size) {
+    if (document.hidden) setTimeout(ask);
+    else requestAnimationFrame(ask);
+  }
+  questions.add(question);
+}
+
 /** Looks at the page without us, and steps back or comes back. */
 function check() {
   // while the cover is down the page is not complete, and its colours are not to be seen
@@ -124,6 +139,8 @@ const onTheme = guard((records: MutationRecord[]) => {
   if (!isStyle) keepAgain();
   if (!decision?.detect || verdict === null) return;
   if (isStyle) soon(200);
+  // a dark page that turns light is not to be seen
+  else if (!isNative) inFrame(checkAgain);
   else if (groundKey() !== ground) check();
 });
 
@@ -132,12 +149,14 @@ function watchTheme() {
   const observe = guard(() => {
     observer.observe(document.documentElement, { attributes: true });
     if (document.body) observer.observe(document.body, { attributes: true });
-    check();
+    inFrame(check);
   });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', observe, { once: true });
   } else observe();
-  if (document.readyState !== 'complete') addEventListener('load', checkAgain, { once: true });
+  if (document.readyState !== 'complete') {
+    addEventListener('load', () => inFrame(checkAgain), { once: true });
+  }
   // in a dark page any click can lead to a light one without a new document
   const later = () => isNative && soon(300);
   addEventListener('click', later, { capture: true, passive: true });
@@ -220,7 +239,7 @@ export function run() {
   if (__PROBE__) marks.start = performance.now();
   chromeFlag = isTop && hasChromeFlag();
   onFlush(() => {
-    if (verdict === null) check();
+    if (verdict === null) inFrame(check);
     report();
   });
   start(!chromeFlag && document.readyState === 'loading');

@@ -23,7 +23,7 @@ import {
   startImages,
   stopImages,
 } from './images.ts';
-import { keepLater, startKeeping, stopKeeping } from './keep.ts';
+import { isQuiet, keepLater, startKeeping, stopKeeping } from './keep.ts';
 import { hasLoaded, onPolicy, tryLoading } from './origins.ts';
 import { isOurs, ownSheet } from './own.ts';
 import {
@@ -48,6 +48,7 @@ import {
   inUse,
   isImporting,
   isMovingAll,
+  isOutdated,
   mirrorOf,
   setParams,
   slotted,
@@ -121,7 +122,10 @@ function reconcile(root: Root) {
   if (state === 'smart') {
     // titles count only in a document
     const sheets = [...(node === document ? inUse(node.styleSheets) : node.styleSheets), ...page];
-    const mirrors = sheets.map(mirrorOf);
+    let all = sheets.map(mirrorOf);
+    if (sheets.some(isOutdated)) all = sheets.map(mirrorOf);
+    // copies share a mirror: only its last place counts
+    const mirrors = [...new Set(all.reverse())].reverse();
     const layer = firstLayer(sheets);
     movesAll = sheets.some(isMovingAll);
     setLayer(root.attributes, context!.gate.fits('@layer ', layer) ? layer : '');
@@ -134,7 +138,9 @@ function reconcile(root: Root) {
     if (needsCurtain(state)) next.push((curtain ??= ownSheet(CURTAIN)));
   }
   const list = next.filter((sheet) => sheet !== null);
-  if (list.length !== now.length || list.some((sheet, i) => sheet !== now[i])) {
+  // a sheet that will go by itself is no reason for a change
+  const had = state === 'smart' ? now.filter((sheet) => !isQuiet(sheet)) : now;
+  if (list.length !== had.length || list.some((sheet, i) => sheet !== had[i])) {
     const isMore = list.some((sheet) => !now.includes(sheet));
     if (movesAll && isMore) adoptStill(node, list);
     else node.adoptedStyleSheets = list;
@@ -160,9 +166,9 @@ const flush = guard(() => {
   dirty.clear();
   for (const root of list) reconcile(root);
   backgroundsLater();
-  keepLater();
   mark('flushed');
   afterFlush();
+  keepLater();
 });
 
 let afterFlush = () => {};

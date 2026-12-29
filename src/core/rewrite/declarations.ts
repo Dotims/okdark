@@ -77,6 +77,8 @@ export type Memo = {
   size: number;
   /** Custom properties that have companions somewhere in the document. */
   names: Map<string, Level>;
+  /** Counts what is learned about names. */
+  raises: number;
 };
 
 /** A filter with one of these can need another text. */
@@ -85,7 +87,9 @@ const TELLING = /shadow|invert|(?:brightness|contrast)\(0(?![.\d])/i;
 const DARKENS = /multiply|darken|burn|var\(/i;
 
 const MEMO_LIMIT = 20_000;
-export const newMemo = (): Memo => ({ tables: new Map(), size: 0, names: new Map() });
+/** Forgetting a name costs a reset, so only a page that makes them without end gets here. */
+const NAMES_LIMIT = 100_000;
+export const newMemo = (): Memo => ({ tables: new Map(), size: 0, names: new Map(), raises: 0 });
 
 export type BlockContext = {
   gate: Gate;
@@ -101,6 +105,11 @@ export type BlockContext = {
   isFrame?: boolean;
   /** The block of a style="" attribute. */
   isInline?: boolean;
+  /**
+   * Filled with every custom property that is declared, and the level up to which what is written
+   * for it has resets. When the document knows a higher one by now it would be another text.
+   */
+  levels?: Map<string, Level> | undefined;
   /** Shorthands of a rule that only the source text still knows (R25). */
   lost?: ((owner: StyleOwner) => LostEntry[]) | undefined;
 };
@@ -124,10 +133,14 @@ function rewrite(
     return NOTHING;
   };
   if (kind === 'custom') {
-    const { names } = ctx.memo;
-    const known = names.get(property) ?? 0;
+    const { memo } = ctx;
+    const known = memo.names.get(property) ?? 0;
     const made = companions(escapeIdent(property), value, important, { absolutize, known });
-    if (made.level > known) names.set(property, made.level);
+    if (made.level > known) {
+      if (memo.names.size >= NAMES_LIMIT) memo.names.clear();
+      memo.names.set(property, made.level);
+      memo.raises++;
+    }
     return made.ours ? made.declarations : checked(...made.declarations);
   }
   const declare = (text: string) => `${property}:${text}${important}`;
@@ -206,7 +219,6 @@ function rewritten(
   if (memo.size++ >= MEMO_LIMIT) {
     memo.tables.clear();
     memo.size = 0;
-    memo.names.clear();
   } else table.set(value, made);
   return texts;
 }
@@ -285,6 +297,10 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
       else if (has & SIZE && facts().thin) role = lineRole(value, facts(), true);
     }
     for (const text of rewritten(property, kind, role, value, important, ctx)) out.push(text);
+    if (kind === 'custom' && ctx.levels) {
+      const level = ctx.memo.names.get(property) ?? 0;
+      if (level < (ctx.levels.get(property) ?? 2)) ctx.levels.set(property, level);
+    }
   }
 
   // a longhand that no shorthand explains may only be known from the source text

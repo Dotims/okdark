@@ -1,4 +1,4 @@
-import { companions } from '../core/rewrite/companions.ts';
+import { companions, type Level } from '../core/rewrite/companions.ts';
 import { type BlockContext, type Memo, mirrorBlock } from '../core/rewrite/declarations.ts';
 import { type Judge, makeGate } from '../core/rewrite/gate.ts';
 import { absolutizer, declList, escapeIdent, stripComments } from '../core/rewrite/tokens.ts';
@@ -49,6 +49,8 @@ export type Template = {
   /** Text of each top-level rule, '' for a rule that needs no mirror. */
   parts: string[];
   stats: Stats;
+  /** See BlockContext: what is known about these names now can call for another text. */
+  levels: Map<string, Level>;
 };
 
 type Env = BlockContext & {
@@ -74,7 +76,7 @@ const supports = (property: string, value: string) => CSS.supports(property, val
 
 function environment(
   content: Content,
-  shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head' | 'chain'>,
+  shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head' | 'chain' | 'levels'>,
   recorded?: SurfaceLookup,
 ): Env {
   let source: SourceIndex | undefined;
@@ -157,7 +159,8 @@ export function startWalk(content: Content, options: WalkOptions, track?: Track)
   const gate = makeGate(options.judge);
   const stats = newStats();
   const head: string[] = [];
-  const shared = { gate, stats, options, head, chain: [] };
+  const levels = new Map<string, Level>();
+  const shared = { gate, stats, options, head, levels, chain: [] };
   const env = environment(content, shared, track && recorder(track));
   const stack = [frame(Array.from(content.rules), env)];
   const count = () => {
@@ -168,7 +171,7 @@ export function startWalk(content: Content, options: WalkOptions, track?: Track)
     run(until = Infinity) {
       if (!advance(stack, until, track)) return null;
       count();
-      return { head: head.join('\n'), parts: stack[0]!.out, stats };
+      return { head: head.join('\n'), parts: stack[0]!.out, stats, levels };
     },
     again(rule) {
       const css = walkRules([rule], env, track);

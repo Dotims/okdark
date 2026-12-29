@@ -373,9 +373,8 @@ function matter(): string {
 const withoutFragment = (address: string) => address.replace(/#.*/s, '');
 
 function* templatesOf({ node, inline, attributes }: Root): Generator<string> {
-  for (const sheet of [...node.styleSheets, ...node.adoptedStyleSheets]) {
-    yield* entryOf(sheet)?.template?.parts ?? [];
-  }
+  const sheets = [...node.styleSheets, ...node.adoptedStyleSheets];
+  for (const entry of new Set(sheets.map(entryOf))) yield* entry?.template?.parts ?? [];
   yield* inline.rules.values();
   yield* attributes.rules.values();
 }

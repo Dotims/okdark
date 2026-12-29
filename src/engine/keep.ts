@@ -390,13 +390,26 @@ function check(added: Map<Root, Map<string, Choice>>, isLast: boolean): boolean 
   return isAgain;
 }
 
-/** Roots with rules that nothing moves into yet. */
+/** Roots with new rules, and the sheets that keep everything from moving into them. */
 const still = new Set<Root>();
-/** Later, because one sheet less can have every style of a page computed again. */
+const quiet = new WeakSet<CSSStyleSheet>();
+export const isQuiet = (sheet: CSSStyleSheet) => quiet.has(sheet);
+
 const letMove = guard(() => {
-  for (const root of still) host?.adopt(root);
+  for (const { node } of still) {
+    node.adoptedStyleSheets = node.adoptedStyleSheets.filter((sheet) => !quiet.has(sheet));
+  }
   still.clear();
 });
+
+/**
+ * One sheet less can have every style of a page computed again. While a page is loading its own
+ * changes take the sheet away on their way.
+ */
+function letMoveLater() {
+  const delay = document.readyState === 'complete' ? 1000 : 4000;
+  setTimeout(() => requestIdleCallback(letMove), delay);
+}
 
 /** Shows new rules, without a transition into them. */
 function show(added: Map<Root, Map<string, Choice>>) {
@@ -407,8 +420,10 @@ function show(added: Map<Root, Map<string, Choice>>) {
       gate.wrap('', `${selector},${selector} *`, 'transition:none!important'),
     );
     if (!rules.length) continue;
-    root.node.adoptedStyleSheets.push(ownSheet(rules.join('\n')));
-    if (!still.size) requestIdleCallback(letMove);
+    const sheet = ownSheet(rules.join('\n'));
+    quiet.add(sheet);
+    root.node.adoptedStyleSheets.push(sheet);
+    if (!still.size) letMoveLater();
     still.add(root);
   }
   const isKeeping = [...added.values()].some((choices) =>
