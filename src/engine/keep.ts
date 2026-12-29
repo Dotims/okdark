@@ -777,6 +777,8 @@ function* stepsOf(isAll: boolean, { floating, veiled }: Memo): Generator<void> {
     const tops = news ? (news.get(root.node) ?? []) : topsIn(root);
     if (tops.length) parts.push({ root, tops, kinds: yield* walk(tops, waitForPart), isAll });
   }
+  // before anything is written: afterwards a question costs a new style of the page
+  for (const { kinds } of parts) watchLight(kinds);
   yield;
   const added = new Map<Root, Map<string, Choice>>();
   for (const part of parts) {
@@ -949,6 +951,7 @@ const grounds = new Set<WeakRef<Element>>();
 let signs = new WeakMap<Element, string>();
 /** What `themes` watches. */
 let heard = new WeakSet<Element>();
+const MAX_GROUNDS = 500;
 /** Elements whose attributes have changed that grounds are in: a theme can hang on them. */
 const stirred = new Set<Element>();
 /** Grounds that paint something else now. */
@@ -978,6 +981,18 @@ function watchGround(ground: Element) {
     }
   }
   signs.set(ground, signOf(ground));
+}
+
+/** Watches what turned dark with something on it that did too: when it is dark by itself that stays. */
+function watchLight(kinds: Kind[]) {
+  for (const { alike, paint, outer } of kinds) {
+    if (paint?.isKept !== false || outer.isKept !== false) continue;
+    for (const one of alike) {
+      const { element, isKept } = above(one);
+      if (element && isKept === false && (signs.has(element) || grounds.size < MAX_GROUNDS))
+        watchGround(element);
+    }
+  }
 }
 
 /** Finds the grounds that something around them has changed. */

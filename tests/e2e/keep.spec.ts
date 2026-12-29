@@ -466,6 +466,7 @@ const OURS = [SURFACE, out('fg', '#111111')];
 const OF_PAGE = [WHITE, INK];
 const SIDES = [
   { from: 'dark', to: 'light', first: NIGHT, then: DAY, before: OF_PAGE, after: OURS },
+  { from: 'light', to: 'dark', first: DAY, then: NIGHT, before: OURS, after: OF_PAGE },
 ];
 for (const { from, to, first, then, before, after } of SIDES) {
   for (const [name, [body, turn]] of Object.entries(TURNS)) {
@@ -554,6 +555,22 @@ test('a large dark part that gets another colour from script in every frame', as
   // a look rests 20 times as long as it took
   expect((await looksOf(page)).ms - before).toBeLessThan(took / 5);
   expect(await look(page, '.cta')).toEqual(OF_PAGE);
+  await page.close();
+});
+
+test('a dark part in a component that turns light slowly', async () => {
+  const page = await open('<main class="theme"><div id="host"></div></main>', HEROES, () => {
+    addEventListener('DOMContentLoaded', () => {
+      document.getElementById('host')!.attachShadow({ mode: 'open' }).innerHTML =
+        `<style>.band { background: var(--hero); padding: 12px; transition: background-color 0.3s }
+         .cta { background: #fff; color: #111 }</style>
+         <section class="band"><a href="#" class="cta">x</a></section>`;
+    });
+  });
+  await expect.poll(() => look(page, '.cta')).toEqual(OF_PAGE);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.theme')!.classList.add('other'));
+  await expect.poll(() => look(page, '.cta')).toEqual(OURS);
   await page.close();
 });
 
