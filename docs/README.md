@@ -34,8 +34,8 @@ A file without a folder is in `src/engine`.
    latest.
 7. **What stands in no style sheet** gets rules of its own: `style=""` (`inline.ts`), old attributes
    such as `bgcolor` (`attributes.ts`), and drawings in the page (`drawings.ts`).
-8. **In the next frame** the engine looks at the buttons. One that lies on a part that was dark
-   already keeps the colours of the page (`keep.ts`, `grounds.ts`).
+8. **In the next frame** the engine looks at what lies on parts that were dark already. Buttons,
+   lines, labels and logos keep the colours of the page there (`keep.ts`, `drawn.ts`).
 9. **When the document has been read and has its colours** the engine asks if the page is dark by
    itself. If so, it takes the mirrors back (`native.ts`). When the browser is idle it looks for
    pictures (`images.ts`), and the worker recolours those that need it (`src/background/images.ts`).
@@ -51,38 +51,38 @@ In detail: [RUNTIME.md](RUNTIME.md). The parts, their rights and their messages:
 
 Files that belong together share a line, and what is said about them has the same order.
 
-| `src/core/`: pure, no DOM, no `chrome`                               | What is in it                                                                                                                         |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `color/parse.ts`, `named.ts`, `oklch.ts`                             | A colour text to OKLCH and alpha. The colour names of CSS. OKLCH to bytes and back                                                    |
-| `color/roles.ts`, `css-form.ts`                                      | The formulas of the 3 roles, the 11 parameters, the 4 presets. The same formulas as CSS, for colours that only the browser knows      |
-| `color/legacy.ts`, `contrast.ts`                                     | How old HTML attributes spell a colour. The contrast of 2 colours                                                                     |
-| `rewrite/declarations.ts`, `types.ts`                                | One block of declarations to its mirror, with the table of properties and their roles. Shared types                                   |
-| `rewrite/value.ts`, `companions.ts`, `shorthands.ts`                 | One value: each colour in it becomes a slot. The companions of a custom property, and their levels. Shorthands with a `var()` in them |
-| `rewrite/lines.ts`, `masks.ts`, `paints.ts`, `shapes.ts`             | Which role a colour has in a line, behind a mask, and in a drawing. What the shapes of a drawing say about it                         |
-| `rewrite/filters.ts`, `svg-data.ts`                                  | Filters that turn or darken. Drawings written into a style sheet                                                                      |
-| `rewrite/gate.ts`, `tokens.ts`                                       | The output gate. Helpers for CSS text                                                                                                 |
-| `images/look.ts`, `regions.ts`, `size.ts`, `animated.ts`             | What a picture is. Which of its parts keep their colours. How large it is. If it moves                                                |
-| `images/recolour.ts`, `svg.ts`                                       | New colours for a bitmap. The same for an SVG file                                                                                    |
-| `settings/schema.ts`, `migrate.ts`, `decide.ts`                      | The settings and their defaults. Stored data to valid settings, and the range of each parameter. What to do on a host                 |
-| `settings/site-match.ts`, `patterns.ts`, `host.ts`, `dark-reader.ts` | The rule for a host. The match patterns for Chrome. What is a hostname. The import from Dark Reader                                   |
-| `hash.ts`, `template/slots.ts`                                       | A short print of a text, for the cache. From a template to CSS text                                                                   |
+| `src/core/`: pure, no DOM, no `chrome`                                 | What is in it                                                                                                                             |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `color/parse.ts`, `named.ts`, `oklch.ts`                               | A colour text to OKLCH and alpha. The colour names of CSS. OKLCH to bytes and back                                                        |
+| `color/roles.ts`, `css-form.ts`                                        | The formulas of the 3 roles, the 11 parameters, the 4 presets. The same formulas as CSS, for colours that only the browser knows          |
+| `color/legacy.ts`, `contrast.ts`                                       | How old HTML attributes spell a colour. The contrast of 2 colours                                                                         |
+| `rewrite/declarations.ts`, `types.ts`                                  | One block of declarations to its mirror, with the table of properties and their roles. Shared types                                       |
+| `rewrite/value.ts`, `companions.ts`, `shorthands.ts`                   | One value: each colour in it becomes a slot. The companions of a custom property, and their levels. Shorthands with a `var()` in them     |
+| `rewrite/lines.ts`, `shadows.ts`, `masks.ts`, `paints.ts`, `shapes.ts` | Which role a colour has in a line, in a shadow that is a line, behind a mask, and in a drawing. What the shapes of a drawing say about it |
+| `rewrite/filters.ts`, `svg-data.ts`                                    | Filters that turn or darken. Drawings written into a style sheet                                                                          |
+| `rewrite/gate.ts`, `tokens.ts`                                         | The output gate. Helpers for CSS text                                                                                                     |
+| `images/look.ts`, `regions.ts`, `size.ts`, `animated.ts`               | What a picture is. Which of its parts keep their colours. How large it is. If it moves                                                    |
+| `images/recolour.ts`, `svg.ts`                                         | New colours for a bitmap. The same for an SVG file                                                                                        |
+| `settings/schema.ts`, `migrate.ts`, `decide.ts`                        | The settings and their defaults. Stored data to valid settings, and the range of each parameter. What to do on a host                     |
+| `settings/site-match.ts`, `patterns.ts`, `host.ts`, `dark-reader.ts`   | The rule for a host. The match patterns for Chrome. What is a hostname. The import from Dark Reader                                       |
+| `hash.ts`, `template/slots.ts`                                         | A short print of a text, for the cache. From a template to CSS text                                                                       |
 
-| `src/engine/`: in the page, in a world of its own | What is in it                                                                                                             |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `start.ts`, `engine.ts`                           | The start, the settings, when to ask if a page is dark, the status. Smart mode: roots, observers, what is adopted         |
-| `sheets.ts`, `walker.ts`                          | From a sheet of the page to its mirror. From its rules to a template                                                      |
-| `live.ts`, `patch.ts`                             | Sheets that a script edits. A mirror that is changed rule by rule                                                         |
-| `cache.ts`                                        | What is kept between visits: asking for it, packing it, comparing it                                                      |
-| `texts.ts`, `origins.ts`, `source-index.ts`       | Texts of sheets that the page may not read. What may be asked for. Shorthands that the browser has lost                   |
-| `attributes.ts`, `inline.ts`                      | The base sheet, rules for old attributes, and how a rule for a `style` text is written. Which of these texts share a rule |
-| `rule-list.ts`, `drawings.ts`                     | A sheet that grows rule by rule. What an inline SVG is                                                                    |
-| `keep.ts`, `grounds.ts`                           | Buttons that keep the colours of the page. What an element lies on                                                        |
-| `images.ts`, `written.ts`                         | The pictures of a page: finding them, showing the new ones. If dark text lies on one                                      |
-| `surface-index.ts`, `judge.ts`                    | Which background a selector has. The browser's parser as the judge of the output gate                                     |
-| `style.ts`, `form.ts`                             | Brings styles up to date before the engine asks for one. The real members of a `<form>`                                   |
-| `native.ts`, `curtain.ts`, `invert.ts`            | If the page is dark by itself. The dark cover at the start. The sheet of invert mode                                      |
-| `own.ts`, `guard.ts`, `status.ts`                 | The mark of our sheets. Catches errors, gives up after 3. Counts for the popup                                            |
-| `messages.ts`, `chrome.d.ts`, `audit.ts`          | The types of all messages. Types of Chrome. "Check this page", which is a script of its own                               |
+| `src/engine/`: in the page, in a world of its own | What is in it                                                                                                                                       |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start.ts`, `engine.ts`                           | The start, the settings, when to ask if a page is dark, the status. Smart mode: roots, observers, what is adopted                                   |
+| `sheets.ts`, `walker.ts`                          | From a sheet of the page to its mirror. From its rules to a template                                                                                |
+| `live.ts`, `patch.ts`                             | Sheets that a script edits. A mirror that is changed rule by rule                                                                                   |
+| `cache.ts`                                        | What is kept between visits: asking for it, packing it, comparing it                                                                                |
+| `texts.ts`, `origins.ts`, `source-index.ts`       | Texts of sheets that the page may not read. What may be asked for. Shorthands that the browser has lost                                             |
+| `attributes.ts`, `inline.ts`                      | The base sheet, rules for old attributes, and how a rule for a `style` text is written. Which of these texts share a rule                           |
+| `rule-list.ts`, `drawings.ts`                     | A sheet that grows rule by rule. What an inline SVG is                                                                                              |
+| `keep.ts`, `drawn.ts`, `grounds.ts`, `places.ts`  | Buttons that keep the colours of the page, and all rules for it. The same for lines, dots, labels and logos. What an element lies on. The selectors |
+| `images.ts`, `written.ts`                         | The pictures of a page: finding them, showing the new ones. If dark text lies on one                                                                |
+| `surface-index.ts`, `judge.ts`                    | Which background a selector has. The browser's parser as the judge of the output gate                                                               |
+| `style.ts`, `form.ts`                             | Brings styles up to date before the engine asks for one. The real members of a `<form>`                                                             |
+| `native.ts`, `curtain.ts`, `invert.ts`            | If the page is dark by itself. The dark cover at the start. The sheet of invert mode                                                                |
+| `own.ts`, `guard.ts`, `status.ts`                 | The mark of our sheets. Catches errors, gives up after 3. Counts for the popup                                                                      |
+| `messages.ts`, `chrome.d.ts`, `audit.ts`          | The types of all messages. Types of Chrome. "Check this page", which is a script of its own                                                         |
 
 | `src/hook/`, `src/background/`, `entrypoints/`                  | What is in it                                                                                        |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -102,7 +102,7 @@ Files that belong together share a line, and what is said about them has the sam
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api.ts`, `store.ts`, `hooks.ts`                                           | The only file of both pages that calls the browser. The settings while they are changed. React hooks                                                                                                                                                                                                                                                                        |
 | `popup.ts`                                                                 | All that the popup knows and does, without a look: `usePopup()`                                                                                                                                                                                                                                                                                                             |
-| `site-list.ts`, `settings-notice.ts`                                       | The same for the options page: the list of sites with its search, `useSiteList()`. Export, import and reset, and what they say, `useSettingsFile()`                                                                                                                                                                                                                         |
+| `site-list.ts`, `settings-notice.ts`                                       | The same for the options page: the list of sites with its search, `useSiteList()`. Export, import and reset, `useSettingsFile()`, and deleting what is kept, `useKept()`, with what they say                                                                                                                                                                                |
 | `look.ts`, `modes.ts`, `hosts.ts`                                          | Presets, darkness and dials. The modes. Which host a tab or a typed text means                                                                                                                                                                                                                                                                                              |
 | `status-text.ts`, `report.ts`, `settings-file.ts`                          | The status in words. "Copy report". The settings as text for a file, and back                                                                                                                                                                                                                                                                                               |
 | `dimmer/mark.ts`, `Mark.tsx`, `mark.css`                                   | The logo: its drawing, from which the toolbar icons are made too. As a part of the 2 pages. How it moves between on and off                                                                                                                                                                                                                                                 |
@@ -195,16 +195,16 @@ to the browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both pages
 
 ## Our own words
 
-| Word      | What it means                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------- |
-| mirror    | Our style sheet for one style sheet of the page                                                                             |
-| role      | What a colour is used for: background, text or line. It decides the formula                                                 |
-| companion | A custom property of ours beside one of the page, with its colour for one role: `--x--dmbg`                                 |
-| level     | Which companions a name has: 0 none, 1 one for each role, 2 also those for the parts of a shorthand (REWRITE-RULES.md, R17) |
-| kept part | A part of the page that shows the colours of the page. So far a button, with all that is in it (RUNTIME.md, section 16)     |
-| curtain   | The dark cover over a page that is not ready                                                                                |
-| print     | A short text that tells if a style sheet is still the one that was stored (RUNTIME.md, section 12)                          |
-| look      | One pass over the buttons of a page. For a picture: finding out what it is                                                  |
-| walk      | One pass over all rules of a style sheet                                                                                    |
+| Word      | What it means                                                                                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| mirror    | Our style sheet for one style sheet of the page                                                                                                                                         |
+| role      | What a colour is used for: background, text or line. It decides the formula                                                                                                             |
+| companion | A custom property of ours beside one of the page, with its colour for one role: `--x--dmbg`                                                                                             |
+| level     | Which companions a name has: 0 none, 1 one for each role, 2 also those for the parts of a shorthand (REWRITE-RULES.md, R17)                                                             |
+| kept part | A part of the page that shows the colours of the page, because it lies on a ground that stays: a button with all that is in it, a line, a dot, a label, a logo (RUNTIME.md, section 16) |
+| curtain   | The dark cover over a page that is not ready                                                                                                                                            |
+| print     | A short text that tells if a style sheet is still the one that was stored (RUNTIME.md, section 12)                                                                                      |
+| look      | One pass over the buttons and shapes of a page. For a picture: finding out what it is                                                                                                   |
+| walk      | One pass over all rules of a style sheet                                                                                                                                                |
 
 More of them are in PLAN.md, section 10.

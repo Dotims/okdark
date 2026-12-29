@@ -5,29 +5,30 @@ already dark, sites it cannot process well, and the weak spots of the colour mod
 
 **Read first.** `docs/RUNTIME.md` sections 4 and 10, `docs/COLOR.md` sections 8 and 10,
 `docs/REWRITE-RULES.md` sections 14 and 16, `docs/PITFALLS.md` P12, P31, P95, P107, P114 and P123,
-`docs/DECISIONS.md` D27, D51, D59, D60, D66 to D68 and D71.
+`docs/DECISIONS.md` D27, D51, D59, D60, D66 to D68, D71, D74 and D75.
 
-**Branches.** What is built came with the branches of the product line (STATUS.md, "Branches"). The
-rest is in work on `feature/m7-robustness`.
+**Branches.** What is built came with the branches of the product line (STATUS.md, "Branches").
+Pictures on grounds that were dark already are in work on `feature/keep-lines`.
 
 ## State
 
-On 29.12.2026, in the code of `7b8009c`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `b57a8e6`. What is left to do: STATUS.md, "What is open".
 
-| Task                       | State                                                                                                                                                                                                                                                                | Code and tests                                                                                                               |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1 native dark detection    | built, with F13 and F53 (`55d85a5`, `e32c013`). A page that turns all its colours around is found too (`5fcc6bf`, `beeed9d`), and with Dark Reader in the same page nothing is remembered (`a60fa38`)                                                                | `src/engine/native.ts`, `src/background/verdicts.ts`, `tests/e2e/native.spec.ts`, F11                                        |
-| 2 audit in the product     | built, as a second piece of code beside the one of the harness. A test compares the two                                                                                                                                                                              | `src/engine/audit.ts`, "the check of a page counts what can be read" in `tests/e2e/whole.spec.ts`, `tests/e2e/audit.spec.ts` |
-| 3 pair rule                | measured and not built: it changes no real page (DECISIONS.md D67)                                                                                                                                                                                                   | STATUS.md, "Lines before and after"                                                                                          |
-| 4 border tuning            | built with another formula (`24e5c9a`, DECISIONS.md D66). F07 needs no waiver any more. The candidate of item 6 was measured and is not built (D67)                                                                                                                  | `whiteLine()` in `src/core/color/roles.ts`, `tests/unit/color/invariants.test.ts`, STATUS.md, "Lines before and after"       |
-| 5 failure containment      | built. An error in the first look at a page costs only what it would have found, the third one ends the engine, and the popup says so (`0c86af9`). Open, in work on `feature/m7-robustness`: a curtain that stays after 2 errors, and an entry point without a guard | `src/engine/guard.ts`, `tests/e2e/odd-pages.spec.ts`, `tests/e2e/failing.spec.ts` (`477b863`)                                |
-| 6 diagnostics              | built                                                                                                                                                                                                                                                                | `src/ui/report.ts`                                                                                                           |
-| 7 presets on the fixtures  | built (`2ac701d`): all of them pass. "soft" got other formulas for it (DECISIONS.md D61)                                                                                                                                                                             | COLOR.md section 8, `node harness/score.mjs --as=soft`, `tests/unit/color/invariants.test.ts`                                |
-| 8 limits of drawn controls | waits for the reports of the owner                                                                                                                                                                                                                                   |                                                                                                                              |
+| Task                       | State                                                                                                                                                                                                                                                                                                                                    | Code and tests                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1 native dark detection    | built, with F13 and F53 (`55d85a5`, `e32c013`). A page that turns all its colours around is found too (`5fcc6bf`, `beeed9d`), with Dark Reader in the same page nothing is remembered (`a60fa38`), and what lies outside of the window or comes later counts too (`bac8345`, DECISIONS.md D74)                                           | `src/engine/native.ts`, `src/background/verdicts.ts`, `tests/e2e/native.spec.ts`, F11                                        |
+| 2 audit in the product     | built, as a second piece of code beside the one of the harness. A test compares the two                                                                                                                                                                                                                                                  | `src/engine/audit.ts`, "the check of a page counts what can be read" in `tests/e2e/whole.spec.ts`, `tests/e2e/audit.spec.ts` |
+| 3 pair rule                | measured and not built: it changes no real page (DECISIONS.md D67)                                                                                                                                                                                                                                                                       | STATUS.md, "Lines before and after"                                                                                          |
+| 4 border tuning            | built with another formula (`24e5c9a`, DECISIONS.md D66). F07 needs no waiver any more. A line that is drawn with a shadow gets the same role (`09b92f9`, R28). The candidate of item 6 was measured and is not built (D67)                                                                                                              | `whiteLine()` in `src/core/color/roles.ts`, `tests/unit/color/invariants.test.ts`, STATUS.md, "Lines before and after"       |
+| 5 failure containment      | built. An error in the first look at a page costs only what it would have found, the third one ends the engine, and the popup says so (`0c86af9`). A curtain that stays when its time is over ends the engine too, and its start has a guard (`fedf545`). An engine whose extension is gone keeps the page dark and is quiet (`31c9a17`) | `src/engine/guard.ts`, `tests/e2e/odd-pages.spec.ts`, `tests/e2e/failing.spec.ts`                                            |
+| 6 diagnostics              | built                                                                                                                                                                                                                                                                                                                                    | `src/ui/report.ts`                                                                                                           |
+| 7 presets on the fixtures  | built (`2ac701d`): all of them pass. "soft" got other formulas for it (DECISIONS.md D61)                                                                                                                                                                                                                                                 | COLOR.md section 8, `node harness/score.mjs --as=soft`, `tests/unit/color/invariants.test.ts`                                |
+| 8 limits of drawn controls | waits for the reports of the owner                                                                                                                                                                                                                                                                                                       |                                                                                                                              |
 
-One thing was added that this plan did not have: buttons on a part that was dark already keep the
-colours of the page (`4ce3293`, RUNTIME.md section 16, DECISIONS.md D55). Lines, frames, dots, logos
-and badges there are in work on `feature/keep-lines` (limit L36).
+One thing was added that this plan did not have: what stands on a part that was dark already keeps
+the colours of the page. Buttons do since `4ce3293` (RUNTIME.md section 16, DECISIONS.md D55),
+lines, frames, dots, labels and logos since `974f7f0` (D75, fixture F63). Pictures there are in work
+on `feature/keep-lines`.
 
 ## Tasks
 
@@ -80,7 +81,8 @@ and badges there are in work on `feature/keep-lines` (limit L36).
   second visit does no walk (probe counter).
 - F13 with OS light: darkened by smart mode. F53: toggling the page theme switches state within
   one second, in both directions, without a light frame when going to dark.
-- F25, a light page with colour transitions: the verdict is `light`. (No test of its own yet.)
+- F25, a light page with colour transitions: the verdict is `light`. (Built: "a light page whose
+  colours change slowly is light, and turns dark in one step" in `tests/e2e/native.spec.ts`.)
 - A fixture that makes the engine throw (a deliberately broken hook event storm) ends detached with
   0 uncaught errors in the page console. (Built: "an engine that fails 3 times gives the page its
   own colours back, and stays away" in `tests/e2e/failing.spec.ts`, where the engine is broken and
