@@ -46,13 +46,16 @@ const MAX_PLACES = 200;
 /** What has no box can hold something that has one, as far down as this. */
 const MAX_BOXLESS = 3;
 
+/** `width`: its share of the width of the window. */
+type WidePart = { top: number; bottom: number; width: number; lightness: number };
+
 /**
  * Parts in the body that fill half the width of the window or more. What lies on another one comes
  * after it. Only what is shown is asked for its style: the rest can be in a part that is skipped.
  * What is in a part can be out of the flow: one without an area says nothing about it, and what is
  * in a low one is looked at last, and only a few levels down.
  */
-function* wideParts(): Generator<{ top: number; bottom: number; lightness: number }> {
+function* wideParts(): Generator<WidePart> {
   type Part = [part: Element, boxless: number];
   const stack: Part[] = [[document.body, 0]];
   const low: Part[] = [];
@@ -66,13 +69,14 @@ function* wideParts(): Generator<{ top: number; bottom: number; lightness: numbe
     if (isShown) {
       const { top, bottom, left, right } = real(part).getBoundingClientRect();
       const isEmpty = top === bottom || left === right;
-      const isWide = Math.min(right, innerWidth) - Math.max(left, 0) >= innerWidth / 2;
+      const width = (Math.min(right, innerWidth) - Math.max(left, 0)) / innerWidth;
+      const isWide = width >= 0.5;
       if (!isWide && !isEmpty) continue;
       isLow = !isEmpty && bottom - top < innerHeight / 4;
       if (isLow) boxless = above + 1;
       const isPart = isWide && !isEmpty && !isLow && part !== document.body;
       const lightness = isPart ? background(part) : null;
-      if (lightness !== null) yield { top, bottom, lightness };
+      if (lightness !== null) yield { top, bottom, width, lightness };
     }
     if (boxless > MAX_BOXLESS) continue;
     const { children, shadowRoot } = real(part);
@@ -82,19 +86,28 @@ function* wideParts(): Generator<{ top: number; bottom: number; lightness: numbe
   }
 }
 
-/** Is the page light above or below the window, for half of its height at least? */
-function isLightElsewhere(ground: number, shown: (lightness: number) => number): boolean {
+/**
+ * Can the page be scrolled to where half of the window is light? What is in view now does not count,
+ * and neither does a light card with enough dark around it.
+ */
+function isLightElsewhere(shown: (lightness: number) => number): boolean {
   const parts = [...wideParts()];
   const start = Math.min(0, ...parts.map(({ top }) => top));
   const end = Math.max(0, ...parts.map(({ bottom }) => bottom));
-  const step = Math.max(innerHeight / 4, (end - start) / MAX_PLACES);
-  let light = 0;
+  const step = Math.max(innerHeight / 8, (end - start) / MAX_PLACES);
+  // how much of the width is light, at each place in the last window
+  const shares: number[] = [];
   for (let y = start + step / 2; y < end; y += step) {
-    if (y > 0 && y < innerHeight) continue;
-    const last = parts.findLast(({ top, bottom }) => top <= y && y < bottom);
-    if ((last ? shown(last.lightness) : ground) > LIGHT) light += step;
+    let share = 0;
+    for (const { top, bottom, width, lightness } of parts) {
+      if (y < top || y >= bottom) continue;
+      share = shown(lightness) > LIGHT ? Math.max(share, width) : Math.max(0, share - width);
+    }
+    shares.push(y > 0 && y < innerHeight ? 0 : share);
+    if (shares.length > 1 && shares.length * step > innerHeight) shares.shift();
+    if (shares.reduce((sum, one) => sum + one, 0) * step >= innerHeight / 2) return true;
   }
-  return light >= innerHeight / 2;
+  return false;
 }
 
 const stylesOfAll = () =>
@@ -127,7 +140,7 @@ export function look(): Verdict | 'mixed' {
     if ((found === null ? ground : shown(found)) < 0.4) dark++;
   }
   if (dark < 0.7 * GRID * GRID) return 'mixed';
-  return isLightElsewhere(isEdge ? 0 : ground, shown) ? 'mixed' : 'dark';
+  return isLightElsewhere(shown) ? 'mixed' : 'dark';
 }
 
 /** Where a running transition ends, or the value as it is. */

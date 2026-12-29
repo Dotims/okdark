@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { engineSettled } from '../../harness/capture.mjs';
 import { launchWithExtension } from '../../harness/extension.mjs';
 import { decode, pixelAt } from '../../harness/pixels.mjs';
-import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/core/settings/schema.ts';
 
 declare const chrome: typeof import('wxt/browser').browser;
 
@@ -59,6 +59,26 @@ const PLATES = `<!doctype html><title>t</title>
 </style>
 <b class="a"></b><img src="/${GROUND}/badge.png" alt="logo">`;
 
+const RING = 'a11 11 0 1 0 22 0a11 11 0 1 0 -22 0m5 0a6 6 0 1 1 12 0a6 6 0 1 1 -12 0';
+const WHITE = '<rect width="160" height="40" fill="#fff"/>';
+const DRAWN = {
+  '/plate.svg': `${WHITE}<path d="M13 20${RING}M69 20${RING}M125 20${RING}" fill="#1a1a1a"/>`,
+  '/tile.svg': `${WHITE}<path d="M0 20h160" stroke="#e4e4e4" stroke-width="2"/>`,
+};
+
+/** White from one edge to the other, in every way in which a picture goes dark. */
+const whites = (host: string) => {
+  const plate = `${INK}/partner-plate.png`;
+  const other = `url(${at(`cdn.${host}`)}${plate}) 0 0 / 100% 100%`;
+  return `<!doctype html><title>t</title>
+<style>
+  body { margin: 8px; background: #fff } img, b, p { display: block; width: 160px; height: 40px; margin: 0 0 8px }
+  #tile { background: url(/tile.svg) } #bare, #text { background: ${other} }
+</style>
+<img id="drawing" src="/plate.svg"><img id="bitmap" src="/${plate}"><b id="tile"></b>
+<img id="turned" src="${at(`cdn.${host}`)}${plate}"><b id="bare"></b><p id="text">Text</p>`;
+};
+
 /** Photos under text, with text elsewhere, and with something between them. */
 const OVER = `<!doctype html><title>t</title>
 <style>
@@ -98,6 +118,17 @@ test.beforeAll(async () => {
     if (url.pathname === '/over') {
       return void res.writeHead(200, { 'content-type': 'text/html' }).end(OVER);
     }
+    if (url.pathname === '/whites') {
+      const policy = `img-src 'self' http://cdn.${req.headers.host} ${url.search.slice(1)}`;
+      const headers = { 'content-type': 'text/html', 'content-security-policy': policy };
+      return void res.writeHead(200, headers).end(whites(url.hostname));
+    }
+    const drawn = DRAWN[url.pathname as keyof typeof DRAWN];
+    if (drawn) {
+      const size = 'width="160" height="40" viewBox="0 0 160 40"';
+      res.writeHead(200, { 'content-type': TYPES.svg });
+      return void res.end(`<svg xmlns="http://www.w3.org/2000/svg" ${size}>${drawn}</svg>`);
+    }
     if (url.pathname === '/plates') {
       const policy = `img-src 'self' ${url.search.slice(1)}; style-src 'self' 'unsafe-inline'`;
       const headers = { 'content-type': 'text/html', 'content-security-policy': policy };
@@ -130,10 +161,11 @@ test.afterAll(async () => {
   server?.close();
 });
 
-const save = (processImages: boolean) =>
+const save = (processImages: boolean, more: Partial<Settings> = {}) =>
   ext.worker.evaluate((settings) => chrome.storage.local.set({ settings }), {
     ...DEFAULT_SETTINGS,
     processImages,
+    ...more,
   } as unknown as Record<string, unknown>);
 
 test.beforeEach(async () => {
@@ -361,6 +393,74 @@ test('a page with many icons that never rests gets them too', async () => {
     );
   await expect.poll(turned, { timeout: 5000 }).toBe(all);
 });
+
+/** The grey of the page, and of each picture where it is white. */
+async function greys(page: Page) {
+  const picture = decode(await page.screenshot());
+  const places = await page.evaluate(() =>
+    ['img, b, p', 'html'].map((selector) =>
+      [...document.querySelectorAll(selector)].map((one) => one.getBoundingClientRect().toJSON()),
+    ),
+  );
+  const at = ({ x, y }: DOMRect) =>
+    pixelAt(picture, { x: x + 2, y: y + 2, width: 1, height: 1 }, [0, 0]).colours[0]![0]!;
+  return { ground: at(places[1]![0]), pictures: places[0]!.map(at) };
+}
+
+const PRESET_GROUNDS = { oled: 0, soft: 27, contrast: 18, default: 18 } as const;
+for (const [preset, ground] of Object.entries(PRESET_GROUNDS)) {
+  test(`the white of a picture becomes the ground of the page: ${preset}`, async () => {
+    await save(true, { preset: preset as Settings['preset'] });
+    const page = await visit('eleven.test', 'whites?data:');
+    const seen = await greys(page);
+    expect(seen.ground).toBe(ground);
+    for (const grey of seen.pictures) expect(Math.abs(grey - ground)).toBeLessThan(2);
+  });
+}
+
+for (const kind of ['data:', 'blob:']) {
+  test(`other colours in an open page, with a ${kind} address for each picture`, async () => {
+    const page = await visit('twelve.test', `whites?${kind}`);
+    /** Notes in every frame which pictures are shown as the page has them. */
+    const before = await page.evaluate((kind) => {
+      const bare = new Set<string>();
+      const look = () => {
+        for (const one of document.querySelectorAll('img, b, p')) {
+          const { content, backgroundImage, filter } = getComputedStyle(one);
+          const isChanged = /data:|blob:|cross-fade/.test(content + backgroundImage);
+          if (!isChanged && filter === 'none') bare.add(one.id);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+      Object.assign(window, { bare });
+      const { content } = getComputedStyle(document.getElementById('drawing')!);
+      return content.match(new RegExp(`${kind}[^"]+`))![0];
+    }, kind);
+    // a darkness that is dragged
+    for (const A of [0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25]) await save(true, { params: { A } });
+    const isDone = async () => {
+      const { ground, pictures } = await greys(page);
+      return ground === 34 && pictures.every((grey) => Math.abs(grey - ground) < 2);
+    };
+    await expect.poll(isDone).toBe(true);
+    expect(await page.evaluate(() => [...(window as never as { bare: Set<string> }).bare])).toEqual(
+      [],
+    );
+    // it looks as if it had begun with them
+    const fresh = await visit('twelve.test', `whites?${kind}`);
+    expect((await page.screenshot()).equals(await fresh.screenshot())).toBe(true);
+    // the worker was not asked at every step, and an old picture is not kept
+    const kept = Object.keys(await ext.worker.evaluate(() => chrome.storage.session.get()));
+    const colours = new Set(
+      kept.filter((key) => /^image /.test(key)).map((key) => key.split(' ')[3]),
+    );
+    expect(colours.size).toBeLessThan(5);
+    const isThere = (url: string) =>
+      page.evaluate((url) => fetch(url).then(Boolean, () => false), url);
+    if (kind === 'blob:') expect(await isThere(before)).toBe(false);
+  });
+}
 
 // Another picture has an address that the page may refuse: data: is tried first, then blob:.
 for (const [allowed, isDark, refused] of [

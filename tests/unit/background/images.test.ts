@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DEFAULTS, literalOut, PRESETS } from '../../../src/core/color/roles.ts';
 import { fakeChrome } from './fake-chrome.ts';
 
 type Images = typeof import('../../../src/background/images.ts');
@@ -8,7 +9,7 @@ let images: Images;
 const PAGE = 'https://site.example';
 const LOGO = 'https://cdn.example/logo.png';
 const use = { isLogo: true, isGround: false };
-const request = { url: LOGO, use, origin: PAGE, incognito: false };
+const request = { url: LOGO, use, params: DEFAULTS, origin: PAGE, incognito: false };
 const ask = (over: Partial<typeof request> = {}) => images.getImage({ ...request, ...over });
 
 let requests: string[] = [];
@@ -56,6 +57,15 @@ it('fetches a file once per session and origin', async () => {
   await ask({ origin: 'https://other.example' });
   await ask({ use: { isLogo: false, isGround: true } });
   expect(requests).toHaveLength(3);
+});
+
+it('keeps a picture for the colours that it was made for', async () => {
+  answerWith('<svg/>', { headers: { 'content-type': 'image/svg+xml' } });
+  const oled = { ...request, params: PRESETS.oled };
+  await images.makeImage(oled, { ...file(1), svg: '<svg/>' });
+  expect(await ask()).toMatchObject({ as: 'source' });
+  expect(await ask({ params: { ...PRESETS.oled } })).toEqual(same);
+  expect(requests).toHaveLength(1);
 });
 
 it('keeps nothing of a private window', async () => {
@@ -185,6 +195,30 @@ it('makes no copy of a file that the page may not read', async () => {
     'surface open': { ...copy, ...surface },
     'surface closed': { as: 'own', ...surface },
   });
+});
+
+it.each(Object.entries(PRESETS))('makes a picture for the colours of %s', async (_name, params) => {
+  const [width, height] = [40, 40];
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  vi.stubGlobal('createImageBitmap', async () => ({ width, height, close() {} }));
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class {
+      getContext = () => ({ drawImage() {}, putImageData() {}, getImageData: () => image });
+      convertToBlob = async () => new Blob(['new']);
+    },
+  );
+  const image = { data, width, height };
+  const job = { ...request, use: { isLogo: false, isGround: true }, params };
+  expect(await images.makeImage(job, pngOf(width, height))).toMatchObject({ as: 'png' });
+  const [ground] = /\d+/.exec(literalOut('#fff', 'bg', params)!)!;
+  expect([...data.slice(0, 4)]).toEqual([...Array(3).fill(Number(ground)), 255]);
+  // an SVG file goes another way
+  data.fill(255);
+  const svg = '<svg fill="none"><rect fill="#fff"/></svg>';
+  const reply = await images.makeImage(job, { ...pngOf(width, height), svg });
+  const byte = Number(ground).toString(16).padStart(2, '0');
+  expect(reply).toMatchObject({ as: 'svg', text: svg.replace('#fff', `#${byte.repeat(3)}ff`) });
 });
 
 it('makes room when the storage is full', async () => {

@@ -27,6 +27,7 @@ const tall = (more: string) => `<!doctype html><title>t</title><style>
   html { overflow-x: hidden } body { margin: 0; background: ${NIGHT}; color: #eee }
   header, section { height: 110vh } .day { background: #fff; color: #222 }
   .card { width: 300px; height: 400px }</style><header>Title</header>${more}`;
+const CARD = '<section><div class="day" style="width: 62%; height: 480px">Text</div></section>';
 const LAYER = 'position: fixed; inset: 0; overflow: auto';
 const ON_TOP = 'position: absolute; top: 0; left: 0; right: 0';
 const edged = (more: string) => `<!doctype html><title>t</title><style>
@@ -66,6 +67,13 @@ const FILES = {
       tall('').replace('<header>', `${outer}<header>`) + '<section class="day">Text</section>',
     ]),
   ),
+  // a light column that is not as wide as the window, and a light section with a light box in it
+  'below-6.html': tall(
+    '<section style="height: 300vh"><div class="day" style="width: 60%; height: 100%">Text</div></section>',
+  ),
+  'below-7.html': tall(
+    '<section class="day"><div class="day" style="width: 55%; height: 100%">Text</div></section>',
+  ),
   // the dark parts lie on a light edge, and nothing says so but the text and the scheme
   'edge-layer.html': edged(
     `<div style="${LAYER}; z-index: -1; background: ${NIGHT}"></div>${'<p>Text</p>'.repeat(30)}`,
@@ -91,6 +99,10 @@ const FILES = {
   ...Object.fromEntries(
     Object.entries({
       small: '<section><p class="day card">Text</p><button class="day">Text</button></section>',
+      cards: CARD + CARD,
+      // light from the top of the page to its end, but never half as wide as the window
+      sidebar:
+        '<section></section><div class="day" style="position: absolute; top: 0; width: 25%; height: 220vh">Text</div>',
       covered: `<main class="day"><section style="background: ${NIGHT}">Text</section></main>`,
       hidden: '<section class="day" style="position: absolute; opacity: 0">Text</section>',
       aside: '<section class="day" style="position: absolute; left: 100vw">Text</section>',
@@ -244,7 +256,7 @@ test('a dark page with a light part further down, there from the start or made l
   const page = await ext.context.newPage();
   const part = () =>
     page.evaluate(() => getComputedStyle(document.querySelector('.day')!).backgroundColor);
-  for (const name of ['below', ...Array.from({ length: 6 }, (_, i) => `below-${i}`)]) {
+  for (const name of ['below', ...Array.from({ length: 8 }, (_, i) => `below-${i}`)]) {
     await page.goto(at(`${name}.test`, `${name}.html`));
     const { status } = (await engineSettled(page))!;
     expect(status, name).toMatchObject({ native: false, verdict: 'mixed' });
@@ -294,7 +306,7 @@ test('a dark page that has no body for a while, and then a light one', async () 
 
 test('a dark page whose light parts are small, covered or not to be seen stays as it is', async () => {
   const page = await ext.context.newPage();
-  for (const name of ['small', 'covered', 'hidden', 'aside', 'form']) {
+  for (const name of ['small', 'cards', 'sidebar', 'covered', 'hidden', 'aside', 'form']) {
     await page.goto(at(`${name}.test`, `${name}.html`));
     const { status } = (await engineSettled(page))!;
     expect(status, name).toMatchObject({ native: true, verdict: 'dark', counts: { errors: 0 } });
