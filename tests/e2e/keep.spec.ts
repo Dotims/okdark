@@ -257,6 +257,35 @@ test('a menu that is opened after many buttons that the page has removed again',
   await page.close();
 });
 
+test('what the page removes while nothing is painted is let go', async () => {
+  fs.writeFileSync(
+    path.join(root, 'hidden-frame.html'),
+    `<!doctype html><style>${CSS}</style><ul></ul>`,
+  );
+  const page = await open('<iframe src="hidden-frame.html" style="display: none"></iframe>');
+  const frame = page.frames()[1]!;
+  await expect
+    .poll(() => frame.evaluate(() => document.adoptedStyleSheets.length))
+    .toBeGreaterThan(0);
+  type Rows = { rows: WeakRef<Element>[] };
+  await frame.evaluate(async () => {
+    const rows = ((window as unknown as Rows).rows = [] as WeakRef<Element>[]);
+    for (let i = 0; i < 600; i++) {
+      const row = document.createElement('li');
+      document.querySelector('ul')!.replaceChildren(row);
+      rows.push(new WeakRef(row));
+      // every one is reported alone
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+  });
+  await page.requestGC();
+  const left = await frame.evaluate(
+    () => (window as unknown as Rows).rows.filter((row) => row.deref()).length,
+  );
+  expect(left).toBeLessThan(300);
+  await page.close();
+});
+
 test('a button that comes into view over something that it is not in', async () => {
   const page = await open(`<div style="height:2000px"></div>${GROUNDS['a picture beside it']}`);
   await page.waitForTimeout(300);
