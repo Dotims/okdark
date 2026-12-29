@@ -43,7 +43,7 @@ import { ownSheet } from './own.ts';
 import { exactly, onGround, pathTo } from './places.ts';
 import { addRule, dropRule, sheetOf } from './rule-list.ts';
 import { currentRender, currentVersion, work } from './sheets.ts';
-import { freshStyle, isSkipped, isVisible, parentOf } from './style.ts';
+import { freshStyle, isSkipped, isVisible, parentOf, readFades, styleOf } from './style.ts';
 import { isLifted } from './written.ts';
 
 // Buttons and shapes (docs/RUNTIME.md section 16). They are made for what they lie on. Where that was
@@ -119,7 +119,7 @@ function shapeOf(button: Element): Shape | null {
   for (let box: Element | null = button; box && path.length < 3; box = box.firstElementChild) {
     path.push(box);
     for (const part of [null, '::before', '::after']) {
-      const style = getComputedStyle(box, part);
+      const style = styleOf(box, part);
       if (part && !isCover(style, box)) continue;
       const [fill, line] = [solid(style.backgroundColor), lineOf(style)];
       if (fill || line || style.backgroundImage !== 'none') return { path, style, fill, line };
@@ -328,10 +328,10 @@ function chooseShape(shape: Drawn, look: Look) {
   }
   if (is === 'rim') choice.finish = () => fixed(element, 'background-color');
   if (is === 'edge') {
-    const ours = linesOf(getComputedStyle(element));
+    const ours = linesOf(styleOf(element));
     const isBetween = isOnKept(element) === false;
     choice.finish = () => {
-      const lines = linesOf(getComputedStyle(element));
+      const lines = linesOf(styleOf(element));
       const isLouder = lines.some(
         ([, color], i) => edgeOf(color, ground) > edgeOf(ours[i]![1], ground),
       );
@@ -352,7 +352,7 @@ const strengthOf = (shape: Drawn, rgb = shape.ground.rgb) =>
 
 /** A declaration for the colour that a property has now. */
 const fixed = (element: Element, name: string) =>
-  `${name}:${getComputedStyle(element).getPropertyValue(name)}!important`;
+  `${name}:${styleOf(element).getPropertyValue(name)}!important`;
 
 /** Does what is drawn on an element, or by it, lie on something that stays? null: not known. */
 const isStaying = (element: Element, isPart = false) =>
@@ -506,9 +506,9 @@ function textIn(button: Element): { ink: string; ground: Rgb } | null {
     if (!data.trim() || !parent) continue;
     let fill = null;
     for (let at: Element | null = parent; at && !fill; at = parentOf(at)) {
-      fill = solid(getComputedStyle(at).backgroundColor);
+      fill = solid(styleOf(at).backgroundColor);
     }
-    return { ink: getComputedStyle(parent).color, ground: rgbOf(fill ?? [0, 0, 0, 1]) };
+    return { ink: styleOf(parent).color, ground: rgbOf(fill ?? [0, 0, 0, 1]) };
   }
   return null;
 }
@@ -529,13 +529,19 @@ function inkFor({ ink, ground }: { ink: string; ground: Rgb }): string {
   return `color:${printColor([best[0], best[1], best[2]], best[3])}`;
 }
 
+/** Brings the styles up to date, and finds the colours that are still moving. */
+function freshLook() {
+  freshStyle();
+  readFades(Array.from(host!.roots(), ({ node }) => node));
+}
+
 /**
  * Takes back what makes a text unreadable, or gives the text its colour. True when that has to be
  * looked at again. What is done is taken out of `added`.
  */
 function check(added: Map<Root, Map<string, Choice>>, isLast: boolean): boolean {
   let isAgain = false;
-  freshStyle();
+  freshLook();
   for (const [root, choices] of added) {
     const { refused, inks } = knownOf(root);
     for (const [selector, choice] of choices) {
@@ -700,7 +706,7 @@ const look = guard(() => {
   }
   let start = performance.now();
   if (isAll || fresh.size || changed.size || stirred.size) {
-    freshStyle();
+    freshLook();
     start = performance.now();
     tidy();
     startLook(isAll);
@@ -728,6 +734,7 @@ const look = guard(() => {
     }
     for (const part of endLook()) watch(part);
     show(added);
+    readFades([]);
   }
   const now = performance.now();
   if (isAll) restUntil = now + REST * (now - start);

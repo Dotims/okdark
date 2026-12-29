@@ -3,7 +3,7 @@ import { type Color, parseColor } from '../core/color/parse.ts';
 import { real } from './form.ts';
 import { shownIn } from './images.ts';
 import { currentRender, hasOwnHalves } from './sheets.ts';
-import { isSkipped, isVisible, parentOf } from './style.ts';
+import { isSkipped, isVisible, parentOf, styleOf } from './style.ts';
 import { isLifted } from './written.ts';
 
 // What an element of the page lies on (docs/RUNTIME.md section 16).
@@ -62,7 +62,7 @@ const MAX_DEPTH = 1000;
 /** `isAll`: everything is walked over before the first question about a ground. */
 export function startLook(isAll: boolean) {
   darkest = parseColor(currentRender().made('bg', '#fff'))!;
-  pageInk = getComputedStyle(document.body ?? document.documentElement).color;
+  pageInk = styleOf(document.body ?? document.documentElement).color;
   canvas = { element: null, rgb: rgbOf(darkest), isKept: false };
   [left, isWhole] = [MAX_WALKED, isAll];
 }
@@ -109,7 +109,7 @@ function wasAsDark(text: string): Answer {
 
 /** The colour that a ground had on the page, as far as that is known: a strong one gets darker. */
 export function pageColorOf({ element, rgb }: Ground): Rgb {
-  const text = element ? getComputedStyle(element).backgroundColor : '';
+  const text = element ? styleOf(element).backgroundColor : '';
   const lightness = parseColor(text)?.[0] ?? 0;
   const sources = text.startsWith('rgb') ? currentRender().sourcesOf('bg', text, []) : [];
   const same = sources.map(parseColor).find((one) => Math.abs(one![0] - lightness) < 0.06);
@@ -135,7 +135,7 @@ const mean = (colors: Color[]): Rgb =>
   rgbOf([colors.reduce((sum, [l]) => sum + l, 0) / colors.length, 0, 0, 1]);
 
 function lookAtPaint(element: Element): Ground | null {
-  const style = getComputedStyle(element);
+  const style = styleOf(element);
   if (/fixed|sticky/.test(style.position)) floating.add(element);
   if (PICTURE.test(element.localName)) {
     const isDimmed = /brightness|invert/.test(style.filter);
