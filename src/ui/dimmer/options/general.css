@@ -10,11 +10,15 @@
 
 .line {
   min-height: 38px;
-  padding-right: 20px;
+  padding: 5px 20px 5px 0;
 }
 
 label.line {
   cursor: pointer;
+}
+
+.line .lever {
+  margin-block: -5px;
 }
 
 .general h2:not(.hidden) {

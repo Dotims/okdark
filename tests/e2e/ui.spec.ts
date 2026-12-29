@@ -79,6 +79,10 @@ async function onDial(popup: Page, angle: number, far = 80): Promise<[x: number,
   ];
 }
 
+/** Whether what has the keys shows it, as a native control does: not after a press, but after a key. */
+const hasRing = (page: Page) =>
+  page.evaluate(() => document.activeElement!.matches('input:focus-visible'));
+
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   const serious = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
@@ -486,8 +490,10 @@ test.describe('popup', () => {
     await popup.mouse.up();
     await expect.poll(async () => Number((await stored('params')).A)).toBeLessThan(left);
     // the keys go on where the hand has stopped
+    expect(await hasRing(popup)).toBe(false);
     await popup.keyboard.press('Home');
     await willStore('params', { A: 0.25 });
+    expect(await hasRing(popup)).toBe(true);
   });
 
   test('moves the lever by hand and by a press beside it', async () => {
@@ -506,8 +512,10 @@ test.describe('popup', () => {
     await willStore('sites', off('github.com'));
     await expect(mode(popup, 'Off')).toBeChecked();
     // the keys go on where the hand has stopped
+    expect(await hasRing(popup)).toBe(false);
     await popup.keyboard.press('ArrowUp');
     await willStore('sites', { 'github.com': { mode: 'invert' } });
+    expect(await hasRing(popup)).toBe(true);
     await popup.mouse.click(x, top + 2 * throwing);
     await willStore('sites', off('github.com'));
     await popup.mouse.click(x, top);

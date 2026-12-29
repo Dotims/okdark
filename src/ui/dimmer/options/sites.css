@@ -14,7 +14,7 @@
 
 .choice label {
   min-height: 26px;
-  padding-right: 20px;
+  padding: 3px 20px 3px 0;
   color: var(--page-dim);
   transition: color 160ms ease;
   cursor: pointer;
@@ -27,6 +27,7 @@
 .choice .hit {
   position: relative;
   align-self: stretch;
+  margin-block: -3px;
 }
 
 .choice .hit:has(:focus-visible) {
