@@ -68,6 +68,15 @@ const PAGES: Record<string, (host: string) => string> = {
   .far { margin-top: 5000px; content-visibility: auto; contain-intrinsic-size: 100px }
   .far .icon { list-style-image: url(${at('evil.test', `${INK}/badge.png`)}) }
   </style><img src="${at('other.test', `${INK}/badge.png`)}" alt=""><div class="icon"></div><div class="far"><div class="icon"></div></div>`,
+  // a link for print that is switched on when it is there, from a site that the page has used before
+  '/switched': () =>
+    `<!doctype html><title>t</title><img src="${at('other.test', `${INK}/badge.png`)}" alt=""><h1>Title</h1><script>
+    setTimeout(() => {
+      const link = document.createElement('link');
+      Object.assign(link, { rel: 'stylesheet', media: 'print', href: '${at('other.test', 'slow.css')}' });
+      link.onload = () => (link.media = 'all');
+      document.head.append(link);
+    }, 500)</script>`,
   '/gone': () =>
     `<!doctype html><title>t</title><link rel="stylesheet" href="http://other.test:9/a.css"><link rel="stylesheet" href="${at('other.test', 'gone.css')}"><h1>Title</h1>`,
 };
@@ -190,6 +199,16 @@ test('a sheet of another site is read once the browser has loaded it', async () 
   // the server needs 300 ms for this sheet
   expect(asked[1]!.at - asked[0]!.at).toBeGreaterThan(280);
   expect(await colorOf(page, 'h1')).not.toBe('rgb(51, 51, 51)');
+});
+
+test('the text of a sheet that is switched on when it is there is asked for before that', async () => {
+  const page = await visit('ten.test', 'switched');
+  await expect.poll(() => colorOf(page, 'h1')).not.toBe('rgb(51, 51, 51)');
+  await expect.poll(() => colorOf(page, 'h1')).not.toBe('rgb(0, 0, 0)');
+  const asked = from('other.test').filter(({ path }) => path === '/slow.css');
+  expect(asked.map(({ byPage }) => byPage)).toEqual([true, false]);
+  // the server needs 300 ms for this sheet
+  expect(asked[1]!.at - asked[0]!.at).toBeLessThan(200);
 });
 
 test('what such a sheet imports is read when the browser has loaded something from there', async () => {

@@ -308,24 +308,28 @@ const renew = guard((entry: Entry, sheet: CSSStyleSheet) => {
 function note(entry: Entry, sheet: CSSStyleSheet, recalled?: Known) {
   const { id, template } = entry;
   if (!id || !template || template.stats.errors) return;
+  // what the browser could not load is not kept as a sheet without rules
+  if (isHidden(id) && isStopped(sheet.href!)) return;
   // a walk is as quick, but for the text of a hidden or a lossy one the page has to wait
   const length = template.parts.reduce((sum, part) => sum + part.length, 0);
   if (length < MIN_LENGTH && !isHidden(id) && !sources.has(sheet.href ?? '')) return;
+  const text = isHidden(id) && !recalled ? textOf(sheet.href!).text : '';
+  if (text === null) return;
   const { names } = options.memo;
   const isLink = sheet.ownerNode instanceof HTMLLinkElement;
   const known = recalled ?? {
     template,
     names: [...template.levels].map(([name, level]) => [name, level, names.get(name) ?? 0]),
-    whole: isHidden(id) ? hashOf(textOf(sheet.href!).text!) : '',
+    whole: text && hashOf(text),
   };
   keepForLater(sheet, {
     id,
     known,
     isRecalled: !!recalled,
-    // the key of a text in the page says it all
-    rules: isLink && !isHidden(id) ? sheet.cssRules : null,
-    isLoaded:
-      isLink && filesOf(sheet.href!).some((file) => file.transferSize > file.encodedBodySize),
+    rules: isHidden(id) ? null : sheet.cssRules,
+    // of a text in the page nobody knows whether script has changed a rule before it was seen here
+    mayDiffer:
+      !isLink || filesOf(sheet.href!).some((file) => file.transferSize > file.encodedBodySize),
     isCurrent: () =>
       entries.get(sheet) === entry && entry.template === template && !touched.has(sheet),
     redo: () => renew(entry, sheet),
@@ -435,6 +439,9 @@ function recover(entry: Entry, sheet: CSSStyleSheet): boolean {
 export const mirrorChars = ({ template, media }: Entry) =>
   template ? render(mirrorText(template, media, options.judge)).length : 0;
 
+const SWITCHES = [BLEND, ...FILTER_HELPERS];
+const hasSwitchIn = (css: string) => SWITCHES.some((name) => css.includes(name));
+
 /** Writes the whole mirror. */
 function draw(entry: Entry) {
   const start = __PROBE__ ? performance.now() : 0;
@@ -445,7 +452,7 @@ function draw(entry: Entry) {
   entry.version = version;
   // without a mirror although there is something to write: the gate has refused the media list
   entry.state = css ? 'ok' : template!.parts.some(Boolean) ? 'failed' : 'empty';
-  entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
+  entry.hasSwitch = hasSwitchIn(css);
   // the outer one is ours
   hasHalves ||= css.includes('light-dark(light-dark(');
   if (!css) entry.mirror = null;
@@ -516,10 +523,11 @@ function idOf(sheet: CSSStyleSheet): Id | null {
       const size = filesOf(href!)[0]?.decodedBodySize ?? 0;
       return { key: href!, print: `${hashOf(rulesPrint(rules))} ${size}` };
     }
-    if (!(owner instanceof HTMLStyleElement)) return null;
-    const text = owner.textContent;
+    // without a text all its rules were added by script
+    const text = owner instanceof HTMLStyleElement && owner.textContent;
+    if (!text) return null;
     const base = new URL(RELATIVE.test(text) ? '.' : '/', document.baseURI).href;
-    return { key: `s:${hashOf(text)} ${base}`, print: `${rules.length}` };
+    return { key: `s:${hashOf(text)} ${base}`, print: hashOf(rulesPrint(rules)) };
   } catch {
     // its text is fetched by its address
     return isLink ? hiddenId(href!) : null;
@@ -638,7 +646,15 @@ export function forget(sheet: CSSStyleSheet) {
   entries.delete(sheet);
 }
 
-/** A sheet was changed by script. `groups`: maybe inside an at-rule. */
+/** From now on an entry belongs to one sheet, and is not what its key says. */
+function setApart(entry: Entry) {
+  if (byKey.get(entry.key)?.deref() === entry) byKey.delete(entry.key);
+  entry.key = '';
+  entry.id = null;
+  entry.newer = null;
+}
+
+/** A sheet was changed by script. `groups`: maybe inside another rule. */
 export function edited(sheet: CSSStyleSheet, groups: boolean) {
   touched.add(sheet);
   const entry = entries.get(sheet);
@@ -648,11 +664,19 @@ export function edited(sheet: CSSStyleSheet, groups: boolean) {
     entries.delete(sheet);
     return;
   }
+  setApart(entry);
   work.edits++;
   live.update(listOf(sheet.cssRules), groups);
   entry.isPartial ||= isImporting(sheet);
-  const list = mirror && entry.media ? (mirror.cssRules[0] as CSSMediaRule) : mirror;
-  if (!list || entry.version !== version || !live.replay(list, render)) draw(entry);
+  // a mirror with media is one block, with nothing but namespaces before it
+  const last = mirror?.cssRules[mirror.cssRules.length - 1];
+  const list = entry.media ? (last instanceof CSSMediaRule ? last : null) : mirror;
+  const write = (part: string) => {
+    const css = render(part);
+    entry.hasSwitch ||= hasSwitchIn(css);
+    return css;
+  };
+  if (!list || entry.version !== version || !live.replay(list, write)) draw(entry);
 }
 
 /** Is what this rule imports still on its way? */
