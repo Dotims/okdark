@@ -11,7 +11,7 @@ import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
 declare const chrome: typeof import('wxt/browser').browser;
 
 const FIXTURES = path.resolve('tests/fixtures');
-const [INK, GROUND] = ['F61-dark-ink', 'F62-light-bg-image'];
+const [INK, GROUND, PHOTOS] = ['F61-dark-ink', 'F62-light-bg-image', 'F60-text-over-image'];
 const TYPES = { html: 'text/html', png: 'image/png', svg: 'image/svg+xml', jpg: 'image/jpeg' };
 
 let server: http.Server;
@@ -59,6 +59,21 @@ const PLATES = `<!doctype html><title>t</title>
 </style>
 <b class="a"></b><img src="/${GROUND}/badge.png" alt="logo">`;
 
+/** Photos under text, with text elsewhere, and with something between them. */
+const OVER = `<!doctype html><title>t</title>
+<style>
+  section { position: relative; width: 600px; height: 160px; color: #222 }
+  img, .back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+  .back { background: url(/${PHOTOS}/morning.jpg) center / cover }
+  p { position: relative; margin: 0; padding: 30px } .plate { background: #fff }
+</style>
+<section><img id="under" src="/${PHOTOS}/morning.jpg?1"><div><p>Dark text</p></div></section>
+<section><img id="plate" src="/${PHOTOS}/morning.jpg?2"><p class="plate">With a plate</p></section>
+<section><img id="alone" src="/${PHOTOS}/morning.jpg?3"></section><p>Below the picture</p>
+<section style="color: #fff"><img id="white" src="/${PHOTOS}/morning.jpg?4"><p>White text</p></section>
+<section style="color: #ddd"><img id="night" src="/${PHOTOS}/night.jpg"><p>Light text</p></section>
+<section><div class="back" id="back"></div><p>Dark text</p></section>`;
+
 /** 400 rules for one icon, most of them in use, and script that adds an element all the time. */
 const busy = (host: string) => {
   const icon = `${at(`cdn.${host}`)}${INK}/search.svg`;
@@ -79,6 +94,9 @@ test.beforeAll(async () => {
     }
     if (url.pathname === '/busy') {
       return void res.writeHead(200, { 'content-type': 'text/html' }).end(busy(url.hostname));
+    }
+    if (url.pathname === '/over') {
+      return void res.writeHead(200, { 'content-type': 'text/html' }).end(OVER);
     }
     if (url.pathname === '/plates') {
       const policy = `img-src 'self' ${url.search.slice(1)}; style-src 'self' 'unsafe-inline'`;
@@ -276,6 +294,25 @@ test('the page gets no copy of a file that it may not read', async () => {
   });
   // a logo and the texture of its own server, and a file for everybody
   expect(copies).toBe(3);
+});
+
+test('a light photo gets darker where the page has dark text on it', async () => {
+  const page = await visit('over.test', 'over');
+  const looks = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll('section > [id]')].map((element) => {
+          const { filter, backgroundImage } = getComputedStyle(element);
+          const share = /[\d.]+\)$/.exec(backgroundImage)?.[0];
+          return [element.id, share ? 1 - parseFloat(share) : filter];
+        }),
+      ),
+    );
+  await expect.poll(async () => (await looks()).under).toMatch(/^brightness\(0\.3\d*\)$/);
+  const { under, back, ...others } = await looks();
+  expect(others).toEqual({ plate: 'none', alone: 'none', white: 'none', night: 'none' });
+  expect(back).toBeCloseTo(parseFloat(under!.toString().slice(11)), 2);
+  expect(count('over.test')).toEqual({ 'morning.jpg': 5, 'night.jpg': 1 });
 });
 
 test('an icon that the page itself has turned for a dark bar stays light', async () => {

@@ -19,6 +19,10 @@ a { color: #0b5394; }
 .cover { background-image: var(--cover); }
 .night { background: #10132a url(night.jpg) center / cover; color: #e9ecff; }
 .night h2 { color: #ffffff; }
+.front { position: relative; min-height: 90px; }
+.front img, .front .back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.front .back { background: url(./morning.jpg) center / cover; }
+.front h2, .front p { position: relative; }
 .row { display: flex; gap: 12px; padding: 0 24px; }
 .row div { flex: 1; height: 84px; background: url(valley.jpg) center / cover; }
 </style>
@@ -31,6 +35,8 @@ a { color: #0b5394; }
 <section id="wide" style="background-image: url('morning.jpg')"><h2>Written into the tag</h2><p class="lead">A picture from the editor of the shop.</p></section>
 <section class="cover" id="cover" style="--cover: url(http://127.0.0.1:4173/F60-text-over-image/morning.jpg)"><h2>Handed over</h2><p class="lead">The rule takes this picture from a variable.</p></section>
 <section class="night" id="night"><h2 id="nighttitle">After dark</h2><p id="nighttext">Bring a lamp, the last bus leaves at nine.</p></section>
+<section class="front" id="front"><img src="morning.jpg" alt=""><h2>In front of it</h2><p class="lead">The picture is an element of its own, beside the text in the document.</p></section>
+<section class="front" id="backdrop"><div class="back"></div><h2>A backdrop</h2><p class="lead">The same with a background that has no text inside.</p></section>
 <div class="row"><div id="alone" data-keep></div><div data-keep></div><div data-keep></div></div>
 </body>
 </html>

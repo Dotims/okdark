@@ -2,6 +2,7 @@ import { parseColor } from '../core/color/parse.ts';
 import { effectOf, isLightened, OWN_FILTER } from '../core/rewrite/filters.ts';
 import type { Gate } from '../core/rewrite/gate.ts';
 import { cssString, urlArgument } from '../core/rewrite/tokens.ts';
+import { short } from '../core/color/roles.ts';
 import { pictureSlot } from '../core/template/slots.ts';
 import { attribute } from './attributes.ts';
 import type { Root } from './engine.ts';
@@ -13,6 +14,7 @@ import { addRule, dropRule } from './rule-list.ts';
 import { entryOf, MAX_ADDRESS, pictureName, tokens, work } from './sheets.ts';
 import { freshStyle, isAllowed, isSkipped, isVisible } from './style.ts';
 import { send } from './texts.ts';
+import { isLarge, isWrittenOn } from './written.ts';
 
 // The page's own pictures on a dark ground (docs/RUNTIME.md section 15). The worker says what a
 // picture becomes. Here it is found, and shown: every new picture is the value of a custom property
@@ -260,7 +262,8 @@ function onSight(image: HTMLImageElement) {
   const file = image.currentSrc;
   const words = `${file.startsWith('data:') ? '' : file} ${image.alt} ${image.className} ${image.id}`;
   const logo = LOGO.test(words);
-  if (!root || !isDrawing(file, logo)) return;
+  const ground = isLarge(image) && isWrittenOn(image);
+  if (!root || !(ground || isDrawing(file, logo))) return;
   // the page has chosen its colours for the place
   const { filter } = getComputedStyle(image);
   if (effectOf(filter) || filter.includes('url(')) return;
@@ -272,9 +275,13 @@ function onSight(image: HTMLImageElement) {
   addRule(list, selector, '');
   files.set(selector, file);
   addJob(async () => {
-    const { url, width, turns } = await remake(file, { logo, ground: false });
-    if (!(url || turns) || files.get(selector) !== file || root.images !== list) return;
-    let text = `filter:${TURNED}`;
+    const { url, width, turns, dims, light } = await remake(file, { logo, ground });
+    if (files.get(selector) !== file || root.images !== list) return;
+    let text = '';
+    if (turns) text = `filter:${TURNED}`;
+    else if (ground && (dims || light)) {
+      text = `filter:brightness(${short(1 - blackOn(dims, light))})`;
+    }
     if (url) {
       const density = width && image.naturalWidth ? width / image.naturalWidth : 1;
       const picture = `image-set(url(${cssString(url + fragment(file))}) ${density}x)`;
@@ -283,6 +290,7 @@ function onSight(image: HTMLImageElement) {
       properties.set(picture, name);
       text = `content:var(${name})`;
     }
+    if (!text) return;
     addRule(list, selector, host!.gate.wrap('', selector, text));
     host!.touch(root);
   });
@@ -564,9 +572,8 @@ async function remakeBackground(token: string, address: string) {
   else if (turns && (!dims || isBareEverywhere(token))) {
     turned.add(token);
     backgroundsLater();
-  } else if (dims) show(name, dimmed(token, DIMMED));
-  else if (light && (isPhoto || isUnderText(token))) {
-    show(name, dimmed(token, Math.max(0, 1 - READABLE / greyOf(light))));
+  } else if (dims || (light && (isPhoto || isUnderText(token)))) {
+    show(name, dimmed(token, blackOn(dims, light)));
   }
 }
 
@@ -582,6 +589,9 @@ const greyOf = (lightness: number) => {
 };
 /** The lightest grey that text of any kind can be read on. */
 const READABLE = 74;
+/** The share of black that a light picture gets. `dims`: it is as light as a page. */
+const blackOn = (dims: boolean, light: number) =>
+  dims ? DIMMED : Math.max(0, 1 - READABLE / greyOf(light));
 
 /** The page's own picture with a share of black. It stays one layer, whatever is around it. */
 const dimmed = (token: string, share: number) =>
@@ -590,12 +600,9 @@ const dimmed = (token: string, share: number) =>
 /** Is there text on it, and is it larger than an icon? */
 function isUnderText(token: string): boolean {
   freshStyle();
-  const isLarge = (element: Element) => {
-    if (!isVisible(element)) return false;
-    const { width, height } = element.getBoundingClientRect();
-    return width >= 200 && height >= 80 && !!element.textContent.trim();
-  };
-  return rulesWith(token).some((rule) => elementsOf(rule).some(isLarge));
+  const isUnder = (element: Element) =>
+    isLarge(element) && (!!element.textContent.trim() || isWrittenOn(element));
+  return rulesWith(token).some((rule) => elementsOf(rule).some(isUnder));
 }
 
 // ---- on and off ----
