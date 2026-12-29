@@ -41,17 +41,19 @@ label.line {
   margin-top: 8px;
 }
 
-.file {
+/* The keys on the plate, and beside them what there is to read about them. */
+.beside {
   display: grid;
   grid-template-columns: var(--col) minmax(0, 1fr);
 }
 
-.file h2 {
+.beside h2 {
   grid-column: 1 / -1;
 }
 
+/* Its first line stands at the height of the words on the first key. */
 .answer {
-  padding: 2px 20px 0;
+  padding: 7px 20px 0;
 }
 
 /* It comes from the side of the key that was pressed. */
@@ -80,6 +82,10 @@ label.line {
   min-height: 34px;
   margin-right: 8px;
   padding-block: 7px;
+}
+
+.kept {
+  max-width: 560px;
 }
 
 .answer .key {

@@ -173,8 +173,10 @@ const check = guard(() => {
 /** Looks again only if the page may have changed its theme. */
 const checkAgain = guard(() => {
   if (!decision?.detect) return;
-  if (isDue || (isNative ? look() !== 'dark' : verdict === 'mixed' || groundKey() !== ground))
-    check();
+  // script can have taken the body away for a moment
+  const isOther = () =>
+    isNative ? look() !== 'dark' : verdict === 'mixed' || groundKey() !== ground;
+  if (isDue || !document.body || isOther()) check();
 });
 
 let timer = 0;

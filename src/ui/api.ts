@@ -34,6 +34,17 @@ export async function setSite(host: string, rule: SiteRule | null) {
   }
 }
 
+/** False when it did not work: no worker answered, or it could not delete everything. */
+export async function clearData(): Promise<boolean> {
+  const message: Request<'data.clear'> = { t: 'data.clear' };
+  try {
+    const reply: Reply<'data.clear'> | null = await browser.runtime.sendMessage(message);
+    return reply === true;
+  } catch {
+    return false;
+  }
+}
+
 /** The tab named by ?tab=<id>, or the active tab of the last focused window. */
 export async function targetTab(): Promise<Tab | null> {
   const id = new URLSearchParams(location.search).get('tab');

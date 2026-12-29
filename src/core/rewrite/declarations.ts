@@ -16,6 +16,7 @@ import {
 } from './lines.ts';
 import { maskOf, maskPair } from './masks.ts';
 import { otherPaints, PAINTS } from './paints.ts';
+import { type Line, mayHaveLine, rewriteLines } from './shadows.ts';
 import { expandShorthand, type LostEntry, readableShorthands } from './shorthands.ts';
 import { escapeIdent, stripComments } from './tokens.ts';
 import type { Stats, StyleBlock, StyleOwner } from './types.ts';
@@ -144,7 +145,7 @@ function rewrite(
   value: string,
   important: string,
   ctx: BlockContext,
-  onInk = false,
+  { onInk = false, facts }: { onInk?: boolean; facts?: () => BlockFacts } = {},
 ): string[] {
   const { gate, absolutize } = ctx;
   const checked = (...texts: string[]) => {
@@ -169,6 +170,12 @@ function rewrite(
     const how: Rewrite = { role: 'bg', mode: 'struct', absolutize };
     const dark = darkFilter(value, (rest) => rewriteValue(rest, how) || 'none');
     if (dark) return checked(...dark.helpers.map((one) => one + important), declare(dark.text));
+  }
+  if (facts) {
+    const how: Rewrite = { role: 'bg', mode: 'struct', absolutize };
+    const roleOf = ({ color, isInset }: Line) => lineRole(color, facts(), !isInset);
+    const text = rewriteLines(value, how, roleOf);
+    if (text) return checked(declare(text));
   }
   if (kind === 'struct' || kind === 'image') {
     const as = (role: Role): [string, boolean] => {
@@ -303,7 +310,11 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
       continue;
     }
     if (kind === 'image' && /svg/i.test(value) && isOnInk(facts())) {
-      out.push(...rewrite(property, kind, 'bg', value, important, ctx, true));
+      out.push(...rewrite(property, kind, 'bg', value, important, ctx, { onInk: true }));
+      continue;
+    }
+    if (property === 'box-shadow' && mayHaveLine(value)) {
+      out.push(...rewrite(property, kind, 'bg', value, important, ctx, { facts }));
       continue;
     }
     let role: Role | null = 'bg';

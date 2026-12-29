@@ -2,6 +2,7 @@ import { COLOR_WORDS, CSS_WIDE, parseColor } from '../color/parse.ts';
 import type { Role } from '../color/roles.ts';
 import { literalSlot } from '../template/slots.ts';
 import { darkFilter } from './filters.ts';
+import { type Line, rewriteLines } from './shadows.ts';
 import {
   isColorToken,
   isImageToken,
@@ -76,7 +77,10 @@ export function companions(
   const texts: string[] = [];
   for (const role of ROLES) {
     const ctx = { role, mode: 'struct' as const, absolutize, changed: false };
-    const text = rewriteValue(value, ctx);
+    // what it is drawn on is not known here
+    const roleOf = ({ isInset, isRing }: Line) => (isInset && !isRing ? role : 'bd');
+    const text =
+      (role === 'bg' && rewriteLines(value, ctx, roleOf, false)) || rewriteValue(value, ctx);
     if (!ctx.changed) break;
     texts.push(text);
   }
