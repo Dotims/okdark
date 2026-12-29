@@ -91,6 +91,14 @@ const MEMO_LIMIT = 20_000;
 const NAMES_LIMIT = 100_000;
 export const newMemo = (): Memo => ({ tables: new Map(), size: 0, names: new Map(), raises: 0 });
 
+/** Notes that a name has companions. */
+export function learn(memo: Memo, name: string, level: Level) {
+  if (level <= (memo.names.get(name) ?? 0)) return;
+  if (memo.names.size >= NAMES_LIMIT) memo.names.clear();
+  memo.names.set(name, level);
+  memo.raises++;
+}
+
 export type BlockContext = {
   gate: Gate;
   /** Renders with the current parameters: a declaration is checked as it will be written. */
@@ -136,11 +144,7 @@ function rewrite(
     const { memo } = ctx;
     const known = memo.names.get(property) ?? 0;
     const made = companions(escapeIdent(property), value, important, { absolutize, known });
-    if (made.level > known) {
-      if (memo.names.size >= NAMES_LIMIT) memo.names.clear();
-      memo.names.set(property, made.level);
-      memo.raises++;
-    }
+    learn(memo, property, made.level);
     return made.ours ? made.declarations : checked(...made.declarations);
   }
   const declare = (text: string) => `${property}:${text}${important}`;
@@ -299,7 +303,7 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
     for (const text of rewritten(property, kind, role, value, important, ctx)) out.push(text);
     if (kind === 'custom' && ctx.levels) {
       const level = ctx.memo.names.get(property) ?? 0;
-      if (level < (ctx.levels.get(property) ?? 2)) ctx.levels.set(property, level);
+      if (level < (ctx.levels.get(property) ?? 3)) ctx.levels.set(property, level);
     }
   }
 

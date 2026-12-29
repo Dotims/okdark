@@ -477,9 +477,10 @@ describe('what is known about the names of variables', () => {
     const levels = new Map();
     const ctx = context({ levels });
     mirror({ '--a': '#fff', '--b': '4px', '--c': 'url(a.png) #fff' }, { ctx });
-    expect([...levels], 'nothing is missing beside parts of a shorthand').toEqual([
+    expect([...levels]).toEqual([
       ['--a', 1],
       ['--b', 0],
+      ['--c', 2],
     ]);
     mirror({ '--b': '#fff' }, { ctx });
     expect(ctx.memo.names.get('--b'), 'the first one has no reset').toBeGreaterThan(

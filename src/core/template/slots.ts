@@ -26,8 +26,9 @@ export const dynamicSlot = (role: Role, expression: string, isStop = false) =>
 /** A literal colour inside the percent-encoded SVG of a data: URL (R45). */
 export const svgSlot = (role: Role, color: string) => `\x01U${CODE[role]}\x02${color}\x03`;
 
+export const PICTURE_MARK = '\x01Pb\x02';
 /** A whole url() token: another image can take its place. */
-export const pictureSlot = (token: string) => `\x01Pb\x02${token}\x03`;
+export const pictureSlot = (token: string) => `${PICTURE_MARK}${token}\x03`;
 
 export type Render = {
   (template: string): string;

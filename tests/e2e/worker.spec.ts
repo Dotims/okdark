@@ -426,7 +426,7 @@ test.describe('css.fetch', () => {
 });
 
 test('cache and verdicts belong to the origin that sent them', async () => {
-  const entry = { fp: 'f', tpl: 'template', lost: 0, checked: 1 };
+  const entry = { fp: 'f', tpl: 'template' };
   const [page, other] = [await visit(at('site.test')), await visit(at('other.test'))];
   const forged = { origin: new URL(at('other.test')).origin, host: 'other.test' };
   await sendFrom(page, { t: 'cache.put', sheets: { x: entry }, used: [], ...forged });

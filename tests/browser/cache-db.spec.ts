@@ -60,7 +60,7 @@ const audit = (page: Page) =>
 test('gives an origin its own record and nothing else', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const cache = cacheDb.openCache({ origin: 1e3, total: 1e4, build: '1', browser: 161 });
-    const entry = (tpl: string) => ({ fp: 'f', tpl, lost: 2, checked: 3 });
+    const entry = (tpl: string) => ({ fp: 'f', tpl });
     const before = await cache.get('https://a.com');
     await cache.put(
       'https://a.com',
@@ -84,7 +84,7 @@ test('gives an origin its own record and nothing else', async ({ page }) => {
       ),
     };
   });
-  const entry = { fp: 'f', lost: 2, checked: 3 };
+  const entry = { fp: 'f' };
   expect(result).toEqual({
     before: null,
     a: {
@@ -106,7 +106,7 @@ test('gives an origin its own record and nothing else', async ({ page }) => {
 test('merges: a changed entry is replaced, a used one gets a new time', async ({ page }) => {
   const sheets = await page.evaluate(async () => {
     const cache = cacheDb.openCache({ origin: 1e3, total: 1e4, build: '1', browser: 161 });
-    const entry = (tpl: string) => ({ fp: '', tpl, lost: 0, checked: 0 });
+    const entry = (tpl: string) => ({ fp: '', tpl });
     await cache.put(
       'https://a.com',
       [
@@ -139,7 +139,7 @@ test('merges: a changed entry is replaced, a used one gets a new time', async ({
 test('ignores a record of another build or browser and replaces it', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const limits = { origin: 1e3, total: 1e4 };
-    const entry = { fp: '', tpl: 'old', lost: 0, checked: 0 };
+    const entry = { fp: '', tpl: 'old' };
     const old = cacheDb.openCache({ ...limits, build: '1', browser: 161 });
     await old.put(
       'https://a.com',
@@ -174,8 +174,6 @@ test('an origin over its limit loses its oldest entries first', async ({ page })
     const entry = (length: number) => ({
       fp: '',
       tpl: 'x'.repeat(length - 1),
-      lost: 0,
-      checked: 0,
     });
     const keys = async () => Object.keys((await cache.get('https://a.com'))?.sheets ?? {}).join('');
     const seen = [];
@@ -211,8 +209,6 @@ test('a store over its limit loses whole origins, the oldest first', async ({ pa
     const entry = (length: number) => ({
       fp: '',
       tpl: 'x'.repeat(length - 1),
-      lost: 0,
-      checked: 0,
     });
     const put = (name: string, length: number, at: number, used: string[] = []) =>
       cache.put(name, length ? [['a', entry(length)]] : [], used, at);
@@ -238,7 +234,7 @@ test('a store over its limit loses whole origins, the oldest first', async ({ pa
 test('counts keys and fingerprints too: nothing is free', async ({ page }) => {
   const count = await page.evaluate(async () => {
     const cache = cacheDb.openCache({ origin: 100, total: 1e4, build: '1', browser: 161 });
-    const free = { fp: '', tpl: '', lost: 0, checked: 0 };
+    const free = { fp: '', tpl: '' };
     const many = Array.from({ length: 50 }, (_, i): [string, typeof free] => [
       `key ${i}`.padEnd(10),
       free,
@@ -262,7 +258,7 @@ test('stays sound under many overlapping writes, and clear() empties it', async 
     const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const jobs = Array.from({ length: 400 }, (_, i) => {
       const entries = Array.from({ length: next(4) }, (): [string, never] => {
-        const entry = { fp: 'f', tpl: 'x'.repeat(next(230)), lost: 0, checked: 0 };
+        const entry = { fp: 'f', tpl: 'x'.repeat(next(230)) };
         return [`k${next(8)}`, entry as never];
       });
       return caches[next(10) ? 0 : 1]!.put(`o${next(6)}`, entries, [`k${next(8)}`], i);

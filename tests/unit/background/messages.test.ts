@@ -233,28 +233,22 @@ describe('what the handlers get', () => {
   });
 
   it('cache.put: entries of the right shape under the origin of the sender', async () => {
-    const good = { fp: 'f', tpl: 't', lost: 0, checked: 1 };
+    const good = { fp: 'f', tpl: 't' };
     const message = {
       t: 'cache.put',
       origin: 'https://bank.example',
       sheets: {
         good: { ...good, at: 9, extra: 1 },
-        late: { ...good, checked: Number.MAX_SAFE_INTEGER },
         a: null,
         b: { ...good, fp: 1 },
         c: { ...good, tpl: null },
-        d: { ...good, lost: '0' },
-        e: { ...good, checked: undefined },
+        d: { fp: 'f' },
       },
       used: ['x', 5, null, 'y'],
     };
     const [call] = (await send(message, engine()))!.calls;
     expect(call?.slice(0, 2)).toEqual(['putCache', 'https://example.com']);
-    const [, , entries, used] = call as [string, string, [string, { checked: number }][], string[]];
-    expect(entries[0]).toEqual(['good', good]);
-    expect(entries.map(([key]) => key)).toEqual(['good', 'late']);
-    expect(entries[1]![1].checked).toBeLessThanOrEqual(Date.now());
-    expect(used).toEqual(['x', 'y']);
+    expect(call?.slice(2)).toEqual([[['good', good]], ['x', 'y']]);
   });
 
   it('nothing is stored for incognito tabs and for origins that are no website', async () => {
