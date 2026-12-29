@@ -111,6 +111,8 @@ export type BlockContext = {
   surfaces?: (() => SurfaceLookup) | undefined;
   /** The block of a keyframe: a helper property would jump there instead of changing smoothly. */
   isFrame?: boolean;
+  /** Behind the names of paint helpers: every frame has its own, so none of them changes (R37). */
+  suffix?: string;
   /** The block of a style="" attribute. */
   isInline?: boolean;
   /**
@@ -184,7 +186,7 @@ function rewrite(
   const out: string[] = [];
   let text = literalSlot(role, value);
   otherPaints(property, color).forEach(([toggle, other], i) => {
-    const name = helper + (i || '');
+    const name = helper + (i || '') + (ctx.suffix ?? '');
     out.push(`${name}:var(${toggle}) ${other ? literalSlot(other, value) : value}${important}`);
     text = `var(${name}, ${text})`;
   });
@@ -207,7 +209,7 @@ function rewritten(
   const { gate, memo } = ctx;
   // what a custom property becomes depends on what is known about its name
   const how = kind === 'custom' ? (memo.names.get(property) ?? 0) : role;
-  const slot = how === kind ? property + important : `${property}|${how}${important}`;
+  const slot = `${property}|${how}${important}${ctx.suffix ?? ''}`;
   let table = memo.tables.get(slot);
   if (!table) memo.tables.set(slot, (table = new Map()));
   let made = table.get(value);

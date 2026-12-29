@@ -159,6 +159,8 @@ function measure({ data, width, height }: Bitmap, kinds: Uint8Array) {
   return { runs, regions: [...regions.values()], regionAt };
 }
 
+type Found = ReturnType<typeof measure>;
+
 /** Which regions keep their colours. */
 function choose(regions: Region[], { width, height }: Bitmap, plate: Rgb | null): Set<Region> {
   const thick = thickness(width, height);
@@ -232,6 +234,57 @@ function choose(regions: Region[], { width, height }: Bitmap, plate: Rgb | null)
   return kept;
 }
 
+/** A flat colour has one lightness from end to end. */
+const FLAT = 1.15;
+/** So much of a tile has marks on it: more than dirt, and less than what it could be a frame of. */
+const [MIN_MARKED, MAX_MARKED] = [0.01, 0.5];
+/** A tile fills its box, at least as a disc does, and it is no letter and no dot. */
+const FILLED = 0.74;
+const MIN_TILE = 16;
+
+/**
+ * Tiles: one flat dark colour with lighter marks on it, as a flag or the sign of an app has. The
+ * runs of a region that is one are given, each from its first pixel in a row to its last.
+ */
+function tilesOf({ runs, regionAt }: Found, { data, width }: Bitmap, kinds: Uint8Array) {
+  const lightAt = (p: number) => 0.05 + luminance(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!);
+  const spans = new Map<Region, Run[]>();
+  runs.forEach((run, i) => {
+    const region = regionAt(i);
+    const { kind, area, left, right, top, bottom } = region;
+    const [wide, high] = [right - left, bottom - top];
+    if (kind !== COLOR || Math.min(wide, high) < MIN_TILE || area < 0.5 * wide * high) return;
+    const own = spans.get(region) ?? [];
+    const last = own.at(-1);
+    if (last?.row === run.row) last.to = run.to;
+    else own.push({ ...run });
+    spans.set(region, own);
+  });
+  return [...spans].flatMap(([{ left, right, top, bottom }, own]) => {
+    const box = (right - left) * (bottom - top);
+    let [flat, marked] = [0, 0];
+    const lights = own.map(({ from, to, row }) => {
+      const at = row * width;
+      const inset = Math.min(SOFT, (to - from - 1) >> 1);
+      return [lightAt(at + from + inset), lightAt(at + to - 1 - inset)] as const;
+    });
+    const ground = lights.map(([left]) => left).sort((a, b) => a - b)[lights.length >> 1]!;
+    if (ground >= 0.05 + DARK) return [];
+    const isGround = (light: number) => light < FLAT * ground && ground < FLAT * light;
+    own.forEach(({ from, to, row }, i) => {
+      if (!lights[i]!.every(isGround)) return;
+      for (let p = row * width + from; p < row * width + to; p++) {
+        if (kinds[p] === GROUND) return;
+        const light = lightAt(p);
+        if (isGround(light)) flat++;
+        else if (light >= TOLD_APART * ground) marked++;
+      }
+    });
+    const isMarked = marked >= MIN_MARKED * flat && marked < MAX_MARKED * box;
+    return isMarked && flat + marked >= FILLED * box ? own : [];
+  });
+}
+
 /**
  * The parts that keep their colours, as KEEP and LIFT for each pixel. Null when there are none.
  * `plate`: the colour of the plate that the drawing lies on, if it has one.
@@ -239,9 +292,11 @@ function choose(regions: Region[], { width, height }: Bitmap, plate: Rgb | null)
 export function keptIn(bitmap: Bitmap, plate: Rgb | null): Uint8Array | null {
   const { width, height } = bitmap;
   const kinds = kindsOf(bitmap, plate);
-  const { runs, regions, regionAt } = measure(bitmap, kinds);
+  const found = measure(bitmap, kinds);
+  const { runs, regions, regionAt } = found;
   const kept = choose(regions, bitmap, plate);
-  if (!kept.size) return null;
+  const tiles = tilesOf(found, bitmap, kinds);
+  if (!kept.size && !tiles.length) return null;
 
   const mask = new Uint8Array(kinds.length);
   /** Gives the pixels around a run a mark, where `test` says so. */
@@ -257,6 +312,10 @@ export function keptIn(bitmap: Bitmap, plate: Rgb | null): Uint8Array | null {
     mask.fill(KEEP, first + run.from, first + run.to);
     if (run.kind !== COLOR) around(run, KEEP, (p) => kinds[p] === EDGE || kinds[p] === COLOR);
   });
+  for (const run of tiles) {
+    mask.fill(KEEP, run.row * width + run.from, run.row * width + run.to);
+    around(run, KEEP, (p) => kinds[p] === EDGE);
+  }
   runs.forEach((run, i) => {
     if (run.kind === GROUND && !kept.has(regionAt(i))) around(run, LIFT, (p) => mask[p] === KEEP);
   });

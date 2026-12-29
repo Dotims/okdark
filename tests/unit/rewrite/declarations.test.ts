@@ -163,6 +163,20 @@ describe('special cases', () => {
     expect(mirror({ 'background-color': '#fff' }, { ctx })).toEqual({ 'background-color': WHITE });
   });
 
+  it('a paint in a keyframe has a helper of its own frame (R44)', () => {
+    const memo = context().memo;
+    const frame = (suffix?: string) =>
+      mirror({ fill: '#222' }, { ctx: context({ memo, isFrame: suffix !== undefined, suffix }) });
+    expect(frame('-1')).toEqual({
+      '--dm--f-1': 'var(--dm--keep) #222',
+      '--dm--f1-1': `var(--dm--bar) ${literal('#222', 'bd')}`,
+      fill: `var(--dm--f1-1, var(--dm--f-1, ${literal('#222', 'fg')}))`,
+    });
+    // the text of another place with the same value is not taken
+    expect(Object.keys(frame('-2'))).toEqual(['--dm--f-2', '--dm--f1-2', 'fill']);
+    expect(Object.keys(frame())).toEqual(['--dm--f', '--dm--f1', 'fill']);
+  });
+
   it('a blend mode that darkens leaves pictures alone (R56)', () => {
     const blend = (value: string) => mirror({ 'mix-blend-mode': value })['mix-blend-mode'];
     expect(blend('multiply')).toBe('var(--dm--blend, multiply)');

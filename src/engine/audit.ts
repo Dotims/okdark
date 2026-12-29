@@ -1,5 +1,6 @@
 import { contrast, over, type Rgb, rgbOf } from '../core/color/contrast.ts';
 import { type Color, parseColor } from '../core/color/parse.ts';
+import { real } from './form.ts';
 import type { AuditReply } from './messages.ts';
 import { isOurs, ownSheet } from './own.ts';
 import { freshStyle, isVisible, STILL } from './style.ts';
@@ -25,7 +26,7 @@ function readPage(): Page {
         for (const node of element.assignedElements()) slots.set(node, element);
       }
       if (!(element instanceof HTMLElement)) continue;
-      const shadow = element.shadowRoot ?? chrome.dom.openOrClosedShadowRoot(element);
+      const shadow = real(element).shadowRoot ?? chrome.dom.openOrClosedShadowRoot(element);
       if (shadow) roots.push(shadow as ShadowRoot);
     }
   }
@@ -34,7 +35,7 @@ function readPage(): Page {
 
 function isInView(element: Element): boolean {
   if (!isVisible(element, { visibilityProperty: true, opacityProperty: true })) return false;
-  const { top, right, bottom, left, width, height } = element.getBoundingClientRect();
+  const { top, right, bottom, left, width, height } = real(element).getBoundingClientRect();
   // a text for screen readers only is 1 pixel large
   if (width <= 1 || height <= 1) return false;
   return bottom > 0 && right > 0 && top < innerHeight && left < innerWidth;
@@ -63,7 +64,7 @@ function contrastOf(element: Element, { slots }: Page, canvas: Rgb): number | nu
     const found = parseColor(backgroundColor);
     if (found?.[3]) layers.push(found);
     if (found?.[3] === 1) break;
-    const { parentElement, parentNode } = at as Element;
+    const { parentElement, parentNode } = real(at) as Element;
     const host = parentNode instanceof ShadowRoot ? parentNode.host : null;
     at = slots.get(at) ?? parentElement ?? host;
   }
