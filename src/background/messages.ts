@@ -17,6 +17,7 @@ export type Handlers = {
   getCache(origin: string): Promise<CacheRecord | null>;
   putCache(origin: string, entries: [string, CacheEntry][], used: string[]): Promise<void>;
   putVerdict(host: string, verdict: Verdict): Promise<void>;
+  startFrames(tabId: number): Promise<void>;
   fetchCss(url: string, origin: string, incognito: boolean): Promise<FetchReply>;
   getImage(request: ImageRequest): Promise<ImageReply>;
   makeImage(request: ImageRequest, picture: Picture): Promise<ImageReply>;
@@ -86,6 +87,9 @@ export function answer(
   // Everything else comes from the engine in a tab.
   const tab = sender.tab;
   if (!tab || origin.startsWith('chrome-extension:')) return;
+  if (message.t === 'frames.start') {
+    return tab.id === undefined ? undefined : handlers.startFrames(tab.id);
+  }
   if (message.t === 'css.fetch') {
     if (typeof message.url !== 'string') return;
     return handlers.fetchCss(message.url, origin, tab.incognito);
