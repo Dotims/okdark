@@ -10,9 +10,8 @@ Read this first in every session. Update it last, in the same branch as the work
   forward (task 8). Then the rest of M6, the rest of M7, and M9.
 - **In progress** on the branch `feature/keep-parts`: parts of a page that keep their own colours.
   Not finished and not described in these docs.
-- **Branch state:** the product is one line of commits on feature branches, up to `9059985` on
-  `fix/text-on-pictures`. `main` holds the plan and the spike. Nothing of the product is pushed or
-  merged: that waits for the owner (open question 8).
+- **Branch state:** the product is one line of commits on feature branches, up to `1e54c57` on
+  `feature/m6-cache` (section "Branches").
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). The last one is the code of `c886851`, 29.12.2026.
 - **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 80 552 bytes, the
@@ -21,6 +20,25 @@ Read this first in every session. Update it last, in the same branch as the work
 - **Waits for the owner:** which size budget holds (open question 1), which of the 4 directions for
   logo and look it shall be (4), and if the branches may be pushed (8). Questions 2, 3, 5, 6, 7 and
   9 block nothing.
+
+### Branches
+
+State of 29.12.2026, 18:10. The owner allowed that day that working branches are pushed as the work
+goes on. `main` and pull requests wait for the owner (open question 8).
+
+| Branch                            | What it holds                                                                                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`                            | the plan and the experiments, nothing of the product yet                                                                                                                              |
+| `feature/m6-cache`                | the whole product: one line of commits from `fc42912` to `1e54c57`. Pushed                                                                                                            |
+| `docs/m6`                         | the same code with these docs. Pushed                                                                                                                                                 |
+| `feature/m6-inline`               | in work, from `1e54c57`: one rule for all `style=""` texts that get the same colours, then the page F47 and the rest of the walk                                                      |
+| `feature/keep-lines`              | in work, from `1e54c57`: lines, frames, dots, logos and badges on grounds that were dark already                                                                                      |
+| `feature/m6-bench`                | in work, from `1e54c57`: the bench suite, F54 and F55                                                                                                                                 |
+| `feature/m7-robustness`           | in work, from `1e54c57`: the pair rule, the border tuning, F13, F53, the presets                                                                                                      |
+| `fix/open-findings`               | in work, from `1e54c57`: single findings that are open                                                                                                                                |
+| `feature/new-look`                | in work, from `1e54c57`: the first of the 4 looks of open question 4. Not chosen yet                                                                                                  |
+| the other `feature/*` and `fix/*` | steps on the line of the product. `feature/m0-harness`, `feature/m2-browser-checks`, `feature/m3-worker` and `feature/m5-ui` are first versions that were taken over commit by commit |
+| `docs/as-built`, `docs/m8`        | earlier states of these docs                                                                                                                                                          |
 
 ## Milestones
 

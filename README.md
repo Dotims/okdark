@@ -70,12 +70,13 @@ Developer mode has to stay on. The version tells when it was built: `0.1.1229.15
 
 ## Where to read what
 
-New here? Read [`docs/STATUS.md`](docs/STATUS.md) up to "What is open", then
-[`docs/PLAN.md`](docs/PLAN.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Take the others
-when you need them.
+New here? Read [`docs/README.md`](docs/README.md): what happens on a page step by step, what each
+file is for, and how to change something. Then [`docs/STATUS.md`](docs/STATUS.md) up to "What is
+open". Take the others when you need them.
 
 | File                                             | What it answers                                                                                       |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| [`docs/README.md`](docs/README.md)               | what, where and how, on one page: the way of a page, a map of the files, recipes, our own words       |
 | [`docs/STATUS.md`](docs/STATUS.md)               | where the work stands: what is built, open, measured, known to be wrong, and what waits for the owner |
 | [`docs/PLAN.md`](docs/PLAN.md)                   | what is built, why, in which order and within which limits. With a glossary                           |
 | [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                 |
@@ -90,7 +91,8 @@ when you need them.
 | [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                   |
 
 The code: `src/` has all of it, `entrypoints/` is what the browser loads, `tests/` holds the tests
-and the test pages, `harness/` loads those pages and scores them.
+and the test pages, `harness/` loads those pages and scores them. File by file:
+[`docs/README.md`](docs/README.md).
 
 ## Licence
 
