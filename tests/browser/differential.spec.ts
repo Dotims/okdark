@@ -132,11 +132,18 @@ const report = (found: Difference[]) =>
     return `${line} in ${same[0]!.prop}${others}`;
   });
 
-/** Where the engine is meant to differ from the reference: a mask icon coloured by another rule. */
+/**
+ * Where the engine is meant to differ from the reference: a mask icon coloured by another rule, and
+ * a ring that is drawn with a shadow (R28).
+ */
 const BETTER: Record<string, string[]> = {
   'mechanisms.html': [],
   'palettes.html': [],
-  'controls.html': ['span#mk2 (45): (33 37 41 1) became (201 207 212 1) in background-color'],
+  'controls.html': [
+    'span#rd2 (24): (18 18 18 1) 0px 0px 0px 4px, (4 101 239 1) 0px 0px 0px 5px became (22 22 22 1) 0px 0px 0px 4px, (4 101 239 1) 0px 0px 0px 5px in box-shadow',
+    'span#mk2 (45): (33 37 41 1) became (201 207 212 1) in background-color',
+    'input (54): (4 101 239 0.25098) 0px 0px 0px 4px became (13 110 253 0.25098) 0px 0px 0px 4px in box-shadow',
+  ],
 };
 
 for (const [file, better] of Object.entries(BETTER)) {

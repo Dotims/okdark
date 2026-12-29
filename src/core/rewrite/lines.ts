@@ -1,6 +1,7 @@
 import { type Color, KEEP, parseColor } from '../color/parse.ts';
 import { oklchToBytes } from '../color/oklch.ts';
 import { type Role, short, stays } from '../color/roles.ts';
+import type { Line } from './shadows.ts';
 import { isVarToken, splitTop, varName } from './tokens.ts';
 import type { StyleBlock, StyleOwner } from './types.ts';
 
@@ -143,4 +144,19 @@ export function lineRole(value: string, facts: BlockFacts, isShape: boolean): Ro
   const ground = surface && parseColor(surface);
   if (ground && stays(ground)) return null;
   return !isShape && !facts.covered && facts.rotated ? 'fg' : 'bd';
+}
+
+/**
+ * Role of a line that is drawn with a shadow (R28), null: it is copied. `facts`: none for a line in
+ * a variable. One along a single side is often a shine or a shade that gives a button its depth.
+ */
+export function shadowRole({ color, isInset, isRing }: Line, facts?: BlockFacts): Role | null {
+  const role = facts ? lineRole(color, facts, !isInset) : 'bd';
+  if (role !== 'bd') return role;
+  const ground = parseColor((facts && (isInset ? groundOf(facts) : facts.surface(false))) ?? '');
+  const mark = parseColor(color);
+  // nobody sees a light line on a light ground
+  const isShine = !!mark && mark[0] >= (ground?.[0] ?? 0.6);
+  const isDepth = isShine ? !!ground || !isRing : !ground && isInset && !isRing;
+  return isDepth ? 'bg' : role;
 }
