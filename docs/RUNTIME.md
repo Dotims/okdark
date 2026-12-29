@@ -18,26 +18,29 @@ gate opens
     mode off      -> remove curtain, stop everything
     mode invert   -> invert sheet, remove curtain                        section 11
     mode smart    -> output gate made, base sheet, observer started,
-                     every root reconciled                               sections 5 to 8
+                     cache asked, every root reconciled                  sections 5 to 8, 12
     known as dark -> one small sheet, remove curtain, no walk            section 10
-    cache answer (M6) may arrive now or later                            section 12
+    the answer of the cache can arrive now or later                      section 12
 sheets load, DOM grows, page scripts add styles
     every change -> reconcile, before the next paint
 curtain removed when no sheet of the document is pending                 section 3
+    one look at the buttons before the next paint                        section 16
 after DOMContentLoaded
     one look for shadow roots that nobody reported, while idle           section 5
-    native dark check                                                    section 10
+    native dark check, before the next paint                             section 10
     pictures, while idle                                                 section 15
-idle
-    cache write, revalidation (M6)
+1 s after the page has loaded, in the background
+    new templates go to the store, kept ones are compared                section 12
 ```
 
 Nothing runs on an idle page: no interval and no frame loop (principle P5). Work happens only in
 response to an event. Work with pictures waits for an idle moment. Some work is delayed once: the
 status report by 250 ms, a look at the theme by 100 to 300 ms, the check of a style sheet of another
-site by 200 ms (section 6), the end of the curtain by 1500 ms, the next search for backgrounds by a
-multiple of what the last one took (section 15). Frames are watched only while a sheet is loading,
-for at most 10 s (section 5).
+site by 200 ms (section 6), the end of the curtain by 1500 ms, the next search for backgrounds and
+the next look at all buttons by a multiple of what the last one took (sections 15 and 16), what goes
+to the store by 1 to 5 s (section 12), and the end of the sheet that keeps new colours of buttons
+from fading in by 1 to 4 s (section 16). Frames are watched only while a sheet is loading, for at
+most 10 s (section 5).
 
 ## 2. Bail-outs
 
@@ -121,7 +124,9 @@ Rules:
 - It covers the document only. A shadow root inherits the dark scheme and the text colour and shows
   its own backgrounds until its mirrors are there, which is before the next paint for every readable
   sheet.
-- With a warm cache (M6) condition 2 is normally never true.
+- On a later visit a sheet that is kept needs no walk and no text (section 12). Condition 2 is then
+  true only until its template is there. A sheet whose rules the page may not read waits for the
+  answer of the cache.
 
 Before any page sheet has loaded there is nothing to hide: `color-scheme: dark` alone gives a dark
 canvas and light default text.
@@ -191,6 +196,7 @@ keeps `root.adoptedStyleSheets` equal to (`reconcile()` in `src/engine/engine.ts
   mirror of each page adopted sheet, in order
   inline          (R41, only if not empty)
   images          (section 15, only if not empty)
+  kept            (section 16, only if not empty)
   the new pictures (section 15: one sheet, document only, only if there is one)
   the sheet of invert mode or of a dark site (document only, then without everything above)
   curtain         (document only) ]
@@ -198,7 +204,8 @@ keeps `root.adoptedStyleSheets` equal to (`reconcile()` in `src/engine/engine.ts
 
 Every sheet we adopt is created with `new CSSStyleSheet({ media: 'screen, okdark' })`, so print
 keeps the page's own colours (REWRITE-RULES.md, section 9). The unknown media type is also how an
-engine knows the sheets of an earlier one.
+engine knows the sheets of an earlier one. Copies of a sheet have one mirror, and it stands once, at
+the place of the last copy (section 6).
 
 **In use.** A sheet with `disabled`, or with a print only media list, has no mirror. In a document
 that is not enough: `document.styleSheets` also lists alternate sheets that are off, and `disabled`
@@ -208,7 +215,11 @@ sheet that is not `alternate`; an `alternate` link without a title is off; a lin
 switched on (`link.disabled = false`) counts whatever its title is.
 
 `reconcile(root)` computes that list and assigns it only if it differs from the current array
-(every assignment invalidates style). It is the single entry point for all triggers:
+(every assignment invalidates style). A sheet of section 16 that goes by itself is no difference.
+When the list gets a new sheet and a rule of the page for `*` gives everything a transition
+(`isMovingAll()`), the list is adopted together with a sheet that switches all transitions off, the
+styles are brought up to date, and that sheet goes again (`adoptStill()` in `src/engine/style.ts`,
+PITFALLS.md P100). `reconcile()` is the single entry point for all triggers:
 
 | Trigger                                                                                                    | How it is seen                                                                                                                                                                                                                                                                                                           | Status                                                |
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
@@ -241,11 +252,9 @@ readable is mirrored before the user can see it unmirrored.
   a closed tree cannot see the real target of an event from inside it.
 - Sheets are shared: one `CSSStyleSheet` adopted by 70 component instances is walked once
   (`WeakMap<CSSStyleSheet, Entry>`) and its one mirror is adopted by all of them (**verified** on
-  USOSweb: 72 roots). `<style>` elements with identical text in many shadow roots are walked once
-  too. MDN has 142 roots with repeated styles, so this matters. Sharing is sound because a walk
-  reads nothing outside its own sheet: the surface lookup of REWRITE-RULES.md R48 stays inside the
-  sheet for this reason. Not shared: a sheet that script has edited, a text with `@import`, a sheet
-  with another number of rules or another media list than its twin.
+  USOSweb: 72 roots). `<style>` elements with the same text and links to the same file are walked
+  once too, in one root or in many (section 6, "Copies of a sheet"). MDN has 142 roots with
+  repeated styles, so this matters.
 - Page code may assign `root.adoptedStyleSheets = [a, b]` and drop ours. The hook reports the
   assignment, the engine reconciles in the same task. `adoptedStyleSheets.push(x)` calls no setter,
   but the page has to read the list first, so the hook wraps the getter as well and the engine looks
@@ -268,7 +277,9 @@ A sheet can also be `ok` and partial: something that it imports has not arrived.
 dropped and the sheet walked again when it has.
 
 Walking a readable sheet: `startWalk(content) -> template`, `render(template) -> css`, a new mirror
-with that text (`src/engine/walker.ts`, `sheets.ts`). What it costs: STATUS.md, "Cost".
+with that text (`src/engine/walker.ts`, `sheets.ts`). What it costs: STATUS.md, "Cost". Two things
+make a walk needless: a copy of the sheet that has been walked (below), and a template from an
+earlier visit (section 12).
 
 **A mirror that is written again** gets the new text with `replaceSync()`: after the late fix-up
 below, after a large edit by script, and when the media list of the sheet or the colours in the
@@ -290,7 +301,28 @@ goes on in slices of 40 ms with a `scheduler.yield()` between them. The time is 
 every 16 rules, no estimate is needed. The sheet is `pending` meanwhile, so during the first load
 the curtain covers it. GitHub's 17 568 rules cost 616 to 790 ms in the reference engine: without
 slicing that is one blocked frame of that length. (F54, which measures the longest frame, belongs to
-M6.)
+M6.) While the answer of the cache is awaited, a `setTimeout()` stands in for the `yield()`, which
+would go on before a message that has arrived (PITFALLS.md P104). When the answer brings a template
+for the sheet, the walk is dropped.
+
+**Copies of a sheet** (`entryFor()` in `src/engine/sheets.ts`, `tests/e2e/copies.spec.ts`). Sheets
+with the same media list, key and print (section 12) have one entry. So they are walked once and
+have one mirror. In a root it stands once, at the place of the last copy: what an earlier copy says,
+the last one says again later, so only the last one can win. Why it matters: PITFALLS.md P102 and
+DECISIONS.md D56.
+
+A walk reads nothing outside of its sheet but one thing: what the document knows about the names of
+variables, their levels (REWRITE-RULES.md, section 5). The surface lookup of R48 stays inside the
+sheet for this reason. A template notes the level that it was written for with each name, and a copy
+may use it only as long as the document knows no more (`isUpToDate()`). When it does:
+
+- the copy is walked, and the others take over its entry as soon as it is ready (`newer`);
+- a sheet that copies have waited for is walked a second time, once, if more is known at the end of
+  its walk than at the beginning (`isAgain`).
+
+Nothing is shared by a sheet that script has changed, one with `@import`, an empty one, a
+constructed one and the `<style>` of an SVG. When script changes a copy, that copy gets an entry of
+its own and the others keep theirs.
 
 **Changes to a known sheet** (`src/engine/live.ts`). Hook events (section 9) are hints. A hint says
 which sheet to look at: the sheet of the owner node the event was dispatched on. An event on
@@ -469,7 +501,7 @@ A document is degraded when `failed`, `lost`, `unscoped`, `unclosed` or `errors`
 and `mirrorChars` degrade nothing: a text that the parser judged closed is written like any other.
 They are kept for the test report (TESTING.md sections 5 and 8). `mirrorChars` counts every mirror
 once, with its current text. The other sheets we adopt (curtain, base, attributes, inline, images,
-invert) are no mirrors of a page sheet and are not counted.
+kept, invert) are no mirrors of a page sheet and are not counted.
 
 The top frame sends the status to the service worker when one of `degraded`, `chromeFlag` and
 `gaveUp` has become true, and again when none of them is any more: 250 ms after the change, and
@@ -570,7 +602,9 @@ On 30 real pages 133 of 137 looks, 94 of them in frames, were answered like this
 came to no other result (28.12.2026; one page was `mixed`, which counts as light).
 
 **When.** From `DOMContentLoaded` on, and not while the curtain is down: its colours are not those
-of the page. When the engine rests the curtain counts as lifted (PITFALLS.md P95).
+of the page. When the engine rests the curtain counts as lifted (PITFALLS.md P95). The question is
+asked right before a paint, because the browser needs the styles then anyway (`inFrame()` in
+`src/engine/start.ts`: `requestAnimationFrame()`, in a hidden tab `setTimeout()`).
 
 **Measure.** When the mirrors do not tell, in one task so that nothing is painted in between:
 
@@ -618,13 +652,13 @@ measure (background of `body` and `html`, text colour, `color-scheme`; where a t
 running, its end). Only a difference starts the full measure. An earlier `mixed` does too, at `load`
 and after a change of `style`.
 
-| When                                                                                                 | Delay  |
-| ---------------------------------------------------------------------------------------------------- | ------ |
-| an attribute of `html` or `body` changes (theme toggles set a class or `data-theme`)                 | none   |
-| only `style` of `html` or `body` changes: scripts write numbers into it all the time                 | 200 ms |
-| the colour scheme of the OS changes: always a full measure, our own dark scheme hides the difference | 100 ms |
-| the page has loaded (`load`)                                                                         | none   |
-| in native state a click, or a navigation inside the document: it can lead to a light page            | 300 ms |
+| When                                                                                                                                                    | Delay                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| an attribute of `html` or `body` changes (theme toggles set a class or `data-theme`). Any but `style` has the buttons of section 16 looked at again too | the next frame, in native state none |
+| only `style` of `html` or `body` changes: scripts write numbers into it all the time                                                                    | 200 ms                               |
+| the colour scheme of the OS changes: always a full measure, our own dark scheme hides the difference                                                    | 100 ms                               |
+| the page has loaded (`load`)                                                                                                                            | the next frame                       |
+| in native state a click, or a navigation inside the document: it can lead to a light page                                                               | 300 ms                               |
 
 **Storing the verdict.** Not in the cache record and not in `settings`. The engine of the top
 frame sends `verdict.put { v }` to the worker. The worker writes
@@ -666,12 +700,14 @@ switched on automatically in v1. Pictures are not looked at in this mode: the sh
 so they look as on the page. `tests/e2e/whole.spec.ts` switches a page to it and back. No fixture is
 scored in this mode yet.
 
-## 12. Cache (M6)
+## 12. Cache
 
-Where and who: ARCHITECTURE.md, section 6. **The store in the worker is built**
-(`src/background/cache-db.ts`, `tests/browser/cache-db.spec.ts`), with its messages, limits and
-binding to build and browser. **The side of the engine is designed:** nothing asks for the cache or
-fills it yet. Record of one origin:
+What the engine writes for a sheet is kept for the next visit, so that a later visit walks only what
+is new. Where it lies and who may read it: ARCHITECTURE.md, section 6. Code: `src/engine/cache.ts`;
+`idOf()`, `earlier()`, `take()` and `note()` in `src/engine/sheets.ts`;
+`src/background/cache-db.ts`. Tests: `tests/e2e/cache.spec.ts`, `tests/browser/cache-db.spec.ts`,
+`tests/unit/engine/cache.test.ts`. What it costs and what it saves: STATUS.md, "Cost". Record of one
+origin:
 
 ```ts
 type CacheRecord = {
@@ -680,75 +716,90 @@ type CacheRecord = {
   browser: number; // major version of the browser whose parser judged the templates
   at: number; // last use: the newest `at` of its sheets
   sheets: Record<
-    string,
+    string, // the key of a sheet
     {
-      // key: absolute URL, or 's:' + hash of the text for <style>
-      fp: string; // fingerprint, see below
-      tpl: string; // template text (REWRITE-RULES.md, section 13)
-      lost: number;
-      checked: number; // time of the last full revalidation
+      fp: string; // its print
+      tpl: string; // its template (REWRITE-RULES.md, section 13), packed. '' for a text seen once
       at: number; // last use of this entry, set by the worker
     }
   >;
 };
 ```
 
-- **Request.** At document start the engine sends `cache.get` in parallel with the settings read. If
-  the answer is not there when a sheet is ready, the sheet is walked normally. The answer is the
-  whole record of the origin, also the templates that this page does not use. That is too slow for a
-  large record. Measured from the message to the answer: 27 to 43 ms for 1 MB of templates, 112 to
-  146 ms for 5 MB, 240 to 297 ms for 16 MB. The limit was 10 ms
-  (`docs/milestones/M6-performance.md`, task 4). So M6 splits the answer: an index of keys and
-  fingerprints first, then the templates that the page asks for by key (DECISIONS.md, D42).
-- **What a template depends on.** Its own text, the text of the judge, and one thing outside of the
-  sheet: which custom properties have got companions so far in the document (REWRITE-RULES.md R17).
-  The resets of a definition without a colour are written only for such names. A template from the
-  cache must not lack a reset that this page needs. M6 has to solve that.
-- **Fingerprint** of a readable sheet: rule count, plus a hash of the `cssText` of the first, the
-  middle and the last rule, plus `decodedBodySize` from the resource timing entry when available.
-  Reading three rules is cheap. A match means: render the template, adopt, no walk.
-- **Blocked sheets**: keyed by URL. The cached template is applied immediately (no curtain), the
-  text is fetched as usual, hashed, and the mirror replaced only if the hash differs.
-- **Revalidation.** A sampled fingerprint can miss an edit in the middle of a file. So once per
-  24 h per sheet, in `requestIdleCallback` slices, the sheet is walked fully and compared with the
-  template. A difference replaces the mirror and the record.
-- **Not cached**: constructed sheets, `<style>` texts shorter than 2 KB, sheets that contain one
-  of the template control characters (REWRITE-RULES.md, section 13).
-- **Judged by one parser.** A template holds only text that the output gate let through, and for
-  some of it the browser's own parser was the judge (REWRITE-RULES.md R52). Another browser
-  version may read a text differently. So a record is bound to the browser's major version the
-  way it is bound to the build: a record with another `browser` value is ignored and built again.
-  A parameter change needs no new check, because parameters change only numbers inside our own
-  text (REWRITE-RULES.md, section 13).
-- **Write and last use.** After load, in an idle callback, the engine sends one `cache.put`. It
-  carries the new or changed entries (`sheets`) and the keys of the entries that matched on this
-  page (`used`), by fingerprint or, for a blocked sheet, by URL. The worker merges the entries
-  into the record of `sender.origin` and sets the `at` of every entry that is new, changed or
-  used, with its own clock. The `at` of the record is the newest `at` of its entries. When
-  nothing is new and nothing changed, the message carries only keys. There is no extra message
-  for the last use. Like everything in `cache.put`, the keys can touch only the record of the
-  sender's origin.
-- **Limits.** Sizes are characters: key, fingerprint and template text of an entry. Every write of
-  the worker keeps both limits. An install and an update empty the store.
-  - One origin holds at most 16 MB. The largest page measured has 5217 KB of mirror text
-    (github.com, `research/README.md`, "Mirror size and parse cost"), the pages of one site share
-    most of their sheets, and 3 times the largest page leaves room for the sheets that only some
-    page types use. Over the limit the entries of that origin with the oldest `at` are dropped
-    first, until the record fits. An entry that alone is over the limit is not stored.
-  - The whole store holds at most 256 MB. Over it whole origins are dropped, the one with the
-    oldest record `at` first.
-  - The worker keeps the size of each record next to the record, so it does not read templates
-    to count.
-  - Dropping costs only time: a sheet without an entry is walked again.
-  - A template is the mirror text with slots in place of the colours, so it is expected to be
-    about the size of the mirror. That is an expectation, not a measurement. M6 measures the
-    template text of the bench pages before it builds the store, and corrects the 2 limits by a
-    plan correction if they are off (`docs/milestones/M6-performance.md`, task 4).
-  - The first numbers of this plan were 5 MB per origin and 500 origins, with one `at` per
-    origin. They dated from the time when the plan took the mirror of a page to be about a third
-    of its CSS, which was true for the first prototype only. One page could fill its origin,
-    nothing said what to drop inside an origin, and 500 origins of 5 MB allowed 2.5 GB, which
-    nobody chose (STATUS.md, "Plan corrections").
+**Key and print.** The key finds a sheet, the print says whether it is still the same:
+
+| Sheet                                                            | Key                                                                                              | Print (`fp`)                                                                                                                                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a linked one with rules that the page may read                   | its address                                                                                      | a hash of the number of rules and of the text of the first, the middle and the last one, and the size of the file (`decodedBodySize`). Of a large at-rule the same 3 rules inside it are taken |
+| a `<style>`                                                      | `s:` and the hash of its text, and the base address of the document when there is a `url(` in it | the number of rules                                                                                                                                                                            |
+| a linked one with hidden rules (of another origin, without CORS) | `h:` and its address                                                                             | empty: its text tells later                                                                                                                                                                    |
+
+The hash (`src/core/hash.ts`) is quick and keeps no secret: two texts with the same one can be made
+on purpose. All that comes of it are wrong colours on pages of the same origin.
+
+**Not kept:**
+
+- sheets that script has changed, sheets with `@import`, empty ones, constructed ones and the
+  `<style>` of an SVG: they have no key;
+- sheets with a rule that could not be walked (`errors`);
+- sheets with fewer than 20 rules, because a walk is as quick. Unless their rules are hidden: there
+  the page would have to wait for the text;
+- anything in a private window. The cache is not even asked there.
+
+**Asking.** The top frame sends `cache.get` when smart mode starts, so right after the gate has
+opened. A frame inside sends it with its first sheet that has a key. Each document asks once. The
+answer is the whole record of the origin in one message (DECISIONS.md, D57). Its templates are
+unpacked off the main thread: at once the ones that were used last, up to 600 000 characters of
+packed text, the others when a sheet asks for them.
+
+**Using.** What fits by key and print, and by level (section 6, "Copies of a sheet"), is rendered
+with the colours of now and adopted, without a walk. The document then knows about the names of
+variables what it would know after a walk.
+
+- A sheet with rules that can be read does not wait for the answer. Its walk begins at once, and is
+  dropped when the answer comes in time (section 6, "Time slicing").
+- A sheet with hidden rules waits for the answer. It gets its mirror before its text is there, as
+  soon as it is known that the text may be asked for (section 6, "What may be asked for"). The text
+  is asked for all the same. When its hash is another one than the kept one, the sheet is walked.
+
+**Storing.** 1 s after the page has loaded, or 5 s after the first sheet when it does not finish
+loading. One sheet after the other, the one with the most rules first, because the page can be left
+at any time. Each is packed (`deflate-raw`, then base64) and sent in a message of its own. Before
+each one everything else in the page goes first: `scheduler.postTask()` with the priority
+`background`, and not `requestIdleCallback()`, which never comes on a page that animates all the
+time (PITFALLS.md P103). The text of rules is read for at most 8 ms in one go. A text in the page
+can be another one on every visit. So the first time only its key is stored, with an empty `tpl`,
+and its template when it comes a second time.
+
+**Comparing.** The print of a linked file does not see an edit in the middle that leaves its size as
+it was. So the hash of the whole text is kept as well, and when the page rests it is compared: for
+each sheet that came from the cache and whose file came over the network (`transferSize` above
+`encodedBodySize`), or that was used last more than 1 hour ago. When it differs, the sheet is walked
+and the new template stored. A `<style>` needs no such look, its key is the hash of its text.
+
+**Last use.** The keys of the kept sheets that the page has used go into one last message (`used`).
+Not those that were used within the last hour too, unless they had to be compared. The worker sets
+the time with its own clock. Like everything in `cache.put`, the keys can touch only the record of
+the origin that has sent them.
+
+**Judged by one parser.** A template holds only text that the output gate let through, and for some
+of it the browser's own parser was the judge (REWRITE-RULES.md R52). Another browser version may
+read a text differently. So a record is bound to the major version of the browser as it is bound to
+the build: a record of another one is ignored and built again. An install and an update, of the
+extension or of the browser, empty the store. A parameter change needs no new check, because
+parameters change only numbers inside our own text (REWRITE-RULES.md, section 13).
+
+**Limits.** Sizes are characters: key, print and packed text of an entry. They stand in
+`src/background/start.ts`, and every write of the worker keeps them:
+
+- one origin holds at most 2 MB, which is 3 times the largest page measured (GitHub: 682 KB). Over
+  the limit the entries with the oldest `at` go first. An entry that alone is over the limit is not
+  stored;
+- the whole store holds at most 64 MB. Over it whole origins go, the one with the oldest last use
+  first;
+- the worker keeps the size of each entry next to the record, so it does not read templates to
+  count;
+- dropping costs only time: a sheet without an entry is walked again.
 
 ## 13. Frames
 
@@ -765,19 +816,21 @@ type CacheRecord = {
 
 ## 14. What can still flash, and why it is accepted
 
-| Case                                                                                             | Result                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| first visit, cross-origin sheet without CORS, or a sheet that lost shorthands                    | curtain (uniform dark) until the browser has loaded the sheet and we have its text. The two run in parallel when we may ask at once (section 6)                            |
-| cross-origin sheet without CORS that is found after first contentful paint                       | original colours for the length of our fetch, or for what it lags behind the browser's own load when we may ask at once                                                    |
-| first visit, walks that take more than 40 ms together                                            | curtain for the sliced walk                                                                                                                                                |
-| huge sheet that arrives after the curtain is gone                                                | original colours until its sliced walk ends                                                                                                                                |
-| `push()` into an `adoptedStyleSheets` array that the page read long ago                          | that component stays light until the next trigger                                                                                                                          |
-| subframe scripted synchronously by its parent                                                    | one light frame inside that subframe                                                                                                                                       |
-| backgrounds inside a shadow root while the curtain is on                                         | the page's colours until the root is reconciled, before the next paint for a readable sheet                                                                                |
-| the page's own `!important` in a layer, in a `style` attribute or in a rule with more than 3 ids | the curtain does not cover that element                                                                                                                                    |
-| a dark logo, a drawing on a white plate, a light photo under text                                | as the page shows it until it was looked at: after `DOMContentLoaded`, while idle, and after the file has arrived. That was 1 or 2 frames in fixture F60 and 3 to 5 in F62 |
-| the page puts another picture into an `<img>`                                                    | the new picture as it is, until it was looked at                                                                                                                           |
-| the style sheet of another site imports from a third site that the page has not used             | its rules stay light (limit L34)                                                                                                                                           |
+| Case                                                                                               | Result                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| first visit, cross-origin sheet without CORS, or a sheet that lost shorthands                      | curtain (uniform dark) until the browser has loaded the sheet and we have its text. The two run in parallel when we may ask at once (section 6)                            |
+| cross-origin sheet without CORS that is found after first contentful paint                         | original colours for the length of our fetch, or for what it lags behind the browser's own load when we may ask at once                                                    |
+| first visit, walks that take more than 40 ms together                                              | curtain for the sliced walk                                                                                                                                                |
+| huge sheet that arrives after the curtain is gone                                                  | original colours until its sliced walk ends                                                                                                                                |
+| a later visit, a linked file with an edit in the middle and the same size as before                | the colours of the last visit for the rules that have changed, until the page rests (section 12)                                                                           |
+| `push()` into an `adoptedStyleSheets` array that the page read long ago                            | that component stays light until the next trigger                                                                                                                          |
+| subframe scripted synchronously by its parent                                                      | one light frame inside that subframe                                                                                                                                       |
+| backgrounds inside a shadow root while the curtain is on                                           | the page's colours until the root is reconciled, before the next paint for a readable sheet                                                                                |
+| the page's own `!important` in a layer, in a `style` attribute or in a rule with more than 3 ids   | the curtain does not cover that element                                                                                                                                    |
+| a dark logo, a drawing on a white plate, a light photo under text                                  | as the page shows it until it was looked at: after `DOMContentLoaded`, while idle, and after the file has arrived. That was 1 or 2 frames in fixture F60 and 3 to 5 in F62 |
+| a button that comes into view over a dark part which it is not in, a picture beside it for example | our colours until the look after it is in view (section 16)                                                                                                                |
+| the page puts another picture into an `<img>`                                                      | the new picture as it is, until it was looked at                                                                                                                           |
+| the style sheet of another site imports from a third site that the page has not used               | its rules stay light (limit L34)                                                                                                                                           |
 
 ## 15. Pictures
 
@@ -912,3 +965,83 @@ arrives. An error in one picture is no error of the engine: that picture stays a
 **In a test build** the mark `images` says when the work began, also when there was none, and
 `work.open` how much is left: jobs that wait or run, a search that is not at its end, pictures that
 wait to be shown. The harness takes a page for settled only when it is 0 (TESTING.md, section 5).
+
+## 16. Parts that keep the colours of the page
+
+Product rule 3 leaves a dark part of a light page as it is. What stands on it was made for it, so it
+has to keep its colours too: a white button on a dark blue header would become as dark as the
+header. On GitLab the contrast of such a button to its ground was 17.1, and 1.0 after us. So far
+this is done for buttons. Lines, frames, dots, logos and badges on such grounds are open (limit
+L36).
+
+What is written: REWRITE-RULES.md, section 19. This section says which elements are looked at, when,
+and within which limits. Code: `src/engine/keep.ts` (which buttons, which rule, when),
+`src/engine/grounds.ts` (what an element lies on), `src/core/color/contrast.ts`. Tests:
+`tests/e2e/keep.spec.ts`, fixture F12.
+
+**What is looked at.** `a`, `button`, `summary`, `[role=button]`, `input` of the types `submit` and
+`button`, and the fields `input`, `select` and `textarea`. Elements with the same name and classes,
+in a parent with the same name and classes, are one kind. Of each kind only the first ones are
+looked at. The box of a button is the button itself or, when it paints nothing, the only element in
+it, at most 2 levels down. A `::before` or `::after` that covers it counts as its box too. A link
+without a box is no button, and neither are the others of its kind.
+
+**What it lies on** (`groundOf()`). First the nearest element around it that paints something: a
+colour with an alpha above 0.5, a gradient, a picture. Then, when the button is in view, what lies
+below its middle (`elementsFromPoint()` of its own root, PITFALLS.md P101): a page can put a button
+over something that it is not in. The first element there that paints something, is not in the
+button, does not hold it and reaches around it on all sides is its ground.
+
+**Does the ground look as on the page?**
+
+| Answer           | When                                                                                                                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| yes              | its colour is one that a white or pale ground never gets from us (an L above 0.5, or darker than what white becomes), or all colours of the page that become this one were about as dark, less than 0.06 of L lighter. Or it is a photo that we have not changed |
+| no               | the colours of the page that become this one were lighter, or it is a photo that we have made darker                                                                                                                                                             |
+| the text decides | some of these colours were lighter and some were not, or none is known. A text colour of the ground that is light now and was dark says no, one with an L of 0.94 or more says yes                                                                               |
+| not known        | the text does not tell either, or a background picture of ours lies there. Nothing is done                                                                                                                                                                       |
+
+The colours of the page that become one of ours come from `sourcesOf()` (REWRITE-RULES.md, section
+13), as in section 10.
+
+**One rule for all of them.** A rule belongs to a selector, not to an element, so that a button that
+comes later has its colours at once. It is written only if every button that was looked at, and that
+the selector matches, wants it. A rule for the buttons on one ground is also tried on the first 60
+elements that its selector finds: none that is visible may lie on a ground that we have changed. A
+rule that fails this is refused and not tried again.
+
+**The text in it.** When a new rule is there, the first text in a button that it is for is read
+again. If its contrast is below 2.5, it mostly has its colour from outside of the button, where it
+is light now. Then it gets the colour that it had on the page. If that does not help, the rule is
+taken back and refused.
+
+**When.** Before a paint (`requestAnimationFrame()`), where the browser needs the styles anyway, and
+never while the curtain is down.
+
+- **All buttons** are looked at when the engine starts, when something has changed that can change a
+  ground (a walk, an edit by script, the parameters, a new picture, the number of sheets in a root),
+  and when an attribute of `html` or `body` other than `style` has changed. After such a look the
+  page has rest for 20 times as long as it took.
+- **Some of them** in between: those in new elements; those in a part whose class changes, for parts
+  that are `fixed` or `sticky` and for parts that lie on something that they are not in; and those
+  that were hidden or out of view, once 60% of them is in view (`IntersectionObserver`).
+
+**No fading.** Without help a button with a transition would fade from our colours to those of the
+page. So new rules come together with a sheet that switches the transitions of these buttons off. It
+is taken away 1 s later (4 s while the page is loading), when the browser is idle.
+
+**Limits.**
+
+| What                                        | Limit                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| elements of one kind that are looked at     | 12, among the first 60                                             |
+| hidden ones of a kind that are waited for   | 3                                                                  |
+| elements that are waited for at a time      | 400                                                                |
+| the box of a button                         | 8 to 100 px high, up to 520 px wide                                |
+| elements in a button that keeps its colours | 30                                                                 |
+| names in a selector                         | 4 steps up, 8 classes for each                                     |
+| the class text that a selector may hold     | 2000 characters                                                    |
+| rules in one root                           | 500. Then all of them go, and those that a look chooses come again |
+
+In a test build `looks` in the probe counts the looks and how long they took (TESTING.md, section
+5). What they cost on real pages: STATUS.md, "Cost".

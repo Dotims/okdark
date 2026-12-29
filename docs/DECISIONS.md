@@ -940,6 +940,72 @@ a page rule with `!important` and more than 3 ids shows its colour through the c
 smaller price: one element for a moment on such a page, against a layout of the whole text on every
 load (measured on pages with a font file of their own).
 
+## D55. Every colour that we change stands beside the one of the page
+
+Product rule 3 leaves a dark part of a light page as it is. A white button on it was made for that
+ground, and it became as dark as the ground: on GitLab its contrast fell from 17.1 to 1.0. So what
+stands on such a ground has to keep its colours, and which elements that are is known only when the
+page is there, long after the mirrors were written.
+
+Every colour of ours is therefore written as `light-dark(<the page's>,<ours>)` (REWRITE-RULES.md,
+R70). All elements have a dark scheme, so ours is seen. One rule of ours that gives a part a light
+scheme brings back all colours in it at once, also those of its states and of what is in it (R71).
+Which parts: `src/engine/keep.ts` (RUNTIME.md, section 16).
+
+Evidence: `tests/e2e/keep.spec.ts`, for example "the states of a kept button are the ones of the
+page". The expected value of a button in F12 was changed to "same". Cost: 0.6 to 1 ms more for a
+full style pass over 6000 elements. What the looks cost: STATUS.md, "Cost".
+
+Other ways, not tried:
+
+- To write the colours of the page into a rule for each kept part. It would have to repeat every
+  rule of the page that is for the part, with its states, its pseudo-elements and its order.
+- To leave the rules for such parts out of the mirror. A rule does not say what an element lies on,
+  and the same class is used on light grounds too.
+
+Price: the mirror text is longer (not measured for a whole page). A picture that we have changed and
+a filter are no colours: they need a switch of their own (`--dm--keep`).
+
+## D56. Copies of a sheet share one mirror
+
+The start page of GitHub loads the same file with cascade layers 4 times. On such a page every
+change of a sheet list has all styles and all text worked out again (PITFALLS.md P102), and the 3
+copies were walked, rendered and adopted like any other sheet. Of sheets with the same rules only
+the last one can win. So they have one mirror, and it stands once, at the place of the last copy
+(RUNTIME.md, section 6).
+
+A walk depends on one thing outside of its sheet: which names of variables have companions by then
+(REWRITE-RULES.md, R17). So a walk notes the level that it knew for each name, and a copy that comes
+when more is known is walked again.
+
+Evidence: `tests/e2e/copies.spec.ts`. On that page, from a recording: the copies were about a
+quarter of the time to the first paint, and the full style passes went from 15 to 17 down to 14. The
+page alone has 6 to 7.
+
+Rejected: to compare sheets by their address alone. Script can change one copy, and two sheets with
+the same address can have different media.
+
+## D57. The cache answers once, with packed templates
+
+Supersedes D42, and is the built form of D11. D42 wanted 2 steps, first the keys and then the
+templates that fit, because an answer with 5 MB takes 112 to 146 ms. Now a template is packed
+(`deflate-raw`, then base64), and one answer holds the whole record of the origin.
+
+Evidence, on the start page of GitHub (STATUS.md, "Cost"): its 6.8 MB of mirror text are 682 KB
+when packed. An answer with 0.7 MB takes 17 to 21 ms, a small one 0.7 to 3 ms, and 58 to 69 ms when
+the worker has to be started first. Packing takes about 102 ms, after the page has loaded. Unpacking
+takes 22 to 27 ms, off the main thread. The second visit walks 42 to 150 rules in place of 33 663,
+and the first paint comes after 428 to 468 ms in place of 800 to 872.
+
+What was open in D42 is solved with the levels of D56: a kept template says for which level each
+name was written, and a sheet is walked when this document knows more.
+
+Rejected: a second question for each template that fits. It is one more way to the worker and back,
+and the answer that it would save takes 21 ms.
+
+Price: an origin with many pages gets the templates of all of them with every answer. The limit of 2
+MB for one origin holds that down.
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray

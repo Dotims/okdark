@@ -1,11 +1,12 @@
 # Rewrite rules
 
-How one page style sheet becomes one mirror sheet, and what becomes of the pictures of a page
-(section 18). Every rule here is built in `src/core/rewrite`, `src/core/images` and `src/engine`. It
-is checked by the 118 checks of section 12, by unit tests and by the fixtures, unless it is marked
-**designed**. The reference engine of the spike (`research/spike/ref-engine.js`) came first and is
-history now: it does not know the rules that were added or changed while the product was built.
-Where this document names it, a number or a finding comes from there.
+How one page style sheet becomes one mirror sheet, what becomes of the pictures of a page (section
+18), and which parts keep the colours of the page (section 19). Every rule here is built in
+`src/core/rewrite`, `src/core/images` and `src/engine`. It is checked by the 118 checks of section
+12, by unit tests and by the fixtures, unless it is marked **designed**. The reference engine of the
+spike (`research/spike/ref-engine.js`) came first and is history now: it does not know the rules
+that were added or changed while the product was built. Where this document names it, a number or a
+finding comes from there.
 
 Rule ids (R1, R2, ...) are stable. Tests and commits refer to them.
 
@@ -62,7 +63,9 @@ special code. Shorthands that contain `var()` are the exception (section 6).
   `unset`, `revert`, `revert-layer`, `none`, `auto`, and the system colours of COLOR.md section 6.
   If the whole value of a pure longhand is one of these, the declaration is copied unchanged.
   One exception: `currentColor` inside the SVG of a `data:` URL is black and is replaced (R45).
-- **R7** A literal (COLOR.md section 6) is replaced by its transformed `rgb()` or `rgba()` text.
+- **R7** A literal (COLOR.md section 6) is replaced by its transformed colour. Every colour that we
+  change is written together with the one of the page, `light-dark(#fff,#121212)` (R70). This
+  document mostly names only ours.
 - **R8** Any other colour function (`lab`, `lch`, `color`, `color-mix`, `light-dark`,
   `contrast-color`, or a literal syntax that contains `var()` or `calc()`) is wrapped as a whole in
   the CSS form of its role: `oklch(from <the function text> ...)`.
@@ -127,8 +130,13 @@ For each declaration `--x: V` (also `@property --x { initial-value: V }`, R36):
   - otherwise nothing is emitted. Two values without a colour go on to R19 all the same: an image
     that stands beside other words (check T5), and one absolute address alone, `url(https://...)`.
 
-  Which names have companions is known in the order of the walk. A definition without a colour that
-  is walked before the first one with a colour gets no such reset.
+  What the document knows about a name is its **level** (`Level` in `companions.ts`): 0, no
+  definition has given it companions so far; 1, it has one for each role; 2, it also has parts of
+  R19. A level only goes up, and it is known in the order of the walk. So a definition without a
+  colour that is walked before the first one with a colour gets no such reset. A template notes the
+  lowest level that a definition of each name was written for (section 13). When the document knows
+  more by then, a copy of the sheet and a template from an earlier visit are not used but walked
+  (RUNTIME.md, sections 6 and 12). A sheet without copies is not walked again for that.
 
 - **R18** If `V` is exactly one `var(--y)` or `var(--y, ...)` token, also emit
   `--x--dmbgc: var(--y--dmbgc)`, `--x--dmbgi: var(--y--dmbgi)`, `--x--dmbdc: var(--y--dmbdc)` so
@@ -313,17 +321,18 @@ width asked for the names.
   `sepia()`, `saturate()` and `hue-rotate()` are passed over. Every other function (`blur()`,
   `drop-shadow()`, `opacity()`, a `var()`) is the _rest_.
 
-  | What the filter does                            | Example                   | Written as                                                                        |
-  | ----------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------- |
-  | everything comes out in one grey below 0.5      | `brightness(0)`           | the filter, and behind it `invert(1) hue-rotate(180deg)`                          |
-  | everything comes out in one grey of 0.5 or more | `brightness(0) invert(1)` | copied                                                                            |
-  | dark comes out light, and light dark            | `invert(1)`               | `--dm--i: var(--dm--own) <the filter>; filter: var(--dm--i, <the rest, or none>)` |
-  | anything else, also `invert(1)` twice           | `brightness(1.1)`         | R57                                                                               |
+  | What the filter does                            | Example                   | Written as                                                                                         |
+  | ----------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------- |
+  | everything comes out in one grey below 0.5      | `brightness(0)`           | the filter, and behind it `var(--dm--keep, invert(1) hue-rotate(180deg))`                          |
+  | everything comes out in one grey of 0.5 or more | `brightness(0) invert(1)` | copied                                                                                             |
+  | dark comes out light, and light dark            | `invert(1)`               | `--dm--i: var(--dm--own, var(--dm--keep)) <the filter>; filter: var(--dm--i, <the rest, or none>)` |
+  | anything else, also `invert(1)` twice           | `brightness(1.1)`         | R57                                                                                                |
 
   An `invert()` of 0.3 to 0.7 leaves one grey, above 0.7 it turns. No mirror changes what an
   `<img>`, a `<video>` or a `<canvas>` shows, so what the page turns there has to stay turned: the
   base sheet sets `:where(img, video, canvas) { --dm--own: }`, and the helper then holds the filter
-  of the page. An `<img>` with such a filter is left alone by section 18 (R60).
+  of the page. An `<img>` with such a filter is left alone by section 18 (R60). `--dm--keep` does
+  the same in a part that keeps the colours of the page (R71).
 
   A variable that holds a whole filter, 2 functions or more, gets only `--x--dmbg`, made in the same
   way. One function alone can be a part of a filter that is put together somewhere else, so it is
@@ -353,7 +362,7 @@ of R29, also for the media of an `@import` and in the surface index of R48. An e
 asked "contains `print`, and neither `screen` nor `all`", which wrongly dropped `not print`
 (PITFALLS.md P35). A disabled sheet has no mirror.
 
-Every sheet we adopt (curtain, base, attributes, mirrors, inline, images) is created with
+Every sheet we adopt (curtain, base, attributes, mirrors, inline, images, kept) is created with
 `new CSSStyleSheet({ media: 'screen, okdark' })`, so printing uses the page's original colours
 (check T31). The unknown media type `okdark` never applies. It marks a sheet as ours, also for an
 engine of another version of the extension that starts in the same document (`src/engine/own.ts`).
@@ -406,7 +415,8 @@ shadow root (`hasSwitch` in `src/engine/sheets.ts`). `BASE` in `src/engine/attri
 - Not registered on purpose, because they have to reach every shape of a drawing: the switches
   `--dm--flip`, `--dm--mixed`, `--dm--line`, `--dm--keep` and `--dm--bar` of R44. They are set at
   the root of a drawing and inherited. The same goes for `--dm--p0`, `--dm--p1` and so on, the
-  pictures of R68: they are set at the root of the document.
+  pictures of R68: they are set at the root of the document. A kept part (R71) sets `--dm--keep` and
+  its pictures on itself and on everything in it.
 
 ## 11. Inline styles and presentational attributes
 
@@ -594,7 +604,7 @@ keyframe whose last declaration ends open keeps its closed declarations. T56 a `
 
 A walk gives a **template**: mirror text with colour slots left open, so that a parameter change
 needs no CSSOM walk. (The reference engine emits final CSS text.) Code: `src/core/template/slots.ts`
-and `src/engine/walker.ts`. Keeping templates between visits belongs to M6 (**designed**).
+and `src/engine/walker.ts`. Templates are kept for the next visit (RUNTIME.md, section 12).
 
 Seven slot kinds, written with control characters that page text cannot bring in:
 
@@ -630,19 +640,24 @@ so the page's own picture is seen. A new picture becomes its value, and no mirro
 control characters is refused by the output gate like open text and counted in `unclosed` (R52), so
 a slot in a template is always ours.
 
-`makeRender(params, names)` gives the function that turns template text into CSS text: it cuts the
-text at the slot marks and fills each part, with a memo of 4096 colours per role. `names` holds the
-properties of the `P` slots. The `sourcesOf()` of that function goes the other way: which colours of
-the page became this one of ours (RUNTIME.md, section 10). It lives in the core library and is the
-only place that calls the role transforms at run time.
+`makeRender(params, { names, keeps })` gives the function that turns template text into CSS text: it
+cuts the text at the slot marks and fills each part, with a memo of 4096 colours per role. `names`
+holds the properties of the `P` slots. With `keeps` every slot but `U` and `P` is filled with the
+pair of R70, which is what the engine does. That function has 2 more: `made()` says what a colour of
+the page becomes, and `sourcesOf()` goes the other way: which colours of the page became this one of
+ours (RUNTIME.md, sections 10 and 16). It lives in the core library and is the only place that calls
+the role transforms at run time.
 
-A template is plain data: `{ head, parts, stats }`. `parts` holds the text of each top-level rule,
-empty for a rule that needs no mirror, so that an edited sheet can replace single rules (RUNTIME.md
-section 6). `head` holds the `@namespace` rules, which have to stay in front of a media wrapper.
-`stats` is `{ rules, lost, unscoped, unclosed, asked, errors, layer, darkFor }`. `unclosed` counts
+A template is plain data: `{ head, parts, stats, levels }`. `parts` holds the text of each top-level
+rule, empty for a rule that needs no mirror, so that an edited sheet can replace single rules
+(RUNTIME.md section 6). For a sheet that nobody edits it is one text. `head` holds the `@namespace`
+rules, which have to stay in front of a media wrapper. `levels` holds the level of R17 for each
+variable that the sheet defines. `stats` is
+`{ rules, lost, unscoped, unclosed, asked, errors, layer, darkFor, movesAll }`. `unclosed` counts
 the declarations and blocks that the writers of R55 refused, `asked` the questions they put to the
 parser (R52), `layer` is the name of the first cascade layer (R42), `darkFor` holds the selectors of
-the rules whose `color-scheme` is dark for everybody or a `var()` (RUNTIME.md, section 10).
+the rules whose `color-scheme` is dark for everybody or a `var()` (RUNTIME.md, section 10),
+`movesAll` the media lists of the rules for `*` that have a transition (RUNTIME.md, section 5).
 
 The writers of R55 check a declaration as it will be written: the walker renders the declaration
 with the current parameters and checks that text. The verdict does not depend on the parameters,
@@ -660,8 +675,7 @@ became `bg`, `fg` or `bd` is an ordinary slot with that role character, a kept l
 without a slot. This works because none of those rules reads a parameter (the "stays" test has fixed
 numbers for exactly this reason) and because the surface lookup of R48 reads only the sheet that is
 being walked. One thing reaches further than its own sheet: the resets of R17 depend on the names
-that earlier sheets of the document gave companions to. A cached template has to take that into
-account (M6).
+that earlier sheets of the document gave companions to. That is what `levels` is for.
 
 ## 14. Known limits
 
@@ -702,6 +716,11 @@ account (M6).
 | L33 | the filter that R69 makes for a background belongs to a selector, not to a picture                                                                                                                                                                                                                                                                               | where an `@media` or a state like `:hover` puts another picture there, that one is turned too until the next search. At most 50 elements of a rule are looked at, and a class that is set without new elements waits for the next search                                                                                                                                                                                                                                                                                  | accept                                                                              |
 | L34 | what the style sheet of another site imports from a third site that the page has not used                                                                                                                                                                                                                                                                        | it is not asked for (RUNTIME.md, section 6), so its rules stay light                                                                                                                                                                                                                                                                                                                                                                                                                                                      | accept                                                                              |
 | L35 | a blocker that stops single files of an origin, or one kind of request only                                                                                                                                                                                                                                                                                      | the extension can ask for such a file: an origin counts as used as soon as the browser has loaded one file from it, and the check of RUNTIME.md, section 6 is a `fetch()` and no request for a style sheet                                                                                                                                                                                                                                                                                                                | accept                                                                              |
+| L36 | lines, frames, dots, logos and badges on a ground that stays dark: only buttons are kept (section 19)                                                                                                                                                                                                                                                            | they get the colours that they would have on a changed ground, so a white dot on a dark photo can be gone. A line whose ground the same sheet names is safe (R47, step 4)                                                                                                                                                                                                                                                                                                                                                 | open, in work on `feature/keep-lines`                                               |
+| L37 | a button on such a ground that is higher than 100 px or wider than 520 px, that holds more than 30 elements, or that has a drawing of R45 in it                                                                                                                                                                                                                  | it is not kept and becomes dark                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | accept                                                                              |
+| L38 | tabs and fields on such a ground                                                                                                                                                                                                                                                                                                                                 | a tab is not kept, because it belongs to what lies above or below it. A field gets only the line of R73                                                                                                                                                                                                                                                                                                                                                                                                                   | accept                                                                              |
+| L39 | a ground that does not tell if it was as dark on the page: a background picture of ours, a colour that comes from light and from dark ones while its text says nothing                                                                                                                                                                                           | the buttons on it get our colours                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | accept                                                                              |
+| L40 | a linked file that was changed in the middle and has the same size as at the last visit                                                                                                                                                                                                                                                                          | the rules that have changed get the colours of the last visit until the page rests (RUNTIME.md, section 12)                                                                                                                                                                                                                                                                                                                                                                                                               | accept                                                                              |
 
 ## 15. Icons written into the style sheet
 
@@ -1313,9 +1332,9 @@ into its negative is a new fault.
     `-webkit-cross-fade(<the image of the page>, linear-gradient(#000, #000), <share>)`. It is one
     layer as before, so the positions and sizes that the page gives to its layers in other rules
     still fit (DECISIONS.md, D46).
-  - An `<img>` gets `filter: brightness(<1 - share>)`, which is the same mixing. It is a rule like
-    those of R68, so a `filter` of the page wins. A new picture (R62 to R66) comes before the shade:
-    with one there is no shade.
+  - An `<img>` gets `filter: var(--dm--keep, brightness(<1 - share>))`, which is the same mixing. It
+    is a rule like those of R68, so a `filter` of the page wins. A new picture (R62 to R66) comes
+    before the shade: with one there is no shade.
   - Where: on 200 x 80 px or more. A background counts when it has text in it. A background without
     text and an `<img>` count when dark text of the page lies on them with nothing in between
     (RUNTIME.md, section 15, "Text on a picture"; DECISIONS.md, D53). White text on a photo, text on
@@ -1335,16 +1354,16 @@ into its negative is a new fault.
     }
     /* the sheet `images` of the root */
     :where(img[src='...'][srcset='...']) {
-      content: var(--dm--p7);
+      content: var(--dm--keep, var(--dm--p7));
     }
     ```
 
-    One rule serves every `<img>` with the same addresses. `[srcset]` is `:not([srcset])` where
-    there is none, and `source[srcset="..."] ~ ` stands in front when the parent is a `<picture>`.
-    The values are written with `cssString()` (R51) and the rule with `wrap()` (R55). The
-    specificity is zero, so a `content` of the page wins. `content` replaces the natural size of the
-    picture too, so the density is the width of the new picture divided by the natural width of the
-    old one, and 1 for an SVG.
+    `--dm--keep` is the switch of R71. One rule serves every `<img>` with the same addresses.
+    `[srcset]` is `:not([srcset])` where there is none, and `source[srcset="..."] ~ ` stands in
+    front when the parent is a `<picture>`. The values are written with `cssString()` (R51) and the
+    rule with `wrap()` (R55). The specificity is zero, so a `content` of the page wins. `content`
+    replaces the natural size of the picture too, so the density is the width of the new picture
+    divided by the natural width of the old one, and 1 for an SVG.
 
   - A background has the property in its `P` slot (section 13) already, in every mirror.
   - The `#fragment` of an address is kept, because it can choose a part of an SVG file.
@@ -1356,7 +1375,8 @@ into its negative is a new fault.
   done to the page's own picture: ink and a plate can be _turned_, a plate and a surface _dimmed_.
   - An `<img>` is turned with `filter: invert(.93) hue-rotate(180deg)`. White becomes the ground of
     the default preset, and every colour keeps about its hue. A surface cannot be turned: when dark
-    text of the page lies on it (R67) it gets `filter: brightness(0.07)`, else it stays.
+    text of the page lies on it (R67) it gets `filter: brightness(0.07)`, else it stays. All filters
+    of this rule stand in `var(--dm--keep, ...)` (R71).
   - A background is turned with the same filter when the elements of its rule show nothing else: it
     is their only layer, they have no background colour, no filter with `url()`, no text that is
     seen and nothing in them that is larger than 1 px. Where the text is hidden (`text-indent`,
@@ -1372,3 +1392,83 @@ into its negative is a new fault.
 
   A picture that the page may have a copy of is treated like this too when the policy of the page
   allows no address for the copy.
+
+## 19. Parts that keep the colours of the page
+
+A dark part of a light page stays as it is (product rule 3). So what was made for it has to keep its
+colours too, a white button for example. Which elements are looked at, when, and what they lie on is
+in RUNTIME.md, section 16. This section says what is written. Code: `src/core/template/slots.ts`
+(R70) and `src/engine/keep.ts` (the others). Tests: `tests/unit/template/slots.test.ts`,
+`tests/e2e/keep.spec.ts`, fixture F12. Why it is like this: DECISIONS.md, D55.
+
+- **R70 every colour that we change stands beside the one of the page:**
+  `light-dark(<the one of the page>,<ours>)`. The base sheet makes every element dark (section 10),
+  and R30 keeps it dark, so ours is seen. An element that gets a light scheme from us shows the
+  colours of the page, all of them at once, also in its other states.
+
+  | Slot (section 13) | Written as                                                           |
+  | ----------------- | -------------------------------------------------------------------- |
+  | `L`, `S`          | `light-dark(#fff,#121212)`. Ours is written as hex when it is opaque |
+  | `A`               | `light-dark(rgb(255 255 255 / var(--a)),rgb(18 18 18 / var(--a)))`   |
+  | `D`, `T`          | `light-dark(var(--x),oklch(from var(--x) ...))`                      |
+  | `U`               | only ours: it is part of a picture                                   |
+
+  A colour that stays is written once, the way the page has written it.
+
+- **R71 a kept part** is one rule for a selector and for everything in it:
+
+  ```css
+  section.dark > div.row > a.btn.white,
+  section.dark > div.row > a.btn.white * {
+    color-scheme: light !important;
+    --dm--keep: ;
+    --dm--p4: initial;
+  }
+  ```
+
+  - `color-scheme: light` turns every pair of R70 to the colour of the page. It is set on everything
+    in the part, because an element in there can have a scheme of its own.
+  - `--dm--keep`, set to nothing, takes back what is no colour. What is written for a filter (R58)
+    or for a picture (R67 to R69) stands in `var(--dm--keep, ...)` for this.
+  - Each background picture of ours in the part (`--dm--p<N>`, R68) is set to `initial`. Then the
+    `P` slot falls back to the address of the page. A drawing of R45 cannot be taken back, because
+    its text was changed, so a button with one is not kept.
+
+- **R72 which buttons.** The first row that fits:
+
+  | Ground         | Button                                                                                                              | What it gets                                                              |
+  | -------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+  | as on the page | a tab: `role="tab"`, or something in its own colour goes on right above or below it                                 | it is not kept                                                            |
+  | as on the page | a field, or a button for which the ground gives no selector (R75)                                                   | the line of R73 when its edge cannot be seen                              |
+  | as on the page | any other                                                                                                           | R71, for the buttons like it on this ground                               |
+  | changed        | its colour is a strong one (a chroma of 0.07 or more after us) that was lighter on the page, or its text was darker | R71, for the buttons like it. Yellow stays yellow and does not turn brown |
+  | changed        | it was as dark on the page, and its edge cannot be seen now                                                         | the line of R73                                                           |
+  | changed        | any other                                                                                                           | nothing: it has the colours of its mirror                                 |
+
+- **R73 the line.** A black button on a white ground is seen by its colour. When the ground goes
+  dark as well, nobody sees where the button ends. So a box with a colour of its own gets a line of
+  1 px inside: `box-shadow: inset 0 0 0 1px <#000 as bd> !important`. Its edge cannot be seen when
+  neither that colour nor the border nor a shadow of the page has a contrast of 1.35 to the ground.
+  The selector ends in `:where(:not(:focus-visible))`: pages draw their ring for the focus with the
+  same property.
+
+- **R74 text from outside.** A text in a kept button can have its colour from around the button
+  (`color: inherit`), where it is light now. When its contrast to what is behind it is below 2.5,
+  the selector of the button also gets `color: <the colour of the page>`: of the colours that become
+  this one it is the one that can be read best.
+
+- **R75 the selectors.** An element is named by its name and its classes, and the path goes up, 4
+  steps at most, to the next element with a class or an id.
+  - _The buttons like this one_ have exactly the same `class` attribute: `a[class="btn white"]`, or
+    `:not([class])`.
+  - _The buttons like it on this ground_ have at least the same classes (the first 8), so that
+    others can come and go, and the path begins at the ground:
+    `section.dark>div.row>a.btn.white`.
+  - A ground that does not hold the button is no part of its path. Then the rule names the part of
+    the page that the button is in, with exactly the classes that it has now. A header that gets a
+    ground of its own while the page is scrolled mostly gets a class for it, and the rule no longer
+    fits. For a small part (less than half of the window wide) that stays in place while the page is
+    scrolled there is no such rule, because it comes to lie on everything.
+
+  Names are written with `CSS.escape()`, values with `cssString()` (R51), and the rule goes through
+  `wrap()` (R55).

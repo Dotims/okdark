@@ -178,16 +178,16 @@ Calls to the browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both
 
 ## Our own words
 
-| Word      | What it means                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------------- |
-| mirror    | Our style sheet for one style sheet of the page                                                     |
-| role      | What a colour is used for: background, text or line. It decides the formula                         |
-| companion | A custom property of ours beside one of the page, with its colour for one role: `--x--dmbg`         |
-| level     | Which companions a name has: 0 none, 1 one for each role, 2 also those for the parts of a shorthand |
-| kept part | A part of the page that shows the colours of the page. So far a button, with all that is in it      |
-| curtain   | The dark cover over a page that is not ready                                                        |
-| print     | A short text that tells if a style sheet is still the one that was stored                           |
-| look      | One pass over the buttons of a page. For a picture: finding out what it is                          |
-| walk      | One pass over all rules of a style sheet                                                            |
+| Word      | What it means                                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------------------------- |
+| mirror    | Our style sheet for one style sheet of the page                                                                             |
+| role      | What a colour is used for: background, text or line. It decides the formula                                                 |
+| companion | A custom property of ours beside one of the page, with its colour for one role: `--x--dmbg`                                 |
+| level     | Which companions a name has: 0 none, 1 one for each role, 2 also those for the parts of a shorthand (REWRITE-RULES.md, R17) |
+| kept part | A part of the page that shows the colours of the page. So far a button, with all that is in it (RUNTIME.md, section 16)     |
+| curtain   | The dark cover over a page that is not ready                                                                                |
+| print     | A short text that tells if a style sheet is still the one that was stored (RUNTIME.md, section 12)                          |
+| look      | One pass over the buttons of a page. For a picture: finding out what it is                                                  |
+| walk      | One pass over all rules of a style sheet                                                                                    |
 
 More of them are in PLAN.md, section 10.

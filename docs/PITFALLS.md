@@ -35,7 +35,7 @@ times slower. Do: plain custom properties, no `@function`.
 
 **P7. Dynamic colours compute to `oklch(...)`.**
 You see: a page script that parses `getComputedStyle(...).color` with an `rgb(` pattern breaks.
-Do: literals and companions are written as `rgb()`; the relative form is the fallback only.
+Do: literals and companions are written as sRGB colours; the relative form is the fallback only.
 
 **P8. JavaScript and the browser must clip the same way.**
 You see: a literal and the same colour through a variable differ slightly. Why: different gamut
@@ -711,3 +711,45 @@ can be hidden for another reason, though. To tell the two apart, go up to the fi
 visible and ask that one for its `content-visibility` (`isSkipped()`). The style of an element
 without a box (`display: none`) loads nothing. Test: "what the browser has not laid out yet is not
 loaded for the extension" in `tests/e2e/requests.spec.ts`.
+
+## Found while building M6
+
+Chromium 161, on real pages and on recordings of them.
+
+**P100. A page that gives every element a transition fades to our colours.**
+You see: booking.com hangs for 3 seconds for somebody who wants less motion. Why: many pages have
+`* { transition-duration: 0.01ms !important }` in `prefers-reduced-motion`. That is a transition of
+all properties for every element, so each colour that our sheets change starts one, thousands at a
+time. It took 3054 ms, and 453 ms after the fix, which is the time of the page itself. Do: switch
+all transitions off while our sheets come in: `adoptStill()` in `src/engine/style.ts` (RUNTIME.md,
+section 5). Test: "our colours start no transition on a page where everything has one" in
+`tests/e2e/keep.spec.ts`.
+
+**P101. `document.elementsFromPoint()` does not look into shadow roots.**
+You see: a button in a shadow root seems to lie on nothing, or on its host. Why: the list holds the
+elements of the tree that was asked, and of a shadow root only its host. Do: ask the root of the
+element, `element.getRootNode().elementsFromPoint()` (`src/engine/grounds.ts`).
+
+**P102. A page that loads a sheet with `@layer` more than once pays for every change of any sheet.**
+You see: every sheet that comes, goes or gets a rule costs a full pass of all styles and all text,
+also one without a layer, and also without the extension. The start page of GitHub loads one file
+with layers 4 times: a pass takes 60 ms there, and 150 to 155 ms with us (2091 elements). Why: the
+reason inside of Chrome was not looked for. It is more than the table of P97 says, which holds for
+sheets that stand once. Do: fewer changes. Copies share one mirror (DECISIONS.md, D56), and the list
+is not written again for a sheet of ours that goes by itself (`isQuiet()` in `src/engine/keep.ts`).
+
+**P103. `requestIdleCallback()` never comes on a page that animates all the time.**
+You see: nothing was stored for the start page of GitHub, painted without a graphics card. Why: each
+frame takes all of its time, so the page is never idle. Do: a `timeout`, or
+`scheduler.postTask(..., { priority: 'background' })`, which comes when nothing else waits
+(`src/engine/cache.ts`).
+
+**P104. `scheduler.yield()` goes on before a message that has arrived.**
+You see: the answer of the worker is there, and the walk that it would save runs to its end. Why:
+what follows a `yield()` goes before all other tasks of the page, messages too. Do: as long as an
+answer is awaited, give way with `setTimeout()` (the slices in `src/engine/sheets.ts`). Test: "what
+is stored can arrive while a long sheet is walked" in `tests/e2e/cache.spec.ts`.
+
+**P105. `CompressionStream` knows `gzip`, `deflate` and `deflate-raw`, and nothing else.**
+You see: a `TypeError` for `zstd` and for `br`. Do: `deflate-raw`, which has no header
+(`src/engine/cache.ts`).

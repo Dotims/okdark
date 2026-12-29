@@ -90,8 +90,8 @@ evidence is in `docs/STATUS.md`, "Plan corrections".
 | What could not be proven is left out and listed as a limit                                                                                               | yes: limits L16, L17 and L19 to L35 in REWRITE-RULES.md                                                                                                                                                                          |
 
 Open: the engine is further over its size budget than before (STATUS.md, open question 1), and on
-real pages with more than 5000 rules it works for 0.4 to 1.8 s on a busy machine, on every visit,
-because nothing is kept yet (M6).
+real pages with more than 5000 rules it works for 0.4 to 1.8 s on a busy machine. Since `1e54c57`
+that is so on the first visit only (M6, task 4).
 
 ## Report to the owner
 

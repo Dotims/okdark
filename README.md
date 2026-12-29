@@ -4,10 +4,9 @@ A dark mode extension for Chrome. It turns light websites dark and changes nothi
 itself.
 
 **Status: in development, no release yet.** Since 28 December 2026 it runs in the owner's own
-Chrome, from a folder on the disk. Not good yet: heavy pages take their time on every visit, because
-nothing is kept for the next one, some buttons lose their shape, and one dark page was not
-recognised as dark. What is done, what is open and every number is in
-[`docs/STATUS.md`](docs/STATUS.md).
+Chrome, from a folder on the disk. Not good yet: heavy pages take their time on the first visit,
+white lines and dots on dark parts of a page can vanish, and one dark page was not recognised as
+dark. What is done, what is open and every number is in [`docs/STATUS.md`](docs/STATUS.md).
 
 ![Original, Dark Reader, Chrome's built-in flag, okdark's first engine](research/evidence/wikipedia-4way.jpg)
 
@@ -16,7 +15,10 @@ recognised as dark. What is done, what is open and every number is in
 - **Light pages get dark:** backgrounds, text, lines, forms, shadows, and also dark logos, icons and
   charts in image files. The colours are not simply inverted. Each one is changed for what it is
   used for, so a blue button stays blue.
-- **What is dark stays:** a page that is dark by itself, and a dark header on a light page.
+- **What is dark stays:** a page that is dark by itself, and a dark header on a light page with its
+  white buttons.
+- **The second visit is quicker:** what was worked out for the style sheets of a site is kept in the
+  extension. Nothing is kept of a private window.
 - **No list of fixes for single sites.** When a page comes out wrong, a general rule is missing.
 - **In the popup:** on or off, everywhere or for one site, the modes Smart, Invert and Off, 4
   presets, a slider for how dark it gets, and a check of how well the text of the page can be read.
@@ -82,11 +84,11 @@ open". Take the others when you need them.
 | [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted              |
 | [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                         |
-| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R69), and what is not covered (limits L1 to L35)        |
+| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L40)        |
 | [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                              |
 | [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                              |
-| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P99)                      |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D54)                          |
+| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P105)                     |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D57)                          |
 | [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                       |
 | [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                   |
 

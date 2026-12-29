@@ -21,16 +21,16 @@ milestone ends with those numbers.
 
 ## 2. Layers
 
-| Layer     | Tool                                       | What it covers                                                                                                                                                                                                                                                                                                                                                                                                 | Command                              |
-| --------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| unit      | Vitest, Node                               | core library: colour, value rewriter, shorthand logic, companions, template render, settings, the output gate with `() => false` as the judge, pictures (what a picture is, its new colours, SVG files). The parts of the worker, of the popup and of the harness that need no browser                                                                                                                         | `pnpm test`                          |
-| browser   | Playwright, injected engine bundle         | walker and mirrors against real CSSOM: the 118 mechanism checks, the judge, the hostile fuzz (8000 cases, seed 1), the gate fuzz (60 000 texts, seed 1), JS versus browser colour equality for every preset, the same values as the reference engine on 3 pages (with the colour formulas of the product, see section 9), 3600 random edits of live sheets, the hook script, old HTML colours, the cache store | `pnpm test:browser`                  |
-| gate      | Playwright, the engine and its mutants     | the output gate against the browser's parser: the gate fuzz with seeds 1, 2 and 3 and 250 000 texts each, then the mutants                                                                                                                                                                                                                                                                                     | `pnpm test:gate`                     |
-| e2e       | Playwright with the built extension loaded | the real thing: start-up gate, worker, `css.fetch`, open tabs, back/forward cache, first frames, how often our sheets have the text of a page laid out again, pictures, light and dark pages of one site, what is asked for and what is not (also beside a second extension that blocks a host), popup and options page (with an accessibility check), and controls of the harness itself                      | `pnpm e2e`                           |
-| score     | `harness/`                                 | metrics per fixture, thresholds, report with pictures                                                                                                                                                                                                                                                                                                                                                          | part of `pnpm e2e`                   |
-| bench     | not built (M6)                             | walk time, recalc time                                                                                                                                                                                                                                                                                                                                                                                         | `pnpm bench` prints "bench: not yet" |
-| size      | `harness/size.mjs`                         | bytes of `engine.js` and `hook.js` against the budget                                                                                                                                                                                                                                                                                                                                                          | `pnpm size`                          |
-| live copy | `harness/live.mjs`                         | no test: puts the release build into a browser that is open, see below                                                                                                                                                                                                                                                                                                                                         | `pnpm live`                          |
+| Layer     | Tool                                          | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Command                              |
+| --------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| unit      | Vitest, Node                                  | core library: colour, value rewriter, shorthand logic, companions, template render, settings, the output gate with `() => false` as the judge, pictures (what a picture is, its new colours, SVG files), the hash and the packing of the cache. The parts of the worker, of the popup and of the harness that need no browser                                                                                                                                                | `pnpm test`                          |
+| browser   | Playwright, injected engine bundle            | walker and mirrors against real CSSOM: the 118 mechanism checks, the judge, the hostile fuzz (8000 cases, seed 1), the gate fuzz (60 000 texts, seed 1), JS versus browser colour equality for every preset, the same values as the reference engine on 3 pages (with the colour formulas of the product, see section 9), 3600 random edits of live sheets, the hook script, old HTML colours, the cache store                                                               | `pnpm test:browser`                  |
+| gate      | Playwright, the engine and its mutants        | the output gate against the browser's parser: the gate fuzz with seeds 1, 2 and 3 and 250 000 texts each, then the mutants                                                                                                                                                                                                                                                                                                                                                   | `pnpm test:gate`                     |
+| e2e       | Playwright with the built extension loaded    | the real thing: start-up gate, worker, `css.fetch`, open tabs, back/forward cache, first frames, how often our sheets have the text of a page laid out again, buttons that keep their colours, copies of a sheet, a second visit with the cache, pictures, light and dark pages of one site, what is asked for and what is not (also beside a second extension that blocks a host), popup and options page (with an accessibility check), and controls of the harness itself | `pnpm e2e`                           |
+| score     | `harness/`                                    | metrics per fixture, thresholds, report with pictures                                                                                                                                                                                                                                                                                                                                                                                                                        | part of `pnpm e2e`                   |
+| bench     | not built (M6, in work on `feature/m6-bench`) | walk time, recalc time                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `pnpm bench` prints "bench: not yet" |
+| size      | `harness/size.mjs`                            | bytes of `engine.js` and `hook.js` against the budget                                                                                                                                                                                                                                                                                                                                                                                                                        | `pnpm size`                          |
+| live copy | `harness/live.mjs`                            | no test: puts the release build into a browser that is open, see below                                                                                                                                                                                                                                                                                                                                                                                                       | `pnpm live`                          |
 
 `pnpm check` runs typecheck, lint, format check, unit tests, build and size check. Run it before
 every commit. `pnpm e2e` runs before every merge of a feature branch: it makes the test build
@@ -173,7 +173,7 @@ Fixtures are hand written and small. No copied third party CSS beyond what a lic
 
 - `waive` needs a reason and is listed in the report. A waiver is removed when the cause is fixed.
 
-Fixture list. 41 of them exist: 50 pages with their cases, 931 probes. **Not built yet:** F13, F53,
+Fixture list. 41 of them exist: 50 pages with their cases, 932 probes. **Not built yet:** F13, F53,
 F54 and F55.
 
 | Id  | Name                   | Tests                                                                                                                                                                                                                                                                                                                     | From                                  |
@@ -187,7 +187,7 @@ F54 and F55.
 | F07 | forms-drawn            | controls drawn with CSS (from `research/spike/controls.html`): ticks and chevrons made of rotated borders, switches, radio dots, tooltip and popover arrows, carets, a spinner, icons in `data:` URLs, mask icons, styled fields. 26 probes, see below                                                                    | M3                                    |
 | F10 | palettes               | unusual palettes (copy of `research/spike/palettes.html`)                                                                                                                                                                                                                                                                 | M3                                    |
 | F11 | native-dark            | a dark site: must stay pixel identical. From M3 its probes (`same` for every background and text colour) are enforced and `identity` is only reported: until detection exists, a grey border without a known surface still changes on a dark page (COLOR.md section 4). From M7 (key `later`) `identity` is at most 0.001 | M3 (probes), M7 (identity, detection) |
-| F12 | mixed                  | light page with dark header, footer and hero                                                                                                                                                                                                                                                                              | M3                                    |
+| F12 | mixed                  | light page with dark header, footer and hero. The white button in the hero stays white (REWRITE-RULES.md R72)                                                                                                                                                                                                             | M3                                    |
 | F13 | own-dark-theme         | page with `prefers-color-scheme: dark` rules, run with OS light and OS dark                                                                                                                                                                                                                                               | M7                                    |
 | F20 | variables              | scoped overrides, alias chains, fallbacks, `@property`, variables holding shorthands and triplets                                                                                                                                                                                                                         | M3                                    |
 | F21 | shorthands-var         | pending and lost shorthands, an outline whose variable for the colour comes first (REWRITE-RULES.md R21), sprite positions                                                                                                                                                                                                | M3                                    |
@@ -365,19 +365,28 @@ Otherwise it is reported.
 
 **Engine probe.** Test builds (`OKDARK_PROBE=1`) write a report to
 `sessionStorage['okdark:probe:<performance.timeOrigin>']`, where the harness reads it: `t0` (the
-same time), `status` (RUNTIME.md section 8), `marks` (`start`, `gate`, `flushed`, `images`, in ms)
-and `work` (`walks`, `rules`, `renders`, `edits`, `ms`, `open`). `images` is the moment in which the
-work with pictures began, `open` counts what is left of that work. `sessionStorage` survives a
-reload, and frames of one origin share it, so the key and `t0` say which document wrote it. "The
-probe is absent" means: there is none whose `t0` equals the `performance.timeOrigin` of the current
-document. The page can write there as well, so the harness takes only known names and finite numbers
-(`harness/probe.mjs`). Release builds contain no probe code. (`sessionStorage` is shared between the
-page and the isolated world. Verified in the spike.)
+same time), `status` (RUNTIME.md section 8), `marks` (`start`, `gate`, `flushed`, `images`, in ms),
+`work` (`walks`, `rules`, `renders`, `edits`, `recalls`, `ms`, `open`) and `looks` (`all`, `some`,
+`ms`, `longest`). `images` is the moment in which the work with pictures began. `recalls` counts the
+sheets that came from the cache. `open` counts what is left: pictures, and a look at the buttons
+that is still to come. `looks` is about those looks (RUNTIME.md, section 16): how many of all
+buttons and of some, their time in all and the longest one. The harness does not read it.
+`sessionStorage` survives a reload, and frames of one origin share it, so the key and `t0` say which
+document wrote it. "The probe is absent" means: there is none whose `t0` equals the
+`performance.timeOrigin` of the current document. The page can write there as well, so the harness
+takes only known names and finite numbers (`harness/probe.mjs`). Release builds contain no probe
+code. (`sessionStorage` is shared between the page and the isolated world. Verified in the spike.)
 
 **When a page is measured.** The harness waits for the engine: no sheet is pending, the work with
-pictures has begun and none is open, and the report has not changed for 300 ms. After 8 s it
+pictures has begun and nothing is open, and the report has not changed for 300 ms. After 8 s it
 measures what is there. In a mode without pictures (invert, off, a page that is dark by itself) only
 the sheets count.
+
+**A later visit.** `node harness/score.mjs --visits=3` opens every fixture 2 times before it scores
+it, so that the engine finds what it has stored (RUNTIME.md, section 12). It takes 3 visits because
+a text in the page is stored when it comes a second time. For the visits before 8 pages are open at
+a time, 2.5 s each. The option belongs to `harness/score.mjs`: `pnpm e2e` makes the build that it
+needs, but does not hand it on.
 
 ## 6. Baselines and comparisons
 
@@ -444,16 +453,16 @@ size and parse cost").
   it (**designed**) by the summed length of the texts it recorded for the page. Reference: 0.32 to
   2.12 times the source, above 1 on 6 of the 9 pages. The size comes from the companions and the
   fallbacks, which are decided (DECISIONS.md D6). A mirror is not made smaller by leaving them out.
-- Cached (**designed**). The bench measures render + adopt inside the engine, with
-  `performance.now()` around them, and reads the time from the engine probe (section 5). In the
-  same run it measures the parse of the page's own text: every recorded text goes through
-  `replaceSync` on a scratch constructed sheet. That parse runs in a blank page of the same
-  browser, not in the page the texts came from, because the harness never hands text to page
-  script (section 10). Both times come from one run, so the ratio does not depend on how busy
-  the machine is. Reference: adopt alone, which is the parse of the finished mirrors, takes 0.46
-  to 1.31 times the parse of the page's own text. Render is not built yet, so its share is not
-  measured. If render + adopt cannot meet 2 times on a real page, that is a plan correction for
-  the owner. It is not tuned away by weakening the check.
+- Cached (**designed**: the cache is built, this check is not). The bench measures render + adopt of
+  the templates that came from the cache inside the engine, with `performance.now()` around them,
+  and reads the time from the engine probe (section 5). In the same run it measures the parse of the
+  page's own text: every recorded text goes through `replaceSync` on a scratch constructed sheet.
+  That parse runs in a blank page of the same browser, not in the page the texts came from, because
+  the harness never hands text to page script (section 10). Both times come from one run, so the
+  ratio does not depend on how busy the machine is. Reference: adopt alone, which is the parse of
+  the finished mirrors, takes 0.46 to 1.31 times the parse of the page's own text. The share of
+  render is not measured yet. If render + adopt cannot meet 2 times on a real page, that is a plan
+  correction for the owner. It is not tuned away by weakening the check.
 
 The spike measured its walks in the page's main world. The engine runs in an isolated world, and
 the same walk costs about 7% more there (**verified** with `research/spike/bench-world.mjs` on a

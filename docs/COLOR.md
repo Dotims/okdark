@@ -310,7 +310,7 @@ Facts about relative colour syntax that the design relies on (all verified, see
   must never be wrapped.
 - The computed value serialises as `oklch(...)`, not `rgb(...)`. Page scripts that parse computed
   colours with an `rgb(` regex will not understand it. This is why literals and companions are
-  written as `rgb()` (PITFALLS.md, P7).
+  written as sRGB colours, which compute to `rgb()` (PITFALLS.md, P7).
 
 ## 6. Literal parsing in JavaScript
 
@@ -340,7 +340,8 @@ The old HTML attributes (`bgcolor`, `<font color>`) spell colours in their own w
 every text is a colour. `legacy.ts` reads them as the browser does (REWRITE-RULES.md, R42).
 
 Output of a literal: `rgb(r, g, b)` when alpha is 1, else `rgba(r, g, b, a)` with `a` at most 4
-decimals.
+decimals. In a mirror an opaque one is written as hex, beside the colour of the page
+(REWRITE-RULES.md, R70).
 
 ## 7. Invariants
 

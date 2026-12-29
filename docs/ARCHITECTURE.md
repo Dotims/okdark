@@ -35,6 +35,8 @@ declaration of a tracked property is mirrored, changed or not.
 |                                    |   output gate: all page text checked  |
 |                                    |   native dark detector                |
 |                                    |   pictures: finds them, shows new ones|
+|                                    |   kept parts: buttons on dark grounds |
+|                                    |   cache: templates of the last visit  |
 |                                    |  audit script, only on request        |
 +------------------------------------+-------------------+-------------------+
                                                          | messages
@@ -69,55 +71,31 @@ the output gate and `CSS.supports` come from the engine (REWRITE-RULES.md R55).
 
 ## 3. Directory layout
 
+Every single file of `src/` and `entrypoints/` is in the map of [README.md](README.md). By folder:
+
 ```
-entrypoints/
-  background.ts            service worker
-  engine.ts                engine, isolated world, registered at runtime
-  hook.ts                  hook, MAIN world, registered at runtime
-  audit.ts                 "Check this page", isolated world, started by the popup
-  popup/                   index.html, main.tsx, App.tsx, popup.css
-  options/                 index.html, main.tsx, App.tsx, options.css, and one file per view:
-                           General, Look (with Sample), Sites
+entrypoints/     what WXT builds: worker, engine, hook, audit script, popup/, options/
 src/
-  core/                    pure, no DOM
-    color/                 parse, legacy (old HTML colours), named, oklch, roles, css-form
-    rewrite/               tokens, gate, value, declarations, companions, shorthands, lines,
-                           paints, shapes, svg-data, masks, filters, types
-    images/                look (what a picture is), recolour, regions, svg, animated, size
-    template/              slots (the template format and its renderer)
-    settings/              schema, migrate, host, site-match, patterns, decide, dark-reader
-  engine/                  DOM bound
-    start                  start-up gate, native detection, status report
-    engine                 roots, observers, hints, what is adopted
-    sheets, walker, live   from a sheet of the page to its mirror, and the edits after it
-    patch                  a mirror with cascade layers is changed rule by rule
-    texts, source-index    texts of sheets, and the shorthands found in them (R25)
-    origins                what may be asked for behind the page
-    style                  the questions that the world of the page has to answer first
-    judge, surface-index   the parser as judge (R52), backgrounds of a sheet (R48)
-    attributes, rule-list, drawings, form
-                           rules for inline styles, attributes and inline SVG
-    images, written        the pictures of a page: which ones, and how they are shown. And if
-                           dark text of the page lies on one of them
-    curtain, native, invert, own, guard, status, messages
-    audit                  bundled into its own script, not into the engine
-  hook/                    hook
-  background/              start, registration, sync, inject, messages, fetch-file (what may be
-                           fetched, for style sheets and pictures), fetch-css, images, cache-db,
-                           verdicts, status, icon, commands, settings, serial
-  ui/                      React pieces of both pages, tokens.css, controls.css.
-                           api.ts is the only file of them that calls the browser
-public/                    icon/ and icon-off/
-tests/
-  unit/                    vitest, Node
-  browser/                 Playwright pages: colours, walker, output gate, hostile text, hook,
-                           live edits, cache store
-  gate/                    the long gate fuzz and its mutants
-  e2e/                     Playwright with the built extension
-  fixtures/                static pages, one folder per fixture
-harness/                   scoring, report, baseline, real sites, tuning, size, live copy
+  core/          pure: color/, rewrite/, template/, images/, settings/, hash.ts
+  engine/        in the page, in a world of its own
+  hook/          in the world of the page
+  background/    the service worker
+  ui/            React pieces of popup and options page
+public/          icon/ and icon-off/
+tests/           unit/ (Node), browser/ and gate/ (Playwright pages), e2e/ (the built extension),
+                 fixtures/ (test pages)
+harness/         scoring, report, baseline, real sites, tuning, size, live copy
 docs/  research/
 ```
+
+Who may use what:
+
+- `src/core` uses nothing outside of itself, no DOM and no `chrome` (product rule 5). ESLint checks
+  it (`eslint.config.js`).
+- `src/engine` uses only `src/core`. `src/background` and `src/ui` use `src/core` and, of the
+  engine, only `src/engine/messages.ts`, which holds the types of all messages. `src/hook` uses
+  nothing.
+- `src/ui/api.ts` is the only file of the two pages that calls the browser.
 
 The word "gate" has two meanings. The start-up gate reads settings and verdicts
 (`src/engine/start.ts`, RUNTIME.md section 4). The output gate is `sure()` and the writers that
@@ -251,11 +229,13 @@ Stored rules: in list mode `off-list` every host is `smart` by default, so a rul
 host: there it sets the host apart. In list mode `on-list` that same rule is what puts a host on the
 list, so it is kept.
 
-Every reader takes the stored object through `migrate()` (`migrate.ts`), except the gate, which only
-fills in defaults. `migrate()` drops unknown fields, pulls numbers into their range (`PARAM_RANGES`)
-and gives a field that makes no sense its default. The worker writes the repaired object back after
-an install and at every start of the browser. Popup, options page and worker write the whole object,
-so the last write wins. Inside the worker writes run one after another (`serial.ts`).
+Every reader takes the stored object through `migrate()` (`migrate.ts`), except the gate.
+`migrate()` drops unknown fields, pulls numbers into their range (`PARAM_RANGES`) and gives a field
+that makes no sense its default. The gate only fills in defaults, and of the parameters it takes
+nothing but numbers, pulled into the same range (`paramsFor()` in `decide.ts`), because they go into
+every mirror. The worker writes the repaired object back after an install and at every start of the
+browser. Popup, options page and worker write the whole object, so the last write wins. Inside the
+worker writes run one after another (`serial.ts`).
 
 The shortcut for a site switches it off, or back to the mode it had. The worker keeps that mode in
 `chrome.storage.session` until the browser is closed. The answers for pictures lie in the same
@@ -279,32 +259,29 @@ At most 500 hosts, the oldest `at` is dropped first. Only the service worker wri
 The engine of the top frame finds it out and writes the key when it has changed, and the engines of
 the frames inside read it. It is the only key that the engine writes.
 
-## 6. Cache (M6)
+## 6. Cache
 
-Templates are cached so that a repeat visit does no CSSOM walk. The store in the worker and its
-messages are built (`src/background/cache-db.ts`). The side of the engine is **designed**: nothing
-asks for the cache or fills it yet.
+What the engine has written for a sheet, its template, is kept for the next visit, so that a repeat
+visit walks only what is new. What is kept, how it is found again and how it is compared is in
+RUNTIME.md, section 12. Here: where it lies and who may touch it (`src/background/cache-db.ts`).
 
 - The cache lives in IndexedDB of the extension origin. Only the service worker reads and writes it.
 - A record is keyed by the **origin of the frame that asked**, taken from `sender.origin`, never
   from the message body. A page can therefore never read or write another origin's record, even if
   its renderer is compromised (section 8).
-- The engine asks at document start, in parallel with reading `settings` (**designed**). A whole
-  record takes too long to send (27 to 43 ms for 1 MB), so M6 splits the answer into an index and
-  the templates that the page asks for (DECISIONS.md, D42).
+- A document asks once, in smart mode, and gets the whole record of its origin in one answer. The
+  templates in it are packed (DECISIONS.md, D57).
 - A record is valid for one build and one major version of the browser. Its templates were let
   through by the output gate, and for some texts the judge was the parser of the browser that
-  built the record (section 8).
-- Every sheet entry of a record has its own last use. The `cache.put` that the engine sends after
-  load also names the entries that matched on the page (`used`), and the worker sets their time.
-  No extra message is needed for it.
-- Size limits, counted in characters of key, fingerprint and template: 16 MB for one origin, 256 MB
-  for the whole store. An origin over its limit loses its oldest entries first. A store over its
-  limit loses whole origins, the oldest first. The worker keeps the size of each record next to it,
-  so it reads no template to count.
-- Nothing of an incognito tab is stored, and it is told nothing.
-
-Record shape and validation: RUNTIME.md, "Cache".
+  built the record (section 8). An install and an update empty the store.
+- Every sheet entry of a record has its own last use, which the worker sets. `cache.put` names the
+  kept entries that the page has used (`used`).
+- Limits, in characters of key, print and packed template: 2 MB for one origin, 64 MB for the whole
+  store. An origin over its limit loses its oldest entries first. A store over its limit loses whole
+  origins, the oldest first. The worker keeps the size of each entry next to the record, so it reads
+  no template to count.
+- Nothing of an incognito tab is stored. Its engine does not ask, and the worker would tell it
+  nothing.
 
 ## 7. Messages
 
@@ -313,7 +290,7 @@ All messages are objects with a `t` field. Types live in `src/engine/messages.ts
 | From               | To                 | `t`           | Payload                                                                                                                                                                | Reply                                                                                                                                                  |
 | ------------------ | ------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | engine             | worker             | `cache.get`   | none                                                                                                                                                                   | record of `sender.origin` or `null`                                                                                                                    |
-| engine             | worker             | `cache.put`   | `{ sheets, used }`                                                                                                                                                     | none (`sheets`: new or changed entries, `used`: keys of the entries that matched on the page)                                                          |
+| engine             | worker             | `cache.put`   | `{ sheets, used }`. `sheets`: new or changed entries `{ fp, tpl }` by their key, one in a message. `used`: keys of kept entries that the page has used                 | none                                                                                                                                                   |
 | engine (top frame) | worker             | `verdict.put` | `{ v }`                                                                                                                                                                | none (worker keys it by the hostname of `sender.origin`)                                                                                               |
 | engine             | worker             | `css.fetch`   | `{ url }`                                                                                                                                                              | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                                                                    |
 | engine             | worker             | `image.get`   | `{ url, logo, ground }`                                                                                                                                                | what to show instead: `same`, `png`, `svg`, `own`, `ask` or `source` (RUNTIME.md section 15)                                                           |
@@ -358,7 +335,10 @@ Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, sectio
   controls the engine. So the service worker treats every message as untrusted:
   - A message counts only when `sender.id` is the extension's own. `answer()` in
     `src/background/messages.ts` checks every field, and gives no answer to anything else.
-  - `cache.*` uses `sender.origin` as the key and ignores any origin in the payload.
+  - `cache.*` uses `sender.origin` as the key and ignores any origin in the payload. A template that
+    comes from the cache is not judged again by the output gate. Only an engine in a document of the
+    same origin can have stored it, so a compromised renderer can spoil the record of its own origin
+    and no other.
   - A file for a document (`css.fetch`, `image.get`) goes through `fetchFile()` in
     `src/background/fetch-file.ts`. It accepts only `http:` and `https:` URLs without a user name or
     a password. It sends no credentials (`credentials: 'omit'`) and no referrer, and stops after 30
@@ -402,9 +382,9 @@ Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, sectio
 - `settings` and the 2 keys next to it are readable and writable by the engine (Chrome gives content
   scripts access to `chrome.storage.local`). A compromised renderer could change them, so okdark
   could be switched off or look wrong on every page. That is a nuisance, not a data leak, and it is
-  the price of keeping the service worker off the page-start path. One gap in this is open: the gate
-  does not check that the stored parameters are numbers, and a text there reaches the mirrors of all
-  pages (STATUS.md, "What is open", M3).
+  the price of keeping the service worker off the page-start path. No text from there gets into a
+  mirror: of the parameters the gate takes only numbers in their range (section 5,
+  `tests/unit/settings/decide.test.ts`).
 - **Page text in our sheets.** Every sheet we adopt covers a whole document or shadow root. If page
   text could end a string or a block inside it, that text would become rules of ours: CSS injection.
   The author of a style sheet gains nothing by it, but the author of one attribute or one string
@@ -462,10 +442,11 @@ Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, sectio
 ## 9. Browser support
 
 Chrome (and Chromium based browsers) on desktop. Needs: `adoptedStyleSheets` (assignable array),
-relative colour syntax with `calc()` in channels, `@property`, `CSSNestedDeclarations`,
-`chrome.dom.openOrClosedShadowRoot`, `matchOriginAsFallback`, `scheduler.yield()`, the `navigation`
-object. For pictures also `OffscreenCanvas`, `Uint8Array.fromBase64()` and `-webkit-cross-fade()`
-(all used in Chromium 161).
+relative colour syntax with `calc()` in channels, `light-dark()`, `@property`,
+`CSSNestedDeclarations`, `chrome.dom.openOrClosedShadowRoot`, `matchOriginAsFallback`,
+`scheduler.yield()` and `scheduler.postTask()`, the `navigation` object, `CompressionStream` with
+`deflate-raw`, `Uint8Array.fromBase64()` and `toBase64()`. For pictures also `OffscreenCanvas` and
+`-webkit-cross-fade()` (all used in Chromium 161).
 
 Firefox is a later port (DECISIONS.md, "Later"): the core library is shared, the engine needs a
 different way to attach sheets from a content script and to reach closed shadow roots.
