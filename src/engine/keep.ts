@@ -26,6 +26,7 @@ import {
   type Ground,
   groundOf,
   isAsBefore,
+  isDimmed,
   isJoined,
   isOnKept,
   isSeen,
@@ -191,8 +192,11 @@ type Look = {
 };
 /** Elements that a rule is for: their name, a class of them, and what the rule asks for. */
 type Same = { name: string; mark: string; selector: string };
-/** A rule for what is on one ground. `isInside`: it is in the element that paints this. */
-type Here = Same & { isPart: boolean; isInside: boolean };
+/**
+ * A rule for what is on one ground. `isInside`: it is in the element that paints this. `wasKept`: that
+ * was as on the page.
+ */
+type Here = Same & { isPart: boolean; isInside: boolean; wasKept: boolean };
 /** What is known about the rules of a root, by selector. Components like each other have the same. */
 type Known = {
   /** The element that a rule was made for. */
@@ -451,11 +455,15 @@ function isPanel(boxes: DOMRect[]): boolean {
 /** Finds the rules whose elements lie on a ground now that has changed. */
 function review(look: Look) {
   for (const [key, one] of look.known.here) {
-    const { isPart, isInside } = one;
-    const isOff = (element: Element) =>
-      (isPart ? paintOf(element)?.isKept : null) ??
-      (isInside ? above(element).isKept : isOnKept(element));
-    if (metBy(look, one).some((element) => isOff(element) === false)) look.wrong.add(key);
+    const { isPart, isInside, wasKept } = one;
+    const isOff = (element: Element) => {
+      const paint = isPart ? paintOf(element) : null;
+      const around = isInside ? above(element) : null;
+      // the pictures of a page change one after another: this one was still the one of the page
+      if (wasKept && isDimmed(paint ?? around)) return true;
+      return (paint?.isKept ?? (around ? around.isKept : isOnKept(element))) === false;
+    };
+    if (metBy(look, one).some(isOff)) look.wrong.add(key);
   }
 }
 
@@ -514,7 +522,8 @@ function* lookAt({ root, tops, kinds, isAll }: Part): Generator<void, Map<string
     if (!isRight || !write(root, key, choice, known.inks.get(key))) chosen.delete(key);
     else if (ground) {
       const isInside = isWithin(element, ground.element ?? element);
-      known.here.set(key, { ...sameAs(element, selector), isPart, isInside });
+      const wasKept = ground.isKept === true;
+      known.here.set(key, { ...sameAs(element, selector), isPart, isInside, wasKept });
     }
   }
   return chosen;
