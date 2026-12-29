@@ -28,8 +28,8 @@ import {
   groundOf,
   isAsBefore,
   isJoined,
-  isIn,
   isOnKept,
+  isWithin,
   type Kind,
   pageColorOf,
   paintOf,
@@ -245,6 +245,7 @@ function lookAtButton(button: Element, shape: Shape, { root, known, votes, chose
   }
   if (isRinged) choose(ring, RING, 'ring');
   if (isStrong) choose(same, keeps());
+  if (isRinged || isStrong) pin(root, shape.path);
   if (own) vote(votes, own, chosen.has(own));
   // on a kept ground they do nothing
   if (ground.isKept && !isRinged) return;
@@ -273,7 +274,7 @@ function* buttonsIn(elements: Iterable<Element>): Generator<Element[]> {
 
 /** Chooses the rule that gives a picture of the page back. */
 function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, look: Look) {
-  const { chosen, known } = look;
+  const { root, chosen, known } = look;
   const exact = exactly(element);
   const isPart = ground.element === element;
   if (isPart) watch(element);
@@ -284,6 +285,7 @@ function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, l
       : onGround(element, ground, watch);
   if (!selector) return;
   // it is not the rule for the lines of this element
+  if (isPart) pin(root, [element]);
   const key = `:is(${selector})${part}`;
   if (known.refused.has(key) || chosen.has(key)) return;
   chosen.set(key, { form: 'picture', text: KEPT_ON, element, ground, isPart, isLabel: isPlate });
@@ -308,6 +310,7 @@ function chooseShape(shape: Drawn, look: Look) {
     ? pathTo(element, exact)
     : onGround(element, ground, watch, is === 'box' || is === 'edge' ? exact : undefined);
   if (!selector) return;
+  if (isOwn || is === 'box' || is === 'edge') pin(root, [element]);
   const key = isPseudo ? selector + form : selector;
   if (known.refused.has(key) || chosen.has(key)) return;
   const text = is === 'faint' ? FLIP : is === 'whole' ? all || '' : LIGHT;
@@ -468,7 +471,7 @@ function lookAt(root: Root, targets: Iterable<Element>, kinds: Kind[], isAll: bo
     if (isRight === null) keepAgain();
     if (!isRight || !write(root, key, choice, known.inks.get(key))) chosen.delete(key);
     else if (ground) {
-      const isInside = isIn(element, ground.element ?? element);
+      const isInside = isWithin(element, ground.element ?? element);
       known.here.set(key, { name: real(element).localName, selector, isPart, isInside });
     }
   }
@@ -637,23 +640,37 @@ let rest: ReturnType<typeof setTimeout> | undefined;
 export const looks = { all: 0, some: 0, ms: 0, longest: 0 };
 
 /** Is there a look to come? */
-export const isKeepingLater = () => isQueued || rest !== undefined;
+export const isKeepingLater = () => isQueued || rest !== undefined || paused !== undefined;
 
 const stamp = () => {
   const sheets = Array.from(host!.roots(), (root) => root.sheets);
   return [work.mirrors, work.edits, currentVersion(), picturesShown(), ...sheets].join();
 };
 
-/** What is looked at in a root: everything, or what is new. */
-function topsIn({ node }: Root, isAll: boolean): Element[] {
-  if (isAll) return node instanceof Document ? [node.body ?? []].flat() : [...node.children];
-  return [...fresh].filter((element) => {
+const topsIn = ({ node }: Root): Element[] =>
+  node instanceof Document ? [node.body ?? []].flat() : [...node.children];
+
+/** What is looked at in every root: what is new, and all of a component on a ground that changed. */
+function newTops(): Map<Node, Element[]> {
+  const tops = new Map<Node, Element[]>();
+  for (const element of fresh) {
     const plain = real(element);
-    if (!plain.isConnected || plain.getRootNode() !== node) return false;
+    if (!plain.isConnected) continue;
     let around = plain.parentElement;
     while (around && !fresh.has(around)) around = real(around).parentElement;
-    return !around;
-  });
+    if (around) continue;
+    const node = plain.getRootNode();
+    const others = tops.get(node);
+    if (others) others.push(element);
+    else tops.set(node, [element]);
+  }
+  if (!turned.size) return tops;
+  for (const root of host!.roots()) {
+    const { host: around } = root.node as Partial<ShadowRoot>;
+    if (around && [...turned].some((ground) => isWithin(around, ground)))
+      tops.set(root.node, topsIn(root));
+  }
+  return tops;
 }
 
 /** The buttons among elements and in them. */
@@ -682,7 +699,7 @@ const look = guard(() => {
     rest = undefined;
   }
   let start = performance.now();
-  if (isAll || fresh.size || changed.size) {
+  if (isAll || fresh.size || changed.size || stirred.size) {
     freshStyle();
     start = performance.now();
     tidy();
@@ -693,14 +710,17 @@ const look = guard(() => {
       fresh.add(part);
       if (before) watched.set(part, now);
     }
+    reviewGrounds();
     const todo: [Root, Element[], Kind[]][] = [];
+    const news = isAll ? null : newTops();
     for (const root of host.roots()) {
-      const tops = topsIn(root, isAll);
+      const tops = news ? (news.get(root.node) ?? []) : topsIn(root);
       if (tops.length) todo.push([root, tops, walk(tops, waitForPart)]);
     }
     fresh.clear();
     most = MANY;
     changed.clear();
+    turned.clear();
     const added = new Map<Root, Map<string, Choice>>();
     for (const [root, tops, kinds] of todo) {
       const rules = lookAt(root, targetsIn(tops), kinds, isAll);
@@ -752,18 +772,111 @@ const signOf = (part: Element) => {
 
 const classes = new MutationObserver(
   guard((records: MutationRecord[]) => {
+    const others = new Set<Element>();
     for (const { target, oldValue } of records) {
-      if ((target as Element).getAttribute('class') !== oldValue) changed.add(target as Element);
+      const element = target as Element;
+      if (real(element).getAttribute('class') === oldValue) continue;
+      if (watched.has(element)) changed.add(element);
+      else if (pinned.has(nameWith(element, oldValue)))
+        others.add(real(element).closest(BUTTONS) ?? element);
     }
-    if (changed.size) keepLater();
+    if (changed.size || others.size) keepLater(others);
   }),
 );
 
+const CLASS = { attributeFilter: ['class'], attributeOldValue: true };
+
+/** Names and classes that a rule asks for exactly. With another class an element needs another rule. */
+const pinned = new Set<string>();
+const MAX_PINNED = 5000;
+let pinnedIn = new WeakSet<Root>();
+const nameWith = (element: Element, names: string | null) => `${real(element).localName} ${names}`;
+
+/** Says that a rule is for elements with exactly the classes of these. */
+function pin(root: Root, elements: Element[]) {
+  if (pinned.size > MAX_PINNED) pinned.clear();
+  for (const element of elements)
+    pinned.add(nameWith(element, real(element).getAttribute('class')));
+  if (pinnedIn.has(root)) return;
+  pinnedIn.add(root);
+  classes.observe(root.node, { ...CLASS, subtree: true });
+}
+
 /** `isGround`: only its own colour counts. */
 function watch(part: Element, isGround = false) {
+  if (isGround) watchGround(part);
   if (watched.get(part) === '') return;
   watched.set(part, isGround ? signOf(part) : '');
-  classes.observe(part, { attributeFilter: ['class'], attributeOldValue: true });
+  classes.observe(part, CLASS);
+}
+
+/** Grounds with rules for what is on them, and what each painted at the last look. */
+const grounds = new Set<WeakRef<Element>>();
+let signs = new WeakMap<Element, string>();
+/** Elements whose attributes have changed that grounds are in: a theme can hang on them. */
+const stirred = new Set<Element>();
+/** Grounds that paint something else now. */
+const turned = new Set<Element>();
+/** So long nobody looks at the grounds after changes that meant nothing to them, in ms. */
+const MAX_PAUSE = 1000;
+let pause = 0;
+let pausedUntil = 0;
+let paused: ReturnType<typeof setTimeout> | undefined;
+
+const themes = new MutationObserver(
+  guard((records: MutationRecord[]) => {
+    for (const { target, attributeName, oldValue } of records) {
+      const element = target as Element;
+      if (real(element).getAttribute(attributeName!) !== oldValue) stirred.add(element);
+    }
+    if (!stirred.size) return;
+    const left = pausedUntil - performance.now();
+    if (left <= 0) return keepLater();
+    paused ??= setTimeout(() => {
+      paused = undefined;
+      keepLater();
+    }, left);
+  }),
+);
+
+/** At the first look after a change a ground can still have the colour that it comes from. */
+const onMoved = guard(({ target }: Event) => {
+  if (!(target instanceof Element) || !signs.has(target)) return;
+  stirred.add(target);
+  keepLater();
+});
+
+/** Has a look at a ground again when it, or something that it is in, has other attributes. */
+function watchGround(ground: Element) {
+  if (!signs.has(ground)) {
+    grounds.add(new WeakRef(ground));
+    for (let at: Element | null = ground; at; at = parentOf(at))
+      themes.observe(at, { attributes: true, attributeOldValue: true });
+  }
+  signs.set(ground, signOf(ground));
+}
+
+/** Finds the grounds that something around them has changed. */
+function reviewGrounds() {
+  if (!stirred.size) return;
+  const before = turned.size;
+  for (const ref of grounds) {
+    const ground = ref.deref();
+    if (!ground || !real(ground).isConnected) {
+      grounds.delete(ref);
+      if (ground) signs.delete(ground);
+      continue;
+    }
+    if (!isVisible(ground) || ![...stirred].some((one) => isWithin(ground, one))) continue;
+    const now = signOf(ground);
+    if (signs.get(ground) === now) continue;
+    signs.set(ground, now);
+    fresh.add(ground);
+    turned.add(ground);
+  }
+  stirred.clear();
+  pause = turned.size > before ? 0 : Math.min(MAX_PAUSE, 2 * pause || 50);
+  pausedUntil = performance.now() + pause;
 }
 
 let sight: IntersectionObserver | null = null;
@@ -826,6 +939,7 @@ const onSight = guard((entries: IntersectionObserverEntry[]) => {
 export function startKeeping(engine: Host) {
   host = engine;
   sight = new IntersectionObserver(onSight, { threshold: [0, IN_VIEW] });
+  document.addEventListener('transitionend', onMoved, true);
   keepAgain();
 }
 
@@ -834,14 +948,18 @@ export function stopKeeping() {
   host = null;
   sight?.disconnect();
   classes.disconnect();
+  themes.disconnect();
+  document.removeEventListener('transitionend', onMoved, true);
   clearTimeout(rest);
+  clearTimeout(paused);
   sight = null;
-  rest = undefined;
+  rest = paused = undefined;
   looked = '';
-  restUntil = 0;
+  restUntil = pausedUntil = pause = 0;
   [awaited, parts, watched] = [new WeakMap(), new WeakSet(), new WeakMap()];
   for (const { refs } of Object.values(queues)) refs.clear();
   known = new WeakMap();
-  for (const all of [fresh, changed, still]) all.clear();
+  [pinnedIn, signs] = [new WeakSet(), new WeakMap()];
+  for (const all of [fresh, changed, still, pinned, grounds, stirred, turned]) all.clear();
   forgetGrounds();
 }
