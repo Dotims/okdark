@@ -14,6 +14,10 @@ describe('fixture server', () => {
     fs.writeFileSync(path.join(root, 'F00-test/index.html'), `<p>${'x'.repeat(600)}</p>`);
     fs.writeFileSync(path.join(root, 'F00-test/a.css'), 'p{color:red}');
     fs.writeFileSync(
+      path.join(root, 'F00-test/big.css.mjs'),
+      `export default ['a', 'b'].map((name) => '.' + name + '{color:blue}').join('')`,
+    );
+    fs.writeFileSync(
       path.join(root, 'F00-test/headers.json'),
       JSON.stringify({ 'a.css': { 'Access-Control-Allow-Origin': '*' } }),
     );
@@ -37,6 +41,12 @@ describe('fixture server', () => {
   it('serves index.html for a folder', async () => {
     const res = await fetch(`${servers.a}/F00-test/`);
     expect(res.headers.get('content-type')).toMatch(/^text\/html/);
+  });
+
+  it('serves what a script writes in place of a file that is not there', async () => {
+    const res = await fetch(`${servers.a}/F00-test/big.css`);
+    expect(res.headers.get('content-type')).toMatch(/^text\/css/);
+    expect(await res.text()).toBe('.a{color:blue}.b{color:blue}');
   });
 
   it('adds the headers of headers.json to the named file only', async () => {

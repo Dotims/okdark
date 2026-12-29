@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Boiler room</title>
+<style>
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #26303d; background: #f3f5f9; }
+main { max-width: 860px; margin: 0 auto; padding: 12px 20px; }
+h1 { font-size: 21px; margin: 0 0 10px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.two > * { margin: 0; padding: 10px 14px; border: 1px solid #cfd8e3; border-radius: 8px; background: #ffffff; }
+.level { background: var(--level); color: #14532d; }
+</style>
+</head>
+<body>
+<main>
+<h1>Boiler room</h1>
+<div class="two">
+<p id="ground" style="background-color: #e6f0ff">Water, 21 degrees</p>
+<p id="ink" style="color: #1d4ed8">Pressure, 1.4 bar</p>
+<p id="edge" style="border-color: #9fc5e8">Valve, half open</p>
+<p id="fade" style="background: linear-gradient(90deg, #ffe8cc 0%, #ffffff 80%)">Burner, 30 percent</p>
+<p id="level" class="level" style="--level: #e2f6e9">Tank, 80 percent</p>
+</div>
+<div class="two">
+<p id="blink" style="background: #fff3cd; color: #664d03; opacity: 1">Only its opacity moves</p>
+<p id="slide" style="background: #d9f2ef; color: #0c4a45; transform: none">Only its place moves</p>
+</div>
+</main>
+<script>
+// ?frames=600 lets it run longer
+window.__ready = false;
+const frames = Number(new URLSearchParams(location.search).get('frames') ?? 60);
+const mix = (from, to, t) => `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * t)).join(', ')})`;
+const style = (id) => document.getElementById(id).style;
+// a way to the hot end and back, on which nearly every frame has colours of its own
+const show = (t) => {
+  style('ground').backgroundColor = mix([230, 240, 255], [255, 214, 214], t);
+  style('ink').color = mix([29, 78, 216], [185, 28, 28], t);
+  style('edge').borderColor = mix([159, 197, 232], [234, 153, 153], t);
+  style('fade').background = `linear-gradient(90deg, ${mix([255, 232, 204], [255, 199, 199], t)} 0%, #ffffff ${(80 - t * 60).toFixed(1)}%)`;
+  style('level').setProperty('--level', mix([226, 246, 233], [255, 241, 214], t));
+  style('blink').opacity = (1 - t / 2).toFixed(3);
+  style('slide').transform = `translateX(${(t * 40).toFixed(1)}px)`;
+};
+addEventListener('load', () => setTimeout(() => {
+  let frame = 0;
+  const step = () => {
+    frame++;
+    show(1 - Math.abs(1 - (frame / frames) * 1.75));
+    if (frame < frames) requestAnimationFrame(step);
+    else window.__ready = true;
+  };
+  requestAnimationFrame(step);
+}, 150));
+</script>
+</body>
+</html>
