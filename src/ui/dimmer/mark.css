@@ -1,0 +1,40 @@
+.logo {
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+
+.logo path {
+  clip-path: inset(0);
+  transition:
+    transform 240ms var(--ease-out),
+    clip-path 240ms var(--ease-out);
+}
+
+/* The first mark of the scale goes into the dial, the lower 8 units of the others fall 20 units. */
+.logo:not([data-on]) path:nth-of-type(n + 2) {
+  transition:
+    transform 320ms var(--fall),
+    clip-path 180ms var(--ease-out);
+}
+
+.logo:not([data-on]) path:nth-of-type(2) {
+  clip-path: inset(42.332px 0 0);
+}
+
+.logo:not([data-on]) path:nth-of-type(3) {
+  transform: translateY(20px);
+  clip-path: inset(28.878px 0 0);
+}
+
+.logo:not([data-on]) path:nth-of-type(4) {
+  transform: translateY(20px);
+  clip-path: inset(17.298px 0 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo path,
+  .logo:not([data-on]) path:nth-of-type(n + 2) {
+    transition: none;
+  }
+}
