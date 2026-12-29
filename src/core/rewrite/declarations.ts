@@ -10,13 +10,14 @@ import {
   INK,
   isOnInk,
   lineRole,
+  shadowRole,
   SIZE,
   type SurfaceLookup,
   TURN,
 } from './lines.ts';
 import { maskOf, maskPair } from './masks.ts';
 import { otherPaints, PAINTS } from './paints.ts';
-import { type Line, mayHaveLine, rewriteLines } from './shadows.ts';
+import { mayHaveLine, rewriteLines } from './shadows.ts';
 import { expandShorthand, type LostEntry, readableShorthands } from './shorthands.ts';
 import { escapeIdent, stripComments } from './tokens.ts';
 import type { Stats, StyleBlock, StyleOwner } from './types.ts';
@@ -173,8 +174,7 @@ function rewrite(
   }
   if (facts) {
     const how: Rewrite = { role: 'bg', mode: 'struct', absolutize };
-    const roleOf = ({ color, isInset }: Line) => lineRole(color, facts(), !isInset);
-    const text = rewriteLines(value, how, roleOf);
+    const text = rewriteLines(value, how, (line) => shadowRole(line, facts()));
     if (text) return checked(declare(text));
   }
   if (kind === 'struct' || kind === 'image') {

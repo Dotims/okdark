@@ -242,7 +242,7 @@ describe('special cases', () => {
       expect(LINE).toBe('rgba(213, 213, 213, 0.1)');
       const lift = 'rgba(0, 0, 0, 0.2) 0px 1px 2px 0px';
       expect(shadow(`${FAINT} 0px 0px 0px 1px, ${lift}`)).toBe(`${LINE} 0px 0px 0px 1px, ${lift}`);
-      expect(shadow(`${FAINT} 0px -1px 0px 0px inset`)).toBe(`${LINE} 0px -1px 0px 0px inset`);
+      expect(shadow(`${FAINT} 0px -1px 0px 0px`)).toBe(`${LINE} 0px -1px 0px 0px`);
       expect(shadow('#fff 0px 0px 0px 2px')).toBe(`${literal('#fff', 'bd')} 0px 0px 0px 2px`);
     });
 
@@ -258,6 +258,14 @@ describe('special cases', () => {
       expect(shadow('#fff 0px 0px 0px 30px inset')).toBe(`${WHITE} 0px 0px 0px 30px inset`);
     });
 
+    it('is read fast, however long it is', () => {
+      const digits = '1'.repeat(100_000);
+      const start = performance.now();
+      shadow(`0 0 0 1px ${digits}_ red`);
+      shadow(`0 0 0 calc(${'1px + '.repeat(200_000)}1px) red`);
+      expect(performance.now() - start).toBeLessThan(2000);
+    });
+
     it('with variables in it', () => {
       const line = 'var(--c--dmbd, var(--c))';
       for (const [before, after = ''] of [
@@ -265,7 +273,7 @@ describe('special cases', () => {
         ['0 0 0 calc(1px + var(--w2)) ', '', 'var(--w2--dmbd, var(--w2))'],
         ['0 0 0 max(1px, .0625rem) '],
         ['0 -1px '],
-        ['0 1px 0 ', ' inset'],
+        ['0 0 0 1px ', ' inset'],
       ]) {
         const made = shadow(`${before}var(--c)${after}`)!;
         expect(made.startsWith(before!.split('var')[0]!), made).toBe(true);
@@ -283,6 +291,14 @@ describe('special cases', () => {
       const own = { 'background-color': '#fff', color: '#0969da' };
       const ink = `${literal('#0969da', 'fg')} 0px 0px 0px 1px inset`;
       expect(shadow('#0969da 0px 0px 0px 1px inset', own)).toBe(ink);
+      // a shine on a light button is not to be seen, and a shade can be on any button
+      const shine = 'rgba(255, 255, 255, 0.25) 0px 1px 0px 0px inset';
+      const light = { 'background-color': '#fafbfc' };
+      expect(shadow(shine, light)).toBe(shine.replaceAll('255', '18'));
+      expect(shadow(shine)).toBe(shine.replaceAll('255', '18'));
+      expect(shadow(shine, { 'background-color': '#111' })).toBe(shine);
+      expect(shadow(shade)).toBe(shade);
+      expect(shadow('rgba(255, 255, 255, 0.1) 0px 0px 0px 1px')).toMatch(/^rgba\(255, 255, 255/);
       // around the box it is on what is around the box
       const ring = `${FAINT} 0px 0px 0px 1px`;
       expect(shadow(ring, { 'background-color': '#111' })).toBe(`${LINE} 0px 0px 0px 1px`);

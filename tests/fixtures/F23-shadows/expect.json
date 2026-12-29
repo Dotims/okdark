@@ -7,7 +7,7 @@
     { "name": "white text shadow", "sel": "#logo", "prop": "text-shadow", "at": 0, "is": "rgb(18, 18, 18)" },
     { "name": "tinted text shadow", "sel": "#logo", "prop": "text-shadow", "at": 1, "is": "rgba(138, 90, 20, 0.35)" },
     { "name": "inset shadow of a field", "sel": "#find", "prop": "box-shadow", "is": "same" },
-    { "name": "translucent white highlight", "sel": "#bag", "prop": "box-shadow", "at": 0, "is": "rgba(22, 22, 22, 0.9)" },
+    { "name": "translucent white highlight", "sel": "#bag", "prop": "box-shadow", "at": 0, "is": "rgba(18, 18, 18, 0.9)" },
     { "name": "black shadow", "sel": "#bag", "prop": "box-shadow", "at": 1, "is": "same" },
     { "name": "white rim of a badge equals the surface", "pair": ["#count", "#top"], "props": ["box-shadow", "background-color"], "max": 1.1 },
     { "name": "2 shadows in a variable", "sel": "#item", "prop": "box-shadow", "is": "same" },

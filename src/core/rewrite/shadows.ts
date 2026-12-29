@@ -6,7 +6,7 @@ import { type Rewrite, rewriteValue } from './value.ts';
 
 /** In px. What is wider is a ground of its own, or a film over the rest of the page. */
 const THIN = 4;
-const LENGTH = /^[-+]?(\d*\.?\d+)([a-z%]*)$/i;
+const LENGTH = /^[-+]?(\d+(?:\.\d+)?|\.\d+)([a-z%]*)$/i;
 const NUMBERS = /(?<![\w.-])\d*\.?\d+[a-z%]*/gi;
 /** 2 lengths that no third one stands before, and then a zero or none. */
 const UNBLURRED =
@@ -18,7 +18,8 @@ export const mayHaveLine = (value: string) => UNBLURRED.test(value);
 /** A length in px without its sign, or null. Of an expression it is the largest one in it. */
 function sizeOf(token: string): number | null {
   if (/^(?:calc|min|max|clamp)\(/i.test(token)) {
-    return Math.max(0, ...(token.match(NUMBERS) ?? []).map((one) => sizeOf(one)!));
+    const sizes = (token.match(NUMBERS) ?? []).map((one) => sizeOf(one)!);
+    return sizes.reduce((most, size) => Math.max(most, size), 0);
   }
   const m = LENGTH.exec(token);
   if (!m) return null;

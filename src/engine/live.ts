@@ -93,6 +93,16 @@ export function startLive(content: Content, options: WalkOptions): Live {
   const walk = startWalk({ ...content, rules }, options, { surfaces, rule: null, asked });
   let template: Template | null = null;
   let removed = 0;
+  /** Rules with others in them, as they were when one of them was last edited. */
+  const texts = new WeakMap<CSSRule, string>();
+  const isEdited = (rule: CSSRule) => {
+    // its text says nothing about the rules in its sheet
+    if (rule instanceof CSSImportRule) return true;
+    const text = rule.cssText;
+    if (texts.get(rule) === text) return false;
+    texts.set(rule, text);
+    return true;
+  };
   /** Mirror text before the updates that were not replayed yet, and what they left alone. */
   let shown: { parts: string[]; start: number; end: number } | null = null;
 
@@ -122,7 +132,7 @@ export function startLive(content: Content, options: WalkOptions): Live {
       const gone = rules.slice(start, rules.length - end);
       const come = now.slice(start, now.length - end);
 
-      const outer = groups ? groupsOf(now, rules, old) : null;
+      const outer = groups ? groupsOf(now, rules, old).filter(isEdited) : null;
       const again = new Set(outer);
       const isAdded = start === rules.length;
       for (const selector of surfaces.update(now, [...gone, ...come], isAdded, outer)) {
@@ -137,8 +147,8 @@ export function startLive(content: Content, options: WalkOptions): Live {
       const parts = old.slice(0, start).concat(middle, old.slice(old.length - end));
       const places: number[] = [];
       for (let i = from; i < to; i++) if (again.has(now[i]!)) places.push(i);
-      const texts = walk.again(places.map((i) => now[i]!));
-      places.forEach((place, i) => (parts[place] = texts[i]!));
+      const made = walk.again(places.map((i) => now[i]!));
+      places.forEach((place, i) => (parts[place] = made[i]!));
       template!.parts = parts;
       rules = now;
       removed += gone.length;

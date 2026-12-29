@@ -54,11 +54,11 @@ Chrome clips the same way when it resolves an out-of-gamut `oklch()`, and the tw
 
 ## 2. Roles
 
-| Role | Used for                                                           | Intent                                                                                                      |
-| ---- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `bg` | backgrounds, gradient stops, shadows, accent and scrollbar colours | light becomes dark, dark stays                                                                              |
-| `fg` | text, carets, text decoration, SVG fill and stroke                 | dark becomes light, light stays                                                                             |
-| `bd` | borders, outlines, column rules, thin shapes                       | a grey line is about as clear as it was on the white page, up to 5:1. Vivid colours stay as vivid as a fill |
+| Role | Used for                                                                | Intent                                                                                                      |
+| ---- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `bg` | backgrounds, gradient stops, shadows, accent and scrollbar colours      | light becomes dark, dark stays                                                                              |
+| `fg` | text, carets, text decoration, SVG fill and stroke                      | dark becomes light, light stays                                                                             |
+| `bd` | borders, outlines, column rules, thin shapes, thin shadows without blur | a grey line is about as clear as it was on the white page, up to 5:1. Vivid colours stay as vivid as a fill |
 
 Which property gets which role: REWRITE-RULES.md, section 2. A line colour does not always get
 `bd`: what the line is drawn on is checked first (REWRITE-RULES.md, section 16).
@@ -259,7 +259,8 @@ page a faint light surface is hardly visible, before and after.
 
 The rule does not hold inside gradients, shadows and other values of several tokens. A low alpha is
 one end of a fade there, and white that fades out must stay a pair with the opaque white it comes
-from (REWRITE-RULES.md section 13, slot kinds `S` and `T`).
+from (REWRITE-RULES.md section 13, slot kinds `S` and `T`). A line that is drawn with a shadow is
+no part of a fade (R28 there).
 
 Black films are the other side of it: a black background at 5 or 10% stays as it is (principle P2)
 and cannot be seen on a dark page. That is open question 2 in STATUS.md.
@@ -601,9 +602,10 @@ Known things to look at, in this order:
    `#007bff` stays at 3.98 for that reason, where the darker fill of the preset would give 6.6.
 3. A tint for neutrals (Dark Reader's warm look) is not in v1. It needs the OKLab form of the CSS
    expression, see DECISIONS.md, "Later".
-4. A line that is drawn with a shadow: `box-shadow: 0 0 0 1px rgb(0 0 0 / .1)`, the edge of cards
-   and buttons in some frameworks. A shadow gets the role `bg` (REWRITE-RULES.md R28), so this line
-   goes from 1.25 to 1.01. In 18 CSS frameworks 179 of 2181 shadows are such lines (limit L45).
+4. Solved (`09b92f9`): a line that is drawn with a shadow, `box-shadow: 0 0 0 1px rgb(0 0 0 / .1)`,
+   the edge of cards and buttons in some frameworks, gets the role `bd` like any other line
+   (REWRITE-RULES.md R28). Contrast on the page, before and now: 5% black 1.12, 1.01, 1.10; 10%
+   black 1.25, 1.01, 1.23; black 21, 1.12, 5.15.
 5. A white knob on a light grey track (REWRITE-RULES.md, limit L13): both colours are backgrounds,
    both get dark, and the pair goes from 1.61 to 1.48. Before the lines for pale greys it was 1.27.
    No number of these roles can turn the knob into a light one. It needs a rule of its own.

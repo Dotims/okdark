@@ -46,9 +46,10 @@ const MAX_PLACES = 200;
 const MAX_BOXLESS = 3;
 
 /**
- * Parts that fill half the width of the window or more. What lies on another one comes after it.
- * Only what is shown is asked for its style: the rest can be in a part that is skipped. A part
- * without an area can have everything in it out of the flow.
+ * Parts in the body that fill half the width of the window or more. What lies on another one comes
+ * after it. Only what is shown is asked for its style: the rest can be in a part that is skipped.
+ * What is in a part can be out of the flow: the body, its children and a part without an area say
+ * nothing about it.
  */
 function* wideParts(): Generator<{ top: number; bottom: number; lightness: number }> {
   const stack: [part: Element, boxless: number][] = [[document.body, 0]];
@@ -61,8 +62,9 @@ function* wideParts(): Generator<{ top: number; bottom: number; lightness: numbe
       const isEmpty = top === bottom || left === right;
       const width = Math.min(right, innerWidth) - Math.max(left, 0);
       const isWide = width >= innerWidth / 2 && bottom - top >= innerHeight / 4;
-      if (!isWide && !isEmpty) continue;
-      const lightness = isWide ? background(part) : null;
+      const isOuter = part === document.body || part.parentElement === document.body;
+      if (!isWide && !isEmpty && !isOuter) continue;
+      const lightness = isWide && part !== document.body ? background(part) : null;
       if (lightness !== null) yield { top, bottom, lightness };
     }
     if (boxless > MAX_BOXLESS) continue;
