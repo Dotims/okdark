@@ -317,7 +317,7 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
     inner += gate.wrap('', keyText, [...own, ...mirrored].join(';'));
   });
   // one value all the time: a helper with two of them jumps in the middle
-  if (helpers.length) inner += `from,to{${helpers.join(';')}}`;
+  if (helpers.length) inner += gate.wrap('', 'from,to', helpers.join(';'));
   return hasColor ? gate.wrap('@keyframes ', escapeIdent(rule.name), inner) : '';
 }
 

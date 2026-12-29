@@ -197,7 +197,7 @@ const isAfloat = (part: Element) =>
 function onGround(button: Element, { element: ground }: Ground): string | null {
   if (!ground) return null;
   if (isIn(button, ground)) return pathTo(button, loosely(button), ground, placeOf(ground));
-  if (ground.getRootNode() !== button.getRootNode()) return pathTo(button, exactly(button)!);
+  if (real(ground).getRootNode() !== button.getRootNode()) return pathTo(button, exactly(button)!);
   // it lies on something else as long as the part of the page that it is in has these classes
   let part = button;
   let around = button.parentElement;
