@@ -4,12 +4,12 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { launchWithExtension } from '../../harness/extension.mjs';
 import { startServers } from '../../harness/server.mjs';
-import { literalOut, PRESETS } from '../../src/core/color/roles.ts';
+import { literalOut, PRESETS, type Role } from '../../src/core/color/roles.ts';
 
 // Buttons on grounds that were dark already, and on ones that were light (docs/RUNTIME.md
 // section 16).
 
-const out = (role: 'bg' | 'fg', color: string) => literalOut(color, role, PRESETS.default) ?? color;
+const out = (role: Role, color: string) => literalOut(color, role, PRESETS.default) ?? color;
 const SURFACE = out('bg', '#ffffff');
 const WHITE = 'rgb(255, 255, 255)';
 const INK = 'rgb(17, 17, 17)';
@@ -24,6 +24,7 @@ const CSS = `body { margin: 0; background: #fff; color: #222; font: 16px sans-se
 .blue { background: #0b57d0; color: #fff }
 .yellow { background: #ffd200; color: #111 }
 .dark { background: #1b1f3b; color: #fff }
+.black-page { background: #121212; color: #fff }
 .vivid { background: #e4002b }
 .fade { background: linear-gradient(90deg, #0b1450, #2436a0); color: #fff }
 .hero { position: relative; height: 90px; color: #fff }
@@ -41,6 +42,7 @@ let ext: Awaited<ReturnType<typeof launchWithExtension>>;
 
 test.beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'okdark-keep-'));
+  fs.copyFileSync('tests/fixtures/F63-drawn/cliff.png', path.join(root, 'cliff.png'));
   servers = await startServers({ root, ports: [0, 0] });
   ext = await launchWithExtension({});
 });
@@ -51,6 +53,10 @@ test.afterAll(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+/** What the engine has caught. After 3 of them it would leave the page alone. */
+const failures: string[] = [];
+test.afterEach(() => expect(failures.splice(0)).toEqual([]));
+
 let count = 0;
 async function open(body: string, css = '', before?: () => void): Promise<Page> {
   const name = `page-${++count}.html`;
@@ -59,6 +65,9 @@ async function open(body: string, css = '', before?: () => void): Promise<Page> 
   const page = await ext.context.newPage();
   await page.setViewportSize({ width: 900, height: 700 });
   if (before) await page.addInitScript(before);
+  page.on('console', (message) => {
+    if (message.text().startsWith('okdark')) failures.push(message.text());
+  });
   await page.goto(new URL(name, servers.a!).href);
   return page;
 }
@@ -75,6 +84,7 @@ const lineOf = (page: Page, selector: string) => styleOf(page, selector, 'box-sh
 
 const GROUNDS = {
   'a dark section': `<section class="dark">${row('it')}</section>`,
+  'one as dark as a page of ours': `<section class="black-page">${row('it')}</section>`,
   'a vivid one': `<section class="vivid">${row('it')}</section>`,
   'a gradient': `<section class="fade">${row('it')}</section>`,
   'a part that lies over a dark one': `<header class="top">${row('it')}</header><div class="under"></div>`,
@@ -96,6 +106,17 @@ test('on a page that was light a button gets dark, and a strong light colour sta
   await expect.poll(() => look(page, '#it .yellow')).toEqual([YELLOW, INK]);
   expect(await look(page, '#it .white')).toEqual([SURFACE, out('fg', '#111111')]);
   expect(await look(page, '#it .blue')).toEqual([BLUE, WHITE]);
+  await page.close();
+});
+
+test('a page that has set no text colour, and has a dark theme with a ground like ours', async () => {
+  // its text has the white of our dark scheme
+  const page = await open(
+    `<header class="bar">${row('it')}</header>`,
+    'body { color: initial } .bar { background: #fff } .bar.night { background: #121212 }',
+  );
+  await expect.poll(() => lineOf(page, '#it .black')).toContain('inset');
+  expect(await look(page, '#it .white')).toEqual([SURFACE, out('fg', '#111111')]);
   await page.close();
 });
 
@@ -150,6 +171,40 @@ test('a bar that gets a ground of its own while the page is scrolled', async () 
   await page.close();
 });
 
+test('a bar whose own ground turns light while the page is scrolled', async () => {
+  const page = await open(
+    `<header class="dark bar">${row('it')}</header>${'<p>text</p>'.repeat(80)}`,
+    '.bar { position: sticky; top: 0 } .bar.solid { background: #fff; color: #222 }',
+  );
+  const bar = (isSolid: boolean) =>
+    page.evaluate((isSolid) => {
+      document.querySelector('.bar')!.classList.toggle('solid', isSolid);
+    }, isSolid);
+  for (let i = 0; i < 2; i++) {
+    await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+    await bar(true);
+    await expect.poll(() => look(page, '#it .white')).toEqual([SURFACE, out('fg', '#111111')]);
+    await bar(false);
+  }
+  await page.close();
+});
+
+const PHOTOS = `.card { position: relative; float: left; width: 160px; height: 90px; margin: 4px;
+  background: #fff } .card img { position: absolute; inset: 0; width: 100%; height: 100% }
+  .on { position: absolute; left: 10px; top: 10px }`;
+const cards = (count: number, inside: string) =>
+  `<div class="card"><img src="cliff.png" alt="">${inside}</div>`.repeat(count);
+const fillsOf = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .evaluateAll((all) => [...new Set(all.map((one) => getComputedStyle(one).backgroundColor))]);
+
+test('buttons on more pictures than are looked at', async () => {
+  const page = await open(cards(100, '<a href="#" class="btn white on">Buy</a>'), PHOTOS);
+  await expect.poll(() => fillsOf(page, '.card .white')).toEqual([WHITE]);
+  await page.close();
+});
+
 test('a theme of the page that comes with a class of the root element', async () => {
   const page = await open(
     `<section class="part">${row('it')}</section>`,
@@ -170,6 +225,34 @@ test('a menu that is opened later', async () => {
   );
   await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector('.menu')!.classList.add('open'));
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await page.close();
+});
+
+test('a menu that is opened after many buttons that the page has removed again', async () => {
+  const page = await open(
+    '<main></main>',
+    '.menu, .shut { display: none } .open { display: block }',
+  );
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+    for (let i = 0; i < 40; i++) {
+      const buttons = Array.from(
+        { length: 15 },
+        (_, n) => `<a href="#" class="shut v${i}-${n}">x</a>`,
+      );
+      document.querySelector('main')!.innerHTML = buttons.join('');
+      await frame();
+    }
+  });
+  await page.evaluate(
+    async (html) => {
+      document.querySelector('main')!.innerHTML = html;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      document.querySelector('.menu')!.classList.add('open');
+    },
+    `<section class="dark menu">${row('it')}</section>`,
+  );
   await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
   await page.close();
 });
@@ -228,11 +311,24 @@ const probeOf = (page: Page) =>
 const PALE = '<a href="#" class="btn pale">pale</a>';
 const TWO = `<div class="row">${PALE}</div><section class="dark">${row('there')}</section>`;
 const PALE_CSS = '.pale { background: #dfe3ea; color: #111 }';
+type Schemes = { schemes: Set<string> };
+const watchPale = () => {
+  const schemes = ((window as unknown as Schemes).schemes = new Set<string>());
+  const look = () => {
+    const pale = document.querySelector('.pale');
+    if (pale) schemes.add(getComputedStyle(pale).colorScheme);
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+};
 /** A pale button on a page that was light, and a white one on a dark ground. */
 const expectBoth = async (page: Page) => {
   const pale = [out('bg', '#dfe3ea'), out('fg', '#111111')];
   await expect.poll(() => look(page, '.pale')).toEqual(pale);
   expect(await look(page, '#there .white')).toEqual([WHITE, INK]);
+  // it was never kept, also not while its ground had no colour of ours yet
+  const schemes = await page.evaluate(() => [...(window as unknown as Schemes).schemes]);
+  expect(schemes).not.toContain('light');
 };
 
 test('what an earlier visit has written for a sheet comes after the first look', async () => {
@@ -250,6 +346,7 @@ test('what an earlier visit has written for a sheet comes after the first look',
     for (const end = Date.now() + 3000; Date.now() < end;);
   });
   const page = await ext.context.newPage();
+  await page.addInitScript(watchPale);
   await page.goto(address);
   await busy;
   await expect.poll(() => probeOf(page)).toMatchObject({ walks: 0, recalls: 1 });
@@ -260,7 +357,7 @@ test('what an earlier visit has written for a sheet comes after the first look',
 test('a sheet that takes long to walk is there after the first look', async () => {
   const more = Array.from({ length: 30_000 }, (_, i) => `.x${i} { color: rgb(${i % 200}, 0, 0) }`);
   fs.writeFileSync(path.join(root, 'long.css'), `${more.join('\n')}\n${CSS}${PALE_CSS}`);
-  const page = await open('<p>text</p>');
+  const page = await open('<p>text</p>', '', watchPale);
   await page.waitForTimeout(300);
   await page.evaluate((html) => {
     document.querySelector('style')!.remove();
@@ -342,5 +439,123 @@ test('nothing of it is left when the extension is switched off', async () => {
   await ext.worker.evaluate(() => chrome.storage.local.set({ settings: { enabled: false } }));
   await expect.poll(() => lineOf(page, '#it .black')).toBe('none');
   expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+  await ext.worker.evaluate(() => chrome.storage.local.remove('settings'));
+  await page.close();
+});
+
+// ---- shapes ----
+
+const DRAWN = `.frame { border: 1px solid var(--line); padding: 8px } .frame p { margin: 0 }
+.dots { display: flex; gap: 8px; padding: 8px }
+.dot { width: 8px; height: 8px; border: 1px solid var(--line); border-radius: 50% }
+.dot.now { background: var(--line) }
+.tag { background: var(--line); color: #111; padding: 2px 8px }
+:root { --line: #ffffff }`;
+const SHAPES = `<div class="frame"><p>text</p></div>
+<div class="dots"><i class="dot now"></i><i class="dot"></i><i class="dot"></i></div>
+<span class="tag">New</span>`;
+const lineIn = (page: Page, place: string) => styleOf(page, `${place} .frame`, 'border-top-color');
+const LINE = 'rgb(255, 255, 255)';
+
+test('shapes that script adds, also in a shadow root', async () => {
+  const page = await open(
+    `${GROUNDS['a dark section']}<div id="host"></div><section class="dark" id="late"></section>`,
+    DRAWN,
+  );
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await page.evaluate(
+    ([css, html]) => {
+      document.getElementById('late')!.innerHTML = html!;
+      const inside = document.getElementById('host')!.attachShadow({ mode: 'open' });
+      inside.innerHTML = `<style>${css}</style><section class="dark">${html}</section>`;
+    },
+    [CSS + DRAWN, SHAPES],
+  );
+  for (const place of ['#late', '#host section']) {
+    await expect.poll(() => lineIn(page, place)).toBe(LINE);
+    expect(await look(page, `${place} .tag`)).toEqual([WHITE, INK]);
+    expect(await styleOf(page, `${place} .dot.now`, 'background-color')).toBe(WHITE);
+  }
+  await page.close();
+});
+
+test('a slider that goes on', async () => {
+  const page = await open(`<section class="dark" id="it">${SHAPES}</section>`, DRAWN);
+  const dots = () =>
+    page
+      .locator('.dot')
+      .evaluateAll((all) => all.map((one) => getComputedStyle(one).backgroundColor));
+  const none = 'rgba(0, 0, 0, 0)';
+  await expect.poll(dots).toEqual([WHITE, none, none]);
+  await page.evaluate(() => {
+    const [first, second] = document.querySelectorAll('.dot');
+    first!.classList.remove('now');
+    second!.classList.add('now');
+  });
+  await expect.poll(dots).toEqual([none, WHITE, none]);
+  await page.close();
+});
+
+test('shapes in a part that is shown later', async () => {
+  const page = await open(
+    `<p>text</p><nav class="dark menu">${SHAPES}${'<p>text</p>'.repeat(60)}</nav>`,
+    `${DRAWN} .menu { display: none } .menu.open { display: block }`,
+  );
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.menu')!.classList.add('open'));
+  await expect.poll(() => lineIn(page, '.menu')).toBe(LINE);
+  await page.close();
+});
+
+// many pages do this with their header
+for (const [name, state] of [
+  ['its own', '.bar.solid'],
+  ['one of the page', '.solid .bar'],
+] as const) {
+  test(`a clear bar with a line gets a light ground with a class, ${name}`, async () => {
+    const page = await open(
+      `<header class="top bar"><nav>text</nav></header><div class="under"></div>${'<p>text</p>'.repeat(80)}`,
+      `${DRAWN} .bar { position: fixed; padding: 20px; border-bottom: 1px solid var(--line) }
+      ${state} { background: #fff; color: #222 }`,
+    );
+    const line = () => styleOf(page, '.bar', 'border-bottom-color');
+    await expect.poll(line).toBe(LINE);
+    await page.evaluate((isOwn) => {
+      (isOwn ? document.querySelector('.bar')! : document.body).classList.add('solid');
+    }, name === 'its own');
+    await expect.poll(() => styleOf(page, '.bar', 'background-color')).toBe(SURFACE);
+    expect(await styleOf(page, '.bar nav', 'color')).toBe(out('fg', '#222222'));
+    await page.close();
+  });
+}
+
+test('shapes on a ground that turns light get the colours of ours', async () => {
+  const page = await open(
+    `<section class="dark part" id="it">${SHAPES}</section>`,
+    `${DRAWN} .part.day { background: #fff; color: #222 }`,
+  );
+  await expect.poll(() => lineIn(page, '#it')).toBe(LINE);
+  await page.evaluate(() => document.querySelector('.part')!.classList.add('day'));
+  await expect.poll(() => lineIn(page, '#it')).toBe(out('bd', '#ffffff'));
+  expect(await look(page, '#it .tag')).toEqual([SURFACE, out('fg', '#111111')]);
+  await page.evaluate(() => document.querySelector('.part')!.classList.remove('day'));
+  await expect.poll(() => lineIn(page, '#it')).toBe(LINE);
+  await page.close();
+});
+
+test('on a page that was light a shape gets the colours of ours', async () => {
+  const page = await open(
+    `<div id="it">${SHAPES}</div><section class="dark" id="there">${SHAPES}</section>`,
+    DRAWN,
+  );
+  await expect.poll(() => lineIn(page, '#there')).toBe(LINE);
+  expect(await lineIn(page, '#it')).toBe(out('bd', '#ffffff'));
+  expect(await look(page, '#it .tag')).toEqual([SURFACE, out('fg', '#111111')]);
+  await page.close();
+});
+
+test('labels on more pictures than are looked at', async () => {
+  const page = await open(cards(100, '<b class="tag on">New</b>'), PHOTOS + DRAWN);
+  await expect.poll(() => fillsOf(page, '.card .tag')).toEqual([WHITE]);
   await page.close();
 });
