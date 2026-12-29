@@ -667,9 +667,10 @@ Not hooked on purpose: `CSSStyleDeclaration` methods. They are on the hot path o
 library. A page that edits a rule through `rule.style.setProperty(...)` is not noticed until
 something else triggers a walk of that sheet (limit L9). What it has edited before the engine sees
 the sheet is in the mirror, and a later visit looks if it is still the same (section 12,
-"Comparing"). The `MediaList` object of a sheet
-(`sheet.media.mediaText = ...`, `appendMedium`) is not hooked either, with the same limit. Not
-hooked and not measured: `appendRule` and `deleteRule` of a keyframes rule, `disabled` of an SVG
+"Comparing"). The `MediaList` object of a sheet (`sheet.media.mediaText = ...`, `appendMedium`) is
+not hooked either, with the same limit. An edit of a sheet that an `@import` holds
+(`rule.styleSheet.insertRule(...)`) is seen only with the next edit inside an at-rule of the outer
+sheet, which reads every import again. Not hooked and not measured: `appendRule` and `deleteRule` of a keyframes rule, `disabled` of an SVG
 `<style>`, functions that the page saved before the hook came late (section 4), and a root that
 `setHTMLUnsafe()` or a cloned template puts on an element without `-` in its name after the look of
 section 5.
