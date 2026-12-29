@@ -49,7 +49,7 @@ function hasChromeFlag(): boolean {
   const before = [...document.adoptedStyleSheets];
   // no rule of the page counts more, and no transition of it begins with another colour
   const probe =
-    ':root:not(#a#a#a){background-color:canvas!important;color-scheme:light!important;transition:none!important}';
+    ':root:not(#okdark#okdark#okdark){background-color:canvas!important;color-scheme:light!important;transition:none!important}';
   document.adoptedStyleSheets = [...before, ownSheet(probe)];
   freshStyle();
   const color = getComputedStyle(root).backgroundColor;

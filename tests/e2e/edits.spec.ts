@@ -56,6 +56,19 @@ const FILES = {
   'moving.html': page(`${LIGHT}<style>html { transition: background-color .3s }</style>`),
   'heavy.html': `<!doctype html><html class="day"><title>t</title>${LIGHT}
     <style>html.day { background: #fafafa !important; color-scheme: dark !important }</style>`,
+  'named.html': `<!doctype html><html id="a"><title>t</title>${LIGHT}`,
+  'player.html': page(
+    LIGHT,
+    `<x-player></x-player><iframe></iframe><script>
+      customElements.define('x-player', class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: 'open' }).innerHTML =
+            '<style>p { background: #ffdde8 }</style><p>Text</p>';
+        }
+      });
+    </script>`,
+  ),
   'address.html': page(
     `${LIGHT}<link rel="stylesheet" href="https://">`,
     '<p style="background: #ffdde8">Text</p>',
@@ -240,9 +253,37 @@ test('script edits a style with media and a namespace', async () => {
 });
 
 test('what a page does with its root is not taken for a browser that darkens pages', async () => {
-  for (const name of ['moving', 'heavy']) {
+  for (const name of ['moving', 'heavy', 'named']) {
     const page = await openEarly(`${name}.html`);
     await expect.poll(() => groundOf(page, 'body'), name).toBe(WHITE);
     expect(await statusOf(page), name).toMatchObject({ chromeFlag: false, mode: 'smart' });
   }
+});
+
+test('a component that script moves into another document, and back again', async () => {
+  const page = await open('player.html');
+  const inPlayer = () =>
+    page.evaluate(() => {
+      const frame = document.querySelector('iframe')!.contentDocument!;
+      const player = document.querySelector('x-player') ?? frame.querySelector('x-player')!;
+      return getComputedStyle(player.shadowRoot!.querySelector('p')!).backgroundColor;
+    });
+  await expect.poll(inPlayer).toBe(PINK);
+  await page.evaluate(async () => {
+    const player = document.querySelector('x-player')!;
+    document.querySelector('iframe')!.contentDocument!.body.append(player);
+    // each of them is a reason to look at everything again
+    for (let i = 0; i < 5; i++) {
+      player.shadowRoot!.append(document.createElement('style'));
+      document.head.append(document.createElement('style'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  });
+  expect(await groundOf(page, 'body')).toBe(WHITE);
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe')!.contentDocument!;
+    document.body.append(frame.querySelector('x-player')!);
+  });
+  await expect.poll(inPlayer).toBe(PINK);
+  expect(await statusOf(page)).toMatchObject({ gaveUp: false, counts: { errors: 0 } });
 });
