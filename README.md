@@ -78,21 +78,22 @@ New here? Read [`docs/README.md`](docs/README.md): what happens on a page step b
 file is for, and how to change something. Then [`docs/STATUS.md`](docs/STATUS.md) up to "What is
 open". Take the others when you need them.
 
-| File                                             | What it answers                                                                                       |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| [`docs/README.md`](docs/README.md)               | what, where and how, on one page: the way of a page, a map of the files, recipes, our own words       |
-| [`docs/STATUS.md`](docs/STATUS.md)               | where the work stands: what is built, open, measured, known to be wrong, and what waits for the owner |
-| [`docs/PLAN.md`](docs/PLAN.md)                   | what is built, why, in which order and within which limits. With a glossary                           |
-| [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                 |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted              |
-| [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                         |
-| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L44)        |
-| [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                              |
-| [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                              |
-| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P122)                     |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D65)                          |
-| [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                       |
-| [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                   |
+| File                                             | What it answers                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| [`docs/README.md`](docs/README.md)               | what, where and how, on one page: the way of a page, a map of the files, recipes, our own words          |
+| [`docs/STATUS.md`](docs/STATUS.md)               | where the work stands: what is built, open, measured, known to be wrong, and what waits for the owner    |
+| [`docs/PLAN.md`](docs/PLAN.md)                   | what is built, why, in which order and within which limits. With a glossary                              |
+| [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                    |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted                 |
+| [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                            |
+| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L44)           |
+| [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                                 |
+| [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                                 |
+| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P122)                        |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D65)                             |
+| [`docs/STORE.md`](docs/STORE.md)                 | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
+| [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                          |
+| [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                      |
 
 The code: `src/` has all of it, `entrypoints/` is what the browser loads, `tests/` holds the tests
 and the test pages, `harness/` loads those pages and scores them. File by file:

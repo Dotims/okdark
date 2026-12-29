@@ -188,6 +188,8 @@ browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both pages, and
   rejected. **Traps:** PITFALLS.md (ids P). **Rules and limits:** REWRITE-RULES.md (ids R and L). An
   id is never used twice.
 - **What was planned:** [PLAN.md](PLAN.md), and the tasks of M0 to M9 in [milestones/](milestones).
+- **For the store:** [STORE.md](STORE.md) has the description, the reason for each permission, the
+  privacy policy, and what the owner has to decide.
 - **Branches:** `main` has the plan and the experiments. The product is `feature/next`: each piece
   of work has a branch of its own and is merged into it when it is ready. What is in work:
   STATUS.md, "Branches".
