@@ -57,15 +57,15 @@ async function idle(lab) {
   const [callbacks, processes] = [callbacksOf(events), processesOf(events)];
   return IDLE.map((id) => {
     const own = callbacks.filter(({ pid }) => pid === processes.get(new URL(origins.get(id)).host));
+    // its scripts have started at least once
+    if (!own.length) return row(id, [], { budget: BUDGETS.idle, note: 'not in the trace' });
     const late = own.filter(({ at }) => at > end - QUIET);
-    // a page without a single callback was not recorded: its scripts have started at least once
-    const count = own.length ? late.length : NaN;
     const names = [
       ...new Set(late.map(({ name, url }) => `${name} ${url.split('/').at(-1)}`.trim())),
     ];
-    const last = ((own.at(-1)?.at - own[0]?.at) / 1000).toFixed(1);
+    const last = ((own.at(-1).at - own[0].at) / 1000).toFixed(1);
     const note = names.join(', ') || `callbacks in 5 s, the last one was ${last} s after the first`;
-    return row(id, [count], { budget: BUDGETS.idle, note });
+    return row(id, [late.length], { budget: BUDGETS.idle, note });
   });
 }
 
@@ -103,7 +103,7 @@ async function repaint(lab, page) {
   };
   const before = await look();
   await lab.changeSettings({ preset: 'soft' });
-  const after = await look(({ work }) => work.renders > before.work.renders);
+  const after = await look(({ work }) => work.mirrors > before.work.mirrors);
   await lab.changeSettings({ preset: 'default' });
   return { before, after };
 }
@@ -129,10 +129,10 @@ async function params(lab) {
     await page.goto(lab.origin() + pathOf('F54'), { waitUntil: 'load' });
     return repaint(lab, page);
   });
-  const [walks, renders] = ['walks', 'renders'].map((name) => after.work[name] - before.work[name]);
+  const [walks, mirrors] = ['walks', 'mirrors'].map((name) => after.work[name] - before.work[name]);
   const isDone = before.colour !== after.colour;
   const note = isDone
-    ? `walks, for ${renders} mirrors that were written anew`
+    ? `walks, for ${mirrors} mirrors that were written anew`
     : `the page has kept its colour ${after.colour}`;
   return [row('F54', [isDone ? walks : NaN], { budget: 0, note })];
 }

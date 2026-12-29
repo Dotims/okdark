@@ -4,6 +4,7 @@ import type { Render } from '../core/template/slots.ts';
 import { surfaceIndex } from './surface-index.ts';
 import {
   type Content,
+  listOf,
   startWalk,
   type Template,
   type Track,
@@ -56,9 +57,9 @@ function backgrounds(rules: CSSRule[], asked: Track['asked']) {
      * in one that is gone. Gives the selectors that were asked for and have another background now.
      */
     update(now: CSSRule[], edited: CSSRule[], isAdded: boolean, groups: CSSRule[] | null) {
-      const concerned = groups
-        ? [...asked.keys()]
-        : edited.flatMap(selectorsIn).filter((selector) => asked.has(selector));
+      let concerned: string[] = [];
+      if (groups) concerned = [...asked.keys()];
+      else if (asked.size) concerned = edited.flatMap(selectorsIn).filter((one) => asked.has(one));
       const before = concerned.map((selector) => index.get(selector));
       groups?.forEach((rule) => known.delete(rule));
       if (isAdded && !groups) {
@@ -75,10 +76,10 @@ function backgrounds(rules: CSSRule[], asked: Track['asked']) {
 }
 
 export function startLive(content: Content, options: WalkOptions): Live {
-  let rules = Array.from(content.rules);
+  let rules = listOf(content.rules);
   const asked: Track['asked'] = new Map();
   const surfaces = backgrounds(rules, asked);
-  const walk = startWalk(content, options, { surfaces, rule: null, asked });
+  const walk = startWalk({ ...content, rules }, options, { surfaces, rule: null, asked });
   let template: Template | null = null;
   let removed = 0;
   /** Mirror text before the updates that were not replayed yet, and what they left alone. */
@@ -117,16 +118,17 @@ export function startLive(content: Content, options: WalkOptions): Live {
         for (const rule of asked.get(selector) ?? []) again.add(rule);
       }
 
+      // mostly only new rules are walked: then nobody looks at all the others
+      const [from, to] = again.size ? [0, now.length] : [start, now.length - end];
       const known = new Map(gone.map((rule, i) => [rule, old[start + i]!]));
       for (const rule of come) if (!known.has(rule)) again.add(rule);
-      const walked = now.filter((rule) => again.has(rule));
-      const texts = walk.again(walked).values();
-      template!.parts = now.map((rule, i) => {
-        if (again.has(rule)) return texts.next().value!;
-        if (i < start) return old[i]!;
-        if (i >= now.length - end) return old[i - now.length + old.length]!;
-        return known.get(rule)!;
-      });
+      const middle = come.map((rule) => known.get(rule) ?? '');
+      const parts = old.slice(0, start).concat(middle, old.slice(old.length - end));
+      const places: number[] = [];
+      for (let i = from; i < to; i++) if (again.has(now[i]!)) places.push(i);
+      const texts = walk.again(places.map((i) => now[i]!));
+      places.forEach((place, i) => (parts[place] = texts[i]!));
+      template!.parts = parts;
       rules = now;
       removed += gone.length;
       prune();
