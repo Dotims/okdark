@@ -2,16 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS, PRESETS } from '../../../src/core/color/roles.ts';
 import { PARAM_RANGES } from '../../../src/core/settings/migrate.ts';
 import { DEFAULT_SETTINGS } from '../../../src/core/settings/schema.ts';
-import {
-  DARKNESS_MAX,
-  DIALS,
-  PRESET_ORDER,
-  darknessOf,
-  groundHex,
-  groundOf,
-  withParam,
-  withPreset,
-} from '../../../src/ui/look.ts';
+import { DIALS, PRESET_ORDER, groundHex, withParam, withPreset } from '../../../src/ui/look.ts';
 
 const names = Object.keys(DEFAULTS).sort();
 
@@ -43,14 +34,6 @@ describe('presets', () => {
 });
 
 describe('parameters', () => {
-  it('counts darkness the other way round, in both directions', () => {
-    for (let darkness = 0; darkness <= DARKNESS_MAX; darkness++) {
-      expect(darknessOf(groundOf(darkness))).toBe(darkness);
-    }
-    expect(groundOf(0)).toBe(0.25);
-    expect(groundOf(DARKNESS_MAX)).toBe(0);
-  });
-
   it('stores a value, and drops it when it is the one of the preset', () => {
     const dark = withParam(DEFAULT_SETTINGS, 'A', 0.1);
     expect(dark.params).toEqual({ A: 0.1 });

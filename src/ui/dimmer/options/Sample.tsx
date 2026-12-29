@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { literalOut } from '../../src/core/color/roles.ts';
-import type { Params, Role } from '../../src/core/color/roles.ts';
+import { literalOut } from '../../../core/color/roles.ts';
+import type { Params, Role } from '../../../core/color/roles.ts';
 
 /** Colours of an ordinary light page and the role each one plays in it. */
 const PAINT: Record<string, readonly [color: string, role: Role]> = {

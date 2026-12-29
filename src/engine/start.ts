@@ -9,7 +9,7 @@ import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
 import { isKeepingLater, keepAgain, looks } from './keep.ts';
 import { isMarked, type Request, type Status } from './messages.ts';
-import { groundKey, isSurelyLight, isTurned, look, measure, NATIVE } from './native.ts';
+import { groundKey, isSurelyLight, look, measure, NATIVE } from './native.ts';
 import { ownSheet } from './own.ts';
 import { currentMemo, currentRender, hasDarkCanvas, inUse, work } from './sheets.ts';
 import { counts } from './status.ts';
@@ -150,9 +150,11 @@ const check = guard(() => {
     if (isNative && document.readyState !== 'complete' && !document.hidden) inFrame(check);
     return;
   }
-  verdict = isClear() ? 'light' : measure();
+  // with our mirrors in the page nobody sees the filter that turns it
+  const found = isClear() ? null : measure();
+  verdict = found?.verdict ?? 'light';
   const native = verdict === 'dark';
-  const inverse = native && isTurned();
+  const inverse = native && !!found?.turns;
   if (native !== isNative || inverse !== isInverse) apply(native, inverse);
   isDue = isCovering();
   ground = groundKey();

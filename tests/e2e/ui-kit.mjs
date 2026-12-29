@@ -60,6 +60,8 @@ export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) 
     channel: 'chromium',
     headless: true,
     deviceScaleFactor: scale,
+    // they take 15 px from the options page of everybody
+    ignoreDefaultArgs: ['--hide-scrollbars'],
     args: [
       '--mute-audio',
       `--disable-extensions-except=${extension}`,

@@ -8,14 +8,15 @@ const out = path.resolve(import.meta.dirname, '../public');
 const browser = await chromium.launch({ args: ['--mute-audio'] });
 try {
   const page = await browser.newPage();
-  for (const [name, { grid, on, off }] of Object.entries(ICONS)) {
+  for (const [name, { grid, margin, on, off }] of Object.entries(ICONS)) {
     const size = Number(name);
+    const side = size - 2 * margin;
     for (const [folder, d, colour] of [
       ['icon', on, MARK_RED],
       ['icon-off', off, MARK_GREY],
     ]) {
       await page.setContent(
-        `<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" style="display:block" width="${size}" height="${size}" viewBox="0 0 ${grid} ${grid}"><path fill="${colour}" d="${d}"/></svg>`,
+        `<body style="margin:${margin}px"><svg xmlns="http://www.w3.org/2000/svg" style="display:block" width="${side}" height="${side}" viewBox="0 0 ${grid} ${grid}"><path fill="${colour}" d="${d}"/></svg>`,
       );
       const png = await page.screenshot({
         omitBackground: true,

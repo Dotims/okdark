@@ -33,25 +33,6 @@
   right: 0;
 }
 
-/* The strip goes on past its ends, for a swing that goes too far. */
-.face:first-child::before,
-.face:nth-child(4)::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 60px;
-  background: inherit;
-}
-
-.face:first-child::before {
-  bottom: 100%;
-}
-
-.face:nth-child(4)::after {
-  top: 100%;
-}
-
 [data-paper='dead'] {
   --ground: #c4bdb5;
   --ink: #46403c;
