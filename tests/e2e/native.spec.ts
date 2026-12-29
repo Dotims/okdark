@@ -15,9 +15,17 @@ const [WHITE, NIGHT] = ['rgb(255, 255, 255)', 'rgb(16, 18, 27)'];
 const DARK = literalOut('#fff', 'bg', PRESETS.default)!;
 const page = (sheet: string) =>
   `<!doctype html><title>t</title><link rel="stylesheet" href="${sheet}"><h1>Title</h1><p>Text</p>`;
+/** A light ground, and on it a dark part that fills the window but for its edges. */
+const framed = (rules: string) =>
+  `<!doctype html><title>t</title><style>body { margin: 0; background: #fff } ${rules}
+  div { margin: 8px; height: 110vh; background: ${NIGHT}; color: #eee }</style><div>Text</div>`;
 const FILES = {
   'light.html': page('light.css'),
   'dark.html': page('dark.css'),
+  'framed.html': framed(':root { color-scheme: dark } body { color: #eee }'),
+  'hero.html': framed('body { color: #eee }'),
+  'hero-ink.html': framed(':root { color-scheme: dark } body { color: #222 }'),
+  'hero-half.html': framed(':root { color-scheme: dark } body { color: #eee } div { width: 50% }'),
   'light.css': 'body { background: #fff; color: #222 }',
   'dark.css':
     'body { background: rgb(16, 18, 27); color: #eee } .day body { background: #fff; color: #222 }',
@@ -65,6 +73,18 @@ test('light and dark pages of one site, one after the other', async () => {
     await visit('light');
     await expect.poll(ground(page)).toBe(DARK);
     await expect.poll(known('both.test')).not.toBe('dark');
+  }
+  await page.close();
+});
+
+test('a dark page with a light edge around it, and light pages that begin with a dark part', async () => {
+  const page = await ext.context.newPage();
+  for (const name of ['framed', 'hero', 'hero-ink', 'hero-half']) {
+    await page.goto(`http://${name}.test:${new URL(servers.a!).port}/${name}.html`);
+    await engineSettled(page);
+    const isDark = name === 'framed';
+    await expect.poll(known(`${name}.test`), name).toBe(isDark ? 'dark' : undefined);
+    expect(await ground(page)(), name).toBe(isDark ? WHITE : DARK);
   }
   await page.close();
 });

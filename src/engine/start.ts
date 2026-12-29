@@ -1,3 +1,4 @@
+import { ONLY_DARK } from '../core/rewrite/declarations.ts';
 import { decide, type Decision } from '../core/settings/decide.ts';
 import { DEFAULT_SETTINGS, type Verdicts } from '../core/settings/schema.ts';
 import { isCovering } from './curtain.ts';
@@ -85,10 +86,10 @@ async function readSettings() {
 function isClear(): boolean {
   if (decision?.mode !== 'smart' || isNative) return false;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme" i]');
-  const own = `${meta?.content} ${document.documentElement.style.colorScheme}`;
+  const own = [meta?.content ?? '', document.documentElement.style.colorScheme];
   const sheets = [...inUse(document.styleSheets), ...document.adoptedStyleSheets];
-  const mayBeDark = systemDark.matches || /dark/i.test(own) || hasDarkCanvas(sheets);
-  return isSurelyLight(currentRender(), currentMemo().names.keys(), mayBeDark);
+  const says = own.some((text) => ONLY_DARK.test(text)) || hasDarkCanvas(sheets);
+  return isSurelyLight(currentRender(), currentMemo().names.keys(), says, systemDark.matches);
 }
 
 /** Questions about styles. Right before a paint they cost nothing: the browser needs them too. */
