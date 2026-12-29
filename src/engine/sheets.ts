@@ -419,10 +419,12 @@ export const mirrorChars = ({ template, media }: Entry) =>
 
 /** Writes the whole mirror. */
 function draw(entry: Entry) {
-  const css = render(mirrorText(entry.template!, entry.media, options.judge));
+  const { template, media } = entry;
+  const css = render(mirrorText(template!, media, options.judge));
   work.renders++;
   entry.version = version;
-  entry.state = css ? 'ok' : 'empty';
+  // without a mirror although there is something to write: the gate has refused the media list
+  entry.state = css ? 'ok' : template!.parts.some(Boolean) ? 'failed' : 'empty';
   entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
   if (!css) entry.mirror = null;
   else if (!entry.mirror) entry.mirror = ownSheet(css);

@@ -128,7 +128,7 @@ function inFrame(question: () => void) {
 }
 
 /** Looks at the page without us, and steps back or comes back. */
-function check() {
+const check = guard(() => {
   // while the cover is down the page is not complete, and its colours are not to be seen
   const isEarly = !document.body || document.readyState === 'loading' || isCovering();
   if (!decision?.detect || chromeFlag || isEarly) return;
@@ -139,7 +139,7 @@ function check() {
   if (!isTop || native === isKnownDark) return;
   isKnownDark = native;
   send<'verdict.put'>({ t: 'verdict.put', v: native ? 'dark' : 'light' }).catch(() => {});
-}
+});
 
 /** Looks again only if the page may have changed its theme. */
 const checkAgain = guard(() => {
@@ -243,17 +243,15 @@ export function run() {
     return;
   }
   if (isPicture() || matchMedia('(forced-colors: active)').matches) return;
-  const stop = () => {
-    decision = null;
-    rest(null);
-  };
-  const again = () => void readSettings().catch(stop);
+  const again = () => void readSettings().catch((error) => fail(error, true));
   world[INSTANCE] = again;
 
   // an engine of an older version of the extension has lost its connection: it makes room
   document.dispatchEvent(new Event('okdark:start'));
   document.addEventListener('okdark:start', () => {
-    if (!chrome.runtime?.id) stop();
+    if (chrome.runtime?.id) return;
+    decision = null;
+    rest(null);
   });
 
   if (__PROBE__) marks.start = performance.now();
@@ -273,7 +271,7 @@ export function run() {
   systemDark.addEventListener('change', () => {
     again();
     // our own dark scheme hides the change from a comparison
-    soon(100, guard(check));
+    soon(100, check);
   });
   /** The icon forgot this page when the tab moved on, or never had it: it is told again. */
   const back = () => {

@@ -6,6 +6,7 @@ import { short } from '../core/color/roles.ts';
 import { pictureSlot } from '../core/template/slots.ts';
 import { attribute } from './attributes.ts';
 import type { Root } from './engine.ts';
+import { real } from './form.ts';
 import { guard } from './guard.ts';
 import type { ImageReply, Own } from './messages.ts';
 import { hasLoaded, mayAsk, onOrigin } from './origins.ts';
@@ -429,18 +430,18 @@ function isBare(element: Element, part: string | null, address: string): boolean
   const isAlone = style.backgroundImage.replace(address, '') === 'url("")';
   if (!isAlone || !isClear(style.backgroundColor) || style.filter.includes('url(')) return false;
   if (part) return style.content === '""' && !showsPicture(element, null, address);
-  if (element.matches(TYPED)) return false;
+  if (real(element).matches(TYPED)) return false;
   const isTextHidden =
     Math.abs(parseFloat(style.textIndent)) > 99 ||
     parseFloat(style.fontSize) < 2 ||
     isClear(style.color);
-  if (isTextHidden) return !element.querySelector(CONTENT);
+  if (isTextHidden) return !real(element).querySelector(CONTENT);
   // text for screen readers is in a box of 1 pixel
   const isTiny = (inside: Element) => {
-    const { width, height } = inside.getBoundingClientRect();
+    const { width, height } = real(inside).getBoundingClientRect();
     return Math.min(width, height) <= 1;
   };
-  return [...element.childNodes].every((node) =>
+  return [...real(element).childNodes].every((node) =>
     node instanceof Element ? isTiny(node) : !(node instanceof Text && node.data.trim()),
   );
 }
@@ -616,7 +617,7 @@ const dimmed = (token: string, share: number) =>
 function isUnderText(token: string): boolean {
   freshStyle();
   const isUnder = (element: Element) =>
-    isLarge(element) && (!!element.textContent.trim() || isWrittenOn(element));
+    isLarge(element) && (!!real(element).textContent.trim() || isWrittenOn(element));
   return rulesWith(token).some((rule) => elementsOf(rule).some(isUnder));
 }
 
