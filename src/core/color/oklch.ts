@@ -1,3 +1,5 @@
+import type { Color } from './parse.ts';
+
 /** Lightness 0..1, chroma, hue in radians. */
 export type Lch = readonly [l: number, c: number, h: number];
 
@@ -24,10 +26,10 @@ export function rgbToOklch(red: number, green: number, blue: number): Lch {
 export const inverted = (lightness: number) => Math.cbrt(toLinear(1 - toGamma(lightness ** 3)));
 
 /** OKLCH to sRGB bytes. Clamped per channel on linear values, the way the browser does it. */
-export function oklchToBytes(lch: Lch): [r: number, g: number, b: number] {
-  const [L, C, h] = lch;
-  const a = C * Math.cos(h);
-  const b = C * Math.sin(h);
+export function oklchToBytes(lch: Lch | Color): [r: number, g: number, b: number] {
+  const L = lch[0];
+  const a = lch[1] * Math.cos(lch[2]);
+  const b = lch[1] * Math.sin(lch[2]);
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
