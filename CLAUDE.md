@@ -55,8 +55,8 @@ change, use CSS `@function`, register companion properties with `@property`. The
   messages and PR text are plain bullet points about what the change does. No AI attribution of
   any kind: no `Co-Authored-By`, no "generated with" lines, no `--author`. The commit author is
   the repository owner.
-- **Push, merge, PR.** Commit locally when a task is done and verified. Do not push, do not merge
-  into `main`, and do not open a pull request until the owner says so.
+- **Push, merge, PR.** Commit and push working branches as the work goes on (the owner asked for that
+  on 29.12.2026). Do not merge into `main` and do not open a pull request until the owner says so.
 - **Verify before saying "done".** `pnpm check` (typecheck, lint, format check, unit tests, build,
   size). If the change can affect a page: `pnpm e2e`. If it touches the output gate or its judge:
   `pnpm test:gate`. Read the diff against the task and remove anything outside it. Search for
