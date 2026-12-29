@@ -624,26 +624,37 @@ function check(added: Map<Root, Map<string, Choice>>, isLast: boolean): boolean 
   return isAgain;
 }
 
-/** Roots with new rules, and the sheets that keep everything from moving into them. */
-const still = new Set<Root>();
+/** Roots with new rules, each with the frame in which they came. */
+const still = new Map<Root, unknown>();
+/** The sheets that keep everything from moving into them. */
 const quiet = new WeakSet<CSSStyleSheet>();
 export const isQuiet = (sheet: CSSStyleSheet) => quiet.has(sheet);
+const frameNow = () => document.timeline.currentTime;
 
-const letMove = guard(() => {
-  for (const { node } of still) {
+/** Another sheet of ours changes, or the page rests. In the frame of the new rules it is too early. */
+export function letMoveToo() {
+  for (const [root, frame] of still) {
+    if (frame === frameNow()) continue;
+    const { node } = root;
     node.adoptedStyleSheets = node.adoptedStyleSheets.filter((sheet) => !quiet.has(sheet));
+    still.delete(root);
   }
-  still.clear();
+}
+
+const letMoveAll = guard(() => {
+  letMoveToo();
+  if (still.size) letMoveLater();
 });
 
 /**
- * One sheet less can have every style of a page computed again. While a page is loading its own
- * changes take the sheet away on their way.
+ * One sheet less can have every style of a page computed again (P163), so it goes with another
+ * change, or when the page rests.
  */
 function letMoveLater() {
   const delay = document.readyState === 'complete' ? 1000 : 4000;
   // a page that animates all the time has no idle time at all
-  void scheduler.postTask(letMove, { priority: 'background', delay });
+  const rest = () => requestIdleCallback(letMoveAll, { timeout: 4000 });
+  void scheduler.postTask(rest, { priority: 'background', delay });
 }
 
 /** Shows new rules, without a transition into them. */
@@ -660,7 +671,7 @@ function show(added: Map<Root, Map<string, Choice>>) {
     quiet.add(sheet);
     root.node.adoptedStyleSheets.push(sheet);
     if (!still.size) letMoveLater();
-    still.add(root);
+    still.set(root, frameNow());
   }
   const isKeeping = [...added.values()].some((choices) =>
     [...choices.values()].some(

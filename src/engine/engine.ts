@@ -26,8 +26,15 @@ import {
   startImages,
   stopImages,
 } from './images.ts';
-import { addInlineRule, clearInlineRules, type InlineRules, newInlineRules } from './inline.ts';
-import { isQuiet, keepLater, startKeeping, stopKeeping } from './keep.ts';
+import {
+  addInlineRule,
+  clearInlineRules,
+  type InlineRules,
+  newInlineRules,
+  read,
+} from './inline.ts';
+import { isQuiet, keepLater, letMoveToo, startKeeping, stopKeeping } from './keep.ts';
+import { carryAgain, letGoOfAll, letGoOfLost } from './moving.ts';
 import { hasLoaded, onPolicy, tryLoading } from './origins.ts';
 import { isOurs, ownSheet } from './own.ts';
 import {
@@ -54,6 +61,7 @@ import {
   isKept,
   isMovingAll,
   isOutdated,
+  isTwice,
   mirrorOf,
   setParams,
   slotted,
@@ -140,6 +148,7 @@ function reconcile(root: Root) {
     const mirrors = [...new Set(all.reverse())].reverse();
     const layer = firstLayer(sheets);
     movesAll = sheets.some(isMovingAll);
+    root.inline.isCostly = root === main && isTwice(sheets);
     setLayer(root.attributes, context!.gate.fits('@layer ', layer) ? layer : '');
     if (root === main || sheets.some((sheet) => entryOf(sheet)?.hasSwitch)) next.push(base);
     next.push(sheetOf(root.attributes), ...mirrors);
@@ -174,10 +183,12 @@ const flush = guard(() => {
   }
   constructed = null;
   for (const [sheet, groups] of edits) edited(sheet, groups);
+  if (edits.size) letMoveToo();
   edits.clear();
   const list = [...dirty];
   dirty.clear();
   for (const root of list) reconcile(root);
+  if (state === 'smart') carryAgain(read);
   backgroundsLater();
   mark('flushed');
   afterFlush();
@@ -243,6 +254,7 @@ function onMutations(records: MutationRecord[]) {
     if (root) scan(element, root);
   }
   addDrawings();
+  if (targets.size) letGoOfLost();
   if (tops.length) {
     elementsCame();
     keepLater(tops);
@@ -262,8 +274,10 @@ function onAttribute(element: Element, name: string, root: Root) {
 
 function grew(list: RuleList, root: Root) {
   if (!list.fresh.length) return;
-  if (list.sheet) sheetOf(list);
-  else touch(root);
+  if (list.sheet) {
+    sheetOf(list);
+    letMoveToo();
+  } else touch(root);
   if (list.rules.size > list.limit) trim(root);
 }
 
@@ -645,6 +659,7 @@ export function rest(sheet: CSSStyleSheet | null) {
   state = 'off';
   extra = sheet;
   observer.disconnect();
+  letGoOfAll();
   stopSheets();
   stopImages();
   stopKeeping();

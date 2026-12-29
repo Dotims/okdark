@@ -653,6 +653,17 @@ export function firstLayer(sheets: Iterable<CSSStyleSheet>): string {
   return '';
 }
 
+/**
+ * Is a sheet with a cascade layer there twice? Then the browser styles everything again after every
+ * change of any sheet (docs/PITFALLS.md P163).
+ */
+export function isTwice(sheets: Iterable<CSSStyleSheet>): boolean {
+  const layered = [...sheets]
+    .map((sheet) => entries.get(sheet))
+    .filter((entry) => entry?.template?.stats.layer !== undefined);
+  return new Set(layered).size < layered.length;
+}
+
 /** May one of these sheets have made the canvas dark? */
 export const hasDarkCanvas = (sheets: Iterable<CSSStyleSheet>) =>
   [...sheets].some((sheet) => {

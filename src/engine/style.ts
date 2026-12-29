@@ -29,7 +29,9 @@ export function freshStyle() {
   void getComputedStyle(document.documentElement).color;
 }
 
-const camel = (name: string) => name.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase());
+/** The name of a property as script has it. */
+export const camel = (name: string) =>
+  name.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase());
 
 /** Where a running transition goes: the property as a style has it, and the last value. */
 function endOf(one: Animation): { name: string; end: string } | null {
