@@ -4,29 +4,29 @@
 
 **Read first.** `docs/PLAN.md` section 9, `docs/RUNTIME.md` sections 6 and 12,
 `docs/ARCHITECTURE.md` sections 6 and 8, `docs/REWRITE-RULES.md` sections 13 and 17,
-`docs/DECISIONS.md` D6, D11, D18, D32, D54, D56 to D58 and D62, `docs/PITFALLS.md` P28, P51 to P54,
-P97, P98 and P100 to P105, `research/README.md` (the measurements, among them "Mirror size and parse
-cost", and "Cost" under "Output safety"), `research/spike/profile-walk.mjs`, `bench-gate.mjs`,
-`bench-mirror.mjs` and the other `bench-*.mjs`.
+`docs/DECISIONS.md` D6, D11, D18, D32, D54, D56 to D58, D62 and D65, `docs/PITFALLS.md` P28, P51 to
+P54, P97, P98, P100 to P105 and P115 to P118, `research/README.md` (the measurements, among them
+"Mirror size and parse cost", and "Cost" under "Output safety"), `research/spike/profile-walk.mjs`,
+`bench-gate.mjs`, `bench-mirror.mjs` and the other `bench-*.mjs`.
 
 **Branches.** `feature/m6-walk-speed`, `feature/m6-speed` (layout), `feature/m6-passes` (copies of a
-sheet), `feature/m6-cache` and `feature/m6-inline` (inline styles, live sheets, what is kept) are
-part of the product. `feature/m6-bench` is in work (STATUS.md, "Branches").
+sheet), `feature/m6-cache`, `feature/m6-inline` (inline styles, live sheets, what is kept) and
+`feature/m6-bench` are part of the product (STATUS.md, "Branches").
 
 ## State
 
-On 29.12.2026, in the code of `e71430a`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `54cba75`. What is left to do: STATUS.md, "What is open".
 
-| Task                     | State                                                                                                                                      | Code and tests                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 bench suite            | the fixtures F54 and F55 are built (`cbb49ac`). The suite is in work on `feature/m6-bench`                                                 | `tests/fixtures/F54-huge-css`, `tests/fixtures/F55-animated-inline`                                                                    |
-| 2 walk speed             | built but for the memo of `sure()`                                                                                                         | `9bee8b0`. Sheets that a script edits: `1a8c0a3`. Numbers in STATUS.md, "Cost"                                                         |
-| 3 time slicing           | walks go in slices of 40 ms. Not tuned yet on F54. Inline colours have no slices, but texts with the same colours share a rule (`97c428a`) | `src/engine/sheets.ts`, `src/engine/inline.ts`                                                                                         |
-| 4 cache                  | built, in another form than planned                                                                                                        | `1e54c57`, `28dc0bf`: `src/engine/cache.ts`, `src/background/cache-db.ts`, `tests/e2e/cache.spec.ts`, `tests/browser/cache-db.spec.ts` |
-| 5 parameter change       | built. No test counts the walks                                                                                                            | `draw()` in `src/engine/sheets.ts`                                                                                                     |
-| 6 idle check             | open                                                                                                                                       |                                                                                                                                        |
-| 7 real pages             | looked at by hand, no table before and after                                                                                               | STATUS.md, "Real pages" and "Cost"                                                                                                     |
-| 8 layout and first paint | layout is done, copies of a sheet cost less. The first paint is quicker from the second visit on, and open for the first one               | `3bcfcc7`, `de4917d`: `tests/e2e/layout.spec.ts`, `tests/e2e/copies.spec.ts`                                                           |
+| Task                     | State                                                                                                                                                                                        | Code and tests                                                                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 bench suite            | built (`cbb49ac`, `1fa7f7b`, `48da85c`, `569bc1b`). It measures every budget, and most of those about time are missed: STATUS.md, "Bench"                                                    | `harness/bench.mjs`, `harness/bench/`, `tests/unit/harness/bench.test.mjs`, `tests/bench/controls.spec.mjs`, F54, F55                  |
+| 2 walk speed             | built but for the memo of `sure()`. The budget is missed: 21 to 61 ms for 1000 rules                                                                                                         | `9bee8b0`. Sheets that a script edits: `1a8c0a3`. One colour takes half of the time since `22882b8`. Numbers in STATUS.md, "Cost"      |
+| 3 time slicing           | walks go in slices of 40 ms. Not sliced, and longer than 50 ms on F54: the first step of the walk, and the writing of one large mirror. Texts with the same colours share a rule (`97c428a`) | `src/engine/sheets.ts`, `src/engine/inline.ts`                                                                                         |
+| 4 cache                  | built, in another form than planned                                                                                                                                                          | `1e54c57`, `28dc0bf`: `src/engine/cache.ts`, `src/background/cache-db.ts`, `tests/e2e/cache.spec.ts`, `tests/browser/cache-db.spec.ts` |
+| 5 parameter change       | built. The bench `params` counts 0 walks                                                                                                                                                     | `draw()` in `src/engine/sheets.ts`, `harness/bench/counted.mjs`                                                                        |
+| 6 idle check             | built. The bench `idle` counts 0 callbacks on 8 pages                                                                                                                                        | `harness/bench/counted.mjs`                                                                                                            |
+| 7 real pages             | looked at by hand, no table before and after. `pnpm sites` does not have the 2 page ratios yet                                                                                               | STATUS.md, "Real pages" and "Cost"                                                                                                     |
+| 8 layout and first paint | layout is done, copies of a sheet cost less. The first paint is quicker from the second visit on, and open for the first one                                                                 | `3bcfcc7`, `de4917d`: `tests/e2e/layout.spec.ts`, `tests/e2e/copies.spec.ts`                                                           |
 
 ## Tasks
 
@@ -131,9 +131,14 @@ On 29.12.2026, in the code of `e71430a`. What is left to do: STATUS.md, "What is
    `src/core/rewrite/gate.ts` or `src/engine/judge.ts` runs `pnpm test:gate`, and a new case in
    `sure()` comes with a fixed row and a mutant (TESTING.md section 2).
 
-3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine. Known to be
-   longer: 2600 new inline colours at once took 0.8 to 1.3 s in one task (29.12.2026, a busy
-   laptop, before `97c428a`). Not measured again.
+3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine. What the bench
+   has found to be longer (29.12.2026, STATUS.md, "Bench"):
+   - F54 has 2 long tasks. One of 155 to 220 ms, on both visits: the one mirror of 7.4 MB is put
+     together and given to the browser. One of about 100 to 120 ms: the first step of the walk, in
+     which the index of surfaces reads the whole sheet (`surfaceIndex()`, 90 ms in a profile);
+   - 2600 new inline colours at once take 0.7 to 0.9 s in one task. That is style and not script:
+     each of our rules is tried on every element with a `style` attribute (PITFALLS.md P118). Slices
+     do not help there, fewer rules would.
 4. **Cache** (RUNTIME.md section 12, ARCHITECTURE.md section 6): IndexedDB store in the service
    worker, `cache.get` and `cache.put` keyed by `sender.origin`, fingerprints, template render
    from cache, blocked sheets from cache without curtain, revalidation in idle slices, the last
@@ -161,11 +166,11 @@ On 29.12.2026, in the code of `e71430a`. What is left to do: STATUS.md, "What is
    What a cached visit costs. It skips the CSSOM walk and pays unpacking, which is off the main
    thread, and render + adopt. Adopt alone, the parse of the finished mirrors, takes 0.46 to 1.31
    times the parse of the page's own CSS text on the 9 real pages (**verified**), so on a page built
-   from variables a repeat visit costs about one more parse of the page's CSS. The share of the
-   render is not measured. The budget is render + adopt at most 2 times the parse of the page's own
-   CSS text, both timed in the same run (TESTING.md section 8). If that cannot be met on a real
-   page, stop: it is a plan correction for the owner, because it changes a budget. Do not weaken the
-   check.
+   from variables a repeat visit costs about one more parse of the page's CSS. The budget for
+   render + adopt is at most 2 times the parse of the page's own CSS text, both timed in the same
+   run (TESTING.md section 8). It is met on F03 and F05/v3 and missed on F04, F05/v4 and F54 (3.4,
+   2.6 and 3.1 times). If that cannot be met on a real page, stop: it is a plan correction for the
+   owner, because it changes a budget. Do not weaken the check.
 
 5. **Parameter change** re-renders templates without a walk (assert with the probe counter).
 6. **Idle check**: on a loaded fixture, 5 seconds without input: 0 engine callbacks.
@@ -205,7 +210,10 @@ On 29.12.2026, in the code of `e71430a`. What is left to do: STATUS.md, "What is
   mirror before its text comes" in `tests/e2e/cache.spec.ts`. No test looks at the frames of F49
   itself.)
 - F54 first visit: curtain shown, no engine frame above 50 ms. Second visit: no CSSOM walk (probe
-  counter), and render + adopt inside the cached budget above.
+  counter), and render + adopt inside the cached budget above. (The bench counts 1 walk there. It is
+  begun while the answer of the cache is on its way and dropped when it has come, as RUNTIME.md
+  section 12 wants it: 80 ms of 606. So the counter cannot be 0 for a sheet as large as this one.
+  Whether the check or the start of the walk has to change is open.)
 - All earlier fixtures still pass.
 
 ## Report to the owner
