@@ -25,6 +25,7 @@ export function cleanProbe(raw) {
       verdict: oneOf(status?.verdict, ['dark', 'light', 'mixed']),
       native: status?.native === true,
       chromeFlag: status?.chromeFlag === true,
+      rival: status?.rival === true,
       degraded: status?.degraded === true,
       gaveUp: status?.gaveUp === true,
       counts: numbers(status?.counts, COUNTS),

@@ -3,6 +3,7 @@ import type { Mode } from '../../../core/settings/schema.ts';
 import { MODES } from '../../modes.ts';
 import { Disc } from '../Disc.tsx';
 import { box, cls } from '../draw.ts';
+import { giveKeys, keepKeys } from '../hooks.ts';
 import type { Machine } from '../machine.ts';
 import { LEVER } from './layout.ts';
 
@@ -82,12 +83,15 @@ type ControlProps = {
 /** Take the lever along, press above or below it, or press a word. */
 export function LeverControl({ machine, label, mode, onChange }: ControlProps) {
   const name = useId();
+  const words = useRef<HTMLDivElement>(null);
   const hand = useRef<{ id: number; from: number; far: number; base: number } | null>(null);
   const at = MODES.findIndex(({ value }) => value === mode);
+  const giveKeysTo = (i: number) => giveKeys(words.current!.querySelectorAll('input')[i]!);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (hand.current || event.button) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    giveKeysTo(at);
     hand.current = { id: event.pointerId, from: event.clientY, far: 0, base: at };
   }
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -106,14 +110,16 @@ export function LeverControl({ machine, label, mode, onChange }: ControlProps) {
     const to = Math.abs(held.far) < 3 ? pressed : dragged;
     const next = Math.min(2, Math.max(0, to));
     machine.dropLever(next);
+    giveKeysTo(next);
     if (next !== at) onChange(MODES[next]!.value);
   }
 
   return (
-    <div role="radiogroup" aria-label={label}>
+    <div ref={words} role="radiogroup" aria-label={label}>
       <div
         className="hit stick"
         style={box(x - 26, y - 1.5 * LEVER.throw, 56, 3 * LEVER.throw)}
+        {...keepKeys}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onDrop}

@@ -502,6 +502,7 @@ test('the badge marks a degraded page and goes with it', async () => {
     native: false,
     verdict: null,
     chromeFlag: false,
+    rival: false,
     degraded: true,
     gaveUp: false,
     counts: { ok: 1, failed: 1 },
@@ -522,6 +523,7 @@ test('the badge marks a degraded page and goes with it', async () => {
     [{}, ''],
     [{ chromeFlag: true }, '!'],
     [{ chromeFlag: true, mode: 'off' }, ''],
+    [{ rival: true }, '!'],
     [{ gaveUp: true }, '!'],
   ] as const) {
     await sendFrom(page, { t: 'status', status: { ...status, degraded: false, ...over } });

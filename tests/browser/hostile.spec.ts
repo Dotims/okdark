@@ -164,7 +164,7 @@ const checkPage = (cases: Case[]) => {
     if (!top) return false;
     // the engine's own base sheet
     const ours =
-      /^(:root|:where\(:root\)|:where\(img(, video, canvas)?\)|CSSPropertyRule:--dm--(clip|g|mask|m|f1?|s|o|blend|own|i))$/;
+      /^(:root|:where\(:root\)|:where\(img(, video, canvas)?\)|CSSPropertyRule:--dm--(clip|g|mask|m|f1?|s|o|blend|own|i|turns))$/;
     if (ours.test(name)) return true;
     // companions of a registered property
     if (name === ':root, :host' && registered-- > 0) return true;

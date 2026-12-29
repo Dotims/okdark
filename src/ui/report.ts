@@ -23,6 +23,7 @@ export function reportText({ versions, page, mode, status }: Input): string {
       ['Verdict', status.verdict ?? 'none'],
       ['Left as it is', yes(status.native)],
       ['Chrome force dark', yes(status.chromeFlag)],
+      ['Dark Reader too', yes(status.rival)],
       ['Degraded', yes(status.degraded)],
       ['Gave up', yes(status.gaveUp)],
       ...Object.entries(status.counts),

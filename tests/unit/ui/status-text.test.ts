@@ -23,6 +23,7 @@ const status = (change: Partial<Status> = {}, counts: Partial<Counts> = {}): Sta
   native: false,
   verdict: 'light',
   chromeFlag: false,
+  rival: false,
   degraded: false,
   gaveUp: false,
   ...change,
@@ -68,6 +69,9 @@ describe('statusLine', () => {
       tone: 'alert',
       action: 'flag',
     });
+    expect(line({ status: status({ rival: true, native: true }) }).text).toBe(
+      'Dark Reader is on here too, use only one of them',
+    );
     expect(line({ status: status({ gaveUp: true }) }).tone).toBe('alert');
     expect(line({ status: null })).toMatchObject({ tone: 'alert', action: 'reload' });
   });
