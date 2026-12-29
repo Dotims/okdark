@@ -54,22 +54,31 @@ export const faintness = (alpha: number) => Math.max(0, 1000 * (FAINT - alpha));
 
 /** A line over the lightness of the source: `white` for white, `rise` more for black. */
 type Line = { white: number; rise: number };
+type Greys = readonly [pale: Line, middle: Line];
 const at = ({ white, rise }: Line, L: number) => white + rise * (1 - L);
+
+/** Asked for with every colour, worked out once for a parameter set. */
+const known = new WeakMap<Params, Greys>();
 
 /**
  * How dark a pale grey may get: as far as the lower one of two lines. Right below white it keeps
  * the step in contrast that it had beside white, from there on it goes to the grey that stays.
  */
-export function greysOf({ A, K }: Params): [pale: Line, middle: Line] {
+export function greysOf(P: Params): Greys {
+  const before = known.get(P);
+  if (before) return before;
+  const { A, K } = P;
   // luminance as WCAG counts it: the cube of the lightness, and 0.05 more
   const ground = A ** 3 + 0.05;
   const stays = (DEFAULTS.A + K) / (1 + K);
   const pale = Math.cbrt((1.05 * ground) / (0.9 ** 3 + 0.05) - 0.05);
   const rise = Math.max(0, stays - pale) / (0.9 - stays);
-  return [
+  const greys: Greys = [
     { white: A, rise: ground / (1.05 * Math.max(A, 0.08) ** 2) },
     { white: stays - rise * (1 - stays), rise },
   ];
+  known.set(P, greys);
+  return greys;
 }
 
 /** Another ground than the default one is for what is about white. Other colours do not follow it. */

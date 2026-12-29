@@ -206,6 +206,16 @@ describe.each(Object.entries(PRESETS))('pale greys, %s', (_, params) => {
 });
 
 describe('another ground than the default one', () => {
+  it('has pale greys of its own, whatever was asked for before', () => {
+    const grey = (set: Params) => apply([250, 250, 250], 'bg', set);
+    // a copy of a set is one that nobody has asked for yet
+    const alone = SETS.map((set) => grey({ ...set }));
+    expect(new Set(alone.map(String)).size).toBe(4);
+    for (const order of [SETS, SETS.toReversed(), SETS]) {
+      for (const set of order) expect(grey(set)).toEqual(alone[SETS.indexOf(set)]);
+    }
+  });
+
   it.each([PRESETS.oled, PRESETS.soft])('is for white only, A $A', (set) => {
     for (const c of [
       [13, 110, 253],

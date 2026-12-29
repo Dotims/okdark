@@ -24,7 +24,7 @@
   --lit-up: oklch(0.91 0.085 70);
   --lit-ink: oklch(0.21 0.03 40);
 
-  --small: 13px;
+  --small: 14px;
   --body: 14px;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);

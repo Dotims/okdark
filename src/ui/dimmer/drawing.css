@@ -1,0 +1,82 @@
+/* What is drawn. The controls lie over it and have no look of their own. */
+.drawing .plate {
+  fill: var(--plate);
+}
+
+.drawing .shade {
+  fill: var(--shade);
+}
+
+.drawing .edge {
+  fill: var(--edge);
+}
+
+.drawing .hole {
+  fill: var(--hole);
+}
+
+.drawing .knob {
+  fill: var(--knob);
+}
+
+.drawing .knob-lit {
+  fill: var(--knob-lit);
+}
+
+.drawing .knob-dim {
+  fill: var(--knob-dim);
+}
+
+.drawing .knob-low {
+  fill: var(--knob-low);
+}
+
+.drawing .pointer {
+  fill: var(--red);
+}
+
+.drawing text {
+  fill: var(--quiet);
+  font-size: 15.5px;
+  transition: fill 160ms ease;
+}
+
+.drawing .on,
+.drawing .over,
+.drawing .on text,
+.drawing .over text {
+  fill: var(--ink);
+}
+
+/* A control is a place, a name and a focus ring over the drawing. */
+.hit {
+  position: absolute;
+  border-radius: 3px;
+}
+
+button.hit {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button.hit:disabled {
+  cursor: default;
+}
+
+.hit input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.hit:has(:focus-visible),
+button.hit:focus-visible {
+  outline: 2px solid var(--ink);
+}

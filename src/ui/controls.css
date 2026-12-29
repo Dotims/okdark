@@ -434,6 +434,7 @@
   .presets .ring,
   .btn,
   .fold,
+  .logo path,
   .swap > span {
     transition-property: opacity, background-color, color;
   }

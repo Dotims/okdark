@@ -30,6 +30,26 @@ const CSS = `body { background: #fff; color: #222 }
 .faint { color: #bbb }
 .hidden { position: absolute; top: 9000px; color: #fff }`;
 
+const box = (name: string) => `<style>b { background: #fff }</style><b>${name}</b>`;
+const declared = (mode: string, name: string, more = '') =>
+  `<template shadowrootmode="${mode}">${box(name)}${more}</template>`;
+/** Roots of every kind. Nobody can report them: the parser has made some, script made the others early. */
+const ROOTS = `<!doctype html><title>t</title><style>body { background: #fff }</style>
+<div>${declared('open', 'parsed, open')}</div>
+<section>${declared('closed', 'parsed, closed', `<div>${declared('closed', 'in a closed one')}</div>`)}</section>
+<x-parsed>${declared('closed', 'parsed, custom')}</x-parsed>
+<p></p><article></article><x-made></x-made><main></main>
+<script>
+  window.attach = (host, mode, name) => {
+    const root = host.attachShadow({ mode });
+    root.innerHTML = \`${box('${name}')}<div></div>\`;
+    return root;
+  };
+  attach(document.querySelector('p'), 'open', 'made, open');
+  window.closedRoot = attach(document.querySelector('article'), 'closed', 'made, closed');
+  attach(document.querySelector('x-made'), 'closed', 'made, custom');
+</script>`;
+
 let root: string;
 let servers: Awaited<ReturnType<typeof startServers>>;
 let ext: Awaited<ReturnType<typeof launchWithExtension>>;
@@ -38,6 +58,7 @@ test.beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'okdark-whole-'));
   fs.writeFileSync(path.join(root, 'index.html'), PAGE);
   fs.writeFileSync(path.join(root, 'a.css'), CSS);
+  fs.writeFileSync(path.join(root, 'roots.html'), ROOTS);
   servers = await startServers({ root, ports: [0, 0] });
   const args = ['--host-resolver-rules=MAP *.test 127.0.0.1'];
   ext = await launchWithExtension({ args: args as never[] });
@@ -60,9 +81,9 @@ test.afterEach(async () => {
 });
 
 /** A page of ours, and the popup that belongs to its tab. */
-async function open(host: string) {
+async function open(host: string, file = '') {
   const site = await ext.context.newPage();
-  await site.goto(`http://${host}.test:${new URL(servers.a!).port}/`);
+  await site.goto(`http://${host}.test:${new URL(servers.a!).port}/${file}`);
   const tab = await ext.worker.evaluate(async () => {
     const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     return active!.id!;
@@ -70,8 +91,28 @@ async function open(host: string) {
   const popup = await ext.context.newPage();
   await popup.setViewportSize({ width: 340, height: 600 });
   await popup.goto(`chrome-extension://${ext.id}/popup.html?tab=${tab}`);
-  return { site, popup };
+  return { site, popup, tab };
 }
+
+/** The ground in every shadow root of a page by its name, also in those that only we can see. */
+const inAllRoots = (tab: number) => () =>
+  ext.worker.evaluate(async (tabId) => {
+    const func = () => {
+      const found: Record<string, string> = {};
+      const look = (node: Document | ShadowRoot) => {
+        for (const host of node.querySelectorAll<HTMLElement>('*')) {
+          const root = chrome.dom.openOrClosedShadowRoot(host) as ShadowRoot | null;
+          const inside = root?.querySelector('b');
+          if (!inside) continue;
+          found[inside.textContent] = getComputedStyle(inside).backgroundColor;
+          look(root!);
+        }
+      };
+      look(document);
+      return found;
+    };
+    return (await chrome.scripting.executeScript({ target: { tabId }, func }))[0]!.result;
+  }, tab);
 
 const inRoots = (page: Page) => () =>
   page.evaluate(() =>
@@ -136,6 +177,42 @@ test('a tab that was loaded while its site was off gets the engine at once', asy
   await expect.poll(ground(site)).toBe(DARK);
   await expect.poll(inRoots(site)).toEqual([DARK, DARK, DARK]);
   await expect(status(popup)).toContainText('all fine');
+});
+
+test('a page that is open for a long time: roots from the parser and from script, and later ones', async () => {
+  await ext.worker.evaluate((settings) => chrome.storage.local.set({ settings }), {
+    ...DEFAULT_SETTINGS,
+    enabled: false,
+  } as unknown as Record<string, unknown>);
+  const scripts = () => ext.worker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+  await expect.poll(scripts).toEqual([]);
+  const { site, popup, tab } = await open('long', 'roots.html');
+  const all = (names: string[], color: string) =>
+    Object.fromEntries(names.map((name) => [name, color]));
+  const early = [
+    ...['parsed, open', 'parsed, closed', 'in a closed one', 'parsed, custom'],
+    ...['made, open', 'made, closed', 'made, custom'],
+  ];
+  expect(await inAllRoots(tab)()).toEqual(all(early, WHITE));
+  await popup.getByRole('switch', { name: 'okdark on every site' }).check();
+  await expect.poll(inAllRoots(tab)).toEqual(all(early, DARK));
+
+  // the look through the page is over: from now on the hook reports what comes
+  await expect(status(popup)).toContainText('all fine');
+  await site.evaluate(() => {
+    const { attach, closedRoot } = window as unknown as {
+      attach(host: Element, mode: string, name: string): ShadowRoot;
+      closedRoot: ShadowRoot;
+    };
+    attach(document.querySelector('main')!, 'open', 'later, open');
+    attach(closedRoot.querySelector('div')!, 'closed', 'later, in a closed one');
+    // not in the page yet
+    const host = document.createElement('div');
+    attach(host, 'closed', 'later, closed');
+    setTimeout(() => document.body.append(host), 50);
+  });
+  const later = ['later, open', 'later, in a closed one', 'later, closed'];
+  await expect.poll(inAllRoots(tab)).toEqual(all([...early, ...later], DARK));
 });
 
 test('the check of a page counts what can be read, now and without okdark', async () => {

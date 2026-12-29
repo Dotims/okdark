@@ -45,16 +45,17 @@ export function spans({ name, get }: Shape, sides: Sides): number {
   return +isWide + +isHigh;
 }
 
-/** A code to scan, from the markup of a drawing: nothing but boxes, and many of them. */
-export function isCode(markup: string): boolean {
-  for (const [, d] of markup.matchAll(/\sd\s*=\s*["']([\smlhvz\d.,+-]{200,})["']/gi)) {
-    if (d!.match(/m/gi)!.length >= 30) return true;
-  }
+/** A code to scan, from the paths, rects and uses of a drawing: only boxes, and many of them. */
+export function isCode(shapes: Iterable<Shape>): boolean {
   const seen = new Map<string, number>();
-  for (const [, name, height] of markup.matchAll(
-    /<(rect|use)\b(?:[^>]*?\sheight\s*=\s*["']([^"']*))?/gi,
-  )) {
-    const key = `${name} ${height}`;
+  for (const { name, get } of shapes) {
+    if (name === 'path') {
+      const d = get('d') ?? '';
+      if (d.length < 200 || !/^[\smlhvz\d.,+-]+$/i.test(d)) continue;
+      if ((d.match(/m/gi)?.length ?? 0) >= 30) return true;
+      continue;
+    }
+    const key = `${name} ${get('height')}`;
     const count = (seen.get(key) ?? 0) + 1;
     if (count === 25) return true;
     seen.set(key, count);

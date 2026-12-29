@@ -41,11 +41,12 @@ export function watchSheets(page) {
     for (let hop = response.request(); hop; hop = hop.redirectedFrom()) {
       origins.push(new URL(hop.url()).origin);
     }
+    const isInFrame = response.frame() !== page.mainFrame();
     // a worker of the page can answer with whatever it likes, also with a sheet of another origin
     if (response.fromServiceWorker()) origins.push('service worker');
     reads.push(
       response.text().then(
-        (css) => ({ href: response.url(), css, origins }),
+        (css) => ({ href: response.url(), css, origins, isInFrame }),
         () => null,
       ),
     );

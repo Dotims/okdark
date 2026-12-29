@@ -5,16 +5,18 @@ const LIMIT = 3;
 let giveUp = () => {};
 export const onGiveUp = (listener: () => void) => (giveUp = listener);
 
-export function fail(error: unknown) {
+/** `isFatal`: without what has failed there is nothing to go on with. */
+export function fail(error: unknown, isFatal = false) {
   errors.last = String(error);
   if (__PROBE__) console.error('okdark', error);
-  if (++errors.count !== LIMIT) return;
+  errors.count++;
+  if (errors.gaveUp || (errors.count < LIMIT && !isFatal)) return;
   errors.gaveUp = true;
   giveUp();
 }
 
-/** Time spent in the engine, in test builds. */
-export const spent = { ms: 0 };
+/** Time spent in the engine, in test builds: all of it, in walks, and in writing mirrors. */
+export const spent = { ms: 0, walk: 0, draw: 0 };
 let depth = 0;
 
 /** An entry point of the engine: no error of ours gets out into the page. */

@@ -3,8 +3,9 @@ import type { Color } from '../core/color/parse.ts';
 import { stays } from '../core/color/roles.ts';
 import type { Gate } from '../core/rewrite/gate.ts';
 import { isDark, isPale, isPicture, isVivid, PAINTS } from '../core/rewrite/paints.ts';
-import { isCode, isFlag, type Sides, spans } from '../core/rewrite/shapes.ts';
+import { isCode, isFlag, type Shape, type Sides, spans } from '../core/rewrite/shapes.ts';
 import { attribute } from './attributes.ts';
+import { real } from './form.ts';
 
 // What an inline SVG is, by its paints together: an icon, a chart or a picture (R43 and R44).
 // The root of the drawing gets switches that every paint inside listens to (otherPaints()).
@@ -28,9 +29,9 @@ export const DRAWINGS = [
 export function drawingOf(element: Element): Element | null {
   const symbol = element.closest('symbol');
   if (symbol) return symbol;
-  let root = element.closest('svg');
-  for (let next = root; next; next = next.parentElement?.closest('svg') ?? null) root = next;
-  return root;
+  const root = element.closest('svg');
+  const around = root?.parentElement;
+  return (around && drawingOf(real(around))) ?? root;
 }
 
 const HIDDEN = 'mask,mask *,clipPath,clipPath *';
@@ -67,7 +68,7 @@ const own = (element: Element, name: string): [text: string, selector: string | 
 /** The fill of a shape, also one it inherits. Null: none, or not known. */
 function fillOf(shape: Element, root: Element): Paint | null {
   let path = '';
-  for (let at = shape; ; at = at.parentElement!) {
+  for (let at = shape; ; at = real(at.parentElement!)) {
     const [text, selector] = own(at, 'fill');
     const here = at === root ? '' : at.localName;
     if (text) {
@@ -118,6 +119,11 @@ export function weightOf(element: SVGElement): number {
   return weight;
 }
 
+const shapeOf = (element: Element): Shape => ({
+  name: element.localName,
+  get: (attribute) => element.getAttribute(attribute),
+});
+
 /** Selector text for the size of a root, and its two sides. */
 function sizeOf(root: Element): [text: string, sides: Sides] {
   const box = root.getAttribute('viewBox');
@@ -145,7 +151,7 @@ function plateOf(root: Element, least: number): Paint | null {
     );
     if (text === 'none' || isFaint) continue;
     const name = shape.localName;
-    if (spans({ name, get: (attribute) => shape.getAttribute(attribute) }, sides) < least) {
+    if (spans(shapeOf(shape), sides) < least) {
       if (least === 2) return null;
       continue;
     }
@@ -173,7 +179,8 @@ function classify(root: Element): [where: string, switches: string] | null {
     return [`${signature}${sizeOf(root)[0]}${inks[0]!.at}`, KEEP];
   }
   // a ground of its own that does not change, or a code: only dark on light can be scanned
-  if (plate && (stays(plate.color) || (colors.length <= 2 && isCode(root.innerHTML)))) {
+  const boxes = () => root.querySelectorAll('path,rect,use').values().map(shapeOf);
+  if (plate && (stays(plate.color) || (colors.length <= 2 && isCode(boxes())))) {
     return [plate.at, KEEP];
   }
   if (texts.length) return [inks.find(({ color }) => !isPale(color))?.at ?? ':has(text)', FLIP];

@@ -22,7 +22,7 @@
     "test:browser": "playwright test --project=browser",
     "test:gate": "playwright test --project=gate",
     "e2e": "node harness/e2e.mjs",
-    "bench": "node harness/not-yet.mjs bench",
+    "bench": "node harness/bench.mjs",
     "size": "node harness/size.mjs",
     "tune": "node harness/tune.mjs",
     "sites": "node harness/sites.mjs",

@@ -366,7 +366,9 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
       fill(entry, sheet);
     } else note(entry, sheet);
   };
+  const start = __PROBE__ ? performance.now() : 0;
   const template = walk.run(until);
+  if (__PROBE__) spent.walk += performance.now() - start;
   if (template) finish(template);
   else {
     let done: Template | null = null;
@@ -378,6 +380,7 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
         const start = performance.now();
         done = walk.run(start + SLICE);
         if (__PROBE__) spent.ms += performance.now() - start;
+        if (__PROBE__) spent.walk += performance.now() - start;
       }
     };
     later(entry, slices(), () => (done ? finish(done) : fill(entry, sheet)));
@@ -425,11 +428,14 @@ export const mirrorChars = ({ template, media }: Entry) =>
 
 /** Writes the whole mirror. */
 function draw(entry: Entry) {
-  const css = render(mirrorText(entry.template!, entry.media, options.judge));
+  const start = __PROBE__ ? performance.now() : 0;
+  const { template, media } = entry;
+  const css = render(mirrorText(template!, media, options.judge));
   work.renders++;
   work.mirrors++;
   entry.version = version;
-  entry.state = css ? 'ok' : 'empty';
+  // without a mirror although there is something to write: the gate has refused the media list
+  entry.state = css ? 'ok' : template!.parts.some(Boolean) ? 'failed' : 'empty';
   entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
   // the outer one is ours
   hasHalves ||= css.includes('light-dark(light-dark(');
@@ -440,6 +446,7 @@ function draw(entry: Entry) {
       css.includes('@layer') && css.length < MAX_PATCH && patch(entry.mirror, ownSheet(css));
     if (!isPatched) entry.mirror.replaceSync(css);
   }
+  if (__PROBE__) spent.draw += performance.now() - start;
 }
 
 function newEntry(sheet: CSSStyleSheet, media: string, id: Id | null): Entry {
