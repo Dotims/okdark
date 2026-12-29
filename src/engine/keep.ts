@@ -408,7 +408,8 @@ const letMove = guard(() => {
  */
 function letMoveLater() {
   const delay = document.readyState === 'complete' ? 1000 : 4000;
-  setTimeout(() => requestIdleCallback(letMove), delay);
+  // a page that animates all the time has no idle time at all
+  void scheduler.postTask(letMove, { priority: 'background', delay });
 }
 
 /** Shows new rules, without a transition into them. */
@@ -452,7 +453,7 @@ export const isKeepingLater = () => isQueued || rest !== undefined;
 
 const stamp = () => {
   const sheets = Array.from(host!.roots(), (root) => root.sheets);
-  return [work.walks, work.edits, currentVersion(), picturesShown(), ...sheets].join();
+  return [work.mirrors, work.edits, currentVersion(), picturesShown(), ...sheets].join();
 };
 
 /** The buttons in new elements. */
