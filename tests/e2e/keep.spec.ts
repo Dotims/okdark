@@ -260,11 +260,12 @@ test('a menu that is opened after many buttons that the page has removed again',
 });
 
 test('what the page removes while nothing is painted is let go', async () => {
-  fs.writeFileSync(
-    path.join(root, 'hidden-frame.html'),
-    `<!doctype html><style>${CSS}</style><ul></ul>`,
-  );
-  const page = await open('<iframe src="hidden-frame.html" style="display: none"></iframe>');
+  const name = 'hidden-frame.html';
+  fs.writeFileSync(path.join(root, name), `<!doctype html><style>${CSS}</style><ul></ul>`);
+  // a frame of another site gets no animation frames while it is not shown
+  const source = new URL(name, servers.a!);
+  source.hostname = 'localhost';
+  const page = await open(`<iframe src="${source.href}" style="display: none"></iframe>`);
   const frame = page.frames()[1]!;
   await expect
     .poll(() => frame.evaluate(() => document.adoptedStyleSheets.length))
@@ -277,10 +278,11 @@ test('what the page removes while nothing is painted is let go', async () => {
       document.querySelector('ul')!.replaceChildren(row);
       rows.push(new WeakRef(row));
       // every one is reported alone
-      await new Promise((resolve) => setTimeout(resolve));
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
     }
   });
-  await page.requestGC();
+  const client = await ext.context.newCDPSession(frame);
+  await client.send('HeapProfiler.collectGarbage');
   const left = await frame.evaluate(
     () => (window as unknown as Rows).rows.filter((row) => row.deref()).length,
   );
