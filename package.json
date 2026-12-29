@@ -21,6 +21,7 @@
     "test": "vitest run",
     "test:browser": "playwright test --project=browser",
     "test:gate": "playwright test --project=gate",
+    "test:bench": "playwright test --project=bench",
     "e2e": "node harness/e2e.mjs",
     "bench": "node harness/bench.mjs",
     "size": "node harness/size.mjs",

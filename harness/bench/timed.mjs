@@ -50,7 +50,7 @@ async function cached(lab, runs) {
       ratio: ratiosOf(report, texts, parsed).time,
       drawn: work.drawMs * share,
       parsed,
-      // a <style> of a few rules is not kept, it is walked each time
+      // a short <style> is not kept, it is walked each time
       walks: work.walks - inline.length,
       walked: work.walkMs * share,
     };
