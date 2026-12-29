@@ -46,7 +46,9 @@ const FILES = {
   'hero.html': framed('body { color: #eee }'),
   'hero-ink.html': framed(':root { color-scheme: dark } body { color: #222 }'),
   'hero-half.html': framed(':root { color-scheme: dark } body { color: #eee } div { width: 50% }'),
-  'below.html': tall(`<section class="day">Text</section>`),
+  'below.html': tall(
+    '<div style="display: contents"><form><section class="day">Text</section></form></div>',
+  ),
   // it is there when somebody comes to it
   'scrolled.html': tall(`<section></section><script>
     addEventListener('scroll', () => (document.querySelector('section').className = 'day'), { once: true });
@@ -57,6 +59,7 @@ const FILES = {
       covered: `<main class="day"><section style="background: ${NIGHT}">Text</section></main>`,
       hidden: '<section class="day" style="position: absolute; opacity: 0">Text</section>',
       aside: '<section class="day" style="position: absolute; left: 100vw">Text</section>',
+      form: '<form style="min-height: 100vh"><input name="style"><input name="children"></form>',
     }).map(([name, more]) => [`${name}.html`, tall(more)]),
   ),
   // dark while it loads
@@ -242,10 +245,10 @@ test('a dark page that gets a light view some time after a click, or after a spl
 
 test('a dark page whose light parts are small, covered or not to be seen stays as it is', async () => {
   const page = await ext.context.newPage();
-  for (const name of ['small', 'covered', 'hidden', 'aside']) {
+  for (const name of ['small', 'covered', 'hidden', 'aside', 'form']) {
     await page.goto(at(`${name}.test`, `${name}.html`));
     const { status } = (await engineSettled(page))!;
-    expect(status, name).toMatchObject({ native: true, verdict: 'dark' });
+    expect(status, name).toMatchObject({ native: true, verdict: 'dark', counts: { errors: 0 } });
   }
   await page.close();
 });
