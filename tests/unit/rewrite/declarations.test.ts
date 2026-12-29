@@ -563,8 +563,8 @@ describe('what is known about the names of variables', () => {
   });
 
   it('tells which text would be another one when more is known', () => {
-    const levels = new Map();
-    const ctx = context({ levels });
+    let levels = new Map<string, number>();
+    const ctx = context({ declared: (name, level) => levels.set(name, level) });
     mirror({ '--a': '#fff', '--b': '4px', '--c': 'url(a.png) #fff' }, { ctx });
     expect([...levels]).toEqual([
       ['--a', 1],
@@ -572,12 +572,10 @@ describe('what is known about the names of variables', () => {
       ['--c', 2],
     ]);
     mirror({ '--b': '#fff' }, { ctx });
-    expect(ctx.memo.names.get('--b'), 'the first one has no reset').toBeGreaterThan(
-      levels.get('--b'),
-    );
+    expect(ctx.memo.names.get('--b'), 'more than the first one knew').toBe(1);
     // another sheet, with the same memo
-    ctx.levels = new Map();
+    levels = new Map();
     mirror({ '--b': '4px' }, { ctx });
-    expect([...ctx.levels]).toEqual([['--b', 1]]);
+    expect([...levels]).toEqual([['--b', 1]]);
   });
 });

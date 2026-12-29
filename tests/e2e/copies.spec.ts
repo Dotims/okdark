@@ -33,6 +33,13 @@ const FILES = {
   // what the browser drops from the rule is found in the text of the file (R25)
   'lost.css': '.a { --y: #fff; border: 1px solid; background: var(--y); background-size: 3px }',
   'lost.html': page(link('lost.css') + link('lost.css')),
+  'lossy.css': `.a { --y: #fff; background: var(--y); background-size: 3px }
+    .b { background: #fff } .c { background: #fff } .d { background: #fff }`,
+  'lossy.html': page(link('lossy.css')),
+  // the name gets a colour in the next sheet, and .a has to take it back
+  'name.css': `.a { --x: 1px } .b { --y: #fff; background: var(--y); background-size: 3px }
+    .c { background: #fff }`,
+  'name.html': page(`${link('name.css')}<style>:root { --x: #fff }</style>`),
 };
 
 let root: string;
@@ -54,7 +61,7 @@ test.afterAll(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-type Report = { work: { walks: number } };
+type Report = { work: { walks: number; rules: number } };
 const reportOf = (page: Page) =>
   page.evaluate(() => sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`));
 
@@ -62,8 +69,9 @@ async function open(name: string) {
   const page = await ext.context.newPage();
   await page.goto(`${servers.a}/${name}`);
   await page.waitForTimeout(400);
-  const report = JSON.parse((await reportOf(page)) ?? '{"work":{"walks":0}}') as Report;
-  return { page, walks: report.work.walks };
+  const none = '{"work":{"walks":0,"rules":0}}';
+  const { work } = JSON.parse((await reportOf(page)) ?? none) as Report;
+  return { page, ...work };
 }
 
 const colorOf = (page: Page, selector: string) =>
@@ -158,5 +166,24 @@ test('what the browser has lost is found for the copy that counts', async () => 
   const { page } = await open('lost.html');
   await expect.poll(() => colorOf(page, '.a')).toBe(WHITE);
   expect(await mirrorsOf(page, '.a')).toBe(1);
+  await page.close();
+});
+
+test('only a rule that has lost something is walked again', async () => {
+  const { page, rules } = await open('lossy.html');
+  expect(await colorOf(page, '.a')).toBe(WHITE);
+  expect(await colorOf(page, '.b')).toBe(WHITE);
+  expect(rules, '4 rules, and one of them again').toBe(5);
+  await page.close();
+});
+
+test('a rule that lacks a reset by then is walked again too', async () => {
+  const { page, rules } = await open('name.html');
+  expect(await colorOf(page, '.b')).toBe(WHITE);
+  const companion = await page
+    .locator('.a')
+    .evaluate((element) => getComputedStyle(element).getPropertyValue('--x--dmbg'));
+  expect(companion).toBe('1px');
+  expect(rules, '3 rules and the one of the next sheet, then .a and .b again').toBe(6);
   await page.close();
 });
