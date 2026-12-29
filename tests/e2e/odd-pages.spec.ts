@@ -60,6 +60,13 @@ const PAGES = {
   'broken.html': `${STYLE}<p class="card" style="color: #444">Text</p><p class="broken" style="color: #555">Text</p>`,
   'media.html': `${STYLE}<p class="card">Text</p>
 <style media='(min-width: 1px) or (x "y)'>.card { border: 1px solid #ddd }</style>`,
+  'base.html': `${STYLE}<p id="early" style="background: #eee url(a.png)">Text</p>`,
+  'fading.html': `<style>
+  body { background: #fff } @keyframes fade { from { fill: #000 } to { fill: #f00 } }
+  path { animation: fade 1s linear paused infinite }
+</style>
+<svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>
+<svg width="24" height="24" viewBox="0 0 24 24"><rect width="24" height="24" fill="#0a0a0a"/><path fill="#fff" d="M4 4h16v16H4z"/></svg>`,
 };
 
 let root: string;
@@ -280,4 +287,41 @@ test('a sheet for media that nobody can write down is counted', async () => {
   // the page uses it, and its other sheet has a mirror
   const seen = await colors(page, ['.card', 'border-top-color'], ['.card']);
   expect(seen).toEqual(['rgb(221, 221, 221)', CARD]);
+});
+
+test('an address in an inline style follows a <base> that comes later', async () => {
+  const page = await visit('base', 'base.html');
+  await status(page);
+  await page.evaluate(() => {
+    document.head.append(Object.assign(document.createElement('base'), { href: '/other/' }));
+    const late = Object.assign(document.createElement('p'), { id: 'late' });
+    late.style.background = '#ddd url(a.png)';
+    document.body.append(late);
+  });
+  const [early, late, ground] = await colors(
+    page,
+    ['#early', 'background-image'],
+    ['#late', 'background-image'],
+    ['#late'],
+  );
+  expect(early).toMatch(/:\d+\/a\.png"\)$/);
+  expect(late).toMatch(/:\d+\/other\/a\.png"\)$/);
+  expect(ground).toBe(literalOut('#ddd', 'bg', PRESETS.default));
+});
+
+test('a paint that fades in a drawing does not jump', async () => {
+  const page = await visit('fading', 'fading.html');
+  await status(page);
+  const at = (share: number) =>
+    page.evaluate((time) => {
+      for (const animation of document.getAnimations()) animation.currentTime = time;
+      return [...document.querySelectorAll('path')].map((path) => {
+        const [red] = getComputedStyle(path).fill.match(/\d+/g)!;
+        return Number(red);
+      });
+    }, share * 1000);
+  const [before, after] = [await at(0.49), await at(0.51)];
+  // the ink of the first drawing goes from light to red, the second one keeps the colours of the page
+  expect(before[1]).toBeCloseTo(125, -1);
+  for (const i of [0, 1]) expect(Math.abs(after[i]! - before[i]!), `drawing ${i}`).toBeLessThan(12);
 });

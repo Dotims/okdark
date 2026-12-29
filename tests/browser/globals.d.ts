@@ -39,4 +39,8 @@ interface Window {
     steps: number,
     isBroken?: boolean,
   ): { steps: number; rewritten: number; walked: number; rules: number; wrong: string[] };
+  /** inject-patch.ts */
+  __dmPatch: typeof import('../../src/engine/patch.ts').patch;
+  /** patch.spec.ts: one sheet made equal to another. `fresh`: the rules that were put in for it. */
+  patched(from: string, to: string): { works: boolean; isEqual: boolean; fresh: string[] };
 }

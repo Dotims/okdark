@@ -301,16 +301,23 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
   const { gate } = env;
   let hasColor = false;
   let inner = '';
-  for (const { style, keyText } of rule.cssRules as unknown as CSSKeyframeRule[]) {
-    const mirrored = mirrorBlock(style, { ...env, isFrame: true });
-    if (mirrored.length) hasColor = true;
+  const helpers: string[] = [];
+  Array.from(rule.cssRules as unknown as CSSKeyframeRule[]).forEach(({ style, keyText }, i) => {
+    const suffix = `-${i}`;
+    const all = mirrorBlock(style, { ...env, isFrame: true, suffix });
+    if (all.length) hasColor = true;
+    const isHelper = (text: string) => text.startsWith('--dm--') && text.includes(`${suffix}:`);
+    helpers.push(...all.filter(isHelper));
+    const mirrored = all.filter((text) => !isHelper(text));
     const own = declList(style.cssText).filter((text) => {
       if (gate.whole(text)) return true;
       gate.unclosed++;
       return false;
     });
     inner += gate.wrap('', keyText, [...own, ...mirrored].join(';'));
-  }
+  });
+  // one value all the time: a helper with two of them jumps in the middle
+  if (helpers.length) inner += `from,to{${helpers.join(';')}}`;
   return hasColor ? gate.wrap('@keyframes ', escapeIdent(rule.name), inner) : '';
 }
 

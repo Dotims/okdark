@@ -572,7 +572,8 @@ export function smart(params: Params, images: boolean) {
     supports: (property, value) => CSS.supports(property, value),
     stats: newStats(),
     memo: currentMemo(),
-    absolutize: slotted(document.baseURI),
+    // a <base> can come later
+    absolutize: (token) => slotted(document.baseURI)(token),
   };
   for (const root of [...allRoots()]) follow(root);
   startKeeping({ roots: allRoots, adopt: reconcile, done: afterFlush, gate: context.gate });
