@@ -1,59 +1,68 @@
-# Chrome Web Store: what to enter
+# Chrome Web Store: what to enter, step by step
 
-The texts for the store (M9, task 5). The owner submits, nobody else. Section 1 says in which order,
-sections 2 to 7 are what goes into the fields, section 8 is what only he can decide.
+The texts for the store (M9, task 5). The owner submits, nobody else. Section 1 is the way through
+the dashboard. Sections 2 to 6 hold the texts, each in a box that can be copied. Section 7 is about
+the pictures, section 8 about what only he can decide, and section 9 says what each sentence rests
+on.
 
 What this page says about data and requests is [ARCHITECTURE.md](ARCHITECTURE.md), sections 4 to 8,
-in plain words, checked against the code of `54cba75`. Whoever changes the one changes the other.
+in plain words, checked against the code of `7b8009c`. Whoever changes the one changes the other.
 What it says about the store comes from <https://developer.chrome.com/docs/webstore/>, read on
 29.12.2026.
 
-## 1. In this order
+## 1. Step by step
 
-1. **Decide** what section 8 lists.
-2. **Account.** Register in the developer dashboard of the store: a Google account with 2-Step
-   Verification, the developer agreement, and a fee that is paid once. The docs do not say how much.
-   They suggest an account that is used for nothing else, because its e-mail address cannot be
+1. **Decide** what section 8 lists. Nothing can be sent in without point 1.
+2. **Make the account** in the developer dashboard of the store. It needs a Google account with
+   2-Step Verification, the developer agreement, and a fee that is paid once. The docs do not say how
+   much. They suggest an account that is used for nothing else, because its e-mail address cannot be
    changed later. The publisher name and the contact address are shown to everybody.
-3. **Package.** Set the version (M9, task 6), then `pnpm release`. It makes the zip, looks at what
-   is in it, tries it in a new browser and says where it lies.
-4. **Upload** it with "Add new item".
-5. **Store listing:** section 2, and the pictures of section 7.
-6. **Privacy:** sections 3 to 5, and the address of the page that has the text of section 6.
-7. **Distribution:** free, all regions. "Unlisted" is good for a first try: only who has the address
-   can install it. "Public" puts it into the store.
-8. **Submit for review.** Most reviews take a few days, some a few weeks. Access to all websites and
-   much code make them longer, and okdark has both. The dialog has a box for publishing right after
-   the review. With the box empty there are 30 days to do it by hand.
+3. **Make the package.** Set the version in `package.json` (M9, task 6), then `pnpm release`. It
+   makes the zip, looks at what is in it, tries it in a new browser and says where it lies:
+   `.output/okdark-<version>-chrome.zip`.
+4. **Upload it:** "Add new item", "Choose file", the zip, "Upload".
+5. **Tab "Store Listing":** the fields of section 2 and the pictures of section 7.
+6. **Tab "Privacy":** the single purpose (section 3), a reason for each permission and the answer
+   about remote code (section 4), the boxes about data (section 5), and the address of the page that
+   has the text of section 6.
+7. **Tab "Distribution":** free, all regions. "Unlisted" is good for a first try: only who has the
+   address can install it. "Public" puts it into the store.
+8. **Tab "Test instructions":** the line in section 2.
+9. **"Submit for Review".** Most reviews take a few days, some a few weeks. Access to all websites
+   and much code make them longer, and okdark has both. The dialog has a box for publishing right
+   after the review. With the box empty there are 30 days to do it by hand.
+
+A new version later: a higher number in `package.json`, `pnpm release`, and the new zip in the tab
+"Package". When it handles data in another way, sections 5 and 6 come first.
 
 ## 2. Store listing
 
-| Field             | What to enter                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------- |
-| Name              | okdark. It comes from the manifest, at most 75 characters                                      |
-| Summary           | comes from the manifest too: `description` in `wxt.config.ts`, at most 132 characters          |
-| Category          | Accessibility. The docs of the store name dark mode tools as an example for it                 |
-| Language          | English                                                                                        |
-| Homepage, support | the address of the repository and of its issues, when it is public                             |
-| Video             | none                                                                                           |
-| Test instructions | "No account is needed. Open any light website: it is dark. The popup has the switches for it." |
+| Field             | What to enter                                                                  |
+| ----------------- | ------------------------------------------------------------------------------ |
+| Name              | okdark. It comes from the manifest, at most 75 characters                      |
+| Summary           | comes from the manifest too, at most 132 characters. See below                 |
+| Description       | the box below                                                                  |
+| Category          | Accessibility. The docs of the store name dark mode tools as an example for it |
+| Language          | English                                                                        |
+| Homepage, support | the address of the repository and of its issues, when it is public             |
+| Video             | none                                                                           |
 
-**The summary** in the manifest is today "Dark mode for every website. Small, fast, and it never
-touches the page." The numbers of today do not carry "small, fast" (STATUS.md, "Bench"). This one
-says what it does, in 126 characters:
+**The summary** is `description` in `wxt.config.ts`. Today that is "Dark mode for every website.
+Small, fast, and it never touches the page." The numbers of today do not carry "small, fast"
+(STATUS.md, "Bench"). This one says what okdark does, in 126 characters:
 
 ```
 Dark mode for every website. Each colour is changed for what it is used for, and pages that are dark already stay as they are.
 ```
 
-**The detailed description.** One paragraph is one line here, so that it can be copied.
+**The description.** One paragraph is one line here, so that it can be copied:
 
 ```
 okdark shows light websites in dark colours. It reads the style sheets of a page and puts one of its own beside each of them, with the same rules and changed colours. The page itself stays as it was written.
 
 What it does
 - Backgrounds, text, lines, forms and shadows are changed, each for what it is used for. A blue button stays blue.
-- Logos, icons and charts in image files are changed too when they would be hard to see. Photos keep their colours.
+- Logos, icons and charts in image files are changed too when they would be hard to see. Photos keep their colours. Where text of the page lies on a light photo, the photo gets darker.
 - A page that is dark by itself is left alone, and so is a dark header on a light page.
 - You switch it on or off for one site or everywhere, pick one of 4 looks, and set how black the ground gets.
 - A second mode, Invert, is for pages where the first one does not work well.
@@ -63,16 +72,22 @@ What it does
 What it does not do
 - Films, maps, games and documents that a page draws by itself, point by point, stay as they are.
 - Chrome lets no extension work on its own pages and in the Chrome Web Store.
-- A page with very large style sheets takes a moment longer on the first visit. The next visits are quicker.
-- Two extensions of this kind change the same colours twice, so switch the other one off.
+- A page with very large style sheets takes longer on the first visit. The next visits are quicker.
+- One extension of this kind is enough. Switch the other one off.
 
 Your data
-To change the colours okdark has to read the style sheets and the pictures of the pages that you open. On your computer it keeps your settings, a list of the sites that are dark by themselves, and the colours that it has worked out for each site, with the addresses of its style sheets and of some of its pages. Nothing is sent to us or to anybody else. There is no account, no advertising and no counting of what you do. Nothing is stored of the pages in a private window.
+To change the colours okdark has to read the style sheets and the pictures of the pages that you open. On your computer it keeps your settings, a list of the sites that are dark by themselves, and the colours that it has worked out for each site, with the addresses of its style sheets and of some of its folders. Nothing is sent to us or to anybody else. There is no account, no advertising and no counting of what you do. Nothing is stored of the pages in a private window.
 ```
 
 It keeps the rules of the store: it begins with what okdark does, the word people search for,
 "dark", comes 4 times (more than 5 count as spam), and it names no site, no brand and no other
 extension.
+
+**The test instructions:**
+
+```
+No account is needed. Open any light website: it is dark. The popup has the switches for it.
+```
 
 ## 3. Single purpose
 
@@ -82,35 +97,54 @@ okdark shows light websites in dark colours.
 
 ## 4. Why each permission
 
-| Permission           | Reason to enter                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `storage`            | Keeps the settings of the user: on or off, the list of sites, the look. Keeps the names of sites that are dark by themselves, so that they are left alone from the first moment. In memory only, until Chrome is closed: the state of each tab for the icon and the popup, and pictures with new colours.                                                                                                                             |
-| `unlimitedStorage`   | The colours that were worked out for the style sheets of a site are kept in a database, so that the next visit is quicker. okdark limits it itself: 2 MB for one site and 64 MB in all. With this permission Chrome does not delete it when space gets short.                                                                                                                                                                         |
-| `scripting`          | Starts the 2 scripts of the package on the sites that are switched on: before a page shows anything, and in tabs that are open already when okdark is installed or a site is switched on. A site that is switched off gets neither of them. Scripts that stand in the manifest cannot follow the list of the user.                                                                                                                    |
-| `declarativeContent` | Shows the grey toolbar icon on the sites that are switched off. Chrome compares the address by itself, so okdark does not have to look at each page that is opened.                                                                                                                                                                                                                                                                   |
-| Access to all sites  | Any website can be a light one, and a page has to be dark before it is shown. A click on the icon (`activeTab`) would come too late. On a page that is switched on okdark reads the style sheets and the pictures and adds style sheets of its own. The background part reads the style sheets and pictures that the page has loaded from other hosts, because a script in the page may not read them. It sends no cookies with that. |
+**`storage`**
 
-**Remote code:** none. All code is in the package. What is loaded from the network are style sheets
-and pictures of the page. They are read as data, and no script is ever made from them.
-`pnpm release` looks for it.
+```
+Keeps the settings of the user: on or off, the list of sites, the look. Keeps the names of sites that are dark by themselves, so that they are left alone from the first moment. In memory only, until Chrome is closed: the state of each tab for the icon and the popup, and pictures with new colours.
+```
 
-`unlimitedStorage` is the weakest of them. okdark keeps its own limit, and when the database is gone
-it loses nothing but time. A reviewer can ask for less, and a list without it would be shorter: see
-section 8.
+**`scripting`**
+
+```
+Starts the 2 scripts of the package on the sites that are switched on: before a page shows anything, and in tabs that are open already when okdark is installed or a site is switched on. A page of a site that is switched off gets neither of them. Scripts that stand in the manifest cannot follow the list of the user.
+```
+
+**`declarativeContent`**
+
+```
+Shows the grey toolbar icon on the sites that are switched off. Chrome compares the address by itself, so okdark does not have to look at each page that is opened.
+```
+
+**Access to all sites (`<all_urls>`)**
+
+```
+Any website can be a light one, and a page has to be dark before it is shown. A click on the icon (activeTab) would come too late. On a page that is switched on okdark reads the style sheets and the pictures and adds style sheets of its own. The background part reads the style sheets and pictures that the page has loaded from other hosts, because a script in the page may not read them. It sends no cookies with that.
+```
+
+**Remote code:** the answer is no. When the form asks for a reason:
+
+```
+All code is in the package. What is loaded from the network are style sheets and pictures of the page. They are read as data, and no script is ever made from them.
+```
+
+`pnpm release` looks for code in the package that is loaded from somewhere else or made from text.
 
 ## 5. Data usage
 
-The dashboard has 2 groups of boxes. The docs do not list them, so here is what is true, to tick
-what fits.
+The dashboard has 2 groups of boxes. The docs do not list them. So here is what is true for each
+kind of data that the store names in its questions and answers on user data (question 4). What stays
+on the computer counts too (question 3).
 
-**What okdark handles.** What stays on the computer counts too (question 3 of the store's questions
-and answers on user data).
-
-| Kind of data                  | Handled | Why                                                                                                                                                   |
-| ----------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Website content and resources | yes     | style sheets and pictures are read to change their colours                                                                                            |
-| Web browsing activity         | yes     | names of sites, addresses of style sheets and of some pages are kept on the computer, for the settings and for a quicker next visit. Nobody gets them |
-| Everything else               | no      | no name, no e-mail address, no password, no payment, no health, no messages, no location, nothing that is typed, no record of clicks                  |
+| Kind of data                                                          | Handled | Why                                                                                                                                                                   |
+| --------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Website content and resources                                         | yes     | style sheets and pictures are read to change their colours                                                                                                            |
+| Web browsing activity                                                 | yes     | names of sites, and addresses of their style sheets and of some folders are kept on the computer, for the settings and a quicker next visit. Nobody gets them         |
+| Personally identifiable information                                   | no      |                                                                                                                                                                       |
+| Financial and payment information, health information                 | no      |                                                                                                                                                                       |
+| Authentication information                                            | no      | passwords and cookies are not read. One kind of request goes out as the page would send it, with its cookies (section 6), and okdark sees neither them nor the answer |
+| Form data                                                             | no      | nothing that is typed is read                                                                                                                                         |
+| Personal communications, user-generated content                       | no      | of the texts of a page okdark only looks where they are and which colours they have                                                                                   |
+| Location, and a record of clicks and keys (if the form asks for them) | no      |                                                                                                                                                                       |
 
 Question 9 asks for strong encryption of user data "at rest". okdark has none of its own: what it
 keeps lies in the profile of Chrome, like the data of any other extension.
@@ -139,12 +173,12 @@ What they say is not kept and not sent.
 
 **What it keeps, on your computer only**
 
-| What                                                                                                                                                                             | For how long                                                                                                                   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Your settings: on or off, the look, and the sites that you have switched off or given a mode of their own                                                                        | until you change them, press "Reset" on the options page, or remove okdark                                                     |
-| The names of sites that are dark by themselves, or were, each with a time, at most 500. And if Chrome's own dark mode is on                                                      | until okdark is removed. Over 500 the oldest ones go                                                                           |
-| For each site: the addresses of its style sheets and the colours that were worked out for them. When a page has styles in itself that name a picture: the address of the page    | until okdark or Chrome is updated. At most 2 MB for a site and 64 MB in all: what was not used for the longest time goes first |
-| In memory: pictures with new colours and their addresses, how many style sheets of each tab were changed, and which mode a site had before you switched it off with the shortcut | until Chrome is closed                                                                                                         |
+| What                                                                                                                                                                                                                                                                                           | For how long                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Your settings: on or off, the look, and the sites that you have switched off or given a mode of their own                                                                                                                                                                                      | until you change them, press "Reset" on the options page, or remove okdark                                                                                                 |
+| The names of sites that are dark by themselves, or were, each with a time, at most 500. And if Chrome's own dark mode is on                                                                                                                                                                    | until okdark is removed. Over 500 the oldest ones go                                                                                                                       |
+| For each site: the addresses of its style sheets and the colours that were worked out for them. For styles that stand in a page itself: a number that is made from their text, and the address of the site. When such styles name a picture by a short address, the folder of the page as well | until okdark or Chrome is updated. At most 2 MB for a site and 64 MB in all: what was not used for the longest time goes first. Chrome can delete it when space gets short |
+| In memory: pictures with new colours and their addresses, how many style sheets of each tab were changed, and which mode a site had before you switched it off with the shortcut                                                                                                               | until Chrome is closed                                                                                                                                                     |
 
 **How to delete it.** One site: remove it from the list on the options page. All settings: "Reset"
 on the same page. Everything: remove okdark from Chrome.
@@ -183,21 +217,20 @@ Policy of the Chrome Web Store, including the Limited Use requirements.
 
 **Questions:** on the page for issues of the repository.
 
-## 7. Pictures to make
+## 7. Pictures
 
-None of them exists yet.
+| Picture     | Size                    | Needed    | State                                                                                                                             |
+| ----------- | ----------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Icon        | 128 x 128, PNG          | yes       | done, in the package: `public/icon/128.png`. The drawing has 96 x 94 pixels, the store asks for 96 x 96 with free space around it |
+| Screenshots | 1280 x 800, 1 to 5      | 1 of them | in work on `feature/new-look`, not in the repository yet                                                                          |
+| Small tile  | 440 x 280, PNG or JPEG  | no        | not made                                                                                                                          |
+| Large tile  | 1400 x 560, PNG or JPEG | no        | not made                                                                                                                          |
 
-| Picture     | Size                    | Needed    | Note                                                                                                                                                                |
-| ----------- | ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Icon        | 128 x 128, PNG          | yes       | in the package. The drawing has to leave space: 96 x 96 for a square one, about 112 across for a round one. Today it fills 128 x 125. A dark one needs a light edge |
-| Screenshots | 1280 x 800, 1 to 5      | 1 of them | square corners, no margin. The store shrinks them to 640 x 400, so letters have to be large                                                                         |
-| Small tile  | 440 x 280, PNG or JPEG  | no        |                                                                                                                                                                     |
-| Large tile  | 1400 x 560, PNG or JPEG | no        |                                                                                                                                                                     |
-
-What the 5 screenshots could show: a light page before and after, the popup over a page, a page with
-logos, a chart and a photo, the list of sites on the options page, and a dark page that is left
-alone. They should come from test pages (`tests/fixtures`) and not from real websites, because those
-show names and brands of others.
+Screenshots have square corners and no margin. The store shows them at 640 x 400, so letters have to
+be large. They come from test pages (`tests/fixtures`) and not from real websites, because those show
+names and brands of others. What the 5 can show: a light page before and after, the popup over a
+page, a page with logos, a chart and a photo, the list of sites on the options page, and a dark page
+that is left alone.
 
 ## 8. What waits for the owner
 
@@ -210,12 +243,30 @@ show names and brands of others.
    data). Question 3 wants to know about data that stays on the computer too. If the click is wanted
    for it as well is not said. By the letter okdark does not do it: it begins as soon as it is
    installed. And what it keeps about the sites that were visited has to be described in its own
-   pages as well (policy "Limited Use"). They do not do that yet. Proposal: a page at the first
-   start with the paragraph "Your data" and one button, and the same paragraph on the options page,
-   with a button that deletes what is kept. Neither is built.
-3. **`unlimitedStorage`:** keep it, or take it out before the first version. Proposal: take it out,
-   after a test that a write which Chrome refuses does no harm.
-4. **The name and the address that everybody sees** (section 1, step 2).
-5. **"Unlisted" first or "Public" at once.** Proposal: unlisted, until a few people have used it.
-6. **The summary** of section 2 in place of the one in the manifest.
-7. The name and the look, as before (STATUS.md, open questions 3 and 4), and the pictures.
+   pages as well (policy "Limited Use"). They do not do that yet. Proposal: a page at the first start
+   with the paragraph "Your data" and one button, which is not built, and the same paragraph on the
+   options page, with a button that deletes what is kept, which is in work on `feature/new-look`.
+3. **The name and the address that everybody sees** (section 1, step 2).
+4. **"Unlisted" first or "Public" at once.** Proposal: unlisted, until a few people have used it.
+5. **The summary** of section 2 in place of the one in the manifest. Proposal: yes.
+6. The name and the look, as before (STATUS.md, open questions 3 and 4), and the pictures.
+
+## 9. What the sentences rest on
+
+Nothing in sections 2 to 6 is said without a test, a number or a place in the code. When one of
+these changes, the sentence changes.
+
+| Sentence                                                     | It rests on                                                                                                                                                                                      |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| shows light websites in dark colours                         | the light share of the test pages and of real ones before and with okdark: STATUS.md, "Test runs" and "Real pages". Wikipedia 94.7% and 2.0%, a repository on GitHub 88.7% and 1.0%              |
+| the page itself stays as it was written                      | the document of each of the 56 test pages is the same with and without okdark (STATUS.md, "Test runs")                                                                                           |
+| a blue button stays blue                                     | `#0d6efd`, the button of fixture F04, becomes `rgb(4, 101, 239)`                                                                                                                                 |
+| logos, icons and charts, photos                              | fixtures F60 to F62, REWRITE-RULES.md section 18                                                                                                                                                 |
+| dark by itself is left alone, and so is a dark header        | fixtures F11 (no pixel is another one) and F12                                                                                                                                                   |
+| 4 looks, how black the ground gets                           | `PRESETS` in `src/core/color/roles.ts`. The dial has 35 greys, from `#222222` to `#000000`                                                                                                       |
+| films, maps, games and documents that a page draws by itself | limit L7                                                                                                                                                                                         |
+| longer on the first visit, quicker later                     | the start page of GitHub: the first paint comes after 320 ms without okdark, after 800 to 872 on the first visit and after 428 to 468 on the second (STATUS.md, "Cost")                          |
+| what is kept, and for how long                               | ARCHITECTURE.md sections 5 and 6, RUNTIME.md section 12: `src/core/settings/schema.ts`, `src/background/verdicts.ts`, `src/background/start.ts` (the limits), `idOf()` in `src/engine/sheets.ts` |
+| nothing is stored of a private window                        | `src/background/messages.ts` and `src/background/images.ts` look at the tab, `src/engine/cache.ts` does not even ask. Tests in `tests/unit/background/messages.test.ts` and `images.test.ts`     |
+| what is loaded, with and without cookies                     | ARCHITECTURE.md section 8, "Network". `tests/e2e/requests.spec.ts` counts the requests at the server                                                                                             |
+| "small" and "fast"                                           | nothing. That is why the texts do not say it                                                                                                                                                     |

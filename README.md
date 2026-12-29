@@ -43,7 +43,8 @@ It needs [Node](https://nodejs.org) 22.18 or later, [pnpm](https://pnpm.io) and 
 2. Open `chrome://extensions` and switch on "Developer mode".
 3. Choose "Load unpacked" and take the folder `.output/chrome-mv3`. Its name begins with a dot, so a
    file dialog may hide it.
-4. Switch other dark mode extensions off. Two of them would change the same colours twice.
+4. Switch other dark mode extensions off, one is enough. While Dark Reader is on, okdark leaves the
+   pages to it, and the popup says so.
 
 Pages that are open get dark at once.
 
@@ -86,11 +87,11 @@ open". Take the others when you need them.
 | [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                    |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted                 |
 | [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                            |
-| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L44)           |
+| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L47)           |
 | [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                                 |
 | [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                                 |
-| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P122)                        |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D65)                             |
+| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P131)                        |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D73)                             |
 | [`docs/STORE.md`](docs/STORE.md)                 | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
 | [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                          |
 | [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                      |

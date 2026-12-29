@@ -1176,6 +1176,153 @@ noise (PITFALLS.md P53).
 Price: 5 to 8 minutes for all of it on the laptop. The page alone still has the extension's worker
 in its browser.
 
+## D66. A grey line is as clear as it was on the white page
+
+Replaces one half of D24, the inverted line for greys and the blend. The other half stays: a vivid
+line has the colour of the same fill.
+
+The inverted line had a slope of 0.34. So pale lines came out too strong (`#eee` 1.36, where the
+page had 1.16) and middle ones too weak (`#aaa` 1.78 for 2.32, `#888` 2.08 for 3.54). A white ring
+on a white page became a frame (1.29), and a hairline of 10% black could hardly be seen (1.12 for
+1.25). Now the role is `bg` with a floor that is as steep as contrast asks for (COLOR.md, section
+4).
+
+Evidence, 29.12.2026:
+
+- Every grey up to 4.5:1 keeps its contrast within 7% on the default ground.
+- On 19 real pages, 1617 borders below 4.5:1, weighted by their length: off by 2% on average, by 12%
+  before (STATUS.md, "Lines before and after").
+- All 23 marks of F07 are acceptable. The last waiver there is gone.
+- On F02, F03, F07 and F12 the contrast of the texts and the share of light pixels are what they
+  were.
+- The CSS form got shorter: 201 characters behind the colour in place of 247, and 273 in place of
+  363 for a colour with an alpha.
+
+Rejected, with pictures of 8 pages each:
+
+- Other values for the old formula. When the grey triangle of F07 gets 3:1 on a straight line, black
+  lines get 12:1, and black table grids glare. A line that ends at 0.62 for black makes the pale
+  ones stronger than they were.
+- The floor without the chroma: vivid blue buttons get a lighter frame (`#0052cc` 2.75 to 4.39).
+- The floor without the alpha: hairlines vanish.
+
+A line that the page has written with `light-dark()` is copied. With the floor the frames of the
+examples on MDN went from a dark grey of their own to `rgb(134, 134, 134)`.
+
+Price: a dark line in a dark part that R48 does not find is lighter than before,
+`rgb(134, 134, 134)` in place of `rgb(102, 102, 102)` for `#333`. A line that is drawn with a shadow
+is not reached (limit L45).
+
+## D67. The pair rule and a fallback to the ground of the page are not built
+
+2 candidates of the first plan (COLOR.md, section 8 and section 10, item 6). Both were built as
+patches on 29.12.2026, measured and taken out:
+
+| Candidate                                                                              | Engine    | Real pages                                                  | Test pages                    |
+| -------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------- | ----------------------------- |
+| pair rule: a literal text on a literal ground of the same rule is made lighter         | 528 bytes | 0 of 1014 rules on 19 pages, 0 of 14 465 texts on 6 of them | 2 of 260 rules, both in F10   |
+| R48 finds no surface: the background that the sheet gives to `body`, `html` or `:root` | 50 bytes  | 0 of 743 borders on 6 pages                                 | the same numbers on 7 of them |
+
+Why not keep them, they do no harm: the engine is over its budget, and what changes nothing on a
+page cannot be shown to be right on one.
+
+## D68. A page that turns all its colours around is dark by itself
+
+Some pages make their dark mode with one filter over `html` and turn their pictures back with the
+same filter. R58 took the filter of `html` away and left the one on the pictures, because it was
+made for icons. Photos came out as negatives. Now such a page is measured as it is seen, counts as
+dark, and is left alone (RUNTIME.md, section 10). Nothing of ours stays in it, not even
+`color-scheme: dark`: that would make its fields light.
+
+Evidence: "a page whose dark mode turns all its colours around, but not its pictures" in
+`tests/e2e/native.spec.ts`, which looks at the painted photo while the page goes to its dark mode
+and back, 2 times, and on 2 visits that begin with it.
+
+Price: one more helper in the mirror of such a filter. A page that turns an element inside of `body`
+is not found (limit L46).
+
+## D69. The key of a text in the page holds a folder at most, and a long one is kept at once
+
+Changes 2 details of D57 and D62 (RUNTIME.md, section 12).
+
+- The key of a `<style>` had the full address of the page as soon as there was a `url(` in the text.
+  So each article of a site had entries of its own, and the store of the extension knew which pages
+  had been open. Now it has the folder of the page, and that only when an address in the text counts
+  from there. Otherwise it has the site.
+- A template of 30 000 characters or more is kept on the first visit. Shorter ones wait until they
+  come a second time, as before, because some pages write another text each time.
+
+Evidence: `tests/e2e/cache.spec.ts`. The gain on a real page is not measured. youtube.com, the page
+that it was made for, turned out to have another reason for its slow second visit (PITFALLS.md
+P127).
+
+Price: a long text that never comes again takes up room until the limits of the store push it out.
+
+## D70. The options page is the switchboard of the same device
+
+Extends D64. What both pages know and do is in `popup.ts`, `site-list.ts` and `settings-notice.ts`,
+and the look of both is in `src/ui/dimmer/`. A plate at the left holds what a hand uses. Beside it
+is a display with what there is to read, on the ground that the settings give to a white page.
+
+- **A site takes 36 px of height**, so 22 of them are in view in a window of 860 px. The search
+  field stays above the names. The levers have no springs, because the list can have 500 rows.
+- **A fader catches on the value of the preset** while a hand moves it, 3% of its way to both sides.
+  The longest step is 2.5%, so without that the value could not be found again. The keys take every
+  step.
+- **The wheel over the dial scrolls the page** until the dial has been pressed once. In the popup,
+  which does not scroll, it always turns the dial.
+- **"Reset" asks first** and can be taken back.
+
+Evidence: "options" in `tests/e2e/ui.spec.ts`, windows from 400 to 1600 px wide, with a scrollbar.
+
+## D71. A page that Dark Reader has darkened is not remembered as dark
+
+It is measured as dark, because it is dark, and is left alone as before. But what it would be
+without the other extension cannot be seen. So no verdict is stored for the site, and the popup says
+that both are on, in place of "Dark by itself, left as it is" (RUNTIME.md, section 10). Before, the
+site was known as dark. The first visit after Dark Reader had been switched off began without the
+curtain then, so it could be light for a moment.
+
+## D72. A page does not wait for a style sheet whose mirror is known
+
+Extends D57 (RUNTIME.md, sections 3 and 12). The rules of a sheet of another site cannot be read. On
+the first visit the curtain waits for its text. On a later one the mirror is there, and the text
+only says whether the sheet is still the same. That can be found out when the page is on the screen.
+
+- A link whose mirror is known does not hold the curtain, not even until the browser has the file.
+- The mirror is taken when the browser has the sheet, and not only at its `load` event. When it
+  turns out that the file was stopped, the mirror goes again.
+- The text is asked for in a task with the lowest priority.
+- A short sheet that has lost a shorthand is kept too. Its text was fetched again on every visit,
+  and the curtain waited for it.
+
+Evidence, with a mark for everything that holds the curtain (29.12.2026, the build before): on 2
+later visits of aws.amazon.com the curtain was down for 0.7 and 1.1 s, for the links of 13 sheets of
+another site whose mirrors were known. On ikea.com the text of 4 short sheets was fetched again on
+every visit, which took 100 to 270 ms each. Tests: "a page is not covered until a slow sheet comes
+whose mirror is known" and "a short sheet is kept too when it has lost a shorthand" in
+`tests/e2e/cache.spec.ts`. The first paint of these pages with the change is not measured yet.
+
+Price: when such a sheet has changed since the last visit, the page is seen with the old mirror
+until the text has been compared.
+
+## D73. The cache does without the permission for unlimited storage
+
+`unlimitedStorage` was in the manifest so that Chrome never empties the cache. It is out since
+29.12.2026 (`2ee9b98`).
+
+- The cache has a limit of its own, 64 MB. Without the permission an extension has the normal limits
+  for storage, and Chrome can empty it under pressure, which
+  [its docs](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies) call
+  rare.
+- What is lost then is time and nothing else: the next visit is a first visit.
+- Every permission needs a reason in the store, and this one had the weakest.
+
+Evidence: "what Chrome has no room for is not kept, and the page does not notice" in
+`tests/e2e/cache.spec.ts`, where Chrome gives the extension 1 byte. When Chrome closes the database
+itself, the worker opens it again with the next question (`onclose` in
+`src/background/cache-db.ts`). For that there is no test.
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray

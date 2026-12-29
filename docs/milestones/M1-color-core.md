@@ -3,10 +3,10 @@
 **Goal.** The pure colour library: parse any literal, transform it for a role, print it, and
 produce the equivalent CSS form. Bit-exact against the spike's vectors.
 
-**State.** Built. The formulas have changed since then: faint colours (DECISIONS.md D38) and pale
-greys (D52). So the tests no longer read the vectors of the spike, they read
-`tests/unit/color/vectors.json`, which the code writes (COLOR.md, section 9). The tasks below are
-the first plan.
+**State.** Built. The formulas have changed since then: faint colours (DECISIONS.md D38), pale greys
+(D52) and lines (D66). `Params` has 11 numbers now (COLOR.md, section 2). So the tests no longer
+read the vectors of the spike, they read `tests/unit/color/vectors.json`, which the code writes
+(COLOR.md, section 9). The tasks below are the first plan.
 
 **Read first.** `docs/COLOR.md` (all of it), `research/spike/ref-engine.js` from the top to the
 comment line "value rewriter" (about 100 lines), `research/spike/vectors.json`,
