@@ -1348,6 +1348,27 @@ dark page with a large light part is mirrored as a whole, so the lines and small
 parts change too (as in limit L42). On a page that changes all the time, a light part can be seen
 for up to 5 s before it is looked at.
 
+## D75. What is drawn on a ground that stays is found by looking at the page
+
+Goes on from D55 and closes limit L36. Until now only buttons kept their colours on a ground that
+stays. A white line in a dark header, the dots of a slider, a label on a photo and a white logo went
+dark with the rest.
+
+The style sheets cannot tell. R47 and R48 leave a line alone when its own rule, or one with the same
+selector, has a dark surface. What was still lost on real pages has its ground in another element,
+and which one that is only the page knows. So the look of D55 has become wider: it walks over the
+page once, asks one of each kind of elements what it paints, finds what every shape lies on, and
+writes all rules together (RUNTIME.md, section 16; REWRITE-RULES.md, R76 to R78).
+
+Only what is small is kept with its fill. A light panel, a card or a menu on a dark part stays ours,
+because light areas are what the extension is there to remove.
+
+Evidence: fixture F63 with 31 probes, and `tests/e2e/keep.spec.ts`. What changed on real pages, and
+where it does not work yet: STATUS.md, "Known defects".
+
+Price: a look asks more than before, and a kind of elements that is mixed can be judged by its first
+one alone. `engine.js` has grown by about 10 KB (STATUS.md, "Cost").
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray
