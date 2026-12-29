@@ -101,7 +101,8 @@ async function recalc(lab, runs) {
       }, TOGGLES);
       const times = recalcsOf(await stop(), elements);
       if (times.length < TOGGLES) throw new Error(`${times.length} of ${TOGGLES} recalculations`);
-      return median(times);
+      // the pass that was disturbed least: their median follows the load of the machine
+      return Math.min(...times);
     });
   const results = await rounds(runs, ['crowd', ...KINDS], async (name, run) => {
     const times = {};
