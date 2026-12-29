@@ -13,10 +13,9 @@ Read this first in every session. Update it last, in the same branch as the work
   `f3b680a`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`. Since
-  29.12.2026, 22:47, it is `e8559cb` (version 0.1.1229.2247). The looks in turns (`81e90cb`) and
-  what came after them are not in it.
-- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 127 834 bytes at
-  `bb324bf`, the budget is 30 720. The page F47 takes 134 ms of engine time, its limit is 50. One
+  29.12.2026, 23:31, it is `f3b680a` (version 1.0.1229.2331), with everything that is described here.
+- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 129 136 bytes at
+  `f3b680a` (52 180 gzipped), the budget is 30 720. The page F47 takes 134 ms of engine time, its limit is 50. One
   page test of 286 failed in the full run of `bb324bf`, by a real fault that `c80119b` repairs
   (section "Test runs"). `pnpm bench` misses 14 of its 38 rows (section "Bench").
 - **Waits for the owner:** which size budget holds (open question 1), and if the new look shall stay
@@ -134,7 +133,8 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 tests:
 
 - No full run after `bb324bf`. For `c80119b` and `eb019b3` only the specs `keep`, `images`,
-  `passes`, `inline` and `smoke` are run. Their result is not on record yet.
+  `passes`, `inline` and `smoke` were run, on the merge of both (`74132c7`): 108 of 108. The package
+  of 1.0.0 passes the smoke test in a fresh browser (`pnpm release`).
 - `pnpm test:gate` was not run after `760fe32`, which lets the gate write one more kind of block.
 - The run on a clean clone.
 - F47 is over its limit, and where the time goes is not known.
