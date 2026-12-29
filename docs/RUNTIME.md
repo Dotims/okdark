@@ -71,8 +71,8 @@ Checked synchronously, first thing. If any holds, the engine changes nothing in 
   answer to `chrome.storage.local` (`chromeFlag`) when it is another one than before, and the frames
   inside take the stored one from the read of section 4. So on the first page after the user has
   switched the flag, frames inside can still go by the old answer. The status says so
-  (`chromeFlag`), and the popup tells the user to turn one of the two off. No test runs the
-  extension with the flag yet.
+  (`chromeFlag`): the icon gets its mark (section 8), and the popup tells the user to turn one of
+  the two off (`tests/e2e/chrome-dark.spec.ts`, a browser with this flag).
 
 ## 3. Curtain
 
@@ -147,7 +147,8 @@ Measured in a real extension: 5 ms warm, 37 to 124 ms in the top frame of a cold
 to 131 ms. So nothing is decided synchronously, and the service worker is not needed to start.
 
 Decision after the read (`decide()` in `src/core/settings/decide.ts`, pure, unit tested). If the
-read fails, the engine stops and takes the curtain away:
+read fails, there is nothing to go on with: the engine takes the curtain away, gives up and says so
+(section 8, `tests/e2e/odd-pages.spec.ts`, "an engine that cannot even start says so"):
 
 1. Top origin: for the top frame `location.hostname`; for a subframe the last entry of
    `location.ancestorOrigins`.
@@ -253,7 +254,9 @@ readable is mirrored before the user can see it unmirrored.
 - Closed roots are reached with `chrome.dom.openOrClosedShadowRoot(host)` (**verified**, including
   adopting a sheet into the closed root).
 - Asking for a closed root is slow, so it is done for custom elements and for hosts that the hook
-  reports. Only an engine that starts late (section 4) asks for every candidate of that look.
+  reports. Only an engine that starts late (section 4) asks for every candidate of that look. So one
+  that starts with the page does not find a closed root that the parser makes on a plain element
+  (limit L44).
 - `attachShadow` is often called on a host that is not connected yet. An event on a detached node
   never reaches `document`. The hook therefore keeps such hosts in a list (as `WeakRef`) and retries
   in a microtask and then on animation frames for up to 10 s, until the host is connected. An open
@@ -276,12 +279,12 @@ readable is mirrored before the user can see it unmirrored.
 
 `WeakMap<CSSStyleSheet, Entry>` with `state`:
 
-| State     | Meaning                               | Mirror                            |
-| --------- | ------------------------------------- | --------------------------------- |
-| `ok`      | walked                                | yes                               |
-| `empty`   | walked, nothing to mirror             | none                              |
-| `pending` | waiting for text, or walk in progress | none yet, counts for the curtain  |
-| `failed`  | text could not be fetched or parsed   | none, counts as degraded coverage |
+| State     | Meaning                                                                                            | Mirror                            |
+| --------- | -------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `ok`      | walked                                                                                             | yes                               |
+| `empty`   | walked, nothing to mirror                                                                          | none                              |
+| `pending` | waiting for text, or walk in progress                                                              | none yet, counts for the curtain  |
+| `failed`  | text could not be fetched or parsed, or the media list of a `<style>` cannot be written down (R55) | none, counts as degraded coverage |
 
 A sheet can also be `ok` and partial: something that it imports has not arrived. The entry is
 dropped and the sheet walked again when it has.
@@ -512,8 +515,11 @@ Such a text needs no rule of its own (DECISIONS.md, D58). So a root has 2 lists:
   that number as its next limit (`tests/e2e/whole.spec.ts`, "inline colours that are gone leave no
   rules behind").
 - A form hides its own members behind its inputs: with `<input name="style">` in it, `form.style` is
-  that input. So every element that may be a form is read through `real()` (`src/engine/form.ts`,
-  PITFALLS.md P67).
+  that input. So every read of a member of an element that may be a form goes through `real()`
+  (`src/engine/form.ts`, PITFALLS.md P67 and P113).
+- A relative address in a new text is read against the `<base>` that the page has at that moment
+  (`tests/e2e/odd-pages.spec.ts`, "an address in an inline style follows a <base> that comes
+  later"). A text that was there before the `<base>` keeps its rule, with the old address.
 - `body[link]`, `body[vlink]`, `body[alink]` map to `:where(body[link="..."] a:link)` and so on.
 - Known limits: inline `!important` (L3). An element whose inline colour itself changes in every
   frame still gets a rule for each text until the lists are built again. A part is found as text, so
@@ -539,16 +545,27 @@ They are kept for the test report (TESTING.md sections 5 and 8). `mirrorChars` c
 once, with its current text. The other sheets we adopt (curtain, base, attributes, inline, images,
 kept, invert) are no mirrors of a page sheet and are not counted.
 
-The top frame sends the status to the service worker when one of `degraded`, `chromeFlag` and
-`gaveUp` has become true, and again when none of them is any more: 250 ms after the change, and
-never while the page is only prerendered. The worker keeps the last one of each tab and puts a mark
-on the icon of a tab that is degraded or gave up. The popup asks the engine of the top frame itself
-(`status.get`). Inner frames report nothing (their coverage is not shown anywhere).
+**The mark on the icon** is a `!`. It means that okdark is asked for on this page and cannot do all
+of its work: the mode is not `off`, and one of `degraded`, `chromeFlag` and `gaveUp` is true
+(`isMarked()` in `src/engine/messages.ts`, used by the engine and by the worker). The top frame
+sends its status to the service worker when that becomes true, and again when it no longer is:
+250 ms after the change, and never while the page is only prerendered. The worker keeps the last one
+of each tab and sets the mark. The popup asks the engine of the top frame itself (`status.get`).
+Inner frames report nothing (their coverage is not shown anywhere).
 
 **Errors.** Every entry point of the engine runs inside `guard()` (`src/engine/guard.ts`): an error
 of ours is counted and never reaches the page. At the third error in a document the engine takes
-everything back, reports `gaveUp` and stays away until the next load. No test makes it fail 3 times
-yet.
+everything back, reports `gaveUp` and stays away until the next load. A read of the settings that
+fails ends it at once, because nothing works without them.
+
+- The first look at a root (`follow()` in `engine.ts`) and the look at the page (`check()` in
+  `start.ts`) are entry points of their own. A root is on the list for `reconcile()` before it is
+  looked at, so an error in that look costs what the look would have found and no more: the sheets
+  of the root are mirrored all the same. Until 29.12.2026 one such error took everything back in
+  silence, and the popup said that the page was switching over.
+- Tests in `tests/e2e/odd-pages.spec.ts`, on pages that hide what the engine reads: "what cannot be
+  read is counted, and the rest of the page is dark", "an engine that fails 3 times takes everything
+  back and stays away", "a storm of events that look like ours breaks nothing".
 
 ## 9. Hook script (MAIN world)
 
@@ -867,11 +884,20 @@ parameters change only numbers inside our own text (REWRITE-RULES.md, section 13
 
 - The two scripts run in every frame, including `about:blank`, `srcdoc` and `blob:` frames
   (`matchOriginAsFallback`).
-- Every frame decides by the **top** origin's site rule, so a page and its embeds switch together.
-  Chrome picks the frames that get the scripts by the address of the frame itself. So an embed from
-  a host that is on starts the engine on a page that is off, reads the top host and stops. The other
-  way round there is a gap: an embed from a host that is off, or not on the list in list mode, gets
-  no script on a page that is on, and stays light.
+- Every frame decides by the **top** origin's site rule, so a page and its embeds switch together
+  (DECISIONS.md, D63). Chrome picks the frames that get the scripts by the address of the frame
+  itself. So an embed from a host that is on starts the engine on a page that is off, reads the top
+  host and stops.
+- The other way round, an embed from a host that is off, or not on the list in list mode, gets no
+  script from Chrome on a page that is on. The engine around it asks for the scripts
+  (`startFrame()` in `src/engine/start.ts`): when an `<iframe>` has loaded, and for all of them
+  after a change of the settings, it takes the host of the address in `src`. If the settings say
+  `off` for that host, it sends one `frames.start` for all such frames within 50 ms. The worker asks
+  every frame of the tab if it has an engine and injects both scripts into those that have none
+  (`injectIntoFrames()` in `src/background/inject.ts`). Test: "a frame has the state of its page,
+  whatever the list says about its own site" in `tests/e2e/worker.spec.ts`.
+  - It is dark only after its `load`, so it can be light for a moment (section 14).
+  - A frame whose address is on, and that is sent on to a host that is off, is not noticed.
 - A frame created and scripted synchronously by its parent may get the hook too late (Chrome
   injects into such frames after the parent's script continued). The engine still reconciles on
   its first run, so the result is correct, only the first paint of that frame may flash.
@@ -888,6 +914,7 @@ parameters change only numbers inside our own text (REWRITE-RULES.md, section 13
 | a later visit, a linked file with an edit in the middle and the same size as before                | the colours of the last visit for the rules that have changed, until the page rests (section 12)                                                                           |
 | `push()` into an `adoptedStyleSheets` array that the page read long ago                            | that component stays light until the next trigger                                                                                                                          |
 | subframe scripted synchronously by its parent                                                      | one light frame inside that subframe                                                                                                                                       |
+| an embed from a host that is off, or not on the list, in a page that is on                         | its own colours until it has loaded and the worker has started our scripts in it (section 13)                                                                              |
 | backgrounds inside a shadow root while the curtain is on                                           | the page's colours until the root is reconciled, before the next paint for a readable sheet                                                                                |
 | the page's own `!important` in a layer, in a `style` attribute or in a rule with more than 3 ids   | the curtain does not cover that element                                                                                                                                    |
 | a dark logo, a drawing on a white plate, a light photo under text                                  | as the page shows it until it was looked at: after `DOMContentLoaded`, while idle, and after the file has arrived. That was 1 or 2 frames in fixture F60 and 3 to 5 in F62 |

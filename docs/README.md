@@ -84,34 +84,43 @@ Files that belong together share a line, and what is said about them has the sam
 | `own.ts`, `guard.ts`, `status.ts`                 | The mark of our sheets. Catches errors, gives up after 3. Counts for the popup                                            |
 | `messages.ts`, `chrome.d.ts`, `audit.ts`          | The types of all messages. Types of Chrome. "Check this page", which is a script of its own                               |
 
-| `src/hook/`, `src/background/`, `src/ui/`, `entrypoints/`       | What is in it                                                                                                               |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `hook/hook.ts`                                                  | Wraps the methods that change style sheets, and says so with events                                                         |
-| `globals.d.ts`                                                  | `__PROBE__`: is this a test build, which writes down what the engine did                                                    |
-| `background/start.ts`, `messages.ts`                            | The listeners of the worker and the limits of the cache. The check of each message and its sender                           |
-| `background/registration.ts`, `inject.ts`                       | The 2 scripts for the sites that are on. The same in tabs that are open                                                     |
-| `background/settings.ts`, `sync.ts`, `serial.ts`                | Reads and changes the settings. Registration and icon follow them. One job after the other                                  |
-| `background/verdicts.ts`, `cache-db.ts`                         | Hosts that are dark by themselves. The store of the cache, in IndexedDB                                                     |
-| `background/fetch-file.ts`, `fetch-css.ts`, `images.ts`         | What may be fetched for a page. The text of a style sheet. Pictures and their new colours                                   |
-| `background/icon.ts`, `status.ts`, `commands.ts`                | The toolbar icon. Its `!`. The shortcuts                                                                                    |
-| `ui/api.ts`, `store.ts`, `hooks.ts`                             | The only file of both pages that calls the browser. The settings while they are changed. React hooks                        |
-| `ui/look.ts`, `modes.ts`, `hosts.ts`                            | Presets, darkness and dials. The modes. Which host a tab or a typed text means                                              |
-| `ui/status-text.ts`, `report.ts`, `settings-file.ts`            | The status in words. "Copy report". Export and import                                                                       |
-| `ui/Button.tsx`, `Switch.tsx`, `Slider.tsx`, `Segmented.tsx`    | The plain controls: a button, a switch, a slider, radio buttons in one bar                                                  |
-| `ui/Presets.tsx`, `Darkness.tsx`, `Icon.tsx`                    | The 4 presets, each in its own colours. The slider for how dark it gets. Small icons                                        |
-| `ui/dimmer/mark.ts`, `Mark.tsx`, `mark.css`                     | The logo: its drawing, from which the toolbar icons are made too. As a part of the 2 pages. How it moves between on and off |
-| `ui/Fold.tsx`, `Swap.tsx`, `HostLine.tsx`                       | Opens and closes a part. A label that changes and moves nothing. A long host in one line                                    |
-| `ui/tokens.css`, `controls.css`                                 | Colours and sizes. The look of the controls                                                                                 |
-| `entrypoints/background.ts`, `engine.ts`, `hook.ts`, `audit.ts` | What Chrome loads: each one starts the code above                                                                           |
-| `entrypoints/popup/`                                            | `App.tsx` and `popup.css`, started by `index.html` and `main.tsx`                                                           |
-| `entrypoints/options/`                                          | The same with `options.css`, and the views `Sites.tsx`, `General.tsx` and `Look.tsx` with its `Sample.tsx`                  |
+| `src/hook/`, `src/background/`, `entrypoints/`                  | What is in it                                                                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hook/hook.ts`                                                  | Wraps the methods that change style sheets, and says so with events                                                                                  |
+| `globals.d.ts`                                                  | `__PROBE__`: is this a test build, which writes down what the engine did                                                                             |
+| `background/start.ts`, `messages.ts`                            | The listeners of the worker and the limits of the cache. The check of each message and its sender                                                    |
+| `background/registration.ts`, `inject.ts`                       | The 2 scripts for the sites that are on. The same in tabs that are open, and in frames that got none                                                 |
+| `background/settings.ts`, `sync.ts`, `serial.ts`                | Reads and changes the settings. Registration and icon follow them. One job after the other                                                           |
+| `background/verdicts.ts`, `cache-db.ts`                         | Hosts that are dark by themselves. The store of the cache, in IndexedDB                                                                              |
+| `background/fetch-file.ts`, `fetch-css.ts`, `images.ts`         | What may be fetched for a page. The text of a style sheet. Pictures and their new colours                                                            |
+| `background/icon.ts`, `status.ts`, `commands.ts`                | The toolbar icon. Its `!`. The shortcuts                                                                                                             |
+| `entrypoints/background.ts`, `engine.ts`, `hook.ts`, `audit.ts` | What Chrome loads: each one starts the code above                                                                                                    |
+| `entrypoints/popup/`                                            | `index.html` and `main.tsx`: reads the settings, the tab and its status, then draws the popup                                                        |
+| `entrypoints/options/`                                          | `index.html` and `main.tsx` do the same for `App.tsx` and `options.css`. Its views: `Sites.tsx`, `General.tsx`, and `Look.tsx` with its `Sample.tsx` |
 
-| Folder      | What is in it                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------ |
-| `harness/`  | Loads pages in a browser without a window, measures and scores them ([TESTING.md](TESTING.md))   |
-| `tests/`    | `unit/`, `browser/`, `gate/` and `e2e/`, see below, and `fixtures/`, a folder for each test page |
-| `public/`   | The toolbar icon, on and off, made by `node harness/icons.mjs`                                   |
-| `research/` | The experiments from before the product, read only ([research/README.md](../research/README.md)) |
+| `src/ui/`: the popup and the options page                                  | What is in it                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api.ts`, `store.ts`, `hooks.ts`                                           | The only file of both pages that calls the browser. The settings while they are changed. React hooks                                                                                                                                                                                    |
+| `popup.ts`                                                                 | All that the popup knows and does, without a look: `usePopup()`                                                                                                                                                                                                                         |
+| `look.ts`, `modes.ts`, `hosts.ts`                                          | Presets, darkness and dials. The modes. Which host a tab or a typed text means                                                                                                                                                                                                          |
+| `status-text.ts`, `report.ts`, `settings-file.ts`                          | The status in words. "Copy report". Export and import                                                                                                                                                                                                                                   |
+| `Button.tsx`, `Switch.tsx`, `Slider.tsx`, `Icon.tsx`                       | Controls of the options page: a button, a switch, a slider, small icons                                                                                                                                                                                                                 |
+| `Presets.tsx`, `Darkness.tsx`, `Fold.tsx`, `HostLine.tsx`                  | The same page: the 4 presets, each in its own colours. The slider for how dark it gets. Opens and closes a part. A long host in one line                                                                                                                                                |
+| `tokens.css`, `controls.css`                                               | The same page: colours and sizes. The look of the controls                                                                                                                                                                                                                              |
+| `Segmented.tsx`, `Swap.tsx`                                                | Nobody uses them since the popup is new                                                                                                                                                                                                                                                 |
+| `dimmer/mark.ts`, `Mark.tsx`, `mark.css`                                   | The logo: its drawing, from which the toolbar icons are made too. As a part of the 2 pages. How it moves between on and off                                                                                                                                                             |
+| `dimmer/machine.ts`, `hooks.ts`, `calm.ts`, `scale.ts`                     | The new look. How its parts move, in one loop of frames that ends. That for React. Is less motion asked for. The marks and names on the dial                                                                                                                                            |
+| `dimmer/draw.ts`, `drawing.css`, `tokens.css`, `inks.ts`                   | How it is drawn: one light, points, shadows. The styles for it. The 4 materials, the font, the easings. The text colours on the display                                                                                                                                                 |
+| `dimmer/Disc.tsx`, `Key.tsx`, `key.css`, `RockerDrawing.tsx`, `rocker.css` | The face of a round knob. A key that goes down. The switch that rocks                                                                                                                                                                                                                   |
+| `dimmer/dial/`                                                             | The dial: `DialControl.tsx` for hand, wheel and keys, `DialDrawing.tsx`, `dial.css`, and its sizes in `shape.ts`                                                                                                                                                                        |
+| `dimmer/popup/`                                                            | The popup: `Popup.tsx`, with `Display.tsx` and its `Words.tsx`, `Lever.tsx`, the keys below in `Keys.tsx` and those that come out in `Strip.tsx`. The front is `Plate.tsx`, in one material after the other in `Skins.tsx`. Places in `layout.ts`, styles in `popup.css` and `skin.css` |
+
+| Folder      | What is in it                                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harness/`  | Loads pages in a browser without a window, measures and scores them. `bench/` holds the budgets against the code ([TESTING.md](TESTING.md)) |
+| `tests/`    | `unit/`, `browser/`, `gate/`, `bench/` and `e2e/`, see below, and `fixtures/`, a folder for each test page                                  |
+| `public/`   | The toolbar icon, on and off, made by `node harness/icons.mjs`. The font of the popup                                                       |
+| `research/` | The experiments from before the product, read only ([research/README.md](../research/README.md))                                            |
 
 ## How to
 
@@ -119,14 +128,16 @@ Files that belong together share a line, and what is said about them has the sam
 `.output/chrome-mv3`. **Into the Chrome that is open:** `pnpm live`. Both step by step in the
 [README of the repository](../README.md). **What each test proves:**
 
-| Command             | A pass means                                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`         | The parts that need no browser are right: colours, values, settings, worker, popup                              |
-| `pnpm test:browser` | Mirrors are right against real style sheets, and hostile text gets no rule into them                            |
-| `pnpm test:gate`    | Of 750 000 texts none that the output gate lets through breaks a sheet, and each part of the gate is needed     |
-| `pnpm e2e smoke`    | The built extension works. `smoke` is one file of `tests/e2e`. Without a name all of them run, then the scoring |
-| `pnpm e2e F20 F21`  | These test pages are dark, can be read, are not changed, and show no light frame                                |
-| `pnpm check`        | What every commit needs. Its last step, the size, fails today ([STATUS.md](STATUS.md), open question 1)         |
+| Command             | A pass means                                                                                                                                                                                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`         | The parts that need no browser are right: colours, values, settings, worker, popup                                                                                                            |
+| `pnpm test:browser` | Mirrors are right against real style sheets, and hostile text gets no rule into them                                                                                                          |
+| `pnpm test:gate`    | Of 750 000 texts none that the output gate lets through breaks a sheet, and each part of the gate is needed                                                                                   |
+| `pnpm e2e smoke`    | The built extension works. `smoke` is one file of `tests/e2e`. Without a name all of them run, then the scoring                                                                               |
+| `pnpm e2e F20 F21`  | These test pages are dark, can be read, are not changed, and show no light frame                                                                                                              |
+| `pnpm bench`        | Every budget is kept: time, size, work at rest. It fails today (STATUS.md, "Bench"). 5 to 8 minutes, and nothing else should run then. `pnpm test:bench` shows that each of its rows can fail |
+| `pnpm release`      | The package for the store has only what belongs in it, and works when it is installed                                                                                                         |
+| `pnpm check`        | What every commit needs. Its last step, the size, fails today ([STATUS.md](STATUS.md), open question 1)                                                                                       |
 
 **Read the report:** `harness/out/latest/report.html` has a picture and a table for each test page,
 the page without okdark first. What the numbers mean is in TESTING.md, sections 5 to 7. **Measure a
@@ -165,10 +176,11 @@ take the defaults (limit L26).
 and sender in `src/background/messages.ts`, its handler in `src/background/start.ts`, a case in
 `tests/unit/background/messages.test.ts`, a row in ARCHITECTURE.md, section 7.
 
-**I change the popup.** `entrypoints/popup/App.tsx` and `popup.css`, with the controls of `src/ui`.
-Calls to the browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both pages, and
+**I change the popup.** What it does is in `src/ui/popup.ts`, how it looks in `src/ui/dimmer`.
+Another look is another folder and another import in `entrypoints/popup/main.tsx`. Calls to the
+browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both pages, and
 `node tests/e2e/ui-shots.mjs <folder>` takes a picture of each state. After a change of the logo
-(`src/ui/dimmer/mark.ts`) `node harness/icons.mjs` makes the toolbar icons from it.
+(`mark.ts`) `node harness/icons.mjs` makes the toolbar icons from it.
 
 ## Why, which branch, what is open
 
