@@ -236,7 +236,8 @@ const canBeEdited = (sheet: CSSStyleSheet) =>
 
 // ---- what earlier visits have written ----
 
-const MIN_RULES = 20;
+/** In characters of the template: a rule can have thousands of variables. */
+const MIN_LENGTH = 1500;
 /** Is it known only by its address? */
 const isHidden = ({ key }: Id) => key.startsWith('h:');
 
@@ -295,7 +296,8 @@ function note(entry: Entry, sheet: CSSStyleSheet, recalled?: Known) {
   const { id, template } = entry;
   if (!id || !template || template.stats.errors) return;
   // a walk is as quick, but for the text of a hidden one the page has to wait
-  if (template.stats.rules < MIN_RULES && !isHidden(id)) return;
+  const length = template.parts.reduce((sum, part) => sum + part.length, 0);
+  if (length < MIN_LENGTH && !isHidden(id)) return;
   const { names } = options.memo;
   const isLink = sheet.ownerNode instanceof HTMLLinkElement;
   const known = recalled ?? {
@@ -456,16 +458,23 @@ function newEntry(sheet: CSSStyleSheet, media: string, id: Id | null): Entry {
   return entry;
 }
 
-/** The number of rules in a list, and the text of 3 of them. Of a large at-rule the same. */
-function printOf(rules: CSSRuleList): string {
-  const { length } = rules;
-  const parts = [0, length >> 1, length - 1].map((i) => {
-    const rule = rules[i]!;
-    const inner = rule instanceof CSSStyleRule ? undefined : (rule as CSSGroupingRule).cssRules;
-    return inner?.length ? printOf(inner) : rule.cssText;
-  });
-  return `${length}{${parts.join('|')}}`;
+/** The number of things in a list, and what 3 of them say. */
+function printOf<T>({ length }: { length: number }, say: (i: number) => T): string {
+  return length ? `${length}{${[0, length >> 1, length - 1].map(say).join('|')}}` : '';
 }
+
+/** What tells a list of rules from others, without the whole text of a rule: it can be very long. */
+const rulesPrint = (rules: CSSRuleList): string =>
+  printOf(rules, (i) => {
+    const rule = rules[i]!;
+    const inner = (rule as CSSGroupingRule).cssRules?.length
+      ? rulesPrint((rule as CSSGroupingRule).cssRules)
+      : '';
+    if (!(rule instanceof CSSStyleRule)) return inner || rule.cssText;
+    const { selectorText, style } = rule;
+    const own = printOf(style, (k) => `${style[k]}:${style.getPropertyValue(style[k]!)}`);
+    return `${selectorText}{${own}${inner}}`;
+  });
 
 const filesOf = (url: string) => performance.getEntriesByName(url) as PerformanceResourceTiming[];
 
@@ -479,7 +488,7 @@ function idOf(sheet: CSSStyleSheet): Id | null {
     if (!rules.length || importsOf(rules).some(() => true)) return null;
     if (isLink) {
       const size = filesOf(href!)[0]?.decodedBodySize ?? 0;
-      return { key: href!, print: `${hashOf(printOf(rules))} ${size}` };
+      return { key: href!, print: `${hashOf(rulesPrint(rules))} ${size}` };
     }
     if (!(owner instanceof HTMLStyleElement)) return null;
     const text = owner.textContent;
