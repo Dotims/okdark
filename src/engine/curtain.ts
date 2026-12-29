@@ -37,6 +37,9 @@ export function startCountdown(onEnd: () => void) {
   if (isDown) setTimeout(onEnd, LIMIT);
 }
 
+/** Is it still there although its time is over? */
+export const isOverdue = () => isDown && performance.now() >= end;
+
 /** Should the document be covered now? */
 export function needsCurtain(state: State): boolean {
   const isLoading = state === 'smart' && holders.size > 0 && performance.now() < end;
