@@ -96,6 +96,8 @@ export function startLive(content: Content, options: WalkOptions): Live {
   /** Rules with others in them, as they were when one of them was last edited. */
   const texts = new WeakMap<CSSRule, string>();
   const isEdited = (rule: CSSRule) => {
+    // its text says nothing about the rules in its sheet
+    if (rule instanceof CSSImportRule) return true;
     const text = rule.cssText;
     if (texts.get(rule) === text) return false;
     texts.set(rule, text);

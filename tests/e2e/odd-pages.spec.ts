@@ -179,7 +179,7 @@ test('a form that hides its members behind its inputs is like any other form', a
   expect(oddLater).toEqual(later);
 });
 
-/** A page where our scripts cannot read what has the class "broken", and then they come to it. */
+/** A page where our scripts cannot read the style of what is "broken", and then they come to it. */
 async function visitBroken(host: string) {
   await save({ sites: { [`${host}.test`]: { mode: 'off' } } });
   const leftOut = () =>
@@ -196,7 +196,7 @@ async function visitBroken(host: string) {
       func: () => {
         const { getAttribute } = Element.prototype;
         Element.prototype.getAttribute = function (name) {
-          if (this.matches('.broken')) throw new Error('cannot be read');
+          if (name === 'style' && this.matches('.broken')) throw new Error('cannot be read');
           return getAttribute.call(this, name);
         };
       },
