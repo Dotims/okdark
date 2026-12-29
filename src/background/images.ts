@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { DEFAULTS } from '../core/color/roles.ts';
+import type { Params } from '../core/color/roles.ts';
 import { isAnimated } from '../core/images/animated.ts';
 import { lookAt, type Use } from '../core/images/look.ts';
 import { recolour } from '../core/images/recolour.ts';
@@ -47,13 +47,20 @@ async function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** What a page should show instead of a picture. */
-export async function remake(picture: Picture, use: Use): Promise<ImageReply> {
+export async function remake(
+  picture: Picture,
+  { use, params }: Pick<ImageRequest, 'use' | 'params'>,
+): Promise<ImageReply> {
   const size = sizeOf(picture.bytes);
   if (!size || size.width * size.height > TOO_MANY_PIXELS || isAnimated(picture.bytes)) return SAME;
-  return inTurn(() => remakeNow(picture, use));
+  return inTurn(() => remakeNow(picture, use, params));
 }
 
-async function remakeNow({ bytes, svg, isOpen }: Picture, use: Use): Promise<ImageReply> {
+async function remakeNow(
+  { bytes, svg, isOpen }: Picture,
+  use: Use,
+  params: Params,
+): Promise<ImageReply> {
   const image = await createImageBitmap(new Blob([bytes])).catch(() => null);
   if (!image) return SAME;
   const isLarge = image.width * image.height > MAX_PIXELS;
@@ -70,10 +77,10 @@ async function remakeNow({ bytes, svg, isOpen }: Picture, use: Use): Promise<Ima
   const own = { turns: look.kind !== 'surface', dims: look.kind !== 'ink' };
   if (!isOpen) return { as: 'own', ...own };
   if (svg !== undefined) {
-    const text = recolourSvgFile(svg, bitmap, look, DEFAULTS);
+    const text = recolourSvgFile(svg, bitmap, look, params);
     return text ? { as: 'svg', text, ...own } : SAME;
   }
-  recolour(bitmap, look, DEFAULTS);
+  recolour(bitmap, look, params);
   context.putImageData(bitmap, 0, 0);
   const png = await canvas.convertToBlob();
   return { as: 'png', data: (await png.bytes()).toBase64(), width, ...own };
@@ -100,13 +107,15 @@ export type ImageRequest = {
   /** '' for a picture that has no address of its own. */
   url: string;
   use: Required<Use>;
+  /** The colours of the page that it is for. */
+  params: Params;
   /** The origin of the document. One origin never gets what another one has sent. */
   origin: string;
   incognito: boolean;
 };
 
-const keyOf = ({ url, use: { isLogo, isGround }, origin }: ImageRequest) =>
-  `image ${isLogo} ${isGround} ${origin} ${url}`;
+const keyOf = ({ url, use: { isLogo, isGround }, params, origin }: ImageRequest) =>
+  `image ${isLogo} ${isGround} ${Object.values(params)} ${origin} ${url}`;
 /** Documents without an origin of their own all have the same name: none gets what another sent. */
 const isKept = ({ url, origin, incognito }: ImageRequest) =>
   !!url && !incognito && /^https?:/.test(origin);
@@ -123,7 +132,7 @@ function once(key: string, job: () => Promise<ImageReply>): Promise<ImageReply> 
 
 /** What is known about a picture, or made from the file. 'ask': the page has to send the file. */
 export function getImage(request: ImageRequest): Promise<ImageReply> {
-  const { url, origin, use, incognito } = request;
+  const { url, origin, incognito } = request;
   const key = keyOf(request);
   return once(`get ${incognito} ${key}`, async () => {
     const known = isKept(request) ? await kept.get(key) : undefined;
@@ -133,7 +142,7 @@ export function getImage(request: ImageRequest): Promise<ImageReply> {
     if (file.ok && /^image\/svg/i.test(file.type)) {
       return { as: 'source', svg: new TextDecoder().decode(file.bytes), open: file.isOpen };
     }
-    const reply = file.ok ? await remake(file, use) : SAME;
+    const reply = file.ok ? await remake(file, request) : SAME;
     const isPassing = !file.ok && /^(?:network|timeout)$/.test(file.reason);
     if (isKept(request) && !isPassing) await kept.put(key, reply);
     return reply;
@@ -142,7 +151,7 @@ export function getImage(request: ImageRequest): Promise<ImageReply> {
 
 /** The same for a picture that the page has sent. */
 export async function makeImage(request: ImageRequest, picture: Picture): Promise<ImageReply> {
-  const reply = await remake(picture, request.use);
+  const reply = await remake(picture, request);
   if (isKept(request)) await kept.put(keyOf(request), reply);
   return reply;
 }

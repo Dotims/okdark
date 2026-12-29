@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answer, type Handlers, type Sender } from '../../../src/background/messages.ts';
+import { DEFAULTS, PRESETS } from '../../../src/core/color/roles.ts';
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop';
 
@@ -207,6 +208,7 @@ describe('what the handlers get', () => {
     const request = {
       url: 'https://a.com/a.png',
       use: { isLogo: true, isGround: false },
+      params: DEFAULTS,
       origin: 'https://example.com',
       incognito: false,
     };
@@ -222,6 +224,25 @@ describe('what the handlers get', () => {
         { bytes: new Uint8Array([1, 2, 3]), svg: '<svg/>', isOpen: false },
       ],
     ]);
+  });
+
+  it.each([
+    [PRESETS.oled, PRESETS.oled],
+    [{ A: 0.22 }, PRESETS.soft],
+    // numbers go into their range, and what is no number or no parameter counts for nothing
+    [
+      { ...DEFAULTS, A: 9, K: -1 },
+      { ...DEFAULTS, A: 0.35, K: 0 },
+    ],
+    [{ A: '0', M: NaN, T: null, junk: 1 }, DEFAULTS],
+    ['x', DEFAULTS],
+    [[0, 0], DEFAULTS],
+  ])('image.get and image.make: the colours %j', async (params, expected) => {
+    const picture = { url: '', logo: false, ground: true, open: true, data: 'AAAA', params };
+    for (const t of ['image.get', 'image.make']) {
+      const [call] = (await send({ t, ...picture }, engine()))!.calls;
+      expect((call![1] as { params: unknown }).params).toEqual(expected);
+    }
   });
 
   it('status: a small copy without anything unknown, from the top frame', async () => {

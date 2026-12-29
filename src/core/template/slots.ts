@@ -28,12 +28,16 @@ export const dynamicSlot = (role: Role, expression: string, isStop = false) =>
 /** A literal colour inside the percent-encoded SVG of a data: URL (R45). */
 export const svgSlot = (role: Role, color: string) => `\x01U${CODE[role]}\x02${color}\x03`;
 
+/** The share of black with which white becomes the ground of the page. */
+export const SHADE = '\x01Nb\x02\x03';
+
 export const PICTURE_MARK = '\x01Pb\x02';
 /** A whole url() token: another image can take its place. */
 export const pictureSlot = (token: string) => `${PICTURE_MARK}${token}\x03`;
 
 export type Render = {
   (template: string): string;
+  params: Params;
   /** What a colour of the page becomes. */
   made(role: Role, color: string): string;
   /** The colours of the page that have become this one: remembered ones, and those given here. */
@@ -89,6 +93,7 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
     };
   };
   const makers = { b: maker('bg'), f: maker('fg'), d: maker('bd') };
+  const shade = +(1 - oklchToBytes([params.A, 0, 0])[0] / 255).toFixed(2);
 
   /** The text after a slot mark. What is no whole slot is none of ours and stays as it is. */
   const fill = (part: string): string => {
@@ -108,6 +113,8 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
         return either(body, `oklch(from ${body} ${made.sheerTail}`) + rest;
       case 'U':
         return encodeURIComponent(made.literal(body).made) + rest;
+      case 'N':
+        return shade + rest;
       case 'P': {
         const name = names?.get(body);
         return (name ? `var(${name},${body})` : body) + rest;
@@ -137,5 +144,5 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
     return sources.filter((source) => literal(source).made === text);
   };
   const made = (role: Role, color: string) => makers[CODE[role]].literal(color).made;
-  return Object.assign(render, { made, sourcesOf });
+  return Object.assign(render, { params, made, sourcesOf });
 }

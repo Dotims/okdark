@@ -1,6 +1,7 @@
 import type { Browser } from 'wxt/browser';
+import { DEFAULTS } from '../core/color/roles.ts';
 import { toHost } from '../core/settings/host.ts';
-import { toRule } from '../core/settings/migrate.ts';
+import { toParams, toRule } from '../core/settings/migrate.ts';
 import type { SiteRule, Verdict } from '../core/settings/schema.ts';
 import type {
   CacheEntry,
@@ -100,7 +101,8 @@ export function answer(
     const { url, logo: isLogo, ground: isGround } = message;
     if (typeof url !== 'string' || url.length > MAX_URL) return;
     if (typeof isLogo !== 'boolean' || typeof isGround !== 'boolean') return;
-    const request = { url, use: { isLogo, isGround }, origin, incognito: tab.incognito };
+    const params = { ...DEFAULTS, ...toParams(message.params) };
+    const request = { url, use: { isLogo, isGround }, params, origin, incognito: tab.incognito };
     if (message.t === 'image.get') return handlers.getImage(request);
     const picture = toPicture(message);
     return picture ? handlers.makeImage(request, picture) : undefined;

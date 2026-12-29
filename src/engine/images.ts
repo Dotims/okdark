@@ -3,7 +3,7 @@ import { effectOf, isLightened, OWN_FILTER, unlessKept } from '../core/rewrite/f
 import type { Gate } from '../core/rewrite/gate.ts';
 import { cssString, urlArgument } from '../core/rewrite/tokens.ts';
 import { short } from '../core/color/roles.ts';
-import { pictureSlot } from '../core/template/slots.ts';
+import { pictureSlot, SHADE } from '../core/template/slots.ts';
 import { attribute } from './attributes.ts';
 import type { Root } from './engine.ts';
 import { real } from './form.ts';
@@ -12,7 +12,7 @@ import type { ImageReply, Own } from './messages.ts';
 import { hasLoaded, mayAsk, onOrigin } from './origins.ts';
 import { ownSheet } from './own.ts';
 import { addRule, dropRule } from './rule-list.ts';
-import { entryOf, MAX_ADDRESS, pictureName, tokens, work } from './sheets.ts';
+import { currentRender, entryOf, MAX_ADDRESS, pictureName, tokens, work } from './sheets.ts';
 import { freshStyle, isAllowed, isSkipped, isVisible } from './style.ts';
 import { send } from './texts.ts';
 import { isLarge, isWrittenOn } from './written.ts';
@@ -41,10 +41,8 @@ let host: Host | null = null;
  */
 type Made = { url: string; width: number; light: number } & Own;
 const SAME: Made = { url: '', width: 0, light: 0, turns: false, dims: false };
-/** White becomes the ground of the default preset, and every colour keeps about its hue. */
-const TURNED = 'invert(.93) hue-rotate(180deg)';
-/** With so much black on it white becomes the same. */
-const DIMMED = 0.93;
+/** White becomes the ground of the page, and every colour keeps about its hue. */
+const TURNED = `invert(${SHADE}) hue-rotate(180deg)`;
 
 const MAX_BYTES = 2 * 1024 * 1024;
 /** The largest file that stands in a style sheet of ours as a data: address. */
@@ -106,9 +104,11 @@ function addJob(job: () => Promise<void>) {
 
 // ---- from a file to what is shown ----
 
-const answers = new Map<string, Promise<Made>>();
-/** The blob: addresses of this document. */
+type Answer = { address: string; use: Use; picture: Promise<Made> };
+const answers = new Map<string, Answer>();
+/** The blob: addresses of this document, and those that are no longer shown. */
 const made = new Set<string>();
+const gone: string[] = [];
 
 type Kind = 'data:' | 'blob:';
 const makeAddress = async (file: Blob, kind: Kind) =>
@@ -162,10 +162,11 @@ type Use = { logo: boolean; ground: boolean };
 async function load(address: string, use: Use): Promise<Made> {
   // nobody else knows a picture under an address like that
   const url = /^(?:data|blob):/i.test(address) ? '' : address;
+  const about = { url, ...use, params: currentRender().params };
   // a style sheet names files that are not there, and files that a blocker has stopped
   if (url && use.ground) await decoded(url);
   let reply: ImageReply = url
-    ? await send<'image.get'>({ t: 'image.get', url, ...use })
+    ? await send<'image.get'>({ t: 'image.get', ...about })
     : { as: 'ask' };
   // what the page can send it may read
   const open = reply.as !== 'source' || reply.open;
@@ -180,7 +181,7 @@ async function load(address: string, use: Use): Promise<Made> {
   if (svg !== undefined) data = await draw(svg);
   if (data) {
     const more = svg === undefined ? {} : { svg };
-    reply = await send<'image.make'>({ t: 'image.make', url, ...use, open, data, ...more });
+    reply = await send<'image.make'>({ t: 'image.make', ...about, open, data, ...more });
   }
   if (reply.as === 'same') return { ...SAME, light: reply.light };
   if (reply.as === 'ask' || reply.as === 'source') return SAME;
@@ -194,12 +195,15 @@ async function load(address: string, use: Use): Promise<Made> {
   return copy ? { ...SAME, url: copy, width } : own;
 }
 
-/** What a file becomes. Asked for once per document. */
+/** What a file becomes. Asked for once per document, and again for other colours. */
 function remake(address: string, use: Use): Promise<Made> {
   const key = `${use.logo} ${use.ground} ${address}`;
   let answer = answers.get(key);
-  if (!answer) answers.set(key, (answer = load(address, use).catch(() => SAME)));
-  return answer;
+  if (!answer) {
+    const picture = load(address, use).catch(() => SAME);
+    answers.set(key, (answer = { address, use, picture }));
+  }
+  return answer.picture;
 }
 
 // ---- the sheet with the pictures ----
@@ -210,7 +214,9 @@ let sheet: CSSStyleSheet | null = null;
 let isWaiting = false;
 
 export const pictureSheet = () => sheet;
-export const picturesShown = () => shown.size;
+/** How often other pictures were shown. */
+export const picturesShown = () => shows;
+let shows = 0;
 
 /** The custom properties of the pictures of ours in a computed background, or null for others. */
 export function picturesIn(image: string): string[] | null {
@@ -232,7 +238,9 @@ const showNow = guard(() => {
   if (!host) return;
   const all = [...shown].map(([name, image]) => `${name}:${image}`);
   sheet ??= ownSheet('');
-  sheet.replaceSync(`:root{${all.join(';')}}`);
+  sheet.replaceSync(currentRender()(`:root{${all.join(';')}}`));
+  shows++;
+  gone.splice(0).forEach((url) => URL.revokeObjectURL(url));
   host.show();
   tellDone();
 });
@@ -244,6 +252,32 @@ function show(name: string, image: string) {
   isWaiting = true;
 }
 
+/** The colours that the pictures were made for. */
+let colours = '';
+const currentColours = () => Object.values(currentRender().params).join();
+let renewal: ReturnType<typeof setTimeout> | undefined;
+
+/** The page has other colours: each picture is made again, and is shown until the next is there. */
+const renew = guard(() => {
+  if (!host || colours === currentColours()) return;
+  colours = currentColours();
+  if (shown.size) showNow();
+  for (const answer of answers.values()) {
+    jobs.push(async () => {
+      const before = await answer.picture;
+      if (!before.url) return;
+      answer.picture = load(answer.address, answer.use).catch(() => before);
+      const { url } = await answer.picture;
+      if (!url || url === before.url) return;
+      for (const [name, image] of shown) {
+        if (image.includes(before.url)) show(name, image.replace(before.url, url));
+      }
+      if (made.delete(before.url)) gone.push(before.url);
+    });
+  }
+  runJobs();
+});
+
 /** The part of an SVG file that is shown. */
 const fragment = (address: string) =>
   address.startsWith('data:') ? '' : (URL.parse(address)?.hash ?? '');
@@ -252,8 +286,6 @@ const fragment = (address: string) =>
 
 /** The file that is shown for a selector, by which its rule was made. */
 const files = new Map<string, string>();
-/** Custom properties of the pictures that <img> elements get, by picture. */
-const properties = new Map<string, string>();
 
 /** Selector of every <img> that shows the same file, or null. */
 function selectorOf(image: HTMLImageElement): string | null {
@@ -297,14 +329,13 @@ function onSight(image: HTMLImageElement) {
     let text = '';
     if (turns) text = `filter:${unlessKept(TURNED)}`;
     else if (ground && (dims || light)) {
-      text = `filter:${unlessKept(`brightness(${short(1 - blackOn(dims, light))})`)}`;
+      text = `filter:${unlessKept(`brightness(calc(1 - ${blackOn(dims, light)}))`)}`;
     }
     if (url) {
       const density = width && image.naturalWidth ? width / image.naturalWidth : 1;
       const picture = `image-set(url(${cssString(url + fragment(file))}) ${density}x)`;
-      const name = properties.get(picture) ?? pictureName();
-      if (!properties.has(picture)) show(name, picture);
-      properties.set(picture, name);
+      const name = shown.entries().find(([, image]) => image === picture)?.[0] ?? pictureName();
+      if (!shown.has(name)) show(name, picture);
       text = `content:${unlessKept(`var(${name})`)}`;
     }
     if (!text) return;
@@ -445,8 +476,6 @@ function isBare(element: Element, part: string | null, address: string): boolean
   );
 }
 
-const TURNED_NOW = / ?invert\(0\.93\) hue-rotate\(180deg\)$/;
-
 /**
  * The filters that the elements of a rule have without ours. null: there are no elements. false:
  * they show more than its picture.
@@ -460,8 +489,9 @@ function filtersOf(rule: Rule): Set<string> | false | null {
   const [part = null] = parts;
   const address = urlArgument(rule.token) ?? '';
   if (parts.size > 1 || !elements.every((one) => isBare(one, part, address))) return false;
+  const ours = currentRender()(TURNED);
   const filters = elements.map((one) => getComputedStyle(one, part).filter);
-  return new Set(filters.map((filter) => filter.replace(TURNED_NOW, '') || 'none'));
+  return new Set(filters.map((filter) => filter.replace(ours, '').trim() || 'none'));
 }
 
 const GROUND = 'ground ';
@@ -606,11 +636,11 @@ const greyOf = (lightness: number) => {
 const READABLE = 74;
 /** The share of black that a light picture gets. `dims`: it is as light as a page. */
 const blackOn = (dims: boolean, light: number) =>
-  dims ? DIMMED : Math.max(0, 1 - READABLE / greyOf(light));
+  dims ? SHADE : short(Math.max(0, 1 - READABLE / greyOf(light)));
 
 /** The page's own picture with a share of black. It stays one layer, whatever is around it. */
-const dimmed = (token: string, share: number) =>
-  `-webkit-cross-fade(${token},linear-gradient(#000,#000),${share.toFixed(2)})`;
+const dimmed = (token: string, share: string | number) =>
+  `-webkit-cross-fade(${token},linear-gradient(#000,#000),${share})`;
 
 /** Is there text on it, and is it larger than an icon? */
 function isUnderText(token: string): boolean {
@@ -622,10 +652,16 @@ function isUnderText(token: string): boolean {
 
 // ---- on and off ----
 
-/** Starts to look at pictures. */
+/** Starts to look at pictures. Called again when the settings have changed. */
 export function startImages(engine: Host) {
-  if (host) return;
+  if (host) {
+    // a darkness that is dragged comes to rest first
+    clearTimeout(renewal);
+    renewal = setTimeout(renew, 300);
+    return;
+  }
   host = engine;
+  colours = currentColours();
   sight = new IntersectionObserver(onSights, { rootMargin: '50%' });
   for (const { node } of host.roots()) imagesIn(node);
   resources = new PerformanceObserver(onResources);
@@ -644,8 +680,9 @@ export function stopImages() {
   searched = '';
   searchedTokens = restUntil = 0;
   clearTimeout(rest);
-  for (const url of made) URL.revokeObjectURL(url);
+  clearTimeout(renewal);
+  for (const url of [...made, ...gone.splice(0)]) URL.revokeObjectURL(url);
   jobs.length = 0;
   count = 0;
-  for (const all of [made, answers, files, properties, shown, known, held, turned]) all.clear();
+  for (const all of [made, answers, files, shown, known, held, turned]) all.clear();
 }
