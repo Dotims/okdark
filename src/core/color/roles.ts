@@ -1,3 +1,4 @@
+import type { Rgb } from './contrast.ts';
 import { type Lch, oklchToBytes } from './oklch.ts';
 import { type Color, parseColor } from './parse.ts';
 
@@ -91,7 +92,10 @@ export const VIVID_LINE = 0.2;
 export const whiteLine = ({ A, B2 }: Params) => B2 + 5 * A ** 3;
 
 /** The role formulas of docs/COLOR.md section 4. Hue and alpha never change. */
-export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch {
+export function transform(role: Role, lch: Lch | Color, P: Params, alpha = 1): Lch {
+  const L = lch[0];
+  const C = lch[1];
+  const h = lch[2];
   if (role === 'fg') {
     const low = P.T - P.S * L;
     const above = Math.max(0, L - low);
@@ -99,8 +103,8 @@ export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch
   }
   const faint = faintness(alpha);
   const line = P.A + P.K * (1 - L) + P.M * C + glow(P) * Math.min(1, 10 * C + 5 * (1 - L)) + faint;
-  const [pale, middle] = greysOf(P);
-  const top = Math.max(line, Math.min(at(pale, L), at(middle, L)));
+  const greys = greysOf(P);
+  const top = Math.max(line, Math.min(at(greys[0], L), at(greys[1], L)));
   const cut = Math.min(1 - P.BC, Math.max(0, L - line));
   const ground = Math.min(L, top);
   const limit = SHEER_LINE - (SHEER_LINE - P.B0) * alpha;
@@ -114,10 +118,13 @@ export const stays = (color: Color) => 1.6 * color[0] - 0.5 * color[1] <= 1.032;
 /** A number with at most 4 decimals. */
 export const short = (x: number) => +x.toFixed(4);
 
-export function printColor(lch: Lch, alpha: number): string {
-  const [r, g, b] = oklchToBytes(lch);
-  return alpha < 1 ? `rgba(${r}, ${g}, ${b}, ${short(alpha)})` : `rgb(${r}, ${g}, ${b})`;
+/** The way that the browser writes a colour. */
+export function printBytes(rgb: Rgb, alpha: number): string {
+  const text = `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`;
+  return alpha < 1 ? `rgba(${text}, ${short(alpha)})` : `rgb(${text})`;
 }
+
+export const printColor = (lch: Lch | Color, alpha: number) => printBytes(oklchToBytes(lch), alpha);
 
 /**
  * A literal colour text transformed for a role, or null when it is not a literal. `isStop`: it is
@@ -131,6 +138,5 @@ export function literalOut(
 ): string | null {
   const color = parseColor(text);
   if (!color) return null;
-  const [l, c, h, alpha] = color;
-  return printColor(transform(role, [l, c, h], params, isStop ? 1 : alpha), alpha);
+  return printColor(transform(role, color, params, isStop ? 1 : color[3]), color[3]);
 }

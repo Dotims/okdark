@@ -451,8 +451,8 @@ function fetchForeign(link: HTMLLinkElement) {
   const url = new URL(link.href);
   if (!/^http/.test(url.protocol) || url.origin === self.origin || link.crossOrigin !== null)
     return;
-  if (!isInUse(link)) return;
-  hold(link);
+  // one for other media gets its text too: many pages switch it on when it is there
+  if (isInUse(link)) hold(link);
   const wait = async () => {
     await awaited();
     if (!isKept(url.href)) await textOf(url.href).ready;
