@@ -195,7 +195,8 @@ look, walk) are in [README.md](README.md) in plain words. Here are the exact one
 - **Mark**: one of the 2 `var()` tokens that the judge writes before and after a text. They carry
   a random name that is made once per engine start, so a page cannot write a mark itself.
 - **Curtain**: the few rules that are active before the gate resolves and while a sheet is pending,
-  so that nothing flashes white. Once removed it may return only until first contentful paint.
+  so that nothing flashes white. Once removed it may return only until first contentful paint, and
+  later only when a page that was left alone gets our colours (RUNTIME.md, section 3).
 - **Template**: a mirror sheet stored without the colour parameters applied, so that a parameter
   change is a re-render and not a new walk.
 - **Coverage**: whether every sheet of a document was mirrored. A document with a sheet we could not

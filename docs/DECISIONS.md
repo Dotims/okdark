@@ -1006,6 +1006,118 @@ and the answer that it would save takes 21 ms.
 Price: an origin with many pages gets the templates of all of them with every answer. The limit of 2
 MB for one origin holds that down.
 
+## D58. Inline styles with the same colours share a rule for the parts of their text
+
+Every text of a `style` attribute had a rule of its own. Script that moves an element writes a new
+text in each frame, and a page that puts a number beside a colour (`--i: 7; background: #eee`) has a
+text for each element. A new rule is not cheap: on a page that loads a sheet with cascade layers
+more than once every one of them costs a full pass of all styles (PITFALLS.md P102).
+
+Now the first text with a set of our declarations gets a rule for exactly this text. When the same
+declarations come with a second one, they get one rule for the parts of the text that they are from,
+and it serves every text with these parts (REWRITE-RULES.md R41, RUNTIME.md section 7).
+
+Evidence: `tests/e2e/inline.spec.ts`. An element that moves for 40 frames needs at most 2 rules, 50
+elements with one colour and 50 widths need at most 2. Fixture F55. On the start page of GitHub,
+from a recording, second visit: 9 to 10 full style passes (855 to 894 ms) in place of 12 (1220 ms).
+The page alone has 5 (187 ms).
+
+Rejected: rules for parts only. The browser looks for the text of every such rule in each `style=""`
+of the page, while a whole text is one comparison. So there are at most 200 of them for a root. To
+write one at the first text that script changes, and not at the second, was tried and made no
+difference on that page.
+
+Price: a part is found as text (limit L41). An element whose colour itself changes in every frame
+still gets a rule for each text.
+
+## D59. A light ground can be the edge of a dark page
+
+Adds an exception to the verdict of RUNTIME.md, section 10. On the start page of linear.app `html`
+and `body` are white, and all that is seen of them is a bar of 64 px and an edge of 8 px around a
+frame that is dark all over. The ground alone made the verdict "light", so the page got mirrors, and
+its light buttons became dark on their dark ground.
+
+Now a light ground does not decide when the letters of `body` are light too and the page says that
+it is only dark, with its `color-scheme`. Then the samples decide, as on a page with a dark ground.
+
+Evidence, 29.12.2026:
+
+- About 90 pages were looked at. No light page has light letters on `body`.
+- Both builds judged 20 real pages. Only the start page of linear.app changed, from light to dark.
+- "a dark page with a light edge around it, and light pages that begin with a dark part" in
+  `tests/e2e/native.spec.ts`.
+
+Rejected: to let the samples decide on every page. 10 of the light pages have at least 70% dark
+samples in the first window, because they begin with a dark picture: gov.pl 0.76, booking.com 0.88,
+nasa.gov 1.00.
+
+Price: such a page keeps its own light edge. On linear.app that is the white bar, the edge and some
+white cards, 9.7% of the first window. Before, the bar was dark, but 5 of 7 logos on the page could
+not be seen. What is still not found: limits L42 and L43.
+
+## D60. A page is judged when it has its colours, and covered when it turns light
+
+Changes RUNTIME.md, sections 3 and 10. Fixtures F13 and F53 look at the moments in which a page goes
+from "left alone" to "mirrored". There were 4 faults:
+
+| What was seen                                                                           | Why                                                                                                    | Now                                                                                                                                                         |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a light page of a site that is known as dark was light until `DOMContentLoaded`         | the first look came only then                                                                          | such a page is looked at in every frame while it loads, and judged in the first one with a `body` and no awaited style sheet, so before anything is painted |
+| a dark page got mirrors on every second visit, and the stored verdict changed each time | its style sheet came after `DOMContentLoaded`, so it was judged without its colours (PITFALLS.md P107) | nothing is judged while nothing is painted and a style sheet is awaited. A look that was skipped is made up for                                             |
+| a page that turned light flashed for the length of its own transition, 4 frames in F53  | our first mirrors were adopted with the transitions on                                                 | they come with all transitions off (`adoptStill()`)                                                                                                         |
+| a page that turned light with a style sheet of another origin was white for 266 ms      | the curtain never came back after the first paint                                                      | it comes back while a style sheet is awaited, for at most 1500 ms                                                                                           |
+
+Evidence: "a light page of a site that is known as dark is not seen light while it loads" and the 5
+tests after it in `tests/e2e/native.spec.ts`. On 3 visits every property of every element of F13 is
+the same as without the engine, and visits 2 and 3 walk nothing. F53 has no light frame in either
+direction.
+
+The first fault most probably explains the one white frame that F12 had in some runs of the harness:
+F11 is scored right before it on the same host and leaves the verdict "dark". That was not proven.
+
+Price: when a page turns light and its style sheet is slow, it is one even dark for up to 1500 ms.
+
+## D61. Another ground is for white only, also a lighter one
+
+Completes D52, which said it for a ground that is darker than the default one. With the preset
+"soft" every fill still moved with the ground, so dark text on vivid fills got harder to read: 21.6%
+of the random pairs of COLOR.md, section 8 ended below 4.5 and 1.1% below 3.
+
+Now `glow` is `0.182 - A` in both directions (COLOR.md, section 4). The default look and all vectors
+are the same as before.
+
+Evidence: "soft" is at 10.6% and 0% now, like the default preset. All presets hold the invariants of
+the default one, and all of them pass on F02 to F10 (`--as=soft`: before, F07 and F10 failed).
+
+Rejected: a flatter line for the black preset, whose pale greys have the steepest one. Below a slope
+of 5.93 a pale panel would lose the step that it has to its ground (COLOR.md, section 7, number 5).
+
+Price: only white, pale tints and the greys down to 96 tell "soft" from the default look.
+
+## D62. What is kept for the next visit is long, and is told apart by a few declarations
+
+Changes 2 details of D57 (RUNTIME.md, section 12).
+
+- Kept is a sheet with a template of 1500 characters or more, and no longer one with 20 rules or
+  more. A theme file is often one rule with hundreds of variables. It was walked on every visit.
+- The print of a linked sheet holds of its first, middle and last rule the selector, the number of
+  declarations and 3 of these, and no longer the whole text. To read these texts took 23 ms for the
+  theme file of GitHub.
+
+Evidence: a repository page on GitHub, second visit, first paint after 412 to 431 ms in place of 461
+to 492. The page alone has 280. "a single rule with many variables is kept, and a change in it is
+found" in `tests/e2e/cache.spec.ts`.
+
+Tried on the same page and dropped again, because no time was won:
+
+- names that are known at the time of the walk without the formula behind them
+  (`var(--x--dmbg,<colour>)` in place of `var(--x--dmbg,<formula>)`);
+- the declaration for a mask (R46) only where a mask is possible. The mirrors of GitHub get 5%
+  smaller by it.
+
+Price: an edit that the print does not see is found a little more often only when the page rests
+(limit L40).
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray
@@ -1017,7 +1129,5 @@ MB for one origin holds that down.
   Needs a decision rule for "is this a complete theme".
 - **Tint.** Warm or cool neutrals need the OKLab form of the CSS expression (`oklab(from X ...)`
   with offsets on `a` and `b`).
-- **Per declaration inline rules.** `[style^="color: red"], [style*=";color: red"]` style selectors
-  would replace exact-text rules for volatile or very long inline styles.
 - **Settings sync** between machines (chunked `storage.sync` or export and import of a file).
 - **`contrast-color()`** once it is usable in Chrome, for text on variable backgrounds.
