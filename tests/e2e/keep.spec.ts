@@ -42,7 +42,9 @@ let ext: Awaited<ReturnType<typeof launchWithExtension>>;
 
 test.beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'okdark-keep-'));
-  fs.copyFileSync('tests/fixtures/F63-drawn/cliff.png', path.join(root, 'cliff.png'));
+  for (const name of ['cliff.png', 'anchor.png']) {
+    fs.copyFileSync(path.join('tests/fixtures/F63-drawn', name), path.join(root, name));
+  }
   servers = await startServers({ root, ports: [0, 0] });
   ext = await launchWithExtension({});
 });
@@ -586,5 +588,84 @@ test('on a page that was light a shape gets the colours of ours', async () => {
 test('labels on more pictures than are looked at', async () => {
   const page = await open(cards(100, '<b class="tag on">New</b>'), PHOTOS + DRAWN);
   await expect.poll(() => fillsOf(page, '.card .tag')).toEqual([WHITE]);
+  await page.close();
+});
+
+// ---- pictures ----
+
+const SIGNS = `.sign, .seal { display: inline-block; width: 48px; height: 48px }
+.sign { background: url(anchor.png?sign) center / contain }`;
+const signs = (name: string) => `<i class="sign"></i><img class="seal" src="anchor.png?${name}">`;
+const picturesOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((all) =>
+    all.map((one) => {
+      const { backgroundImage, content, filter } = getComputedStyle(one);
+      return /data:|blob:|invert/.test(backgroundImage + content + filter) ? 'ours' : 'own';
+    }),
+  );
+/** Waits until everything was looked at once more. */
+async function lookAgain(page: Page) {
+  const looks = () =>
+    page.evaluate(() => {
+      const text = sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`);
+      return text ? (JSON.parse(text) as { looks: { all: number } }).looks.all : 0;
+    });
+  await expect.poll(looks).toBeGreaterThan(0);
+  const before = await looks();
+  await page.evaluate((count) => {
+    const style = document.createElement('style');
+    style.textContent = `.y${count} { color: red }`;
+    document.head.append(style);
+  }, before);
+  await expect.poll(looks).toBeGreaterThan(before);
+}
+
+test('pictures on a ground that stays are the ones of the page, also when they come later', async () => {
+  const page = await open(
+    `<section class="vivid" id="it">${signs('a')}</section><p id="there">${signs('b')}</p>`,
+    SIGNS,
+  );
+  await expect.poll(() => picturesOf(page, '#there > *')).toEqual(['ours', 'ours']);
+  await expect.poll(() => picturesOf(page, '#it > *')).toEqual(['own', 'own']);
+  await page.evaluate((html) => {
+    document.querySelector('#it')!.insertAdjacentHTML('beforeend', html);
+    document.querySelector('#there')!.insertAdjacentHTML('beforeend', html);
+  }, signs('c'));
+  await expect.poll(() => picturesOf(page, '#there > *')).toEqual(Array(4).fill('ours'));
+  await lookAgain(page);
+  expect(await picturesOf(page, '#it > *')).toEqual(Array(4).fill('own'));
+  expect(await picturesOf(page, '#there > *')).toEqual(Array(4).fill('ours'));
+  await page.close();
+});
+
+test('pictures in a shadow root, and one from outside of it', async () => {
+  const page = await open(
+    '<div id="host"><img slot="logo" class="seal" src="anchor.png?slot"></div><img class="seal" src="anchor.png">',
+    SIGNS,
+  );
+  await page.evaluate(() => {
+    const inside = document.getElementById('host')!.attachShadow({ mode: 'open' });
+    inside.innerHTML = `<style>div { background: #e4002b }
+      a { display: block; height: 60px; background: no-repeat right / contain }</style>
+      <div><a style="background-image: url(anchor.png?wide)"><slot name="logo"></slot></a></div>`;
+  });
+  await expect.poll(() => picturesOf(page, 'body > img')).toEqual(['ours']);
+  await expect.poll(() => picturesOf(page, '#host a, #host img')).toEqual(['own', 'own']);
+  await lookAgain(page);
+  expect(await picturesOf(page, '#host a, #host img')).toEqual(['own', 'own']);
+  await page.close();
+});
+
+test('the picture in a kept button is the one of the page at every look', async () => {
+  const page = await open(
+    `<section class="dark"><a href="#" class="btn white" id="it"><i class="sign"></i></a></section>${signs('b')}`,
+    SIGNS,
+  );
+  await expect.poll(() => picturesOf(page, 'body > *:is(i, img)')).toEqual(['ours', 'ours']);
+  await expect.poll(() => picturesOf(page, '#it i')).toEqual(['own']);
+  for (let i = 0; i < 3; i++) {
+    await lookAgain(page);
+    expect(await picturesOf(page, '#it i')).toEqual(['own']);
+  }
   await page.close();
 });

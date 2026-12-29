@@ -9,6 +9,7 @@ import {
   type Form,
   isCover,
   MAX_AREA,
+  type Picture,
   type Shape as Drawn,
   shapesIn,
   linesOf,
@@ -35,7 +36,7 @@ import {
   walk,
 } from './grounds.ts';
 import { guard } from './guard.ts';
-import { picturesIn, picturesShown } from './images.ts';
+import { picturesShown, shownIn } from './images.ts';
 import { ownSheet } from './own.ts';
 import { exactly, onGround, pathTo } from './places.ts';
 import { addRule, clearRules, dropRule, sheetOf } from './rule-list.ts';
@@ -61,7 +62,8 @@ let host: Host | null = null;
 const LIGHT = 'color-scheme:light!important';
 const DARK = 'color-scheme:dark!important';
 const INSIDE = ':where(&)>*,:where(&)::before,:where(&)::after';
-const KEEPS = `${LIGHT};${KEPT}:`;
+const KEPT_ON = `${KEPT}:`;
+const KEEPS = `${LIGHT};${KEPT_ON}`;
 const FLIP = '--dm--flip:';
 const RING = `box-shadow:inset 0 0 0 1px ${literalSlot('bd', '#000')}!important`;
 
@@ -121,19 +123,15 @@ function shapeOf(button: Element): Shape | null {
   return null;
 }
 
-/** The switches that take our pictures out of a button, or null when it has one that stays. */
-function withoutPictures(button: Element): string | null {
-  const names = new Set<string>();
-  for (const one of [button, ...real(button).querySelectorAll('*')]) {
-    if (isSkipped(one)) continue;
-    for (const part of [null, '::before', '::after']) {
+/** Is there a drawing in an element that has no switch? Its colours are changed in the sheet. */
+function hasDrawing(element: Element): boolean {
+  return [element, ...real(element).querySelectorAll('*')].some((one) =>
+    [null, '::before', '::after'].some((part) => {
+      if (isSkipped(one)) return false;
       const { backgroundImage: image } = getComputedStyle(one, part);
-      const own = image.includes('url(') ? picturesIn(image) : [];
-      if (!own) return null;
-      own.forEach((name) => names.add(name));
-    }
-  }
-  return [...names].map((name) => `;${name}:initial`).join('');
+      return image.includes('url(') && shownIn(image) === null;
+    }),
+  );
 }
 
 /** Can the edge of a box be seen? `isRinged`: the shadow that it has is the line of ours. */
@@ -177,9 +175,8 @@ const here = new Map<string, Here>();
 
 /** Everything that keeps an element with what is in it as on the page, or null when that is a lot. */
 function keepsOf(element: Element, most: number): string | null {
-  if (real(element).querySelectorAll('*').length > most) return null;
-  const switches = withoutPictures(element);
-  return switches === null ? null : KEEPS + switches;
+  const isLarge = real(element).querySelectorAll('*').length > most;
+  return isLarge || hasDrawing(element) ? null : KEEPS;
 }
 
 /** Looks at one button, and chooses a rule for it and the ones like it. */
@@ -241,8 +238,28 @@ function* buttonsIn(elements: Iterable<Element>): Generator<Element[]> {
   for (const { shown } of kinds.values()) yield shown;
 }
 
+/** Chooses the rule that gives a picture of the page back. */
+function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, { chosen }: Look) {
+  const exact = exactly(element);
+  const isPart = ground.element === element;
+  if (isPart) watch(element);
+  const selector = !exact
+    ? null
+    : isPart
+      ? pathTo(element, exact)
+      : onGround(element, ground, watch);
+  if (!selector) return;
+  // it is not the rule for the lines of this element
+  const key = `:is(${selector})${part}`;
+  if (refused.has(key) || chosen.has(key)) return;
+  chosen.set(key, { form: 'picture', text: KEPT_ON, element, ground, isPart, isLabel: isPlate });
+}
+
 /** Chooses the rule for a shape and the ones like it. */
-function chooseShape({ form, element, ground }: Drawn, { chosen }: Look) {
+function chooseShape(shape: Drawn, look: Look) {
+  const { form, element, ground, picture } = shape;
+  if (picture) return choosePicture(shape, picture, look);
+  const { chosen } = look;
   const isPseudo = form === '::before' || form === '::after';
   const exact = exactly(element);
   if (!exact) return;
@@ -384,8 +401,11 @@ function write(root: Root, selector: string, { form, text }: Choice, ink = ''): 
   const { gate } = host!;
   const parts = ink ? [text, ink] : [text];
   // an element in a button can have a scheme of its own
-  if (form === 'whole') parts.push(gate.wrap('', '& *', text));
-  else if (text === LIGHT && !form.startsWith('::')) parts.push(gate.wrap('', INSIDE, DARK));
+  if (form === 'whole') parts.push(gate.wrap('', '& *', KEEPS));
+  else if (!/::[a-z]+$/.test(selector)) {
+    if (text === LIGHT) parts.push(gate.wrap('', INSIDE, DARK));
+    if (text === KEPT_ON) parts.push(gate.wrap('', INSIDE, `${KEPT_ON}initial`));
+  }
   // one rule: the sheet takes them one by one
   const rule = gate.wrap('', selector, parts.join(';'));
   if (root.kept.rules.get(selector) === rule) return false;

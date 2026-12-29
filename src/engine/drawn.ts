@@ -14,8 +14,11 @@ import {
   isOverKept,
   type Kind,
   paintOf,
+  solid,
 } from './grounds.ts';
+import { changeOf } from './images.ts';
 import { currentRender } from './sheets.ts';
+import { isSkipped } from './style.ts';
 
 // What a page draws on a ground that stays (docs/RUNTIME.md section 16): lines, dots, labels and
 // logos. It has the right colours for that ground, and a light line would go dark on it.
@@ -32,8 +35,12 @@ export type Form =
   /** The same for its fill, of which only a rim is seen. */
   | 'rim'
   /** A drawing that was hardly seen on a light ground. */
-  | 'faint';
-export type Shape = { form: Form; element: Element; ground: Ground };
+  | 'faint'
+  /** Its picture, or the one of a part of it, is the one of the page. */
+  | 'picture';
+export type Shape = { form: Form; element: Element; ground: Ground; picture?: Picture };
+/** `isPlate`: it is light from edge to edge. */
+export type Picture = { part: '' | '::before' | '::after'; isPlate: boolean };
 
 /** A label is not larger than this, and has few elements in it. A light panel is not kept. */
 const MAX_TALL = 72;
@@ -135,6 +142,27 @@ function isFaint(drawing: Element, { rgb }: Ground): boolean {
   return count > 0;
 }
 
+// ---- pictures ----
+
+type Part = readonly [part: Picture['part'], style: CSSStyleDeclaration];
+
+/** Where a kind shows a picture of ours. With a light panel among them everything stays ours. */
+function picturesOf({ name, alike }: Kind, parts: (Part | null)[]): Picture[] {
+  const pictures: Picture[] = [];
+  // a rule for an <img> is for all like it
+  for (const element of name === 'img' ? alike : alike.slice(0, 1)) {
+    for (const [part, style] of parts.filter((one) => one !== null)) {
+      const image = name === 'img' ? (element as HTMLImageElement) : undefined;
+      const change = changeOf(image ? getComputedStyle(image) : style, image);
+      if (!change) continue;
+      const isPlate = change === 'light';
+      if (isPlate && !isSmall(boxOf(element))) return [];
+      pictures.push({ part, isPlate });
+    }
+  }
+  return pictures;
+}
+
 // ---- one kind ----
 
 /** Is only a rim of a box seen, because of what is in it? */
@@ -142,7 +170,7 @@ function isRim(element: Element, { width, height }: DOMRect): boolean {
   const covers: Element[] = [];
   let open = width * height;
   for (const one of [...real(element).querySelectorAll('*')].slice(0, 60)) {
-    if (covers.some((cover) => cover.contains(one)) || !paintOf(one)) continue;
+    if (covers.some((cover) => cover.contains(one)) || isSkipped(one) || !paintOf(one)) continue;
     covers.push(one);
     const box = boxOf(one);
     open -= box.width * box.height;
@@ -223,14 +251,21 @@ export function shapesIn(kinds: Kind[], { isButton, wait }: Page): Shape[] {
     // of what turned dark on a dark page only a rim counts
     if (!isOn && !(paint && (paint.isKept || isStrong(paint.rgb)))) continue;
     const style = getComputedStyle(element);
-    if (style.colorScheme === 'light') continue;
     const box = boxOf(element);
     const parts = (['::before', '::after'] as const).map((name) => {
       const part = getComputedStyle(element, name);
-      return part.content === 'none' || part.colorScheme === 'light'
-        ? null
-        : ([name, part] as const);
+      return part.content === 'none' ? null : ([name, part] as const);
     });
+    // also for one whose lines are kept already: a picture can come later
+    const isFilled = name !== 'img' && !!solid(style.backgroundColor);
+    const mayShow = isFilled ? paint?.isKept : isOn;
+    const pictures = mayShow ? picturesOf(kind, [['', style], ...parts]) : [];
+    if (pictures.length) {
+      const at = isFilled ? { element, ground: paint! } : below();
+      if (at) for (const picture of pictures) shapes.push({ form: 'picture', ...at, picture });
+      if (name === 'img') continue;
+    }
+    if (style.colorScheme === 'light') continue;
     const plate = isTurned(style, paint)
       ? style
       : paint
@@ -262,7 +297,7 @@ export function shapesIn(kinds: Kind[], { isButton, wait }: Page): Shape[] {
       }
     }
     for (const part of parts) {
-      if (!part || isPicture) continue;
+      if (!part || isPicture || part[1].colorScheme === 'light') continue;
       const [form, look] = part;
       const size = { width: parseFloat(look.width), height: parseFloat(look.height) } as DOMRect;
       const colors = [...linesOf(look).map(([, color]) => color), ...colorsOf(look)];

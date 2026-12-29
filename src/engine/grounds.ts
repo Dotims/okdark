@@ -1,6 +1,7 @@
 import { contrast, type Rgb, rgbOf } from '../core/color/contrast.ts';
 import { type Color, parseColor } from '../core/color/parse.ts';
 import { real } from './form.ts';
+import { shownIn } from './images.ts';
 import { currentRender, hasOwnHalves } from './sheets.ts';
 import { isSkipped, isVisible, parentOf } from './style.ts';
 import { isLifted } from './written.ts';
@@ -118,8 +119,6 @@ export function isAsBefore(texts: string[], ink: string): boolean | null {
 
 export const COLOR = /(?:rgba?|oklch|oklab|lab|lch|color)\([^()]*\)/g;
 const PICTURE = /^(?:img|video|canvas)$/;
-/** Ours: a light picture with black on it, and a copy for a dark ground. */
-const OURS = /cross-fade|url\("?(?:data|blob):/;
 const PHOTO: Rgb = [128, 128, 128];
 const DIMMED: Rgb = [60, 60, 60];
 
@@ -136,8 +135,10 @@ function lookAtPaint(element: Element): Ground | null {
   const { backgroundColor, backgroundImage: image, color } = style;
   const fill = solid(backgroundColor);
   if (image.includes('url(') && (!fill || style.backgroundSize.includes('cover'))) {
-    const isOurs = OURS.test(image);
-    return { element, rgb: isOurs ? DIMMED : PHOTO, isKept: isOurs ? null : true };
+    const what = shownIn(image);
+    if (what === 'page') return { element, rgb: PHOTO, isKept: true };
+    // there is nothing behind the lines of a drawing
+    if (what !== 'ink') return { element, rgb: DIMMED, isKept: null };
   }
   const stops = (image.match(COLOR) ?? []).filter(solid);
   if (stops.length) {
