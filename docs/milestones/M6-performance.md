@@ -4,12 +4,29 @@
 
 **Read first.** `docs/PLAN.md` section 9, `docs/RUNTIME.md` sections 6 and 12,
 `docs/ARCHITECTURE.md` sections 6 and 8, `docs/REWRITE-RULES.md` sections 13 and 17,
-`docs/DECISIONS.md` D6, D11, D18 and D32, `docs/PITFALLS.md` P28 and P51 to P54,
-`research/README.md` (the measurements, among them "Mirror size and parse cost", and "Cost" under
-"Output safety"), `research/spike/profile-walk.mjs`, `bench-gate.mjs`, `bench-mirror.mjs` and the
-other `bench-*.mjs`.
+`docs/DECISIONS.md` D6, D11, D18, D32, D54, D56 and D57, `docs/PITFALLS.md` P28, P51 to P54, P97,
+P98 and P100 to P105, `research/README.md` (the measurements, among them "Mirror size and parse
+cost", and "Cost" under "Output safety"), `research/spike/profile-walk.mjs`, `bench-gate.mjs`,
+`bench-mirror.mjs` and the other `bench-*.mjs`.
 
-**Branches.** `feature/m6-bench`, `feature/m6-walk-speed`, `feature/m6-cache`.
+**Branches.** `feature/m6-walk-speed`, `feature/m6-speed` (layout), `feature/m6-passes` (copies of a
+sheet) and `feature/m6-cache` are part of the product. `feature/m6-bench` and `feature/m6-inline`
+are in work (STATUS.md, "Branches").
+
+## State
+
+On 29.12.2026, in the code of `1e54c57`. What is left to do: STATUS.md, "What is open".
+
+| Task                     | State                                                                                                                        | Code and tests                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 1 bench suite            | open, in work on `feature/m6-bench`                                                                                          |                                                                                                                             |
+| 2 walk speed             | built but for the memo of `sure()`                                                                                           | `9bee8b0`, numbers in STATUS.md, "Cost"                                                                                     |
+| 3 time slicing           | walks go in slices of 40 ms. Not tuned, because F54 is missing. Inline colours have no slices                                | `src/engine/sheets.ts`                                                                                                      |
+| 4 cache                  | built, in another form than planned                                                                                          | `1e54c57`: `src/engine/cache.ts`, `src/background/cache-db.ts`, `tests/e2e/cache.spec.ts`, `tests/browser/cache-db.spec.ts` |
+| 5 parameter change       | built. No test counts the walks                                                                                              | `draw()` in `src/engine/sheets.ts`                                                                                          |
+| 6 idle check             | open                                                                                                                         |                                                                                                                             |
+| 7 real pages             | looked at by hand, no table before and after                                                                                 | STATUS.md, "Real pages" and "Cost"                                                                                          |
+| 8 layout and first paint | layout is done, copies of a sheet cost less. The first paint is quicker from the second visit on, and open for the first one | `3bcfcc7`, `de4917d`: `tests/e2e/layout.spec.ts`, `tests/e2e/copies.spec.ts`                                                |
 
 ## Tasks
 
@@ -114,7 +131,9 @@ other `bench-*.mjs`.
    `src/core/rewrite/gate.ts` or `src/engine/judge.ts` runs `pnpm test:gate`, and a new case in
    `sure()` comes with a fixed row and a mutant (TESTING.md section 2).
 
-3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine.
+3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine. Known to be
+   longer: 2600 new inline colours at once take 0.8 to 1.3 s in one task (29.12.2026, a busy
+   laptop).
 4. **Cache** (RUNTIME.md section 12, ARCHITECTURE.md section 6): IndexedDB store in the service
    worker, `cache.get` and `cache.put` keyed by `sender.origin`, fingerprints, template render
    from cache, blocked sheets from cache without curtain, revalidation in idle slices, the last
@@ -130,35 +149,45 @@ other `bench-*.mjs`.
    goes over its limit, whole origins go, the one with the oldest record `at` first. The store
    takes its 2 limits as parameters, so the tests run with small ones.
 
-   What a cached visit costs. It skips the CSSOM walk and pays render + adopt. Adopt alone, the
-   parse of the finished mirrors, takes 0.46 to 1.31 times the parse of the page's own CSS text
-   on the 9 real pages (**verified**), so on a page built from variables a repeat visit costs
-   about one more parse of the page's CSS. Render is **designed**, not built: its share is not
-   measured. The budget is render + adopt at most 2 times the parse of the page's own CSS text,
-   both timed in the same run (TESTING.md section 8). If that cannot be met on a real page, stop:
-   it is a plan correction for the owner, because it changes a budget. Do not weaken the check.
+   **Built in another form** (`1e54c57`, RUNTIME.md section 12). What differs from the plan above,
+   and why, is in STATUS.md, "Plan corrections", and in DECISIONS.md D57: one answer with packed
+   templates in place of two steps, a hash of the whole sheet in place of a second walk, and smaller
+   limits (2 MB for one origin, 64 MB in all), because a template is about 10 times smaller when it
+   is packed. The levels of names (REWRITE-RULES.md section 5) make sure that a kept template lacks
+   no reset that another page needs. The security and eviction tests are in
+   `tests/browser/cache-db.spec.ts` and `tests/unit/background/messages.test.ts`.
 
-   The limits are settled (RUNTIME.md section 12, **designed**): 16 MB of template text for one
-   origin, which then loses its oldest entries first, and 256 MB for the whole store, which then
-   loses whole origins, the oldest first. They rest on one expectation that is not measured: a
-   template is about the size of its mirror. So before the engine uses the store, measure the
-   template text of the bench pages. If the 2 limits are off, correct them by a plan correction in
-   `docs/STATUS.md`. This is a check of settled numbers, not an open design.
-
-   The store is built (`src/background/cache-db.ts`, `tests/browser/cache-db.spec.ts`), and
-   `cache.get` hands the whole record of the origin to every document of that origin. That is too
-   slow: from the send to the answer it takes 112 to 146 ms for a record of 5 MB and 240 to 297 ms
-   for one of 16 MB, and the limit was 10 ms. So the answer is split (**designed**, DECISIONS.md
-   D42): `cache.get` returns only the keys with their fingerprints, and the engine asks for the
-   templates of the entries that match, in one batched message. Write the new message into
-   ARCHITECTURE.md section 7. A template from the cache must also not lack a reset that depends on
-   earlier sheets of the document (RUNTIME.md section 12, "What a template depends on").
+   What a cached visit costs. It skips the CSSOM walk and pays unpacking, which is off the main
+   thread, and render + adopt. Adopt alone, the parse of the finished mirrors, takes 0.46 to 1.31
+   times the parse of the page's own CSS text on the 9 real pages (**verified**), so on a page built
+   from variables a repeat visit costs about one more parse of the page's CSS. The share of the
+   render is not measured. The budget is render + adopt at most 2 times the parse of the page's own
+   CSS text, both timed in the same run (TESTING.md section 8). If that cannot be met on a real
+   page, stop: it is a plan correction for the owner, because it changes a budget. Do not weaken the
+   check.
 
 5. **Parameter change** re-renders templates without a walk (assert with the probe counter).
 6. **Idle check**: on a loaded fixture, 5 seconds without input: 0 engine callbacks.
 7. **Real pages.** Run `pnpm sites` (it exists since M3) on the owner's list before and after,
    record walk time and cached time per page. Its report gains the 2 page ratios of TESTING.md
    section 8 here.
+8. **Layout and first paint.** Not in the first plan. With okdark notion.com needed 1471 ms of
+   layout and 567 without it, and its first paint came after 1388 ms and 696 without it (29.12.2026,
+   medians of 3, a busy laptop, STATUS.md, "Cost").
+   - **Layout: done** (`3bcfcc7`). A trace showed the cause. Our sheets with cascade layers came and
+     went, and each time Chrome laid out the whole text again (PITFALLS.md P97 and P98, DECISIONS.md
+     D54). `tests/e2e/layout.spec.ts` allows 2 layouts of the whole text on a page with layers and a
+     font of its own. On notion.com 2 are left, both from sheets with layers that the page adds
+     late. The times above were not measured again yet.
+   - **Full style passes: fewer** (`de4917d`). The start page of GitHub loads one sheet with layers
+     4 times, and there every change of a sheet list has all styles and all text worked out again
+     (PITFALLS.md P102). Copies share one mirror now (DECISIONS.md D56). 14 passes are left of 15 to
+     17, the page alone has 6 to 7. The time for styles is still 5 to 8 times that of the page
+     alone.
+   - **First paint: open for the first visit.** It waits for the first walk, 39 sheets on
+     notion.com. The cache of task 4 takes that away from the second visit on: on the start page of
+     GitHub 428 to 468 ms in place of 800 to 872 (STATUS.md, "Cost"). For the first visit there are
+     only tasks 2 and 3.
 
 ## Acceptance
 
@@ -171,7 +200,9 @@ other `bench-*.mjs`.
   once, and `docs/STATUS.md` holds its numbers. The memo is in the product if they show the gain,
   and it is left out with that reason written down if they do not. Either way the first walk
   budget is met on the bench pages, and `pnpm test:gate` passes.
-- F49 (cross-origin CSS) on a second visit: no curtain frame at all.
+- F49 (cross-origin CSS) on a second visit: no curtain frame at all. (Built: "a hidden sheet has its
+  mirror before its text comes" in `tests/e2e/cache.spec.ts`. No test looks at the frames of F49
+  itself.)
 - F54 first visit: curtain shown, no engine frame above 50 ms. Second visit: no CSSOM walk (probe
   counter), and render + adopt inside the cached budget above.
 - All earlier fixtures still pass.

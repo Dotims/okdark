@@ -2,14 +2,7 @@ import type { Params } from '../core/color/roles.ts';
 import type { BlockContext } from '../core/rewrite/declarations.ts';
 import { makeGate } from '../core/rewrite/gate.ts';
 import { newStats } from '../core/rewrite/types.ts';
-import {
-  ATTRIBUTES,
-  BASE,
-  inlineRule,
-  isTrackedStyle,
-  PRESENTED,
-  presentedRules,
-} from './attributes.ts';
+import { ATTRIBUTES, BASE, PRESENTED, presentedRules } from './attributes.ts';
 import { coverAgain, CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
 import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
@@ -23,6 +16,7 @@ import {
   startImages,
   stopImages,
 } from './images.ts';
+import { addInlineRule, clearInlineRules, type InlineRules, newInlineRules } from './inline.ts';
 import { isQuiet, keepLater, startKeeping, stopKeeping } from './keep.ts';
 import { hasLoaded, onPolicy, tryLoading } from './origins.ts';
 import { isOurs, ownSheet } from './own.ts';
@@ -65,7 +59,7 @@ import { textOf } from './texts.ts';
 
 export type Root = {
   node: Document | ShadowRoot;
-  inline: RuleList;
+  inline: InlineRules;
   attributes: RuleList;
   images: RuleList;
   /** Parts that keep the colours of the page. */
@@ -134,7 +128,8 @@ function reconcile(root: Root) {
     setLayer(root.attributes, context!.gate.fits('@layer ', layer) ? layer : '');
     if (root === main || sheets.some((sheet) => entryOf(sheet)?.hasSwitch)) next.push(base);
     next.push(sheetOf(root.attributes), ...mirrors);
-    next.push(...[root.inline, root.images, root.kept].map(sheetOf));
+    const { parts, whole } = root.inline;
+    next.push(...[parts, whole, root.images, root.kept].map(sheetOf));
   }
   if (root === main) {
     next.push(pictureSheet(), extra);
@@ -265,8 +260,9 @@ function trim(root: Root) {
   const look = guard(() => {
     isTrimming = false;
     if (state !== 'smart') return;
-    const lists = [root.inline, root.attributes];
-    lists.forEach(clearRules);
+    const lists = [root.inline.whole, root.attributes];
+    clearInlineRules(root.inline);
+    clearRules(root.attributes);
     for (const element of real(root.node).querySelectorAll(PAINTED)) addPaint(element, root);
     addDrawings();
     lists.forEach(raiseLimit);
@@ -276,11 +272,8 @@ function trim(root: Root) {
 }
 
 function addInline(element: Element, root: Root) {
-  const { style } = element as HTMLElement;
-  const text = element.getAttribute('style');
-  if (!text || !style || root.inline.rules.has(text) || !isTrackedStyle(text)) return;
-  addRule(root.inline, text, inlineRule(text, style, context!));
-  grew(root.inline, root);
+  const list = addInlineRule(element, root.inline, context!);
+  if (list) grew(list, root);
 }
 
 function addPresented(element: Element, root: Root) {
@@ -356,7 +349,7 @@ function addHost(host: Node, closed: boolean): Root | null {
 }
 
 const newLists = () => ({
-  inline: newRuleList(),
+  inline: newInlineRules(),
   attributes: newRuleList(),
   images: newRuleList(),
   kept: newRuleList(),

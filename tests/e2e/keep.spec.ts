@@ -220,6 +220,59 @@ test('the choice stays the same however often the page changes', async () => {
   await page.close();
 });
 
+const probeOf = (page: Page) =>
+  page.evaluate(() => {
+    const text = sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`);
+    return text ? (JSON.parse(text) as { work: { walks: number; recalls: number } }).work : null;
+  });
+const PALE = '<a href="#" class="btn pale">pale</a>';
+const TWO = `<div class="row">${PALE}</div><section class="dark">${row('there')}</section>`;
+const PALE_CSS = '.pale { background: #dfe3ea; color: #111 }';
+/** A pale button on a page that was light, and a white one on a dark ground. */
+const expectBoth = async (page: Page) => {
+  const pale = [out('bg', '#dfe3ea'), out('fg', '#111111')];
+  await expect.poll(() => look(page, '.pale')).toEqual(pale);
+  expect(await look(page, '#there .white')).toEqual([WHITE, INK]);
+};
+
+test('what an earlier visit has written for a sheet comes after the first look', async () => {
+  fs.writeFileSync(path.join(root, 'hidden.css'), CSS + PALE_CSS);
+  const link = `<link rel="stylesheet" href="${new URL('hidden.css', servers.b!).href}">`;
+  fs.writeFileSync(path.join(root, 'hidden.html'), `<!doctype html><title>t</title>${link}${TWO}`);
+  const address = new URL('hidden.html', servers.a!).href;
+  const first = await ext.context.newPage();
+  await first.goto(address);
+  await first.waitForTimeout(2500);
+  await first.close();
+
+  // the worker has no time to answer
+  const busy = ext.worker.evaluate(() => {
+    for (const end = Date.now() + 3000; Date.now() < end;);
+  });
+  const page = await ext.context.newPage();
+  await page.goto(address);
+  await busy;
+  await expect.poll(() => probeOf(page)).toMatchObject({ walks: 0, recalls: 1 });
+  await expectBoth(page);
+  await page.close();
+});
+
+test('a sheet that takes long to walk is there after the first look', async () => {
+  const more = Array.from({ length: 30_000 }, (_, i) => `.x${i} { color: rgb(${i % 200}, 0, 0) }`);
+  fs.writeFileSync(path.join(root, 'long.css'), `${more.join('\n')}\n${CSS}${PALE_CSS}`);
+  const page = await open('<p>text</p>');
+  await page.waitForTimeout(300);
+  await page.evaluate((html) => {
+    document.querySelector('style')!.remove();
+    document.body.innerHTML = html;
+    const link = document.createElement('link');
+    Object.assign(link, { rel: 'stylesheet', href: 'long.css' });
+    document.head.append(link);
+  }, TWO);
+  await expectBoth(page);
+  await page.close();
+});
+
 type Moves = { moves: string[] };
 const countMoves = () => {
   const moves: string[] = ((window as unknown as Moves).moves = []);
@@ -240,6 +293,25 @@ test('a kept button does not fade in, and moves again later', async () => {
   expect(await movesOf(page)).toEqual([]);
   await page.hover('#it .white');
   await expect.poll(() => movesOf(page)).toContain('btn white background-color');
+  await page.close();
+});
+
+test('a kept button moves again later also on a page that never rests', async () => {
+  const page = await open(
+    GROUNDS['a dark section'],
+    '.btn { transition: background-color 0.4s, color 0.4s }',
+    () => {
+      const work = () => {
+        for (const end = performance.now() + 20; performance.now() < end;);
+        requestAnimationFrame(work);
+      };
+      requestAnimationFrame(work);
+    },
+  );
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await expect
+    .poll(() => styleOf(page, '#it .white', 'transition-duration'), { timeout: 10_000 })
+    .toBe('0.4s, 0.4s');
   await page.close();
 });
 

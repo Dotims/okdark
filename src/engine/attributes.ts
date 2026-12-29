@@ -44,14 +44,50 @@ export function styled(text: string): string | null {
 /** Can this style="" text need a rule of ours? */
 export const isTrackedStyle = (text: string) => TRACKED.test(text) && styled(text) !== null;
 
-/** Template of the rule for every element with this exact style="" text (R41), or ''. */
-export function inlineRule(text: string, style: StyleBlock, ctx: BlockContext): string {
-  const declarations = mirrorBlock(style, { ...ctx, isInline: true })
-    .filter((declaration) => declaration.length <= MAX_STYLE)
-    .map((text) => (text.endsWith('!important') ? text : `${text}!important`));
-  if (!declarations.length) return '';
+/**
+ * Templates of the declarations for a style="", as one text. What stays as it is needs no rule: an
+ * inline declaration is stronger than our sheets. `all`: with these too.
+ */
+export function inlineDeclarations(style: StyleBlock, ctx: BlockContext, all = false): string {
+  const isNew = (text: string) => {
+    const colon = text.indexOf(':');
+    const value = text.slice(colon + 1);
+    // a switch of ours can be empty
+    return !value || style.getPropertyValue(text.slice(0, colon)) !== value;
+  };
+  return mirrorBlock(style, { ...ctx, isInline: true })
+    .filter((text) => text.length <= MAX_STYLE && (all || isNew(text)))
+    .map((text) => (text.endsWith('!important') ? text : `${text}!important`))
+    .join(';');
+}
+
+/** Template of the rule for all elements with such a style="" (R41). */
+export const inlineRule = (selector: string, declarations: string, ctx: BlockContext) =>
   // zero specificity: a mirrored page rule with !important still beats the inline style
-  return ctx.gate.wrap('', `:where(${styled(text)})`, declarations.join(';'));
+  ctx.gate.wrap('', `:where(${selector})`, declarations);
+
+export type Parts = {
+  /** The declarations that each part gives alone. */
+  sum: string;
+  /** For every text with these parts, whatever else is in it. Null: there is none. */
+  selector: string | null;
+};
+
+/** The parts of a style="" text that need declarations of ours. `read`: the parser. */
+export function partsOf(text: string, read: (css: string) => StyleBlock, ctx: BlockContext): Parts {
+  const parts = text.split(';');
+  const last = parts.length - 1;
+  const sum: string[] = [];
+  const selectors = parts.map((part, i) => {
+    const own = TRACKED.test(part) ? inlineDeclarations(read(part), ctx) : '';
+    if (!own) return '';
+    sum.push(own);
+    const how = i === 0 ? '^' : i === last ? '$' : '*';
+    return attribute(`style${how}`, `${i ? ';' : ''}${part}${i < last ? ';' : ''}`);
+  });
+  const selector = selectors.join('');
+  const isUsable = last > 0 && !selectors.includes(null) && selector.length <= MAX_STYLE;
+  return { sum: sum.join(';'), selector: isUsable ? selector : null };
 }
 
 type Presentational = {

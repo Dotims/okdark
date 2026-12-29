@@ -203,6 +203,14 @@
     "okdark": {"lightShare":0.0001,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0},
     "reference": {"lightShare":0.0001,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0}
   },
+  "F54": {
+    "none": {"lightShare":0.9912,"consoleErrors":0,"samples":77,"under45":0,"under3":0},
+    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+  },
+  "F55": {
+    "none": {"lightShare":1,"consoleErrors":0,"samples":8,"under45":0,"under3":0},
+    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+  },
   "F56/head": {
     "none": {"lightShare":0.9996,"consoleErrors":0,"samples":17,"under45":0,"under3":0},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},

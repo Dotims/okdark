@@ -1,5 +1,6 @@
 import { parseColor } from '../core/color/parse.ts';
 import type { Role } from '../core/color/roles.ts';
+import { ONLY_DARK } from '../core/rewrite/declarations.ts';
 import type { Verdict } from '../core/settings/schema.ts';
 import type { Render } from '../core/template/slots.ts';
 import { isOurs, ownSheet } from './own.ts';
@@ -38,11 +39,13 @@ function lightnessAt(x: number, y: number): number | null {
 export function look(): Verdict | 'mixed' {
   freshStyle();
   const { body, documentElement } = document;
-  const canvas = solid(getComputedStyle(documentElement).caretColor) ?? 1;
-  const ground = background(body) ?? background(documentElement) ?? canvas;
-  if (ground > LIGHT) return 'light';
+  const { caretColor, colorScheme } = getComputedStyle(documentElement);
+  const ground = background(body) ?? background(documentElement) ?? solid(caretColor) ?? 1;
   const ink = solid(getComputedStyle(body).color) ?? 0;
-  if (ground >= DARK || ink <= LIGHT) return 'mixed';
+  // light letters on a light ground: in a page that says it is dark that is only its edge
+  const isEdge = ground > LIGHT && ink > LIGHT && ONLY_DARK.test(colorScheme);
+  if (ground > LIGHT && !isEdge) return 'light';
+  if ((ground >= DARK && !isEdge) || ink <= LIGHT) return 'mixed';
   let dark = 0;
   for (let i = 0; i < GRID * GRID; i++) {
     const x = ((i % GRID) + 0.5) / GRID;
@@ -64,13 +67,14 @@ function settled(element: Element, property: 'color' | 'backgroundColor'): strin
 
 /**
  * Do the colours that the mirrors have made tell that the page is not dark by itself? Then nobody
- * has to switch them off to see it. `names`: custom properties with colours in them. False: not
- * known.
+ * has to switch them off to see it. `names`: custom properties with colours in them. `says`: may
+ * the page say that it is dark. `isNight`: the system does. False: not known.
  */
 export function isSurelyLight(
   { sourcesOf }: Render,
   names: Iterable<string>,
-  mayBeDark: boolean,
+  says: boolean,
+  isNight: boolean,
 ): boolean {
   freshStyle();
   const { body, documentElement } = document;
@@ -83,7 +87,9 @@ export function isSurelyLight(
   };
   const grounds = [body, documentElement].map((element) => settled(element, 'backgroundColor'));
   const ground = grounds.find((text) => solid(text) !== null);
-  if (ground ? isFrom('bg', ground, (lightness) => lightness >= DARK) : !mayBeDark) return true;
+  if (!says && (ground ? isFrom('bg', ground, (lightness) => lightness >= DARK) : !isNight)) {
+    return true;
+  }
   // nobody writes in dark letters on a dark ground
   return isFrom('fg', settled(body, 'color'), (lightness) => lightness <= LIGHT);
 }

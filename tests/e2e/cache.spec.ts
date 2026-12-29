@@ -140,6 +140,25 @@ test('a change that nothing gives away at first is found when the page rests', a
   expect(await colorOf(again.page), 'what was found is stored').toBe(GREEN);
 });
 
+test('a single rule with many variables is kept, and a change in it is found', async () => {
+  const variables = (color: string) => {
+    const names = Array.from({ length: 300 }, (_, i) => `--c${i}: rgb(${i % 256}, 0, 0)`);
+    names[77] = `--c77: ${color}`;
+    return { body: `:root { ${names.join('; ')} }` };
+  };
+  own['/names.css'] = variables('#ffffff');
+  own['/names.html'] = html(
+    '<link rel="stylesheet" href="names.css"><style>#a { background: var(--c77) }</style>',
+  );
+  expect(await stay('/names.html')).toMatchObject({ walks: 2, recalls: 0 });
+  const { page, work } = await visit('/names.html');
+  expect(work).toMatchObject({ walks: 1, recalls: 1 });
+  expect(await colorOf(page)).toBe(WHITE);
+  own['/names.css'] = variables('#ffdde8');
+  const changed = await visit('/names.html');
+  await expect.poll(() => colorOf(changed.page), { timeout: 4000 }).toBe(PINK);
+});
+
 test('a hidden sheet has its mirror before its text comes', async () => {
   foreign['/hidden.css'] = { body: sheet('#fff') };
   own['/hidden.html'] = html(`<link rel="stylesheet" href="${b}/hidden.css">`);
