@@ -77,16 +77,41 @@ type Frame = {
   next: number;
   out: string[];
   close: (inner: string) => string;
+  /** Something in it was walked again: its text in the list around it is an old one. */
+  isOld?: boolean;
+};
+
+/** A rule that is walked again when more is known. */
+type Spot = {
+  frame: Frame;
+  /** Its place there. */
+  at: number;
+  /** Longhands of shorthands that only the source text still knows. */
+  lost: number;
+  /** The custom properties that it declares, with what was known of them. */
+  names: [name: string, level: Level][];
+};
+
+/** What a second round has to know of the first one. */
+type Notes = {
+  spots: Spot[];
+  /** Every list that was inside another one, and where its text went. The inner ones come first. */
+  closed: { frame: Frame; outer: Frame; at: number }[];
 };
 
 const supports = (property: string, value: string) => CSS.supports(property, value);
 
+/** Finds lost shorthands in the source text, if it is known when the first one is looked for. */
+function finder({ source }: Content, gate: Env['gate']): Env['lost'] {
+  let index: SourceIndex | undefined;
+  return (rule) => (index ??= sourceIndex(source?.(), gate))(rule as CSSStyleRule);
+}
+
 function environment(
   content: Content,
-  shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head' | 'chain' | 'levels'>,
+  shared: Pick<Env, 'gate' | 'stats' | 'options' | 'head' | 'chain' | 'declared'>,
   recorded?: SurfaceLookup,
 ): Env {
-  let source: SourceIndex | undefined;
   let index: SurfaceLookup | undefined = recorded;
   return {
     ...shared,
@@ -97,7 +122,7 @@ function environment(
     base: content.base,
     chain: [...shared.chain, content.base],
     absolutize: (shared.options.absolutizer ?? absolutizer)(content.base),
-    lost: (rule) => (source ??= sourceIndex(content.source?.(), shared.gate))(rule as CSSStyleRule),
+    lost: finder(content, shared.gate),
   };
 }
 
@@ -115,25 +140,60 @@ const frame = (
   close,
 });
 
+function blockOf({ out, close }: Frame): string {
+  const inner = out.join('');
+  const css = inner && close(inner);
+  return css && `${css}\n`;
+}
+
+/** The note on the rule that is being walked. */
+function spotOf({ spots }: Notes, frame: Frame): Spot {
+  const at = frame.next - 1;
+  let spot = spots.at(-1);
+  if (spot?.frame !== frame || spot.at !== at) {
+    spots.push((spot = { frame, at, lost: 0, names: [] }));
+  }
+  return spot;
+}
+
 /** Walks until everything on the stack is done (true) or the time is up (false). */
-function advance(stack: Frame[], until: number, track?: Track): boolean {
+function advance(stack: Frame[], until: number, track?: Track, notes?: Notes): boolean {
   for (let steps = 1; ; steps++) {
     const top = stack.at(-1)!;
     if (top.next < top.rules.length) {
       const rule = top.rules[top.next++]!;
       if (track && stack.length === 1) track.rule = rule;
+      const { stats } = top.env;
+      const { lost } = stats;
       const css = walkRule(rule, top.env, stack);
       if (css !== null) top.out.push(css);
+      if (notes && stats.lost > lost) spotOf(notes, top).lost = stats.lost - lost;
     } else if (stack.length === 1) {
       return true;
     } else {
       stack.pop();
-      const inner = top.out.join('');
-      const css = inner && top.close(inner);
-      stack.at(-1)!.out.push(css && `${css}\n`);
+      const outer = stack.at(-1)!;
+      notes?.closed.push({ frame: top, outer, at: outer.out.length });
+      outer.out.push(blockOf(top));
     }
     if (steps % 16 === 0 && performance.now() > until) return false;
   }
+}
+
+/** Walks single rules again and puts their texts in place, or stops when the time is up (false). */
+function repeat(todo: Spot[], { closed }: Notes, until: number): boolean {
+  for (let steps = 1; todo.length; steps++) {
+    const { frame, at } = todo.pop()!;
+    frame.out[at] = walkRule(frame.rules[at]!, frame.env, [frame])!;
+    frame.isOld = true;
+    if (steps % 16 === 0 && performance.now() > until) return false;
+  }
+  for (const { frame, outer, at } of closed) {
+    if (!frame.isOld) continue;
+    outer.out[at] = blockOf(frame);
+    outer.isOld = true;
+  }
+  return true;
 }
 
 /** Mirror text of every rule in a list, in one go. */
@@ -148,6 +208,11 @@ export type Walk = {
   run(until?: number): Template | null;
   /** Walks some top-level rules again, with everything this walk knows. One text for each. */
   again(rules: CSSRule[]): string[];
+  /**
+   * The source text is there now. From here on run() walks only the rules again that have lost a
+   * shorthand or lack a reset by now, and all others stay as they are. Gives the number of them.
+   */
+  recover(): number;
 };
 
 function recorder(track: Track): SurfaceLookup {
@@ -167,16 +232,31 @@ export function startWalk(content: Content, options: WalkOptions, track?: Track)
   const stats = newStats();
   const head: string[] = [];
   const levels = new Map<string, Level>();
-  const shared = { gate, stats, options, head, levels, chain: [] };
+  // a sheet that is edited is walked as a whole when its text has come
+  const notes: Notes | undefined = track ? undefined : { spots: [], closed: [] };
+  const declared = (name: string, level: Level, before: Level) => {
+    if (level < (levels.get(name) ?? 3)) levels.set(name, level);
+    if (!notes || todo) return;
+    // the first one with parts says nothing about the parts that it lacks
+    const complete = before < 2 && level === 2 ? 1 : level;
+    spotOf(notes, stack.at(-1)!).names.push([name, complete]);
+  };
+  const shared = { gate, stats, options, head, declared, chain: [] };
   const env = environment(content, shared, track && recorder(track));
   const stack = [frame(listOf(content.rules), env)];
+  /** What the second round still has to walk, the first rule last. */
+  let todo: Spot[] | undefined;
+  let counted = 0;
   const count = () => {
     stats.unclosed = gate.unclosed;
     stats.asked = gate.asked;
   };
   return {
     run(until = Infinity) {
-      if (!advance(stack, until, track)) return null;
+      if (todo) {
+        if (!repeat(todo, notes!, until)) return null;
+        stats.rules = counted;
+      } else if (!advance(stack, until, track, notes)) return null;
       count();
       return { head: head.join('\n'), parts: stack[0]!.out, stats, levels };
     },
@@ -184,6 +264,20 @@ export function startWalk(content: Content, options: WalkOptions, track?: Track)
       const texts = walkRules(rules, env, track);
       count();
       return texts;
+    },
+    recover() {
+      const known = (name: string) => options.memo.names.get(name) ?? 0;
+      // the text is of this sheet, not of one that it imports
+      todo = notes!.spots.filter(
+        ({ frame, lost, names }) =>
+          (lost > 0 && frame.env === env) || names.some(([name, level]) => known(name) > level),
+      );
+      for (const { lost } of todo) stats.lost -= lost;
+      for (const [name, level] of levels) if (known(name) > level) levels.set(name, known(name));
+      env.lost = finder(content, gate);
+      counted = stats.rules;
+      todo.reverse();
+      return todo.length;
     },
   };
 }

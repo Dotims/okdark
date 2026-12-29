@@ -39,6 +39,15 @@ export const loadArgs = (...extensions) => [
   `--load-extension=${extensions}`,
 ];
 
+/** After installing okdark writes its settings back, over those that a test has set by then. */
+async function firstWrite(worker) {
+  for (let i = 0; i < 100; i++) {
+    const { settings } = await worker.evaluate("chrome.storage.local.get('settings')");
+    if (settings) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 /**
  * For an extension with a service worker, which gives its id. `others`: folders of extensions
  * without one that run beside it.
@@ -49,12 +58,12 @@ export async function launchWithExtension({
   args = [],
   ...options
 } = {}) {
-  if (!fs.existsSync(path.join(extension, 'manifest.json'))) {
-    throw new Error(`no built extension in ${extension}`);
-  }
+  const manifest = path.join(extension, 'manifest.json');
+  if (!fs.existsSync(manifest)) throw new Error(`no built extension in ${extension}`);
   const all = loadArgs(extension, ...others);
   const browser = await launchBrowser({ args: [...all, ...args], ...options });
   const worker =
     browser.context.serviceWorkers()[0] ?? (await browser.context.waitForEvent('serviceworker'));
+  if (JSON.parse(fs.readFileSync(manifest, 'utf8')).name === 'okdark') await firstWrite(worker);
   return { ...browser, worker, id: new URL(worker.url()).host };
 }

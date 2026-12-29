@@ -21,6 +21,7 @@ import {
   mirrorText,
   startWalk,
   type Template,
+  type Walk,
   type WalkOptions,
 } from './walker.ts';
 
@@ -139,6 +140,7 @@ export function stopSheets() {
   byKey = new Map();
   hasHalves = false;
   tokens.clear();
+  tokensLength = 0;
   if (options) options.memo = newMemo();
 }
 
@@ -157,12 +159,12 @@ const fromText = (entry: SheetText): Content => ({
   source: () => entry.text,
 });
 
-function sourceOf(sheet: CSSStyleSheet): string | null {
-  const owner = sheet.ownerNode;
+function sourceOf({ ownerNode: owner, href }: CSSStyleSheet): string | null {
   if (owner && !(owner instanceof HTMLLinkElement)) return owner.textContent;
-  // a linked sheet: its text is fetched only after a walk has lost something
-  const text = sheet.href ? sources.get(sheet.href) : undefined;
-  return text?.text ?? null;
+  if (!href) return null;
+  // a linked sheet: the walk has lost something, and only now its text is asked for
+  if (owner && !sources.has(href)) sources.set(href, textOf(href));
+  return sources.get(href)?.text ?? null;
 }
 
 /** Texts of readable sheets, fetched because a shorthand was lost (R25). */
@@ -371,13 +373,29 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
   const walk = canBeEdited(sheet) ? startLive(content, options) : startWalk(content, options);
   entry.live = 'update' in walk ? (walk as Live) : null;
   work.walks++;
+  goOn(entry, sheet, walk, hadText);
+}
+
+/** Walks to the end, in slices when it takes long, and writes the mirror. */
+function goOn(entry: Entry, sheet: CSSStyleSheet, walk: Walk, hadText: boolean) {
+  /** Its text, when the walk has asked for it. */
+  const asked = () => (hadText ? undefined : sources.get(sheet.href ?? ''));
   const finish = (template: Template) => {
     work.rules += template.stats.rules;
+    const text = template.stats.lost ? asked() : undefined;
+    // it has come while the other rules were walked
+    if (text?.text && !entry.live) {
+      again(entry, sheet, walk, template);
+      return;
+    }
     // a sheet that nobody edits needs only its whole text
     if (!entry.live) template.parts = [template.parts.join('')];
     entry.template = template;
     draw(entry);
-    if (template.stats.lost && !hadText && recover(entry, sheet)) return;
+    if (text) {
+      if (!text.done || text.text) recover(entry, sheet, walk, text);
+      return;
+    }
     // copies have waited for it: a walk of their own would know more
     if (entry.shared && !entry.isAgain && !isComplete(entry)) {
       entry.isAgain = true;
@@ -392,8 +410,9 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
     let done: Template | null = null;
     const slices = async () => {
       while (!done) {
-        // what an earlier visit has written comes as a task: yield() would go on before it
-        await (awaited() ? new Promise((go) => setTimeout(go)) : scheduler.yield());
+        // what we wait for comes as a task: yield() would go on before it
+        const isWaiting = awaited() || asked()?.done === false;
+        await (isWaiting ? new Promise((go) => setTimeout(go)) : scheduler.yield());
         if (!awaited() && earlier(entry, sheet)) return;
         const start = performance.now();
         done = walk.run(start + SLICE);
@@ -420,24 +439,28 @@ function later(entry: Entry, ready: Promise<unknown>, next: () => void) {
   ready.then(go).catch(fail);
 }
 
-/** Fetches the text of a linked sheet that has lost shorthands, and walks it again (R25). */
-function recover(entry: Entry, sheet: CSSStyleSheet): boolean {
-  const url = sheet.href;
-  if (!url || !(sheet.ownerNode instanceof HTMLLinkElement)) return false;
-  const text = textOf(url);
-  sources.set(url, text);
+/** The text of a sheet is there: what it has lost is walked a second time (R25). */
+function again(entry: Entry, sheet: CSSStyleSheet, walk: Walk, { stats }: Template) {
+  // finish() counts all of them once more
+  work.rules += walk.recover() - stats.rules;
+  goOn(entry, sheet, walk, true);
+}
+
+/** Waits for the text of a linked sheet that has lost shorthands. */
+function recover(entry: Entry, sheet: CSSStyleSheet, walk: Walk, text: SheetText) {
   // until then what was lost has the colour of the page
   hold(text);
-  const started = entries;
+  const [started, template] = [entries, entry.template!];
   const go = guard(() => {
     release(text);
     if (started !== entries) return;
     startSlice();
-    if (text.text !== null) fill(entry, sheet);
+    const isSame = entries.get(sheet) === entry && entry.template === template && !entry.live;
+    if (text.text && isSame && !earlier(entry, sheet)) again(entry, sheet, walk, template);
+    else if (text.text) fill(entry, sheet);
     changed();
   });
   text.ready.then(go).catch(fail);
-  return true;
 }
 
 /** Length of the text of a mirror, for the test report. */

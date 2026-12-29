@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverOf, pageOf, parseHost, shortHost } from '../../../src/ui/hosts.ts';
+import { coverOf, pageOf, parseHost, partsOf, shortHost } from '../../../src/ui/hosts.ts';
 
 describe('pageOf', () => {
   it.each([
@@ -64,6 +64,16 @@ describe('shortHost', () => {
     const short = shortHost('a-very-long-name.customer.example.com', 20);
     expect(short).toBe('…ustomer.example.com');
     expect(short).toHaveLength(20);
+  });
+});
+
+describe('partsOf', () => {
+  it.each([
+    ['docs.my-site.com', ['docs.', 'my-', 'site.', 'com']],
+    ['[2001:db8::7334]', ['[2001:', 'db8:', ':', '7334]']],
+    ['localhost', ['localhost']],
+  ])('lets %s break after its dots, hyphens and colons', (host, parts) => {
+    expect(partsOf(host)).toEqual(parts);
   });
 });
 

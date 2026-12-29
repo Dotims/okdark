@@ -1,4 +1,5 @@
 import { Fragment, memo, useState } from 'react';
+import { partsOf } from '../../hosts.ts';
 import { MODES } from '../../modes.ts';
 import type { RowActions, SiteRow } from '../../site-list.ts';
 import { Key } from '../Key.tsx';
@@ -54,7 +55,7 @@ export const SiteItem = memo(function SiteItem({ host, mode, note, was, fresh, a
       )}
       <p>
         <span className="host">
-          {host.split(/(?<=[.-])/).map((part, i) => (
+          {partsOf(host).map((part, i) => (
             <Fragment key={i}>
               {i > 0 && <wbr />}
               {part}
