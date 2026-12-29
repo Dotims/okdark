@@ -416,6 +416,57 @@ test('a button or a line that script gives one more class', async () => {
   await page.close();
 });
 
+test('a white button on a dark part that shows its changes slowly', async () => {
+  const page = await open(
+    `<header class="part"><a href="#" class="cta">Go</a></header><p>White page</p>
+     <script>void getComputedStyle(document.querySelector('.part')).color</script>`,
+    `:root { --hero: #0b1f3a }
+     .part { padding: 30px; color: #fff; background: var(--hero); transition: all 0.3s }
+     .cta { display: inline-block; padding: 10px 20px; background: #fff; color: #111 }`,
+  );
+  // whether something is styled under the cover is a matter of luck, mostly it is when it loads again
+  for (let i = 0; i < 4; i++) {
+    await page.reload();
+    await page.waitForTimeout(700);
+    expect(await look(page, '.cta')).toEqual([WHITE, INK]);
+  }
+  await page.close();
+});
+
+test('a fade of the page goes on while everything is looked at', async () => {
+  const page = await open(
+    `<p class="moving">x</p>${row('it')}`,
+    '.moving { background: rgb(0, 0, 0); transition: background-color 1.5s } .moving.on { background: rgb(0, 0, 60) }',
+  );
+  await expect.poll(() => look(page, '#it .yellow')).toEqual([YELLOW, INK]);
+  await page.waitForTimeout(500);
+  const looks = () =>
+    page.evaluate(() => {
+      const text = sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`)!;
+      return JSON.parse(text).looks.all as number;
+    });
+  const before = await looks();
+  const { blue, took } = await page.evaluate(async () => {
+    const moving = document.querySelector('.moving')!;
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const start = performance.now();
+    const end = new Promise<number>((resolve) =>
+      moving.addEventListener('transitionend', () => resolve(performance.now() - start)),
+    );
+    moving.classList.add('on');
+    await wait(50);
+    document.head.insertAdjacentHTML('beforeend', '<style>.new { color: #123 }</style>');
+    await wait(400);
+    const [, , blue] = getComputedStyle(moving).backgroundColor.match(/\d+/g)!.map(Number);
+    return { blue, took: await end };
+  });
+  expect(await looks()).toBeGreaterThan(before);
+  expect(blue).toBeGreaterThan(3);
+  expect(blue).toBeLessThan(57);
+  expect(took).toBeGreaterThan(1400);
+  await page.close();
+});
+
 const HERO = `:root { --hero: #0b1f3a } .band { background: var(--hero); padding: 12px } .cta { background: #fff; color: #111 }
 [data-theme=day], .day { --hero: #f4f6fa } .day.band { color: #111 }
 .slow { transition: background-color 0.3s }`;

@@ -29,6 +29,69 @@ export function freshStyle() {
   void getComputedStyle(document.documentElement).color;
 }
 
+const camel = (name: string) => name.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase());
+
+/** Where a running transition goes: the property as a style has it, and the last value. */
+function endOf(one: Animation): { name: string; end: string } | null {
+  if (!(one instanceof CSSTransition)) return null;
+  const name = camel(one.transitionProperty);
+  const end = (one.effect as KeyframeEffect | null)?.getKeyframes().at(-1)?.[name];
+  return typeof end === 'string' ? { name, end } : null;
+}
+
+/** Where a running transition ends, or the value as it is. */
+export function settled(element: Element, property: 'color' | 'backgroundColor'): string {
+  const ends = element.getAnimations().map(endOf);
+  return ends.find((one) => one?.name === property)?.end ?? getComputedStyle(element)[property];
+}
+
+type Fade = { part: string | null; name: string; end: string };
+/** The colours that are moving now, by element. */
+let fades = new Map<Element, Fade[]>();
+
+/** Finds them, for styleOf(). They are the ones of this moment: without roots all are forgotten. */
+export function readFades(roots: (Document | ShadowRoot)[]) {
+  fades = new Map();
+  for (const one of roots.flatMap((root) => root.getAnimations())) {
+    const fade = endOf(one);
+    if (!fade || !/(?:color|fill|stroke|shadow)$/i.test(fade.name)) continue;
+    const { target, pseudoElement: part } = one.effect as KeyframeEffect;
+    if (target) fades.set(target, [...(fades.get(target) ?? []), { ...fade, part }]);
+  }
+}
+
+/**
+ * The style of an element with the colours that it has when nothing moves any more. Our own sheets
+ * set off every transition of a page, and a look comes at the start of it.
+ */
+export function styleOf(element: Element, part: string | null = null): CSSStyleDeclaration {
+  const style = getComputedStyle(element, part);
+  if (!fades.size) return style;
+  const own = new Map<string, string>();
+  /** The text colours around it as they are, and as they will be: it can have one of them. */
+  const around = new Map<string, string>();
+  for (let at: Element | null = element; at; at = parentOf(at)) {
+    for (const { part: of, name, end } of fades.get(at) ?? []) {
+      const isOwn = at === element && of === part;
+      if (isOwn) own.set(name, end);
+      if (!/^(?:color|fill|stroke)$/.test(name) || (of && !isOwn)) continue;
+      const now = getComputedStyle(at, of)[name as 'color'];
+      if (!around.has(now)) around.set(now, end);
+    }
+  }
+  if (!own.size && !around.size) return style;
+  const read = (name: string, value: string) =>
+    own.get(name) ?? (name === 'backgroundColor' ? value : (around.get(value) ?? value));
+  return new Proxy(style, {
+    get(_, name: string) {
+      if (name === 'getPropertyValue')
+        return (name: string) => read(camel(name), style.getPropertyValue(name));
+      const value: unknown = Reflect.get(style, name, style);
+      return typeof value === 'string' ? read(name, value) : value;
+    },
+  });
+}
+
 const PATIENCE = 1000;
 
 /** Does the policy of the page allow a picture with this address? */

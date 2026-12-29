@@ -7,7 +7,7 @@ import type { Verdict } from '../core/settings/schema.ts';
 import type { Render } from '../core/template/slots.ts';
 import { real } from './form.ts';
 import { isOurs, ownSheet } from './own.ts';
-import { freshStyle, isVisible, STILL } from './style.ts';
+import { freshStyle, isVisible, settled, STILL } from './style.ts';
 
 // Is the page dark by itself (docs/RUNTIME.md section 10)?
 
@@ -144,16 +144,6 @@ export function look(): Verdict | 'mixed' {
   }
   if (dark < 0.7 * GRID * GRID) return 'mixed';
   return isLightElsewhere(shown) ? 'mixed' : 'dark';
-}
-
-/** Where a running transition ends, or the value as it is. */
-function settled(element: Element, property: 'color' | 'backgroundColor'): string {
-  const name = property === 'color' ? 'color' : 'background-color';
-  const running = element
-    .getAnimations()
-    .find((one) => one instanceof CSSTransition && one.transitionProperty === name);
-  const end = (running?.effect as KeyframeEffect | undefined)?.getKeyframes().at(-1)?.[property];
-  return typeof end === 'string' ? end : getComputedStyle(element)[property];
 }
 
 /**

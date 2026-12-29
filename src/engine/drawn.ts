@@ -19,7 +19,7 @@ import {
 } from './grounds.ts';
 import { changeOf } from './images.ts';
 import { currentRender } from './sheets.ts';
-import { isSkipped, parentOf } from './style.ts';
+import { isSkipped, parentOf, styleOf } from './style.ts';
 
 // What a page draws on a ground that stays (docs/RUNTIME.md section 16): lines, dots, labels and
 // logos. It has the right colours for that ground, and a light line would go dark on it.
@@ -117,7 +117,7 @@ function* paintsOf(drawing: Element): Generator<string> {
     if (met.has(names.join())) continue;
     if (met.size === MAX_PARTS) return;
     met.add(names.join());
-    const { fill, stroke, stopColor } = getComputedStyle(part);
+    const { fill, stroke, stopColor } = styleOf(part);
     for (const text of part.localName === 'stop' ? [stopColor] : [fill, stroke]) {
       if (/^[a-z]+\([^#"]*\)$/.test(text)) yield text;
     }
@@ -146,7 +146,7 @@ function isFaint(drawing: Element, { rgb }: Ground): boolean {
 /** All colours that a shape is drawn with now. */
 export function colorsIn({ form, element }: Shape): string[] {
   if (element.localName === 'svg') return [...paintsOf(element)];
-  const style = getComputedStyle(element, form.startsWith('::') ? form : null);
+  const style = styleOf(element, form.startsWith('::') ? form : null);
   return [style.backgroundColor, ...linesOf(style).map(([, color]) => color), ...colorsOf(style)];
 }
 
@@ -262,10 +262,10 @@ export function shapesIn(kinds: Kind[], { isButton, wait }: Page): Shape[] {
     }
     // of what turned dark on a dark page only a rim counts
     if (!isOn && !(paint && (paint.isKept || isStrong(paint.rgb)))) continue;
-    const style = getComputedStyle(element);
+    const style = styleOf(element);
     const box = boxOf(element);
     const parts = (['::before', '::after'] as const).map((name) => {
-      const part = getComputedStyle(element, name);
+      const part = styleOf(element, name);
       return part.content === 'none' ? null : ([name, part] as const);
     });
     // also for one whose lines are kept already: a picture can come later
