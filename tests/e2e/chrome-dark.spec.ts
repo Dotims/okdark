@@ -57,6 +57,8 @@ const flags = (page: Page) =>
   );
 
 test('okdark waits while Chrome darkens the pages, and says so', async () => {
+  // a frame inside learns it from what the top frame of an earlier page has stored
+  await (await open()).close();
   const page = await open();
   expect(await flags(page)).toEqual([
     [true, 0],

@@ -245,6 +245,31 @@ test('a short text in the page is kept when it comes a second time', async () =>
   await expect.poll(() => colorOf(page)).toBe(GREEN);
 });
 
+test('a text in the page whose rules script changes to something else on each visit', async () => {
+  // nothing reports a change of the style of a rule
+  const names = Array.from({ length: 40 }, (_, i) => `--c${i}: rgb(${i}, 0, 0)`);
+  own['/theme.html'] = html(`<script>
+    const style = document.createElement('style');
+    style.textContent = ${JSON.stringify(`:root { ${names.join('; ')} } ${sheet('#fff')}
+      #a { background: var(--c7) }`)};
+    document.head.append(style);
+    style.sheet.cssRules[0].style.setProperty('--c7', new URLSearchParams(location.search).get('c'));
+  </script>`);
+  const see = (color: string) => visit(`/theme.html?c=%23${color}`, 300);
+  for (const _ of [1, 2]) {
+    expect(await stay('/theme.html?c=%23ffdde8')).toMatchObject({ walks: 1, recalls: 0 });
+  }
+  const same = await see('ffdde8');
+  expect(same.work).toMatchObject({ walks: 0, recalls: 1 });
+  expect(await colorOf(same.page)).toBe(PINK);
+  const other = await see('ddffe8');
+  await expect.poll(() => colorOf(other.page), { timeout: 4000 }).toBe(GREEN);
+  await other.page.waitForTimeout(1500);
+  const again = await see('ddffe8');
+  expect(again.work).toMatchObject({ walks: 0, recalls: 1 });
+  expect(await colorOf(again.page)).toBe(GREEN);
+});
+
 test('what script has changed is not stored', async () => {
   own['/edited.css'] = { body: sheet('#fff') };
   const script = `<script>

@@ -62,11 +62,14 @@ window.__dmLive = (seed: number, sheets: number, steps: number, isBroken = false
         const { length } = sheet.cssRules;
         const at = random(length);
         const group = sheet.cssRules[at];
+        const isStyle = group instanceof CSSStyleRule;
         if (random(3) === 0 && length) sheet.deleteRule(at);
-        else if (group instanceof CSSGroupingRule && !(group instanceof CSSStyleRule)) {
+        else if (group && 'insertRule' in group && (!isStyle || random(4) === 0)) {
           groups = true;
-          if (random(2) && group.cssRules.length) group.deleteRule(random(group.cssRules.length));
-          else group.insertRule(style(), random(group.cssRules.length + 1));
+          const inner = group as CSSGroupingRule;
+          const end = inner.cssRules.length;
+          if (random(2) && end) inner.deleteRule(random(end));
+          else inner.insertRule(isStyle ? `&.n ${style()}` : style(), random(end + 1));
         } else sheet.insertRule(rule(), random(2) ? length : random(length + 1));
       }
       live.update(Array.from(sheet.cssRules), isBroken ? false : groups);
