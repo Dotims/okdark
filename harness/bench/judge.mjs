@@ -1,7 +1,8 @@
 // The arithmetic of pnpm bench: medians, budgets and the table.
 
-/** NaN for an empty list: what was not measured does not pass. */
+/** NaN for an empty list, and for one with a round without a number: what was not measured does not pass. */
 export function median(list) {
+  if (list.some(Number.isNaN)) return NaN;
   const sorted = [...list].sort((a, b) => a - b);
   const half = sorted.length >> 1;
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;

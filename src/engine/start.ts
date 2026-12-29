@@ -13,7 +13,7 @@ import { groundKey, isSurelyLight, look, measure, NATIVE } from './native.ts';
 import { ownSheet } from './own.ts';
 import { currentMemo, currentRender, hasDarkCanvas, inUse, work } from './sheets.ts';
 import { counts } from './status.ts';
-import { freshStyle } from './style.ts';
+import { adoptStill, freshStyle } from './style.ts';
 import { send } from './texts.ts';
 
 // The start-up gate (docs/RUNTIME.md sections 2, 4 and 10): should the engine run here, and how.
@@ -47,11 +47,13 @@ function hasChromeFlag(): boolean {
   const root = document.documentElement;
   if (!root) return false;
   const before = [...document.adoptedStyleSheets];
-  const probe = ':root{background-color:canvas!important;color-scheme:light!important}';
+  // no rule of the page counts more, and no transition of it begins with another colour
+  const probe =
+    ':root:not(#a#a#a){background-color:canvas!important;color-scheme:light!important;transition:none!important}';
   document.adoptedStyleSheets = [...before, ownSheet(probe)];
   freshStyle();
   const color = getComputedStyle(root).backgroundColor;
-  document.adoptedStyleSheets = before;
+  adoptStill(document, before);
   return color !== 'rgb(255, 255, 255)';
 }
 
@@ -63,9 +65,11 @@ function topHost(): string {
 }
 
 function apply(native: boolean, inverse = false) {
-  const { mode, params, images } = decision!;
+  const { mode, params, images, detect } = decision!;
   isNative = native;
   isInverse = inverse;
+  if (native && detect && !chromeFlag) changes.observe(document, WATCHED);
+  else changes.disconnect();
   if (chromeFlag || mode === 'off') rest(null);
   else if (mode === 'invert') rest(ownSheet(INVERT));
   else if (native) rest(inverse ? null : ownSheet(NATIVE));
@@ -179,6 +183,35 @@ function soon(delay: number, look: () => void = checkAgain) {
   timer = window.setTimeout(look, delay);
 }
 
+const WATCHED = { subtree: true, childList: true, attributeFilter: ['class', 'hidden'] };
+const SETTLED = 1000;
+const LONGEST_PAUSE = 5000;
+let pause = 0;
+let restUntil = 0;
+let planned = 0;
+const lookAtDark = () => {
+  pause = Math.min(LONGEST_PAUSE, 2 * pause || 100);
+  restUntil = performance.now() + pause;
+  if (isNative) checkAgain();
+};
+
+/**
+ * What comes into a dark page can be light: it is looked at before it is painted, and once more
+ * when it has settled. Where something comes all the time the looks get rare.
+ */
+const mayTurn = guard(() => {
+  if (!isNative || document.hidden) return;
+  const now = performance.now();
+  if (now >= restUntil) inFrame(lookAtDark);
+  if (planned) return;
+  const again = () => {
+    planned = 0;
+    inFrame(lookAtDark);
+  };
+  planned = window.setTimeout(again, Math.max(SETTLED, restUntil - now));
+});
+const changes = new MutationObserver(mayTurn);
+
 /** A theme switch sets an attribute of html or body. */
 const onTheme = guard((records: MutationRecord[]) => {
   // script writes numbers into this one all the time
@@ -205,9 +238,22 @@ function watchTheme() {
     addEventListener('load', () => inFrame(checkAgain), { once: true });
   }
   // in a dark page any click can lead to a light one without a new document
-  const later = () => isNative && soon(300);
-  addEventListener('click', later, { capture: true, passive: true });
+  const later = () => {
+    pause = restUntil = 0;
+    if (isNative) soon(300);
+  };
+  for (const type of ['click', 'scrollend']) {
+    addEventListener(type, later, { capture: true, passive: true });
+  }
   navigation.addEventListener('navigatesuccess', later);
+  document.addEventListener('visibilitychange', mayTurn);
+  const onSheet = ({ target }: Event) => {
+    if (!(target instanceof HTMLLinkElement)) return;
+    restUntil = 0;
+    mayTurn();
+  };
+  // the window does not hear when an element has loaded
+  document.addEventListener('load', onSheet, true);
 }
 
 // ---- status ----

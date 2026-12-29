@@ -100,8 +100,8 @@ export type Job = {
   isRecalled: boolean;
   /** Read when the hash of the sheet is not known. */
   rules: CSSRuleList | null;
-  /** Its file came over the network: it can be another one with the same print. */
-  isLoaded: boolean;
+  /** It can be another one with the same print. */
+  mayDiffer: boolean;
   /** Is the template still in use? */
   isCurrent(): boolean;
   /** The sheet is not what was kept: it has to be walked. */
@@ -149,12 +149,13 @@ async function save() {
   jobs.clear();
   const used: string[] = [];
   for (const job of list) {
-    const { id, known, isRecalled, isLoaded, rules, isCurrent, redo } = job;
+    const { id, known, isRecalled, mayDiffer, rules, isCurrent, redo } = job;
     const { key, print: fp } = id;
     const isRecent = Date.now() - (stored.get(key)?.at ?? 0) < HOUR;
-    if (isRecalled && isRecent && !(rules && isLoaded)) continue;
+    if (isRecalled && isRecent && !(rules && mayDiffer)) continue;
+    const isNoted = !isRecalled && isFirstTime(job);
     await turn();
-    if (rules && isCurrent()) {
+    if (rules && !isNoted && isCurrent()) {
       const whole = await wholeOf(rules);
       if (isRecalled && whole !== known.whole) {
         stored.delete(key);
@@ -164,7 +165,7 @@ async function save() {
       known.whole = whole;
     }
     if (!isCurrent()) continue;
-    const tpl = isRecalled || isFirstTime(job) ? '' : await pack(known);
+    const tpl = isRecalled || isNoted ? '' : await pack(known);
     // it can have been walked because the answer came too late
     if (isRecalled || (tpl && tpl === stored.get(key)?.tpl)) used.push(key);
     else {

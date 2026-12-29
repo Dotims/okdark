@@ -51,6 +51,23 @@ const SHEETS: Record<string, (host: string) => string> = {
     `h1 { --x: #fedcba; background: var(--x) none; background-size: auto } p { background: url(${GROUND}/badge.png) }`,
 };
 
+/** In a closed <details>, and in slots of a box that its shadow root does not show. */
+const shut = (rules: string) => `<!doctype html><title>t</title><style>${rules}
+  main { min-height: 150vh } .icon { width: 120px; height: 40px }
+  .icon { background: url(${at('other.test', `${INK}/wordmark.png`)}) }
+  .shut .icon { list-style-image: url(${at('evil.test', `${INK}/badge.png`)}) }
+  .shut p { background: url(${at('evil.test', `${GROUND}/badge.png`)}) }
+  </style><img src="${at('other.test', `${INK}/badge.png`)}" alt=""><main><div class="icon"></div>
+  <details class="shut"><summary>Text</summary><div class="icon"></div><p>Text</p></details>
+  <x-open class="shut"><div class="icon"></div><p>Text</p></x-open>
+  <x-closed class="shut"><div class="icon"></div><p>Text</p></x-closed></main>
+  <script>for (const mode of ['open', 'closed']) {
+    const box = document.createElement('div');
+    box.style.contentVisibility = 'hidden';
+    box.append(document.createElement('slot'));
+    document.querySelector('x-' + mode).attachShadow({ mode }).append(box);
+  }</script>`;
+
 const PAGES: Record<string, (host: string) => string> = {
   '/stopped': () => naming('evil.test'),
   '/blocked': () => naming('blocked.test'),
@@ -68,6 +85,18 @@ const PAGES: Record<string, (host: string) => string> = {
   .far { margin-top: 5000px; content-visibility: auto; contain-intrinsic-size: 100px }
   .far .icon { list-style-image: url(${at('evil.test', `${INK}/badge.png`)}) }
   </style><img src="${at('other.test', `${INK}/badge.png`)}" alt=""><div class="icon"></div><div class="far"><div class="icon"></div></div>`,
+  // parts that the browser skips although nothing around them says so
+  '/shut': () => shut('body { background: #fff; color: #222 }'),
+  '/shut-dark': () => shut('body { margin: 0; background: #10121b; color: #eee }'),
+  // a link for print that is switched on when it is there, from a site that the page has used before
+  '/switched': () =>
+    `<!doctype html><title>t</title><img src="${at('other.test', `${INK}/badge.png`)}" alt=""><h1>Title</h1><script>
+    setTimeout(() => {
+      const link = document.createElement('link');
+      Object.assign(link, { rel: 'stylesheet', media: 'print', href: '${at('other.test', 'slow.css')}' });
+      link.onload = () => (link.media = 'all');
+      document.head.append(link);
+    }, 500)</script>`,
   '/gone': () =>
     `<!doctype html><title>t</title><link rel="stylesheet" href="http://other.test:9/a.css"><link rel="stylesheet" href="${at('other.test', 'gone.css')}"><h1>Title</h1>`,
 };
@@ -94,7 +123,7 @@ test.beforeAll(async () => {
       if (url.pathname === '/stopped') {
         Object.assign(headers, { 'content-security-policy': policy });
       }
-      if (url.pathname === '/far') {
+      if (/^\/(?:far|shut)/.test(url.pathname)) {
         const only = `img-src ${at('other.test')}`;
         Object.assign(headers, { 'content-security-policy': only });
       }
@@ -192,6 +221,16 @@ test('a sheet of another site is read once the browser has loaded it', async () 
   expect(await colorOf(page, 'h1')).not.toBe('rgb(51, 51, 51)');
 });
 
+test('the text of a sheet that is switched on when it is there is asked for before that', async () => {
+  const page = await visit('ten.test', 'switched');
+  await expect.poll(() => colorOf(page, 'h1')).not.toBe('rgb(51, 51, 51)');
+  await expect.poll(() => colorOf(page, 'h1')).not.toBe('rgb(0, 0, 0)');
+  const asked = from('other.test').filter(({ path }) => path === '/slow.css');
+  expect(asked.map(({ byPage }) => byPage)).toEqual([true, false]);
+  // the server needs 300 ms for this sheet
+  expect(asked[1]!.at - asked[0]!.at).toBeLessThan(200);
+});
+
 test('what such a sheet imports is read when the browser has loaded something from there', async () => {
   const page = await visit('five.test', 'nested');
   const grey = 'rgb(51, 51, 51)';
@@ -217,6 +256,19 @@ test('a sheet with readable rules opens its site too', async () => {
   await expect.poll(surface).toBe(literalOut('#fedcba', 'bg', PRESETS.default));
   const badge = ({ path, byPage }: Seen) => path.endsWith('/badge.png') && !byPage;
   await expect.poll(() => from('other.test').filter(badge).length).toBe(1);
+});
+
+test('nor what it skips in boxes that only the browser knows', async () => {
+  for (const name of ['shut', 'shut-dark']) {
+    const page = await visit(`${name}.test`, name);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(1500);
+    expect(from('evil.test'), name).toEqual([]);
+    expect((await engineSettled(page))!.status, name).toMatchObject({
+      native: name === 'shut-dark',
+      counts: { errors: 0 },
+    });
+  }
 });
 
 test('what the browser has not laid out yet is not loaded for the extension', async () => {

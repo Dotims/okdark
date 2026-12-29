@@ -4,35 +4,48 @@ import { printColor } from '../core/color/roles.ts';
 import { KEPT } from '../core/rewrite/filters.ts';
 import type { Gate } from '../core/rewrite/gate.ts';
 import { literalSlot } from '../core/template/slots.ts';
-import { attribute } from './attributes.ts';
 import { isCovering } from './curtain.ts';
+import {
+  type Form,
+  isCover,
+  MAX_AREA,
+  type Shape as Drawn,
+  shapesIn,
+  linesOf,
+  STRONG,
+} from './drawn.ts';
 import type { Root } from './engine.ts';
 import { real } from './form.ts';
 import {
+  above,
+  boxOf,
   COLOR,
   endLook,
   forgetGrounds,
   type Ground,
   groundOf,
   isAsBefore,
+  isJoined,
   isIn,
   isOnKept,
-  paintAt,
-  parentOf,
+  type Kind,
+  paintOf,
   solid,
   startLook,
+  walk,
 } from './grounds.ts';
 import { guard } from './guard.ts';
 import { picturesIn, picturesShown } from './images.ts';
 import { ownSheet } from './own.ts';
+import { exactly, onGround, pathTo } from './places.ts';
 import { addRule, clearRules, dropRule, sheetOf } from './rule-list.ts';
 import { currentRender, currentVersion, work } from './sheets.ts';
-import { freshStyle, isVisible } from './style.ts';
+import { freshStyle, isSkipped, isVisible, parentOf } from './style.ts';
 import { isLifted } from './written.ts';
 
-// Buttons (docs/RUNTIME.md section 16). A button is made for what it lies on. Where that was dark
-// already it keeps the colours of the page, and a strong light colour is kept everywhere. A dark
-// button on a ground that was light gets a line: nobody would see where it ends.
+// Buttons and shapes (docs/RUNTIME.md section 16). They are made for what they lie on. Where that was
+// dark already they keep the colours of the page, and a button in a strong light colour keeps them
+// everywhere. A dark button on a ground that was light gets a line: nobody would see where it ends.
 
 type Host = {
   roots(): Iterable<Root>;
@@ -45,7 +58,11 @@ type Host = {
 let host: Host | null = null;
 
 /** Every colour of ours is `light-dark(<the one of the page>,<ours>)`. */
-const KEEPS = `color-scheme:light!important;${KEPT}:`;
+const LIGHT = 'color-scheme:light!important';
+const DARK = 'color-scheme:dark!important';
+const INSIDE = ':where(&)>*,:where(&)::before,:where(&)::after';
+const KEEPS = `${LIGHT};${KEPT}:`;
+const FLIP = '--dm--flip:';
 const RING = `box-shadow:inset 0 0 0 1px ${literalSlot('bd', '#000')}!important`;
 
 const BUTTONS = 'a,button,summary,[role=button],input:is([type=submit],[type=button])';
@@ -57,18 +74,17 @@ const MAX_ASKED = 60;
 /** So many that are not seen are waited for, of each kind and of all. */
 const MAX_HIDDEN = 3;
 const MAX_AWAITED = 400;
+/** So many of them are parts that are not shown. */
+const MAX_PARTS = 100;
 const MAX_HEIGHT = 100;
 const MAX_WIDTH = 520;
 const MAX_INSIDE = 30;
-const MAX_CLASSES = 2000;
 /** More rules than that come from classes that change all the time. */
 const MAX_RULES = 500;
 
 /** Below this contrast an edge cannot be seen, and a text cannot be read. */
 const FAINT_EDGE = 1.35;
 const READABLE = 2.5;
-/** Chroma of a colour that says something, also after the background role has taken a part of it. */
-const STRONG = 0.07;
 
 // ---- what a button looks like ----
 
@@ -87,13 +103,6 @@ function lineOf(style: CSSStyleDeclaration): Color | null {
     if (color && color[3] > 0.1) return color;
   }
   return null;
-}
-
-/** Is a ::before or ::after about as large as its element? */
-function isCover({ content, width, height }: CSSStyleDeclaration, element: Element): boolean {
-  if (content === 'none') return false;
-  const box = element.getBoundingClientRect();
-  return parseFloat(width) > 0.8 * box.width && parseFloat(height) > 0.8 * box.height;
 }
 
 /** The box of a button: itself, or the only element in it. */
@@ -115,7 +124,8 @@ function shapeOf(button: Element): Shape | null {
 /** The switches that take our pictures out of a button, or null when it has one that stays. */
 function withoutPictures(button: Element): string | null {
   const names = new Set<string>();
-  for (const one of [button, ...button.querySelectorAll('*')]) {
+  for (const one of [button, ...real(button).querySelectorAll('*')]) {
+    if (isSkipped(one)) continue;
     for (const part of [null, '::before', '::after']) {
       const { backgroundImage: image } = getComputedStyle(one, part);
       const own = image.includes('url(') ? picturesIn(image) : [];
@@ -126,15 +136,6 @@ function withoutPictures(button: Element): string | null {
   return [...names].map((name) => `;${name}:initial`).join('');
 }
 
-/** Does a box go on above or below it, like a tab and its page? */
-function isJoined(box: Element, fill: Rgb): boolean {
-  const { left, width, top, bottom } = box.getBoundingClientRect();
-  return [top - 2, bottom + 2].some((y) => {
-    const next = paintAt(left + width / 2, y, box);
-    return !!next && contrast(next.rgb, fill) < 1.02;
-  });
-}
-
 /** Can the edge of a box be seen? `isRinged`: the shadow that it has is the line of ours. */
 function hasEdge({ style, fill, line }: Shape, { rgb }: Ground, isRinged: boolean): boolean {
   const isSeen = (color: Color) => contrast(over(color, rgb), rgb) >= FAINT_EDGE;
@@ -143,102 +144,59 @@ function hasEdge({ style, fill, line }: Shape, { rgb }: Ground, isRinged: boolea
   return shadows.map(parseColor).some((color) => !!color && color[3] > 0.3 && isSeen(color));
 }
 
-// ---- selectors ----
-
-/** The elements with the same name and the same classes, or null. */
-function exactly(element: Element): string | null {
-  const names = element.getAttribute('class');
-  const own = names === null ? ':not([class])' : attribute('class', names);
-  return own && own.length <= MAX_CLASSES ? CSS.escape(element.localName) + own : null;
-}
-
-/** The elements with the same name and at least the same classes: more can come and go. */
-const loosely = ({ localName, classList }: Element) =>
-  [localName, ...Array.from(classList).slice(0, 8)].map((name) => CSS.escape(name)).join('.');
-
-/** So many steps up are named in a selector. */
-const MAX_STEPS = 4;
-
-/**
- * A selector for an element, from the next one up that has a class or an id. `top`: a container
- * that has the selector `named` and is not left.
- */
-function pathTo(element: Element, last: string, top: Element | null = null, named = ''): string {
-  const parts = [last];
-  let at = real(element).parentElement;
-  let isNamed = false;
-  while (at && at !== top && !isNamed && parts.length <= MAX_STEPS) {
-    // there is only one, and its classes come and go
-    if (at === document.body) return ['body', ...parts].join('>');
-    const { classList, id, parentElement } = real(at);
-    const name = id && !classList.length ? `#${CSS.escape(id)}` : '';
-    parts.unshift(loosely(real(at)) + name);
-    isNamed = !!name || classList.length > 0;
-    at = parentElement;
-  }
-  return `${named}${!top ? '' : at === top ? '>' : ' '}${parts.join('>')}`;
-}
-
-/** The elements like one that has a class or an id, or that are in the same place as it. */
-function placeOf(element: Element): string {
-  if (element === document.body) return 'body';
-  const { classList, id } = real(element);
-  if (classList.length) return loosely(real(element));
-  const own = loosely(real(element));
-  return id ? `${own}#${CSS.escape(id)}` : pathTo(element, own);
-}
-
-/** Does a small part stay where it is while the page is scrolled? It comes to lie on everything. */
-const isAfloat = (part: Element) =>
-  /fixed|sticky/.test(getComputedStyle(part).position) &&
-  real(part).getBoundingClientRect().width < innerWidth / 2;
-
-/** The buttons like this one on the same ground, or null. */
-function onGround(button: Element, { element: ground }: Ground): string | null {
-  if (!ground) return null;
-  if (isIn(button, ground)) return pathTo(button, loosely(button), ground, placeOf(ground));
-  if (ground.getRootNode() !== button.getRootNode()) return pathTo(button, exactly(button)!);
-  // it lies on something else as long as the part of the page that it is in has these classes
-  let part = button;
-  let around = button.parentElement;
-  while (around && !isIn(ground, around)) [part, around] = [around, real(around).parentElement];
-  const exact = exactly(real(part));
-  if (!around || !exact || isAfloat(part)) return null;
-  classes.observe(part, { attributeFilter: ['class'] });
-  const place = `${placeOf(around)}>${exact}`;
-  return part === button ? place : pathTo(button, loosely(button), part, place);
-}
-
 // ---- looking ----
 
-/** `isHere`: it is for the buttons on one ground. */
-type Choice = { text: string; button: Element; isHere: boolean };
+/** `ring`: a line of ours. `text`: what the rule says, `finish`: or what it says in the end. */
+type Choice = {
+  form: Form | 'ring';
+  text: string;
+  element: Element;
+  /** The ground that it is for, or null: it is for everything like this element. */
+  ground: Ground | null;
+  /** It is for a line or a part of an element, that can have a ground of its own. */
+  isPart?: boolean;
+  isLabel?: boolean;
+  finish?: () => string | null;
+};
 type Look = {
   root: Root;
+  kinds: Kind[];
   /** Selectors that could be for a button, and whether each such button wants its rule. */
   votes: Map<string, boolean>;
   chosen: Map<string, Choice>;
+  /** Selectors of rules for a ground that is no longer as on the page. */
+  wrong: Set<string>;
 };
 /** The colour of the page for a text that has it from outside of its button, by selector. */
 const inks = new Map<string, string>();
 /** Selectors of rules that made a text hard to read all the same. */
 const refused = new Set<string>();
+/** Rules for what is on one ground. `isInside`: it is in the element that paints this. */
+type Here = { root: Root; name: string; selector: string; isPart: boolean; isInside: boolean };
+const here = new Map<string, Here>();
+
+/** Everything that keeps an element with what is in it as on the page, or null when that is a lot. */
+function keepsOf(element: Element, most: number): string | null {
+  if (real(element).querySelectorAll('*').length > most) return null;
+  const switches = withoutPictures(element);
+  return switches === null ? null : KEEPS + switches;
+}
 
 /** Looks at one button, and chooses a rule for it and the ones like it. */
 function lookAtButton(button: Element, shape: Shape, { root, votes, chosen }: Look) {
   const [box, boxes, exact] = [shape.path.at(-1)!, shape.path.map(exactly), exactly(button)];
-  const { width, height } = box.getBoundingClientRect();
+  const { width, height } = boxOf(box);
   if (!exact || boxes.includes(null)) return;
   if (height < 8 || height > MAX_HEIGHT || width > MAX_WIDTH) return;
   const { ground, isSeen } = groundOf(button);
   if (!isSeen) wait(button);
   if (ground.isKept === null) return;
-  const here = ground.isKept ? onGround(button, ground) : null;
+  const own = ground.isKept ? onGround(button, ground, watch) : null;
   const same = pathTo(button, exact);
   const ring = `${pathTo(button, boxes.join('>'))}:where(:not(:focus-visible))`;
-  const choose = (selector: string | null, text: string | null) => {
+  const choose = (selector: string | null, text: string | null, form: Choice['form'] = 'whole') => {
     if (!selector || text === null || refused.has(selector)) return;
-    chosen.set(selector, { text, button, isHere: selector === here });
+    chosen.set(selector, { form, text, element: button, ground: selector === own ? ground : null });
   };
 
   const { fill, style } = shape;
@@ -246,29 +204,18 @@ function lookAtButton(button: Element, shape: Shape, { root, votes, chosen }: Lo
   const isKept = getComputedStyle(button).colorScheme === 'light';
   const isField = button.matches(FIELDS) && !button.matches(BUTTONS);
   const isLost = !!fill && !hasEdge(shape, ground, root.kept.rules.has(ring));
-  const keeps = () => {
-    if (isField || button.querySelectorAll('*').length > MAX_INSIDE) return null;
-    const switches = withoutPictures(button);
-    return switches === null ? null : KEEPS + switches;
-  };
+  const keeps = () => (isField ? null : keepsOf(button, MAX_INSIDE));
   const wasDark = !isKept && isAsBefore([style.backgroundColor], style.color);
   const isTurned = () => isKept || wasDark === false || isLifted(textIn(button)?.ink ?? '');
-  const isRinged = isLost && (ground.isKept ? isField || !here : wasDark === true);
+  const isRinged = isLost && (ground.isKept ? isField || !own : wasDark === true);
   const isStrong = !ground.isKept && !!fill && fill[1] >= STRONG && isTurned();
   if (ground.isKept) {
     const isTab = button.matches('[role=tab]') || (!isKept && fill && isJoined(box, rgbOf(fill)));
-    if (!isTab) choose(here, keeps());
+    if (!isTab) choose(own, keeps());
   }
-  if (isRinged) choose(ring, RING);
+  if (isRinged) choose(ring, RING, 'ring');
   if (isStrong) choose(same, keeps());
-  if (here) vote(votes, here, chosen.has(here));
-  if (isKept && !ground.isKept) {
-    // it was on another ground when it got the rule
-    for (const [selector, rule] of root.kept.rules) {
-      const isOther = selector !== same && rule.includes(KEEPS) && button.matches(selector);
-      if (isOther) vote(votes, selector, false);
-    }
-  }
+  if (own) vote(votes, own, chosen.has(own));
   // on a kept ground they do nothing
   if (ground.isKept && !isRinged) return;
   vote(votes, ring, isRinged);
@@ -278,14 +225,8 @@ function lookAtButton(button: Element, shape: Shape, { root, votes, chosen }: Lo
 const vote = (votes: Map<string, boolean>, selector: string, isWanted: boolean) =>
   votes.set(selector, isWanted && votes.get(selector) !== false);
 
-/** Is everything that a rule for a kept ground is for on one? */
-const isAllKept = (root: Root, selector: string) =>
-  [...root.node.querySelectorAll(selector)]
-    .slice(0, MAX_ASKED)
-    .every((one) => !isVisible(one) || isOnKept(one) !== false);
-
-/** Looks at buttons. Gives back the rules that are new. `isAll`: there are no others. */
-function lookAt(root: Root, elements: Iterable<Element>, isAll: boolean): Map<string, Choice> {
+/** The buttons that are looked at: some of each kind. */
+function* buttonsIn(elements: Iterable<Element>): Generator<Element[]> {
   type Kind = { asked: number; hidden: number; shown: Element[] };
   const kinds = new Map<string, Kind>();
   for (const element of elements) {
@@ -297,35 +238,156 @@ function lookAt(root: Root, elements: Iterable<Element>, isAll: boolean): Map<st
     if (isVisible(element)) kind.shown.push(element);
     else if (kind.hidden++ < MAX_HIDDEN) wait(element);
   }
-  const all: Look = { root, votes: new Map(), chosen: new Map() };
-  const { votes, chosen } = all;
-  for (const { shown } of kinds.values()) {
-    for (const button of shown) {
+  for (const { shown } of kinds.values()) yield shown;
+}
+
+/** Chooses the rule for a shape and the ones like it. */
+function chooseShape({ form, element, ground }: Drawn, { chosen }: Look) {
+  const isPseudo = form === '::before' || form === '::after';
+  const exact = exactly(element);
+  if (!exact) return;
+  const isDrawing = element.localName === 'svg';
+  const all = isDrawing ? KEEPS : form === 'whole' && keepsOf(element, MAX_INSIDE);
+  const is = form === 'whole' && !all ? 'box' : form;
+  const isAnywhere = is === 'rim' || is === 'faint';
+  const isOwn = isAnywhere || ground.element === element;
+  // with other classes it can have another ground
+  if (isOwn && is !== 'faint') watch(element);
+  const selector = isOwn
+    ? pathTo(element, exact)
+    : onGround(element, ground, watch, is === 'box' || is === 'edge' ? exact : undefined);
+  if (!selector) return;
+  const key = isPseudo ? selector + form : selector;
+  if (refused.has(key) || chosen.has(key)) return;
+  const text = is === 'faint' ? FLIP : is === 'whole' ? all || '' : LIGHT;
+  const isPart = isPseudo || is === 'edge';
+  const isLabel = is === 'whole';
+  const choice: Choice = { form: is, text, element, ground: null, isPart, isLabel };
+  if (!isAnywhere) choice.ground = ground;
+  if (is === 'rim') choice.finish = () => fixed(element, 'background-color');
+  if (is === 'edge') {
+    const ours = linesOf(getComputedStyle(element));
+    const isBetween = isOnKept(element) === false;
+    choice.finish = () => {
+      const lines = linesOf(getComputedStyle(element));
+      const isLouder = lines.some(
+        ([, color], i) => edgeOf(color, ground) > edgeOf(ours[i]![1], ground),
+      );
+      // beside a ground that turned dark a light line would stand out more than it did
+      if (isBetween && isLouder) return null;
+      return lines.map(([name]) => fixed(element, name)).join(';');
+    };
+  }
+  chosen.set(key, choice);
+}
+
+const edgeOf = (color: string, { rgb }: Ground) =>
+  contrast(over(parseColor(color) ?? [0, 0, 0, 0], rgb), rgb);
+
+/** A declaration for the colour that a property has now. */
+const fixed = (element: Element, name: string) =>
+  `${name}:${getComputedStyle(element).getPropertyValue(name)}!important`;
+
+/** Does what is drawn on an element, or by it, lie on something that stays? null: not known. */
+const isStaying = (element: Element, isPart = false) =>
+  (isPart ? paintOf(element)?.isKept : null) ?? isOnKept(element);
+
+/** What a rule for elements with this name is for. */
+const metBy = ({ kinds }: Look, name: string, selector: string): Element[] =>
+  kinds
+    .filter((kind) => kind.name === name && real(kind.alike[0]!).matches(selector))
+    .flatMap(({ alike }) => alike);
+
+/** Takes a rule back. */
+function drop({ kept }: Root, key: string) {
+  dropRule(kept, key);
+  here.delete(key);
+}
+
+/** Is everything that a rule for a kept ground is for on one, as far as that is known? */
+function isAllKept(look: Look, selector: string, { element, isPart, isLabel }: Choice): boolean {
+  const all = metBy(look, real(element).localName, selector);
+  if (all.some((one) => isStaying(one, isPart) === false)) return false;
+  return !isLabel || !isPanel(all.map(boxOf));
+}
+
+/** Are these boxes so close to each other that they make up a large one? */
+function isPanel(boxes: DOMRect[]): boolean {
+  const seen = boxes.filter(({ width, height }) => width && height);
+  if (seen.length < 4) return false;
+  const [left, top] = [Math.min(...seen.map((b) => b.left)), Math.min(...seen.map((b) => b.top))];
+  const width = Math.max(...seen.map((b) => b.right)) - left;
+  const height = Math.max(...seen.map((b) => b.bottom)) - top;
+  const covered = seen.reduce((sum, box) => sum + box.width * box.height, 0);
+  return width * height > MAX_AREA && covered > 0.5 * width * height;
+}
+
+/** Finds the rules whose elements lie on a ground now that has changed. */
+function review(look: Look) {
+  for (const [key, { root, name, selector, isPart, isInside }] of here) {
+    if (root !== look.root) continue;
+    const isOff = (element: Element) =>
+      (isPart ? paintOf(element)?.isKept : null) ??
+      (isInside ? above(element).isKept : isOnKept(element));
+    if (metBy(look, name, selector).some((element) => isOff(element) === false))
+      look.wrong.add(key);
+  }
+}
+
+/** Looks at buttons and shapes. Gives back the rules that are new. `isAll`: there are no others. */
+function lookAt(root: Root, targets: Iterable<Element>, kinds: Kind[], isAll: boolean) {
+  const all: Look = { root, kinds, votes: new Map(), chosen: new Map(), wrong: new Set() };
+  const { votes, chosen, wrong } = all;
+  for (const alike of buttonsIn(targets)) {
+    for (const button of alike) {
       const shape = shapeOf(button);
       // what has the same classes in the same place has none either
       if (!shape) break;
       lookAtButton(button, shape, all);
     }
   }
-  if (root.kept.rules.size > MAX_RULES) clearRules(root.kept);
+  review(all);
+  if (root.kept.rules.size > MAX_RULES) {
+    for (const key of root.kept.rules.keys()) here.delete(key);
+    clearRules(root.kept);
+  }
   for (const [selector, isWanted] of votes) {
     if (!isWanted) chosen.delete(selector);
-    if (isAll && !chosen.has(selector)) dropRule(root.kept, selector);
+    if (isAll && !chosen.has(selector)) drop(root, selector);
   }
-  for (const [selector, { text, isHere }] of chosen) {
-    const isWrong = isHere && !root.kept.rules.has(selector) && !isAllKept(root, selector);
-    if (isWrong) refused.add(selector);
-    if (isWrong || !write(root, selector, text, inks.get(selector))) chosen.delete(selector);
+  for (const key of wrong) {
+    chosen.delete(key);
+    drop(root, key);
+  }
+  const kept = [...chosen].filter(([, { form }]) => form === 'whole').map(([selector]) => selector);
+  const isButton = (element: Element, isKept: boolean) =>
+    real(element).matches(TARGETS) &&
+    (isKept ? kept.some((selector) => element.matches(selector)) : boxOf(element).height >= 8);
+  for (const shape of shapesIn(kinds, { isButton, wait })) chooseShape(shape, all);
+  for (const [key, choice] of chosen) {
+    const selector = key.replace(/::(?:before|after)$/, '');
+    const isNew = !root.kept.rules.has(key);
+    const { ground, element, isPart = false } = choice;
+    const isWrong = isNew && ground && !isAllKept(all, selector, choice);
+    if (isWrong) refused.add(key);
+    if (isWrong || !write(root, key, choice, inks.get(key))) chosen.delete(key);
+    else if (ground) {
+      const isInside = isIn(element, ground.element ?? element);
+      here.set(key, { root, name: real(element).localName, selector, isPart, isInside });
+    }
   }
   return chosen;
 }
 
 /** Adds the rule for a selector, or changes it. False when it is there already. */
-function write(root: Root, selector: string, text: string, ink = ''): boolean {
+function write(root: Root, selector: string, { form, text }: Choice, ink = ''): boolean {
   const { gate } = host!;
+  const parts = ink ? [text, ink] : [text];
   // an element in a button can have a scheme of its own
-  const all = text === RING ? selector : `${selector},${selector} *`;
-  const rule = gate.wrap('', all, text) + (ink && gate.wrap('', selector, ink));
+  if (form === 'whole') parts.push(gate.wrap('', '& *', text));
+  else if (text === LIGHT && !form.startsWith('::')) parts.push(gate.wrap('', INSIDE, DARK));
+  // one rule: the sheet takes them one by one
+  const rule = gate.wrap('', selector, parts.join(';'));
   if (root.kept.rules.get(selector) === rule) return false;
   dropRule(root.kept, selector);
   addRule(root.kept, selector, rule);
@@ -371,19 +433,30 @@ function check(added: Map<Root, Map<string, Choice>>, isLast: boolean): boolean 
   let isAgain = false;
   freshStyle();
   for (const [root, choices] of added) {
-    for (const [selector, { text, button }] of choices) {
-      const words = text.startsWith(KEEPS) ? textIn(button) : null;
+    for (const [selector, choice] of choices) {
+      const { form, element, finish } = choice;
+      if (finish) {
+        const text = finish();
+        delete choice.finish;
+        if (text) write(root, selector, Object.assign(choice, { text }));
+        else {
+          refused.add(selector);
+          drop(root, selector);
+        }
+        continue;
+      }
+      const words = form === 'whole' ? textIn(element) : null;
       const isGood = !words || isReadable(words);
       const ink = isGood || isLast ? '' : inkFor(words);
       if (ink) {
         inks.set(selector, ink);
-        isAgain = write(root, selector, text, ink);
+        isAgain = write(root, selector, choice, ink) || isAgain;
         continue;
       }
       choices.delete(selector);
       if (isGood) continue;
       refused.add(selector);
-      dropRule(root.kept, selector);
+      drop(root, selector);
     }
     sheetOf(root.kept);
   }
@@ -417,9 +490,10 @@ function show(added: Map<Root, Map<string, Choice>>) {
   const { gate, adopt } = host!;
   for (const [root, choices] of added) {
     adopt(root);
-    const rules = [...choices.keys()].map((selector) =>
-      gate.wrap('', `${selector},${selector} *`, 'transition:none!important'),
-    );
+    const rules = [...choices].map(([selector, { form }]) => {
+      const where = form === 'whole' ? `${selector},${selector} *` : selector;
+      return gate.wrap('', where, 'transition:none!important');
+    });
     if (!rules.length) continue;
     const sheet = ownSheet(rules.join('\n'));
     quiet.add(sheet);
@@ -428,7 +502,7 @@ function show(added: Map<Root, Map<string, Choice>>) {
     still.add(root);
   }
   const isKeeping = [...added.values()].some((choices) =>
-    [...choices.values()].some(({ text }) => text.startsWith(KEEPS)),
+    [...choices.values()].some(({ form, finish }) => form === 'whole' || finish),
   );
   if (isKeeping && check(added, false)) check(added, true);
 }
@@ -437,6 +511,9 @@ function show(added: Map<Root, Map<string, Choice>>) {
 
 /** What has come since the last look. */
 const fresh = new Set<Element>();
+/** Above this many of them it is time to look which ones the page has removed again. */
+const MANY = 200;
+let most = MANY;
 /** What the styles were at the last look at everything. */
 let looked = '';
 let isQueued = false;
@@ -456,13 +533,23 @@ const stamp = () => {
   return [work.mirrors, work.edits, currentVersion(), picturesShown(), ...sheets].join();
 };
 
-/** The buttons in new elements. */
-function* targetsIn(elements: Iterable<Element>, { node }: Root): Generator<Element> {
-  for (const element of elements) {
+/** What is looked at in a root: everything, or what is new. */
+function topsIn({ node }: Root, isAll: boolean): Element[] {
+  if (isAll) return node instanceof Document ? [node.body ?? []].flat() : [...node.children];
+  return [...fresh].filter((element) => {
     const plain = real(element);
-    if (!plain.isConnected || plain.getRootNode() !== node) continue;
-    if (plain.matches(TARGETS)) yield element;
-    yield* plain.querySelectorAll(TARGETS);
+    if (!plain.isConnected || plain.getRootNode() !== node) return false;
+    let around = plain.parentElement;
+    while (around && !fresh.has(around)) around = real(around).parentElement;
+    return !around;
+  });
+}
+
+/** The buttons among elements and in them. */
+function* targetsIn(tops: Element[]): Generator<Element> {
+  for (const top of tops) {
+    if (real(top).matches(TARGETS)) yield top;
+    yield* real(top).querySelectorAll(TARGETS);
   }
 }
 
@@ -478,29 +565,37 @@ const look = guard(() => {
       keepLater();
     }, left);
   }
-  const todo = new Map<Root, Set<Element>>();
-  for (const root of host.roots()) {
-    const targets = isAll ? root.node.querySelectorAll(TARGETS) : targetsIn(fresh, root);
-    const all = new Set(targets);
-    if (all.size) todo.set(root, all);
-  }
-  fresh.clear();
   if (isAll) {
     looked = stamp();
     clearTimeout(rest);
     rest = undefined;
   }
   let start = performance.now();
-  if (todo.size) {
+  if (isAll || fresh.size || changed.size) {
     freshStyle();
     start = performance.now();
-    startLook();
+    tidy();
+    startLook(isAll);
+    for (const part of changed) {
+      const [before, now] = [watched.get(part), signOf(part)];
+      if (before === now) continue;
+      fresh.add(part);
+      if (before) watched.set(part, now);
+    }
+    const todo: [Root, Element[], Kind[]][] = [];
+    for (const root of host.roots()) {
+      const tops = topsIn(root, isAll);
+      if (tops.length) todo.push([root, tops, walk(tops, waitForPart)]);
+    }
+    fresh.clear();
+    most = MANY;
+    changed.clear();
     const added = new Map<Root, Map<string, Choice>>();
-    for (const [root, targets] of todo) {
-      const rules = lookAt(root, targets, isAll);
+    for (const [root, tops, kinds] of todo) {
+      const rules = lookAt(root, targetsIn(tops), kinds, isAll);
       if (rules.size || root.kept.version < 0) added.set(root, rules);
     }
-    for (const part of endLook()) classes.observe(part, { attributeFilter: ['class'] });
+    for (const part of endLook()) watch(part);
     show(added);
   }
   const now = performance.now();
@@ -516,6 +611,11 @@ const look = guard(() => {
 export function keepLater(elements?: Iterable<Element>) {
   if (!host) return;
   for (const element of elements ?? []) fresh.add(element);
+  // where nothing is painted there is no look, and a frame that is not shown can go on for hours
+  if (fresh.size > most) {
+    for (const element of fresh) if (!real(element).isConnected) fresh.delete(element);
+    most = Math.max(MANY, 2 * fresh.size);
+  }
   if (isQueued) return;
   isQueued = true;
   requestAnimationFrame(look);
@@ -527,37 +627,94 @@ export function keepAgain() {
   keepLater();
 }
 
-/** Parts of the page whose classes decide what their buttons lie on. */
+/**
+ * Parts of the page whose classes decide what is on them or what they are on, and what each of them
+ * painted. '': that does not tell everything.
+ */
+let watched = new WeakMap<Element, string>();
+/** Those that have other classes since the last look. */
+const changed = new Set<Element>();
+const signOf = (part: Element) => {
+  const { rgb, isKept } = paintOf(part) ?? {};
+  return `${rgb} ${isKept}`;
+};
+
 const classes = new MutationObserver(
-  guard((records: MutationRecord[]) => keepLater(records.map(({ target }) => target as Element))),
+  guard((records: MutationRecord[]) => {
+    for (const { target, oldValue } of records) {
+      if ((target as Element).getAttribute('class') !== oldValue) changed.add(target as Element);
+    }
+    if (changed.size) keepLater();
+  }),
 );
 
-let sight: IntersectionObserver | null = null;
-/** Elements that are waited for, or were seen. Each is waited for once. */
-let awaited = new WeakSet<Element>();
-let count = 0;
-
-/** Has a button looked at when it is in view. */
-function wait(button: Element) {
-  if (!sight || awaited.has(button) || count >= MAX_AWAITED) return;
-  awaited.add(button);
-  count++;
-  sight.observe(button);
+/** `isGround`: only its own colour counts. */
+function watch(part: Element, isGround = false) {
+  if (watched.get(part) === '') return;
+  watched.set(part, isGround ? signOf(part) : '');
+  classes.observe(part, { attributeFilter: ['class'], attributeOldValue: true });
 }
 
-/** So much of a button in view that its middle is. */
+let sight: IntersectionObserver | null = null;
+/** Elements that are waited for, or were seen: false. Each is waited for once. */
+let awaited = new WeakMap<Element, boolean>();
+/** Those that were not shown at all, and may never be in view as a whole. */
+let parts = new WeakSet<Element>();
+/** What is waited for now. */
+type Queue = { most: number; refs: Set<WeakRef<Element>> };
+const queues = {
+  elements: { most: MAX_AWAITED - MAX_PARTS, refs: new Set() } as Queue,
+  parts: { most: MAX_PARTS, refs: new Set() } as Queue,
+};
+
+function waitIn({ most, refs }: Queue, element: Element) {
+  if (!sight || awaited.has(element) || refs.size >= most) return;
+  awaited.set(element, true);
+  refs.add(new WeakRef(element));
+  sight.observe(element);
+}
+
+/** Has an element looked at when it is in view. */
+const wait = (element: Element) => waitIn(queues.elements, element);
+
+function waitForPart(part: Element) {
+  parts.add(part);
+  waitIn(queues.parts, part);
+}
+
+/** Makes room in the queues. Nobody says it when the page removes what is waited for. */
+function tidy() {
+  for (const { refs } of Object.values(queues)) {
+    for (const ref of refs) {
+      const element = ref.deref();
+      const isGone = !element || !real(element).isConnected;
+      if (!isGone && awaited.get(element)) continue;
+      refs.delete(ref);
+      if (!element || !isGone) continue;
+      sight?.unobserve(element);
+      // it can come back
+      awaited.delete(element);
+    }
+  }
+}
+
+/** So much of an element in view that its middle is. */
 const IN_VIEW = 0.6;
 const onSight = guard((entries: IntersectionObserverEntry[]) => {
-  const seen = entries.filter((entry) => entry.intersectionRatio >= IN_VIEW);
+  const seen = entries.filter(({ target, isIntersecting, intersectionRatio }) =>
+    parts.has(target) ? isIntersecting : intersectionRatio >= IN_VIEW,
+  );
   if (!seen.length) return;
-  for (const { target } of seen) sight?.unobserve(target);
-  count -= seen.length;
+  for (const { target } of seen) {
+    sight?.unobserve(target);
+    awaited.set(target, false);
+  }
   keepLater(seen.map(({ target }) => target));
 });
 
 export function startKeeping(engine: Host) {
   host = engine;
-  sight = new IntersectionObserver(onSight, { threshold: IN_VIEW });
+  sight = new IntersectionObserver(onSight, { threshold: [0, IN_VIEW] });
   keepAgain();
 }
 
@@ -570,8 +727,9 @@ export function stopKeeping() {
   sight = null;
   rest = undefined;
   looked = '';
-  restUntil = count = 0;
-  awaited = new WeakSet();
-  for (const all of [fresh, refused, inks, still]) all.clear();
+  restUntil = 0;
+  [awaited, parts, watched] = [new WeakMap(), new WeakSet(), new WeakMap()];
+  for (const { refs } of Object.values(queues)) refs.clear();
+  for (const all of [fresh, changed, refused, inks, here, still]) all.clear();
   forgetGrounds();
 }

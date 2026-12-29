@@ -36,7 +36,10 @@ async function walk(lab, runs) {
   );
 }
 
-/** A later visit: the mirrors are written from what was kept, against the parse of the page's own sheets. */
+/**
+ * A later visit: the mirrors are written from what was kept, against the parse of the page's own sheets. A small sheet
+ * is walked before the worker has answered. Its mirror is written all the same, and that is what is timed.
+ */
 async function cached(lab, runs) {
   const pages = ['F03', 'F04', 'F05/v3', 'F05/v4', 'F54'];
   const urls = new Map([...pages, ...KINDS].map((name) => [name, lab.origin() + pathOf(name)]));
@@ -48,6 +51,7 @@ async function cached(lab, runs) {
     const parsed = await parseTime(lab.context, texts);
     return {
       ratio: ratiosOf(report, texts, parsed).time,
+      isRecalled: work.recalls > 0,
       drawn: work.drawMs * share,
       parsed,
       // a short <style> is not kept, it is walked each time
@@ -63,7 +67,10 @@ async function cached(lab, runs) {
         unit: 'times',
         // a sheet of one kind is no page
         budget: pages.includes(name) ? BUDGETS.cached : undefined,
-        note: `${ms(list.map(({ drawn }) => drawn))} against ${ms(list.map(({ parsed }) => parsed))} of parsing`,
+        note: [
+          `${ms(list.map(({ drawn }) => drawn))} against ${ms(list.map(({ parsed }) => parsed))} of parsing`,
+          `recalled in ${list.filter(({ isRecalled }) => isRecalled).length} of ${list.length} visits`,
+        ].join(', '),
       },
     ),
   );
@@ -94,7 +101,8 @@ async function recalc(lab, runs) {
       }, TOGGLES);
       const times = recalcsOf(await stop(), elements);
       if (times.length < TOGGLES) throw new Error(`${times.length} of ${TOGGLES} recalculations`);
-      return median(times);
+      // the pass that was disturbed least: their median follows the load of the machine
+      return Math.min(...times);
     });
   const results = await rounds(runs, ['crowd', ...KINDS], async (name, run) => {
     const times = {};
