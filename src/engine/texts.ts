@@ -14,8 +14,9 @@ export type SheetText = {
 
 const texts = new Map<string, SheetText>();
 
-export const send = <T extends MessageType>(message: Request<T>): Promise<Reply<T>> =>
-  chrome.runtime.sendMessage(message);
+/** Async: when the extension is gone Chrome does not answer, it throws. */
+export const send = async <T extends MessageType>(message: Request<T>): Promise<Reply<T>> =>
+  await chrome.runtime.sendMessage(message);
 
 /** Asks for a text with the rights of the page. */
 async function ask(entry: SheetText, url: string, how: RequestInit): Promise<boolean> {

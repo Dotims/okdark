@@ -34,7 +34,8 @@ export function coverAgain() {
 /** Smart mode has started. If the curtain is still down it waits for sheets, and not for long. */
 export function startCountdown(onEnd: () => void) {
   end = performance.now() + LIMIT;
-  if (isDown) setTimeout(onEnd, LIMIT);
+  // by the clock that is asked below a timer can come 0.1 ms too early
+  if (isDown) setTimeout(onEnd, LIMIT + 1);
 }
 
 /** Is it still there although its time is over? */

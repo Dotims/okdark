@@ -14,13 +14,14 @@ declare const chrome: typeof import('wxt/browser').browser;
 const PAGE = `<!doctype html><title>t</title><style>body { background: #fff; color: #222 }</style>
 <script src="late.js?delay=300"></script><h1>Title</h1><p>Text</p>`;
 const [WHITE, COVER] = ['rgb(255, 255, 255)', 'rgb(18, 18, 18)'];
+const DARK = literalOut('#fff', 'bg', PRESETS.default)!;
 
 /** What stands in front of the engine, in its own world: reading `name` fails there. */
 const broken = (type: string, name: string) =>
   `Object.defineProperty(${type}.prototype, '${name}', { get() { throw new Error('on purpose'); } });\n`;
 
 type Ext = Awaited<ReturnType<typeof launchWithExtension>>;
-type Seen = { page: Page; ext: Ext; uncaught: string[]; ground: () => Promise<string> };
+type Seen = { page: Page; ext: Ext; other: string; ground: () => Promise<string> };
 
 /** Opens the page with an engine that has a fault. */
 async function openWith(fault: string, run: (seen: Seen) => Promise<void>) {
@@ -31,6 +32,7 @@ async function openWith(fault: string, run: (seen: Seen) => Promise<void>) {
   fs.writeFileSync(engine, fault + fs.readFileSync(engine, 'utf8'));
   fs.writeFileSync(path.join(root, 'index.html'), PAGE);
   fs.writeFileSync(path.join(root, 'late.js'), '');
+  fs.writeFileSync(path.join(root, 'far.css'), 'h1 { color: #333 }');
   const servers = await startServers({ root, ports: [0, 0] });
   const ext = await launchWithExtension({ extension });
   try {
@@ -39,7 +41,7 @@ async function openWith(fault: string, run: (seen: Seen) => Promise<void>) {
     page.on('pageerror', (error) => uncaught.push(String(error)));
     await page.goto(`${servers.a}/`);
     const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    await run({ page, ext, uncaught, ground });
+    await run({ page, ext, other: servers.b!, ground });
     expect(uncaught).toEqual([]);
   } finally {
     await ext.close();
@@ -68,7 +70,7 @@ test('an engine that fails 3 times gives the page its own colours back, and stay
         }
       });
     await storm();
-    await expect.poll(ground).toBe(literalOut('#fff', 'bg', PRESETS.default));
+    await expect.poll(ground).toBe(DARK);
     expect(await errors(seen)).toEqual([0, false]);
 
     await page.evaluate(() => void document.dispatchEvent(new Event('break')));
@@ -93,5 +95,21 @@ test('an engine that cannot start leaves the page alone', async () => {
   await openWith(broken('Document', 'adoptedStyleSheets'), async ({ page, ground }) => {
     await page.waitForTimeout(500);
     expect(await ground()).toBe(WHITE);
+  });
+});
+
+test('an engine whose extension is gone keeps the page dark, and is quiet', async () => {
+  await openWith('', async ({ page, ext, other, ground }) => {
+    await expect.poll(ground).toBe(DARK);
+    // without developer mode Chrome does not start it again
+    await ext.worker.evaluate(() => chrome.runtime.reload()).catch(() => {});
+    await expect.poll(() => ext.context.serviceWorkers().length).toBe(0);
+    // nobody fetches the text of this one, and that is worth a message to the worker
+    await page.evaluate((href) => {
+      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+      document.head.append(link);
+    }, `${other}/far.css`);
+    await page.waitForTimeout(1000);
+    expect(await ground()).toBe(DARK);
   });
 });

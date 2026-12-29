@@ -62,6 +62,20 @@ describe('companions (R17 to R19)', () => {
     expect(run('url(data:image/png;base64,AAAA)').all).toEqual([]);
   });
 
+  it('a line that is drawn with a shadow has the colour of one (R28)', () => {
+    const [LINE, SHADE] = [literal('rgba(0, 0, 0, 0.1)', 'bd'), 'rgba(0, 0, 0, 0.1)'];
+    const shadow = (value: string) => run(value).all[0]!.slice('--x--dmbg:'.length);
+    expect(shadow(`0 0 0 1px ${SHADE}, 0 1px 2px ${SHADE}`)).toBe(
+      `0 0 0 1px ${LINE}, 0 1px 2px ${SHADE}`,
+    );
+    expect(shadow('var(--inset) 0 0 0 calc(1px + var(--w)) var(--c)')).toMatch(
+      /var\(--c--dmbd, var\(--c\)\)$/,
+    );
+    // it can be for a text, or a shade on a button
+    expect(shadow(`0 1px 0 ${SHADE}`)).toBe(`0 1px 0 ${SHADE}`);
+    expect(shadow(`inset 0 -2px 0 0 ${SHADE}`)).toBe(`inset 0 -2px 0 0 ${SHADE}`);
+  });
+
   it('a list of colours is no image and no shorthand colour of one layer', () => {
     const { all } = run('0 1px #fff, 0 2px #fff');
     expect(all.some((d) => d.includes('--dmbgi'))).toBe(false);
