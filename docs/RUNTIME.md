@@ -374,7 +374,8 @@ An edit inside another rule (`insertRule`, `deleteRule` of a `CSSGroupingRule` o
 leaves the top-level rule object as it was. The hook reports it with its own event, `okdark:group`:
 it does not say which rule it was. So the at-rules of the sheet are looked at, and the style rules
 that have rules in them or had some at their last walk (`groupsOf()`), and those are walked again
-whose `cssText` is another one than at the last such edit.
+whose `cssText` is another one than at the last such edit. An `@import` always is, because its text
+does not say what is in its sheet.
 
 The mirror is changed in the same way, with `insertRule` and `deleteRule` for the rules whose text
 differs. When the sheet has media, all its rules are in one block, the last rule of the mirror: only
@@ -670,10 +671,10 @@ the sheet is in the mirror, and a later visit looks if it is still the same (sec
 "Comparing"). The `MediaList` object of a sheet (`sheet.media.mediaText = ...`, `appendMedium`) is
 not hooked either, with the same limit. An edit of a sheet that an `@import` holds
 (`rule.styleSheet.insertRule(...)`) is seen only with the next edit inside an at-rule of the outer
-sheet, which reads every import again. Not hooked and not measured: `appendRule` and `deleteRule` of a keyframes rule, `disabled` of an SVG
-`<style>`, functions that the page saved before the hook came late (section 4), and a root that
-`setHTMLUnsafe()` or a cloned template puts on an element without `-` in its name after the look of
-section 5.
+sheet, which reads every import again. Not hooked and not measured: `appendRule` and `deleteRule` of
+a keyframes rule, `disabled` of an SVG `<style>`, functions that the page saved before the hook came
+late (section 4), and a root that `setHTMLUnsafe()` or a cloned template puts on an element without
+`-` in its name after the look of section 5.
 
 ## 10. Native dark detection
 

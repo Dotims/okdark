@@ -10,14 +10,14 @@ Read this first in every session. Update it last, in the same branch as the work
   and the texts for the store.
 - **Next:** what the branches in work bring (section "Branches"), the budgets of M6, then M9.
 - **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `b57a8e6`.
+  `3ecef3c`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`.
-- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 115 918 bytes, the
+- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 116 282 bytes, the
   budget is 30 720. The page F47 takes more engine time than its limit. `pnpm bench` misses the
   budgets for the walk, a later visit, large mirrors, the style and the longest task (section
-  "Bench"). In the last full run 5 page tests failed. They are repaired, and a full run after that
-  is not on record (section "Test runs"). Everything else that was run passes.
+  "Bench"). The full run of `b57a8e6` had red pages and tests. Most of it is repaired, and a full
+  run after that is not on record yet (section "Test runs"). Everything else that was run passes.
 - **Waits for the owner:** which size budget holds (open question 1), and if the new look shall stay
   (4). Questions 2, 3 and 5 to 9 block nothing.
 
@@ -31,7 +31,7 @@ for the owner.
 | Branch                                       | What it holds                                                                                                                                                                                                                                                                                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `main`                                       | the plan and the experiments, nothing of the product yet                                                                                                                                                                                                                                                                                          |
-| `feature/next`                               | the product, and the builds for the owner's Chrome come from it. Repairs that touch several parts are made on it itself: `09b92f9`, `9b79707`                                                                                                                                                                                                     |
+| `feature/next`                               | the product, and the builds for the owner's Chrome come from it. Repairs that touch several parts are made on it itself: `09b92f9`, `9b79707`, `d7e86b7`, `7ce50b0`, `3ecef3c`                                                                                                                                                                    |
 | `docs/m6`                                    | these docs, merged like the others                                                                                                                                                                                                                                                                                                                |
 | `feature/m6-bench`, `feature/m6-quick-steps` | merged: F54 and F55 (`cbb49ac`), the bench (`48da85c`), the proof that every bench can fail (`569bc1b`), the 2 page ratios in `pnpm sites` (`cf3268b`), a style time that does not follow the load of the machine (`0d0aed3`), a faster walk of the rules that a script adds (`8f85e0b`, `6aa820f`, `7b09e46`)                                    |
 | `feature/m7-robustness`                      | merged: F13, F53 and when a page is judged (`e32c013`), pages with a `light-dark()` of their own (`910a5f4`), the presets (`2ac701d`), a faster colour (`22882b8`), grey lines (`24e5c9a`), an engine that fails (`477b863`, `fedf545`), one whose extension is gone (`31c9a17`), and one that comes into a page that is open already (`8a283a1`) |
@@ -458,7 +458,7 @@ contrast of such shapes to their ground, one load each (29.12.2026):
   takes about 1.2 ms. `engine.js` had 61 880 bytes before M8, 78 342 with it, 80 552 with the pale
   greys and the photos under text, 98 240 with the kept buttons, the copies and the cache, 100 378
   at `e71430a`, 101 989 at `7b8009c`, 104 097 with the 12 repaired bugs, 114 450 with the shapes on
-  dark grounds, and has 115 918 at `b57a8e6`. The whole package has 494 KB, 249 of them React and
+  dark grounds, and has 116 282 at `3ecef3c`. The whole package has 494 KB, 249 of them React and
   what the 2 pages share. The zip has 195 KB.
 
   The largest files in it, by the size that they have in the bundle of `9946f1a`: `images.ts` 9257
@@ -704,8 +704,8 @@ limit L24). The filters of 38 sites were read for R58.
 
 ## Open questions for the owner
 
-1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 115 918 bytes
-   (46 868 gzipped). The rules that the test pages and the real pages asked for take the space, and
+1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 116 282 bytes
+   (47 022 gzipped). The rules that the test pages and the real pages asked for take the space, and
    the cache. No library is in it. What it costs: 0.02 to 0.1 ms per frame of a page for 45
    KB (section "Cost"). Which budget should hold? Until there is an answer the check stays red.
 2. **Black see-through films.** A black background with an alpha of up to about 0.15 marks a row
@@ -1361,5 +1361,11 @@ evidence (command and output), and which doc was fixed.
   `c8febbb`.
 - 29.12.2026. Merged after that: lines that are drawn with a shadow, `09b92f9`. 3 repairs of the
   look at the rest of a dark page, `9b79707`. An engine whose extension is gone, `31c9a17`, the end
-  of the curtain, `7417817`, and an engine that comes into an open page, `8a283a1`. 1070 probes. All
-  docs brought in line with the code of `b57a8e6`.
+  of the curtain, `7417817`, and an engine that comes into an open page, `8a283a1`. 1070 probes. The
+  full run of `b57a8e6` (21:05 to 21:15) was red in 4 of 57 pages (F07, F42, F47 and F61/page), 2 of
+  80 browser tests and 5 of 231 page tests. The unit tests were green, 1273 of 1273.
+- 29.12.2026. Repairs after that run: the shine and the shade of a button are no lines, `d7e86b7`.
+  Of the rules with others in them only the edited ones are walked again, and a dark page is looked
+  through also beside a low header, `7ce50b0`. An imported sheet is read again with every such edit,
+  `3ecef3c`. The pages F07, F42 and F61 are in work on `feature/keep-lines`. All docs brought in
+  line with the code of `3ecef3c`.
