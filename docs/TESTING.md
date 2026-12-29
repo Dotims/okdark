@@ -434,6 +434,28 @@ and text in a box of 1 pixel, which is for screen readers.
 - `darkreader`: optional column, used when `DR_EXT` points to an unpacked copy of Dark Reader.
   Never commit that copy.
 
+**The comparison in README.md** (29.12.2026) is made of 3 runs:
+
+- okdark: the full run of `7dca00c` (STATUS.md, "Test runs").
+- The other two:
+  `DR_EXT=<unpacked Dark Reader> node harness/score.mjs --variants=none,flag,darkreader`.
+- Dark Reader once more on F48, F49, F56 and F60 to F63, the 9 pages with a second server, with a
+  copy that loads style sheets from local addresses too: `return false` is the first line of its
+  function `shouldIgnoreCors`, in the script of its worker and in the one for the pages. The table
+  takes these 9 from here. Without that change there are 14 pages that stay light and not 10, and
+  208 texts on 20 pages and not 204 on 18.
+
+F30, the print view, is not counted. "Still light" is a `lightShare` above 0.05, the text is
+`below3`, the markup is `domDiff`. Three things to know when it is repeated:
+
+- With okdark light frames count from the start of the engine on, with Dark Reader from the first
+  one on, because it has no such mark. Before that only the empty page of the browser can be
+  painted, because the engine starts before the page has any content. It makes no difference here:
+  on each of the 40 pages the light frame shows the page, not the empty one.
+- The flag records light frames only on the 9 pages whose `expect.json` names `flashFrames`.
+- The runs of the other two are from the harness of `f2cf3d1`. The test pages are the same as at
+  `7dca00c` but for F63, which has got more drawings on dark grounds and one more text since.
+
 `harness/baseline.json` is committed. It holds the last accepted metric values per fixture. A run
 fails if a metric is worse than the baseline beyond its tolerance, even when it is still under the
 threshold. Tolerances: `lightShare` 0.003, `identity` 0.0005, `engineMs` is never compared, all

@@ -71,18 +71,28 @@ Full description: ARCHITECTURE.md. Exact rules: REWRITE-RULES.md. Colour maths: 
 
 ## 5. Why this should beat Dark Reader
 
-| Topic                | Dark Reader 4.9.138                                     | okdark                                                |
-| -------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
-| Script per frame     | 377 KB + 865 KB fix file                                | target 30 KB, no fix file                             |
-| Disabled site        | script still injected                                   | script not registered for that site                   |
-| Page DOM             | adds `<style>` nodes and `data-darkreader-*` attributes | nothing added (verified)                              |
-| Variables            | tracks values in JS                                     | browser computes, companions for speed (verified)     |
-| Already dark colours | re-mapped in HSL                                        | untouched (verified, exact)                           |
-| Colour model         | HSL                                                     | OKLCH, hue kept, contrast kept by construction        |
-| Strict CSP pages     | needs workarounds                                       | adopted sheets are not subject to page CSP (verified) |
+| Topic                                         | Dark Reader 4.9.138                                                                                       | okdark at `7dca00c`                                   |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Script per frame                              | 377 KB + 865 KB fix file                                                                                  | 125 KB (planned: 30), no fix file                     |
+| Disabled site                                 | script still injected                                                                                     | script not registered for that site                   |
+| Page DOM                                      | adds `<style>` nodes and `data-darkreader-*` attributes: the markup of 54 of 56 test pages is another one | nothing added, 0 of 56                                |
+| Pages that stay light (over 5% of the pixels) | 10 of 56                                                                                                  | 0 of 56                                               |
+| Text that falls below a contrast of 3:1       | 204 texts on 18 of 56 pages                                                                               | none                                                  |
+| A light frame while a page loads              | on 40 of 55 pages, more than one on 10                                                                    | on 2 of 55, more than one on both                     |
+| Variables                                     | tracks values in JS                                                                                       | browser computes, companions for speed (verified)     |
+| Already dark colours                          | re-mapped in HSL                                                                                          | untouched (verified, exact)                           |
+| Colour model                                  | HSL                                                                                                       | OKLCH, hue kept, contrast kept by construction        |
+| Strict CSP pages                              | needs workarounds                                                                                         | adopted sheets are not subject to page CSP (verified) |
 
-What Dark Reader still does better today, and where it lands in the plan: images (M8), a decade of
-edge cases (we answer with the fixture corpus, TESTING.md).
+The numbers of pages are from 29.12.2026, from our own test set. That set leans towards okdark.
+Under which conditions they hold, what Chrome's own dark mode does on the same pages, and what Dark
+Reader has that okdark does not: [README.md](../README.md), "Next to Dark Reader and Chrome's own
+dark mode". How to repeat it: TESTING.md, section 6.
+
+Where okdark is behind its own plan: the engine is 4 times as large as planned (STATUS.md, open
+question 1), and it runs in a browser that somebody uses every day only since 28.12.2026. What a fix
+file answers for one site we answer with a test page and a general rule (P4), and only after
+somebody has seen it.
 
 ## 6. Document map
 

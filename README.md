@@ -31,6 +31,50 @@ How it works, in short: next to each style sheet of the page the extension puts 
 the same selectors and only the colours, changed. No element and no attribute of the page is touched,
 and a site that is switched off runs none of its code.
 
+## Next to Dark Reader and Chrome's own dark mode
+
+| 56 pages of our own test set                                  | okdark  | Dark Reader         | Chrome       |
+| ------------------------------------------------------------- | ------- | ------------------- | ------------ |
+| more than 5% of the page is still light                       | 0 pages | 10 pages            | 7 pages      |
+| text falls below a contrast of 3:1 and was above it before    | 0 pages | 18 pages, 204 texts | not measured |
+| a light frame while the page loads (55 pages have the number) | 2 pages | 40 pages            | not compared |
+| more than one light frame                                     | 2 pages | 10 pages            | not compared |
+| the markup of the page is changed                             | 0 pages | 54 pages            | 0 pages      |
+
+Measured on 29 December 2026 in Chromium 161 without a window, one visit to each page, everything at
+its default settings. okdark is the code of `7dca00c`, Dark Reader is version 4.9.138, and "Chrome"
+is the forced dark mode of the browser itself, a flag.
+
+- **The pages are ours.** They were written to find faults in okdark, so the set leans towards it.
+  The table says nothing about the web as a whole. Dark Reader has about 10 years of real sites
+  behind it, and fixes for single sites, which okdark does not have.
+- The test set has 57 pages. The one that shows the print view is left out: it has to stay white in
+  all 3.
+- 151 of the 204 texts are on one page, F45, where components share their style sheets in shadow
+  roots.
+- Chrome's dark mode does not change the colours that a page can be asked for, so our measure of
+  text cannot see what it does. Its light frames were recorded on 9 pages only.
+- The 2 pages on which okdark shows light frames, F60 and F62, have pictures that it has to look at
+  first.
+- Dark Reader does not load style sheets from local addresses, and it is right not to. Our test
+  pages are local. So the 9 pages that need a second server were measured with a copy of it without
+  that check. With the check 4 of them come out much worse, for a reason that no real site has.
+
+What Dark Reader has and okdark does not:
+
+- It runs in Firefox and Safari too. okdark needs Chrome 140 or later.
+- Sepia, and colours of their own for single sites. In okdark a site can have another mode, but all
+  sites share one set of colours.
+- A file with fixes for known sites. In okdark a site that comes out wrong stays wrong until a
+  general rule is found.
+
+And okdark leaves some things as they are: drawings on a canvas and films, the white plate under a
+photo, animated and very large pictures, and colours that an element sets in its own `style` with
+`!important` (limits L7, L17, L19, L20 and L3 in [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md)).
+What Dark Reader does with these was not compared.
+
+How to repeat it: [`docs/TESTING.md`](docs/TESTING.md), section 6.
+
 ## Install it from the folder
 
 It needs [Node](https://nodejs.org) 22.18 or later, [pnpm](https://pnpm.io) and Chrome 140 or later.

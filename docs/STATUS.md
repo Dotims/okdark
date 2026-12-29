@@ -10,13 +10,13 @@ Read this first in every session. Update it last, in the same branch as the work
   and the texts for the store.
 - **Next:** what the branches in work bring (section "Branches"), the budgets of M6, then M9.
 - **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `8ef56ce`.
+  `e1837a2`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`. Since
   29.12.2026, 22:14, it is `7dca00c` (version 0.1.1229.2214).
 - **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 123 353 bytes, the
   budget is 30 720. The page F47 takes 126 ms of engine time, its limit is 50. One page test of 265
-  failed in the full run of `7dca00c`, by a fault of the test that `8ef56ce` repairs (section "Test
+  failed in the full run of `7dca00c`, by a fault of the test that `e1837a2` repairs (section "Test
   runs"). `pnpm bench` misses the budgets for the walk, a later visit, large mirrors, the style and
   the longest task (section "Bench"). Everything else that was run passes.
 - **Waits for the owner:** which size budget holds (open question 1), and if the new look shall stay
@@ -130,10 +130,10 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 
 ### What is open
 
-- **M0.** A run from a clean clone, and a run of all pages with the column `flag` on record. The
-  column `darkreader` needs a copy of that extension (`DR_EXT`). A run of the CI workflow: it is on
-  GitHub since the branches are pushed (`on: push`), Actions are switched on, and there is no run
-  (`gh run list`, 29.12.2026). The cause is not known.
+- **M0.** A run from a clean clone. All pages have been run with the columns `flag` and `darkreader`
+  (29.12.2026, TESTING.md section 6). A run of the CI workflow: it is on GitHub since the branches
+  are pushed (`on: push`), Actions are switched on, and there is no run (`gh run list`, 29.12.2026).
+  The cause is not known.
 - **M4.** F47 needs 126 ms of engine time, the limit is 50, and it was 53 at `a60fa38` (sections
   "Test runs" and "Cost").
 - **M5.** The import with a real Dark Reader file: the tests use a made-up one
@@ -203,7 +203,7 @@ size are from 21:49, of the same code.
   (`tests/e2e/failing.spec.ts`). It expects 1 error at the start and got 2. How many there are
   depends on whether the settings come before the style of the page or with it, and since `c2c6b97`
   the harness waits until they are stored. An older build has 2 errors in the same harness too.
-  Since `8ef56ce` the test gets the style after the script. No run with it is on record here.
+  Since `e1837a2` the test takes 1 or 2. No run with it is on record here.
 - **F47 is further over its limit than before.** It took 53 ms at `a60fa38`, 293 before `5c6060b`,
   140 alone after it (21:41) and 126 in this run. The report counts 0.7 ms for the walks and 1.8 for
   the writing of the mirrors, so the time goes somewhere else. Where is not in the report. Older
@@ -1432,6 +1432,7 @@ evidence (command and output), and which doc was fixed.
   dark page on a light root, new buttons in a component that is in another document, and rest
   between 2 measures of a mixed page. The full run of `7dca00c` (22:00 to 22:09) is in "Test runs":
   56 of 57 pages, 85 of 85 browser tests, 264 of 265 page tests. This build is in the owner's
-  Chrome. After the run: a dark page that turns light by itself, and the repaired test, `8ef56ce`,
-  with one new page test. A run of it is not on record here. All docs brought in line with the code
-  of `8ef56ce`.
+  Chrome. After the run: a dark page that turns light by itself, `8ef56ce`, with one new page test,
+  and 2 corrected tests, `e1837a2`. A run of these is not on record here. The comparison with Dark
+  Reader and with Chrome's own dark mode on 56 test pages is in README.md. All docs brought in line
+  with the code of `e1837a2`.
