@@ -127,6 +127,16 @@ const OPTIONS = {
         ),
       }),
   ],
+  'general-bad-file': [
+    '#general',
+    {},
+    (page) =>
+      page.locator('input[type=file]').setInputFiles({
+        name: 'notes.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('milk, bread'),
+      }),
+  ],
   'general-reset': [
     '#general',
     {},

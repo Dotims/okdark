@@ -31,6 +31,9 @@ export function parseHost(text: string): string | null {
 export const shortHost = (host: string, max: number) =>
   host.length <= max ? host : `…${host.slice(1 - max)}`;
 
+/** The pieces of a host, or of an address. A long one may break between them. */
+export const partsOf = (host: string) => host.split(/(?<=[.:-])/);
+
 export type Cover = {
   /** The host whose rule decides here. Without a rule, the host itself. */
   owner: string;

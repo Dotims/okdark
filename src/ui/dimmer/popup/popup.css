@@ -98,6 +98,7 @@
   line-height: 18px;
   letter-spacing: 0;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* A line break element breaks even where white-space forbids it. */
@@ -179,7 +180,7 @@
 }
 
 .flag::after {
-  background: repeating-linear-gradient(135deg, var(--red) 0 4.24px, #fff 4.24px 8.48px);
+  background: var(--stripes);
 }
 
 [data-tone='ok'] .flag::before,

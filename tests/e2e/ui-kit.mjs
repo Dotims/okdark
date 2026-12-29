@@ -128,6 +128,8 @@ export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) 
       fs.rmSync(root, { recursive: true, force: true });
     },
   };
+  // after installing the worker reads the settings and writes them back, over those of a test
+  while (!(await kit.stored())) await new Promise((resolve) => setTimeout(resolve, 20));
   return kit;
 }
 

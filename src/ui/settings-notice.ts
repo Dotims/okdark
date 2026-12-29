@@ -56,6 +56,9 @@ export function useSettingsFile(store: Store) {
   };
 }
 
+const DELETED =
+  'Deleted, your settings are as before. Pages that are open may save their colours again';
+
 /** What okdark has worked out about the pages. Without it the next visits take longer, that is all. */
 export function useKept() {
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -63,8 +66,8 @@ export function useKept() {
     notice,
     async clear() {
       setNotice(null);
-      const text = (await api.clearData()) ? 'Deleted, your settings are as before' : null;
-      setNotice({ text: text ?? 'It could not be deleted', bad: !text, skipped: [] });
+      const done = await api.clearData();
+      setNotice({ text: done ? DELETED : 'It could not be deleted', bad: !done, skipped: [] });
     },
   };
 }

@@ -8,7 +8,9 @@ Chrome, from a folder on the disk. Not good yet: heavy pages take their time on 
 white lines and dots on dark parts of a page can vanish. What is done, what is open and every number
 is in [`docs/STATUS.md`](docs/STATUS.md).
 
-![Original, Dark Reader, Chrome's built-in flag, okdark's first engine](research/evidence/wikipedia-4way.jpg)
+![An order form, a page with dark parts and a weather page, each as it is and with okdark](docs/before-after.jpg)
+
+3 pages of the test set. On the left as they are, on the right with okdark.
 
 ## What it is
 
