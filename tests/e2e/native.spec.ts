@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { PNG } from 'pngjs';
 import { engineSettled } from '../../harness/capture.mjs';
 import { launchWithExtension } from '../../harness/extension.mjs';
 import { startServers } from '../../harness/server.mjs';
@@ -21,6 +22,13 @@ const page = (sheet: string, more = '') =>
 const framed = (rules: string) =>
   `<!doctype html><title>t</title><style>body { margin: 0; background: #fff } ${rules}
   div { margin: 8px; height: 110vh; background: ${NIGHT}; color: #eee }</style><div>Text</div>`;
+/** A page whose dark mode is a filter over everything, and once more over its pictures. */
+const turned = (head: string) => `<!doctype html><title>t</title>${head}<style>
+  html, body { margin: 0; background: #fff; color: #222 }
+  .night, .night img { filter: invert(1) hue-rotate(180deg) }
+  img { display: block; width: 200px; height: 200px }</style>
+  <img src="photo.png"><h1>Title</h1><input>`;
+
 const FILES = {
   'light.html': page('light.css'),
   'dark.html': page('dark.css'),
@@ -33,6 +41,13 @@ const FILES = {
   'hero.html': framed('body { color: #eee }'),
   'hero-ink.html': framed(':root { color-scheme: dark } body { color: #222 }'),
   'hero-half.html': framed(':root { color-scheme: dark } body { color: #eee } div { width: 50% }'),
+  'turned.html': turned(''),
+  // the way a page does it that remembers what its reader has chosen
+  'turned-night.html': turned("<script>document.documentElement.className = 'night'</script>"),
+  'rival.html': page(
+    'dark.css',
+    "<script>document.documentElement.setAttribute('data-darkreader-mode', 'dynamic')</script>",
+  ),
   'light.css': 'body { background: #fff; color: #222 }',
   'dark.css':
     'body { background: rgb(16, 18, 27); color: #eee } .day body { background: #fff; color: #222 }',
@@ -51,6 +66,12 @@ test.beforeAll(async () => {
   for (const [name, text] of Object.entries(FILES)) {
     fs.writeFileSync(path.join(root, name), text.replace('OTHER', other));
   }
+  // orange with some noise, so that it is a photo
+  const photo = new PNG({ width: 200, height: 200 });
+  for (let i = 0; i < photo.data.length; i++) {
+    photo.data[i] = i % 4 === 3 ? 255 : [200, 100, 40][i % 4]! + ((i * 7919) % 23) - 11;
+  }
+  fs.writeFileSync(path.join(root, 'photo.png'), PNG.sync.write(photo));
   const args = ['--host-resolver-rules=MAP *.test 127.0.0.1'];
   ext = await launchWithExtension({ args: args as never[] });
 });
@@ -167,6 +188,63 @@ test('a dark page that turns light, and dark again', async () => {
     await expect.poll(ground(page)).toBe(NIGHT);
   }
   expect(await ground(page)()).not.toBe(WHITE);
+  await page.close();
+});
+
+/** The mean colour of a part of the window, as it is seen. */
+async function seen(page: Page, x: number, y: number) {
+  const clip = { x, y, width: 40, height: 40 };
+  const { data } = PNG.sync.read(await page.screenshot({ clip }));
+  return [0, 1, 2].map((k) => {
+    const channel = data.filter((_, i) => i % 4 === k);
+    return Math.round(channel.reduce((sum, value) => sum + value, 0) / channel.length);
+  });
+}
+
+test('a page whose dark mode turns all its colours around, but not its pictures', async () => {
+  const page = await ext.context.newPage();
+  const night = (isNight: boolean) =>
+    page.evaluate((is) => document.documentElement.classList.toggle('night', is), isNight);
+  const isAsWanted = async (when: string) => {
+    const [ground, photo] = [await seen(page, 600, 100), await seen(page, 80, 80)];
+    expect(Math.max(...ground), `ground ${when}`).toBeLessThan(60);
+    for (const [k, value] of [200, 100, 40].entries()) {
+      expect(Math.abs(photo[k]! - value), `photo ${when}: ${photo.join()}`).toBeLessThan(25);
+    }
+  };
+  await page.goto(at('turned.test', 'turned.html'));
+  await engineSettled(page);
+  await isAsWanted('of the light page');
+  for (const _ of [1, 2]) {
+    await night(true);
+    await expect.poll(ground(page), 'the page is left as it is').toBe(WHITE);
+    await isAsWanted('of the turned page');
+    await night(false);
+    await expect.poll(ground(page)).toBe(DARK);
+    await isAsWanted('of the light page again');
+  }
+  for (const visit of [1, 2]) {
+    await page.goto(at('turned.test', 'turned-night.html'));
+    expect((await engineSettled(page))!.status).toMatchObject({ native: true, verdict: 'dark' });
+    await isAsWanted(`on visit ${visit}`);
+    // what is light by itself is dark when it is turned around
+    const scheme = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    await expect.poll(scheme).toBe('normal');
+  }
+  await page.close();
+});
+
+test('a page that Dark Reader has darkened does not count as dark by itself', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('rival.test', 'rival.html'));
+  expect((await engineSettled(page))!.status).toMatchObject({ rival: true, native: true });
+  await page.waitForTimeout(500);
+  expect(await known('rival.test')()).toBeUndefined();
+  // without the other extension the same page does
+  await page.goto(at('rival.test', 'dark.html'));
+  expect((await engineSettled(page))!.status).toMatchObject({ rival: false, native: true });
+  await expect.poll(known('rival.test')).toBe('dark');
   await page.close();
 });
 

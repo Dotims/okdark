@@ -458,6 +458,8 @@ function fetchForeign(link: HTMLLinkElement) {
 
 /** The sheet of an owner is there, or what it imports. */
 function arrived(owner: Owner) {
+  // the cover waits for the entry of the sheet now, which can come from an earlier visit
+  if (release(owner)) touch(main);
   if (owner.sheet) forgetPartial(owner.sheet);
   const root = rootOf(owner);
   if (root) touch(root);

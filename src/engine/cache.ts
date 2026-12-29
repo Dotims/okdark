@@ -132,8 +132,11 @@ async function wholeOf(rules: CSSRuleList): Promise<string> {
   return String(hash);
 }
 
-/** A text in the page can be another one each time: it is kept when it comes a second time. */
-const isFirstTime = (key: string) => key.startsWith('s:') && !stored.has(key);
+/** In characters of the template: to walk so much again takes longer than to keep it for nothing. */
+const LONG = 30_000;
+/** A text in the page can be another one each time: a short one is kept when it comes again. */
+const isFirstTime = ({ id: { key }, known: { template } }: Job) =>
+  key.startsWith('s:') && !stored.has(key) && template.parts.join('').length < LONG;
 
 const rulesOf = ({ known }: Job) => known.template.stats.rules;
 const put = (sheets: Record<string, CacheEntry>, used: string[]) =>
@@ -145,7 +148,8 @@ async function save() {
   const list = [...jobs.values()].sort((a, b) => rulesOf(b) - rulesOf(a));
   jobs.clear();
   const used: string[] = [];
-  for (const { id, known, isRecalled, isLoaded, rules, isCurrent, redo } of list) {
+  for (const job of list) {
+    const { id, known, isRecalled, isLoaded, rules, isCurrent, redo } = job;
     const { key, print: fp } = id;
     const isRecent = Date.now() - (stored.get(key)?.at ?? 0) < HOUR;
     if (isRecalled && isRecent && !(rules && isLoaded)) continue;
@@ -160,7 +164,7 @@ async function save() {
       known.whole = whole;
     }
     if (!isCurrent()) continue;
-    const tpl = isRecalled || isFirstTime(key) ? '' : await pack(known);
+    const tpl = isRecalled || isFirstTime(job) ? '' : await pack(known);
     // it can have been walked because the answer came too late
     if (isRecalled || (tpl && tpl === stored.get(key)?.tpl)) used.push(key);
     else {

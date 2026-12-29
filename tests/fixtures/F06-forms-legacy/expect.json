@@ -18,7 +18,7 @@
     { "name": "small grey font", "sel": "#small", "prop": "color", "is": "rgb(182, 182, 182)" },
     { "name": "field with an inline style, background", "sel": "#styled", "prop": "background-color", "is": "rgb(22, 22, 12)" },
     { "name": "field with an inline style, text", "sel": "#styled", "prop": "color", "is": "rgb(155, 206, 255)" },
-    { "name": "field with an inline style, line", "sel": "#styled", "prop": "border-top-color", "is": "rgb(77, 76, 39)" },
+    { "name": "field with an inline style, line", "sel": "#styled", "prop": "border-top-color", "is": "rgb(82, 81, 44)" },
     { "name": "native field follows the scheme", "sel": "#area", "prop": "background-color", "is": "dark" },
     { "name": "native select is readable", "pair": ["#native", "#native"], "props": ["color", "background-color"], "min": 4.5 },
     { "name": "red button with an inline style", "sel": "#clear", "prop": "background-color", "is": "rgb(196, 46, 47)" },

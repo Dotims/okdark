@@ -8,13 +8,13 @@
     { "name": "entry that was current", "sel": "#nav1", "prop": "color", "is": "rgb(182, 194, 222)" },
     { "name": "shell rule under the new body class", "sel": "#title", "prop": "color", "is": "rgb(254, 152, 188)" },
     { "name": "link of the new route, background", "sel": "#next", "prop": "background-color", "is": "rgb(37, 29, 33)" },
-    { "name": "link of the new route, line", "sel": "#next", "prop": "border-top-color", "is": "rgb(70, 43, 55)" },
+    { "name": "link of the new route, line", "sel": "#next", "prop": "border-top-color", "is": "rgb(66, 40, 51)" },
     { "name": "link of the new route, dark label stays", "sel": "#state", "prop": "background-color", "is": "same" },
     { "name": "link of the new route, table head", "sel": "#th", "prop": "background-color", "is": "rgb(28, 29, 31)" },
-    { "name": "link of the new route, table line", "sel": "#td", "prop": "border-bottom-color", "is": "rgb(46, 48, 54)" },
+    { "name": "link of the new route, table line", "sel": "#td", "prop": "border-bottom-color", "is": "rgb(41, 43, 49)" },
     { "name": "rules of the old route are gone, background", "sel": "#old", "prop": "background-color", "is": "same" },
     { "name": "rules of the old route are gone, text", "sel": "#old", "prop": "color", "is": "rgb(196, 204, 222)" },
     { "name": "style element added last, background", "sel": "#toast", "prop": "background-color", "is": "rgb(26, 23, 11)" },
-    { "name": "style element added last, line", "sel": "#toast", "prop": "border-top-color", "is": "rgb(63, 51, 0)" }
+    { "name": "style element added last, line", "sel": "#toast", "prop": "border-top-color", "is": "rgb(59, 47, 0)" }
   ]
 }

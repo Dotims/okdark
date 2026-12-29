@@ -13,9 +13,8 @@ export const PARAM_RANGES: Record<keyof Params, readonly [min: number, max: numb
   FC: [0, 0.4],
   FU: [0, 50],
   B0: [0.4, 1],
-  B1: [0, 0.4],
-  DC: [0, 1],
-  BW: [0, 50],
+  B2: [0, 0.4],
+  B3: [0.4, 1.5],
 };
 
 const MODES: readonly unknown[] = ['smart', 'invert', 'off'] satisfies Mode[];

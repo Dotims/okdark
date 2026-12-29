@@ -31,6 +31,8 @@ export type Status = {
   verdict: Verdict | 'mixed' | null;
   /** Chrome's own "Auto Dark Mode for Web Contents" is on: the engine stands down. */
   chromeFlag: boolean;
+  /** Dark Reader is at work in the page too. */
+  rival: boolean;
   /** Something on the page could not be mirrored. */
   degraded: boolean;
   /** The engine failed too often in this document and took everything back. */
@@ -39,8 +41,8 @@ export type Status = {
 };
 
 /** The toolbar icon has a mark: okdark is asked for on this page and cannot do all of its work. */
-export const isMarked = ({ mode, degraded, chromeFlag, gaveUp }: Status) =>
-  mode !== 'off' && (degraded || chromeFlag || gaveUp);
+export const isMarked = ({ mode, degraded, chromeFlag, rival, gaveUp }: Status) =>
+  mode !== 'off' && (degraded || chromeFlag || rival || gaveUp);
 
 /** One cached sheet, docs/RUNTIME.md section 12. `tpl` is packed. The worker sets `at`. */
 export type CacheEntry = { fp: string; tpl: string };

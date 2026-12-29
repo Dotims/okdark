@@ -2,7 +2,31 @@
 import { watchProcessor } from '../capture.mjs';
 import { watchSheets } from '../reference.mjs';
 
-/** Notes the style sheets of a page from now on. Gives the function that reads them. Frames in it do not count. */
+/** Runs in the page: the text of every style sheet of its own that is in no file. */
+function textsInside() {
+  const textOf = (sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n');
+  const texts = new Set();
+  const roots = [document];
+  for (const root of roots) {
+    for (const { sheet, textContent } of root.querySelectorAll('style')) {
+      // script that adds rules one by one leaves the element empty
+      if (sheet) texts.add(textContent.trim() ? textContent : textOf(sheet));
+    }
+    for (const sheet of root.adoptedStyleSheets) {
+      // the mark of ours: src/engine/own.ts
+      if (!sheet.media.mediaText.includes('okdark')) texts.add(textOf(sheet));
+    }
+    for (const element of root.querySelectorAll('*')) {
+      if (element.shadowRoot) roots.push(element.shadowRoot);
+    }
+  }
+  return [...texts];
+}
+
+/**
+ * Notes the style sheets of a page from now on. Gives the function that reads their texts, each one once: copies share
+ * a mirror. Frames in the page do not count, and closed shadow roots cannot be looked into.
+ */
 export function watchTexts(page) {
   const sheets = watchSheets(page);
   return async () => {
@@ -10,10 +34,7 @@ export function watchTexts(page) {
     const linked = new Map(
       (await sheets()).filter(({ isInFrame }) => !isInFrame).map(({ href, css }) => [href, css]),
     );
-    const inline = await page.evaluate(() =>
-      [...document.querySelectorAll('style')].map((style) => style.textContent),
-    );
-    return { linked: [...linked.values()], inline };
+    return { linked: [...linked.values()], inline: await page.evaluate(textsInside) };
   };
 }
 

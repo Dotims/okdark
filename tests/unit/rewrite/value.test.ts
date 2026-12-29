@@ -55,6 +55,15 @@ describe('other colour functions (R8, R9)', () => {
     expect(run(text, { role: 'fg' }).text).toBe(css('fg', text));
   });
 
+  it.each([
+    'light-dark(#ccc, #333)',
+    'Light-Dark(var(--a), var(--b))',
+    'color-mix(in srgb, light-dark(#ccc, #333) 50%, transparent)',
+  ])('%s as a line has its own colour for a dark ground', (text) => {
+    expect(run(text, { role: 'bd' })).toEqual({ text, changed: true });
+    expect(run(text, { role: 'bg' }).text).toBe(css('bg', text));
+  });
+
   it('literal channels with a variable alpha take the fast path', () => {
     expect(run('rgb(255 255 255 / var(--a, 1))').text).toBe('rgb(18 18 18 / var(--a, 1))');
     expect(run('rgba(255,255,255,var(--a))').text).toBe('rgb(18 18 18 / var(--a))');

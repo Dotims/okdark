@@ -170,6 +170,8 @@ test('a hidden sheet has its mirror before its text comes', async () => {
   const { page, work } = await visit('/hidden.html');
   expect(await colorOf(page)).toBe(WHITE);
   expect(work).toMatchObject({ walks: 0, recalls: 1 });
+  const size = await page.evaluate(() => getComputedStyle(document.body).backgroundSize);
+  expect(size, 'the page is not covered until the text comes').toBe('auto');
 });
 
 test('a hidden sheet that has changed is walked when its text is there', async () => {
@@ -181,7 +183,26 @@ test('a hidden sheet that has changed is walked when its text is there', async (
   await expect.poll(() => colorOf(page)).toBe(BLUE);
 });
 
-test('a text in the page is kept when it comes a second time', async () => {
+test('a long text in the page is kept at once, for all pages in the same folder', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => sheet('#fff').replaceAll(' {', `.x${i} {`));
+  const text = `${many.join('\n')} #a { background: #fff url(dot.png) }`;
+  const late = '<link rel="stylesheet" href="late.css"><script>0</script>';
+  own['/late.css'] = { body: '#b { color: red }' };
+  own['/films/watch'] = html(`${late.replace('late', '/late')}<style>${text}</style>`);
+  expect(await stay('/films/watch?v=1')).toMatchObject({ walks: 2, recalls: 0 });
+  const { page, work } = await visit('/films/watch?v=2');
+  expect(work).toMatchObject({ walks: 1, recalls: 1 });
+  expect(await colorOf(page)).toBe(WHITE);
+  const picture = () =>
+    page.locator('#a').evaluate((element) => getComputedStyle(element).backgroundImage);
+  expect(await picture()).toBe(`url("${a}/films/dot.png")`);
+  // the same address is another file there
+  own['/other/watch'] = own['/films/watch']!;
+  const other = await visit('/other/watch');
+  expect(other.work).toMatchObject({ walks: 2, recalls: 0 });
+});
+
+test('a short text in the page is kept when it comes a second time', async () => {
   const late = '<link rel="stylesheet" href="late.css">';
   own['/late.css'] = { body: '#b { color: red }' };
   // the parser waits for the link before it comes to the text

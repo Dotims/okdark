@@ -10,6 +10,7 @@ const status: Status = {
   native: false,
   verdict: 'light',
   chromeFlag: false,
+  rival: false,
   degraded: true,
   gaveUp: false,
   counts: {
@@ -39,6 +40,7 @@ it('holds the versions, the host, the mode, the verdict and every counter', () =
       'Verdict: light',
       'Left as it is: no',
       'Chrome force dark: no',
+      'Dark Reader too: no',
       'Degraded: yes',
       'Gave up: no',
       'ok: 11',
