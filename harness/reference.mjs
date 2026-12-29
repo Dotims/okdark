@@ -1,9 +1,36 @@
 // The reference engine of the spike as a stand-in for the real one: it runs once, after the page has loaded.
 import fs from 'node:fs';
 import path from 'node:path';
+import { buildSync } from 'esbuild';
 
-const FILE = path.resolve(import.meta.dirname, '../research/spike/ref-engine.js');
-export const referenceEngine = () => fs.readFileSync(FILE, 'utf8');
+const ROOT = path.resolve(import.meta.dirname, '..');
+const FILE = path.join(ROOT, 'research/spike/ref-engine.js');
+
+const COLOURS = `import { cssForm } from './src/core/color/css-form.ts';
+import { transform } from './src/core/color/roles.ts';
+const each = (make) => Object.fromEntries(['bg', 'fg', 'bd'].map((role) => [role, make(role)]));
+export const roles = (P) => each((role) => (color) => transform(role, color, P));
+export const forms = (P) => each((role) => (text) => cssForm(role, text, P));`;
+const PLACE = '  // ---------- literal colour parsing';
+
+/**
+ * The reference engine as one script. It says which rules are right, not which colours: what it
+ * knows of those is older, so it gets the formulas of the product. `change` sees its text first.
+ */
+export function referenceEngine(change = (text) => text) {
+  const parts = change(fs.readFileSync(FILE, 'utf8')).split(PLACE);
+  if (parts.length !== 2) throw new Error(`"${PLACE}" is not once in ${FILE}`);
+  const { outputFiles } = buildSync({
+    stdin: { contents: COLOURS, resolveDir: ROOT, loader: 'ts' },
+    bundle: true,
+    format: 'iife',
+    globalName: 'okdarkColours',
+    write: false,
+  });
+  const use =
+    'Object.assign(ROLE, okdarkColours.roles(P));Object.assign(RCS, okdarkColours.forms(P));';
+  return `${outputFiles[0].text}\n${parts.join(`${use}\n${PLACE}`)}`;
+}
 
 /** Texts of the style sheets the browser itself loads, each with the origins its request went through. */
 export function watchSheets(page) {
