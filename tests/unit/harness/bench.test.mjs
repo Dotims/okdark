@@ -35,7 +35,13 @@ describe('the judge', () => {
   it('misses what was not measured, and does not judge what has no budget', () => {
     expect(row('a', [], { budget: 15 }).ok).toBe(false);
     expect(row('a', [NaN], { budget: 15 }).ok).toBe(false);
-    expect(row('a', [1, NaN, 1], { budget: 15 }).ok).toBe(false);
+    for (const values of [
+      [NaN, 1, 1],
+      [1, NaN, 1],
+      [1, 1, NaN],
+    ]) {
+      expect(row('a', values, { budget: 15 }).ok).toBe(false);
+    }
     expect(row('a', [7]).ok).toBe(null);
   });
 

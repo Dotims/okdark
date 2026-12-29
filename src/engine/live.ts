@@ -1,9 +1,9 @@
 import type { SurfaceIndex } from '../core/rewrite/lines.ts';
 import { splitTop } from '../core/rewrite/tokens.ts';
-import type { Render } from '../core/template/slots.ts';
 import { surfaceIndex } from './surface-index.ts';
 import {
   type Content,
+  listOf,
   startWalk,
   type Template,
   type Track,
@@ -18,10 +18,10 @@ import {
 type RuleList = Pick<CSSStyleSheet, 'cssRules' | 'insertRule' | 'deleteRule'>;
 
 export type Live = Walk & {
-  /** Brings the template up to date. `groups`: a rule inside an at-rule may have changed. */
+  /** Brings the template up to date. `groups`: a rule inside another one may have changed. */
   update(rules: CSSRule[], groups: boolean): void;
   /** Repeats the updates in the mirror. False: the mirror has to be written anew. */
-  replay(mirror: RuleList, render: Render): boolean;
+  replay(mirror: RuleList, write: (part: string) => string): boolean;
 };
 
 /** The selectors in a rule, and in the rules inside it. */
@@ -52,13 +52,14 @@ function backgrounds(rules: CSSRule[], asked: Track['asked']) {
     get: (selector: string) => read().get(selector),
     /**
      * Takes in the list as it is now. `edited`: the rules that came or went. `isAdded`: they are
-     * the new end of the list. `groups`: the at-rules, when something in one may have changed, also
-     * in one that is gone. Gives the selectors that were asked for and have another background now.
+     * the new end of the list. `groups`: the rules with others in them, when something in one may
+     * have changed, also in one that is gone. Gives the selectors that were asked for and have
+     * another background now.
      */
     update(now: CSSRule[], edited: CSSRule[], isAdded: boolean, groups: CSSRule[] | null) {
-      const concerned = groups
-        ? [...asked.keys()]
-        : edited.flatMap(selectorsIn).filter((selector) => asked.has(selector));
+      let concerned: string[] = [];
+      if (groups) concerned = [...asked.keys()];
+      else if (asked.size) concerned = edited.flatMap(selectorsIn).filter((one) => asked.has(one));
       const before = concerned.map((selector) => index.get(selector));
       groups?.forEach((rule) => known.delete(rule));
       if (isAdded && !groups) {
@@ -74,11 +75,22 @@ function backgrounds(rules: CSSRule[], asked: Track['asked']) {
   };
 }
 
+/** Text of a rule in which another one has left something. */
+const HAS_INNER = /\{[^{]*\{/;
+
+/** The rules that have others in them, or had some when `parts` was written for `before`. */
+function groupsOf(now: CSSRule[], before: CSSRule[], parts: string[]): CSSRule[] {
+  const had = new Set(before.filter((_, i) => HAS_INNER.test(parts[i]!)));
+  const isGroup = (rule: CSSRule) =>
+    !(rule instanceof CSSStyleRule) || rule.cssRules.length > 0 || had.has(rule);
+  return now.filter(isGroup);
+}
+
 export function startLive(content: Content, options: WalkOptions): Live {
-  let rules = Array.from(content.rules);
+  let rules = listOf(content.rules);
   const asked: Track['asked'] = new Map();
   const surfaces = backgrounds(rules, asked);
-  const walk = startWalk(content, options, { surfaces, rule: null, asked });
+  const walk = startWalk({ ...content, rules }, options, { surfaces, rule: null, asked });
   let template: Template | null = null;
   let removed = 0;
   /** Mirror text before the updates that were not replayed yet, and what they left alone. */
@@ -110,23 +122,24 @@ export function startLive(content: Content, options: WalkOptions): Live {
       const gone = rules.slice(start, rules.length - end);
       const come = now.slice(start, now.length - end);
 
-      const atRules = groups ? now.filter((rule) => !(rule instanceof CSSStyleRule)) : null;
-      const again = new Set(atRules);
+      const outer = groups ? groupsOf(now, rules, old) : null;
+      const again = new Set(outer);
       const isAdded = start === rules.length;
-      for (const selector of surfaces.update(now, [...gone, ...come], isAdded, atRules)) {
+      for (const selector of surfaces.update(now, [...gone, ...come], isAdded, outer)) {
         for (const rule of asked.get(selector) ?? []) again.add(rule);
       }
 
+      // mostly only new rules are walked: then nobody looks at all the others
+      const [from, to] = again.size ? [0, now.length] : [start, now.length - end];
       const known = new Map(gone.map((rule, i) => [rule, old[start + i]!]));
       for (const rule of come) if (!known.has(rule)) again.add(rule);
-      const walked = now.filter((rule) => again.has(rule));
-      const texts = walk.again(walked).values();
-      template!.parts = now.map((rule, i) => {
-        if (again.has(rule)) return texts.next().value!;
-        if (i < start) return old[i]!;
-        if (i >= now.length - end) return old[i - now.length + old.length]!;
-        return known.get(rule)!;
-      });
+      const middle = come.map((rule) => known.get(rule) ?? '');
+      const parts = old.slice(0, start).concat(middle, old.slice(old.length - end));
+      const places: number[] = [];
+      for (let i = from; i < to; i++) if (again.has(now[i]!)) places.push(i);
+      const texts = walk.again(places.map((i) => now[i]!));
+      places.forEach((place, i) => (parts[place] = texts[i]!));
+      template!.parts = parts;
       rules = now;
       removed += gone.length;
       prune();
@@ -137,7 +150,7 @@ export function startLive(content: Content, options: WalkOptions): Live {
       };
     },
 
-    replay(mirror, render) {
+    replay(mirror, write) {
       if (!shown) return true;
       const { parts } = template!;
       const { parts: before, start, end } = shown;
@@ -151,7 +164,7 @@ export function startLive(content: Content, options: WalkOptions): Live {
       const compare = (was: string, is: string) => {
         if (was !== is) {
           if (was) mirror.deleteRule(at);
-          if (is) mirror.insertRule(render(is), at);
+          if (is) mirror.insertRule(write(is), at);
         }
         if (is) at++;
       };

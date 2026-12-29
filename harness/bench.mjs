@@ -1,4 +1,5 @@
 // pnpm bench: the budgets of docs/PLAN.md section 9, measured (docs/TESTING.md section 8). Builds the extension twice.
+// One of them is not here: that no script runs on a site that is switched off is in tests/e2e/worker.spec.ts.
 //   pnpm bench --only=walk,idle   only these benches
 //   pnpm bench --json=<file>      writes every number to a file too
 //   pnpm bench --force            takes times in the minutes 50 to 59 too, when the laptop is slowed down

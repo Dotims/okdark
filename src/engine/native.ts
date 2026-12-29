@@ -5,8 +5,9 @@ import { ONLY_DARK } from '../core/rewrite/declarations.ts';
 import { isTurning, TURNS } from '../core/rewrite/filters.ts';
 import type { Verdict } from '../core/settings/schema.ts';
 import type { Render } from '../core/template/slots.ts';
+import { real } from './form.ts';
 import { isOurs, ownSheet } from './own.ts';
-import { freshStyle, STILL } from './style.ts';
+import { freshStyle, isVisible, STILL } from './style.ts';
 
 // Is the page dark by itself (docs/RUNTIME.md section 10)?
 
@@ -37,6 +38,52 @@ function lightnessAt(x: number, y: number): number | null {
   return null;
 }
 
+/** So many parts of the page are looked at, and so many places outside the window. */
+const MAX_PARTS = 500;
+const MAX_PLACES = 200;
+
+/** What has no box can hold something that has one, as far down as this. */
+const MAX_BOXLESS = 3;
+
+/**
+ * Parts that fill half the width of the window or more. What lies on another one comes after it.
+ * Only what is shown is asked for its style: the rest can be in a part that is skipped.
+ */
+function* wideParts(): Generator<{ top: number; bottom: number; lightness: number }> {
+  const stack: [part: Element, boxless: number][] = [[document.body, 0]];
+  for (let i = 0; i < MAX_PARTS && stack.length; i++) {
+    const [part, above] = stack.pop()!;
+    const isShown = isVisible(part, { opacityProperty: true, visibilityProperty: true });
+    const boxless = isShown ? 0 : above + 1;
+    if (isShown) {
+      const { top, bottom, left, right } = real(part).getBoundingClientRect();
+      const width = Math.min(right, innerWidth) - Math.max(left, 0);
+      if (width < innerWidth / 2 || bottom - top < innerHeight / 4) continue;
+      const lightness = background(part);
+      if (lightness !== null) yield { top, bottom, lightness };
+    }
+    if (boxless > MAX_BOXLESS) continue;
+    const { children, shadowRoot } = real(part);
+    const inner = [...(shadowRoot?.children ?? []), ...children].slice(0, MAX_PARTS);
+    for (const one of inner.reverse()) stack.push([one, boxless]);
+  }
+}
+
+/** Is the page light above or below the window, for half of its height at least? */
+function isLightElsewhere(ground: number, shown: (lightness: number) => number): boolean {
+  const parts = [...wideParts()];
+  const start = Math.min(0, ...parts.map(({ top }) => top));
+  const end = Math.max(0, ...parts.map(({ bottom }) => bottom));
+  const step = Math.max(innerHeight / 4, (end - start) / MAX_PLACES);
+  let light = 0;
+  for (let y = start + step / 2; y < end; y += step) {
+    if (y > 0 && y < innerHeight) continue;
+    const last = parts.findLast(({ top, bottom }) => top <= y && y < bottom);
+    if ((last ? shown(last.lightness) : ground) > LIGHT) light += step;
+  }
+  return light >= innerHeight / 2;
+}
+
 const stylesOfAll = () =>
   [document.documentElement, document.body].filter(Boolean).map((one) => getComputedStyle(one));
 
@@ -64,7 +111,7 @@ export function look(): Verdict | 'mixed' {
     const found = lightnessAt(x * innerWidth, y * innerHeight);
     if ((found === null ? ground : shown(found)) < 0.4) dark++;
   }
-  return dark >= 0.7 * GRID * GRID ? 'dark' : 'mixed';
+  return dark >= 0.7 * GRID * GRID && !isLightElsewhere(ground, shown) ? 'dark' : 'mixed';
 }
 
 /** Where a running transition ends, or the value as it is. */

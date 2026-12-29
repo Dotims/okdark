@@ -126,6 +126,16 @@ export type BlockContext = {
 
 const NOTHING: string[] = [];
 
+/** Kinds with a value that is one colour. */
+const COLORS = new Set<Kind>(['surface', 'bg', 'fg', 'bd']);
+
+/** One literal colour, for a property without a helper. */
+function plain(property: string, kind: Kind, role: Role, value: string, important: string) {
+  const slot = literalSlot(role, value);
+  if (kind !== 'surface' || role === 'fg') return [`${property}:${slot}${important}`];
+  return maskPair(literalSlot('fg', value), slot, important);
+}
+
 /** The declarations for one declaration of the page, whole or not at all. */
 function rewrite(
   property: string,
@@ -174,14 +184,13 @@ function rewrite(
     );
   }
   const color = role && parseColor(value);
-  if (kind === 'surface' && role !== 'fg') {
-    const pair = maskPair(rewriteColor(value, 'fg'), role ? rewriteColor(value, role) : value);
-    const texts = pair.map(([name, text]) => `${name}:${text}${important}`);
-    return color ? texts : checked(...texts);
-  }
-  if (!color) return checked(declare(role ? rewriteColor(value, role) : value));
   const helper = PAINTS.get(property);
-  if (!helper) return [declare(literalSlot(role, value))];
+  if (color && !helper) return plain(property, kind, role, value, important);
+  if (kind === 'surface' && role !== 'fg') {
+    const surface = role ? rewriteColor(value, role) : value;
+    return checked(...maskPair(rewriteColor(value, 'fg'), surface, important));
+  }
+  if (!color || !helper) return checked(declare(role ? rewriteColor(value, role) : value));
   const out: string[] = [];
   let text = literalSlot(role, value);
   otherPaints(property, color).forEach(([toggle, other], i) => {
@@ -205,6 +214,11 @@ function rewritten(
   important: string,
   ctx: BlockContext,
 ): string[] {
+  // most values are a keyword or a literal, which are written faster than looked up
+  if (kind !== 'custom' && KEEP.has(value)) return [`${property}:${value}${important}`];
+  if (role && COLORS.has(kind) && parseColor(value) && !PAINTS.has(property)) {
+    return plain(property, kind, role, value, important);
+  }
   const { gate, memo } = ctx;
   // what a custom property becomes depends on what is known about its name
   const how = kind === 'custom' ? (memo.names.get(property) ?? 0) : role;
@@ -249,7 +263,7 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
   if (names.includes('color')) has |= INK;
 
   const out: string[] = [];
-  const pending = new Set<string>();
+  let pending: Set<string> | undefined;
   let known: BlockFacts | undefined;
   const facts = () => (known ??= blockFacts(style, owner, ctx.surfaces, has));
   let clip = false;
@@ -265,7 +279,7 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
     const asked = kind === 'all' ? 'math-depth' : property;
     const value = stripComments(style.getPropertyValue(asked));
     if (value === '' && kind !== 'custom') {
-      pending.add(property);
+      (pending ??= new Set()).add(property);
       continue;
     }
     if (kind === 'clip') {
@@ -301,7 +315,7 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
       if (mask?.isInk) role = 'fg';
       else if (has & SIZE && facts().thin) role = lineRole(value, facts(), true);
     }
-    for (const text of rewritten(property, kind, role, value, important, ctx)) out.push(text);
+    out.push(...rewritten(property, kind, role, value, important, ctx));
     if (kind === 'custom' && ctx.levels) {
       const level = ctx.memo.names.get(property) ?? 0;
       if (level < (ctx.levels.get(property) ?? 3)) ctx.levels.set(property, level);
@@ -309,9 +323,9 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
   }
 
   // a longhand that no shorthand explains may only be known from the source text
-  pending.delete('background-clip');
-  pending.delete('color-scheme');
-  if (pending.size) explain(style, pending, facts, out, ctx, owner);
+  pending?.delete('background-clip');
+  pending?.delete('color-scheme');
+  if (pending?.size) explain(style, pending, facts, out, ctx, owner);
   if (clip) out.push('--dm--clip:');
   if (mask && !ctx.isFrame) out.push(mask.text);
   return out;

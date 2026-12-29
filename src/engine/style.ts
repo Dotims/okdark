@@ -44,12 +44,23 @@ export const isAllowed = (address: string): Promise<boolean> =>
 export const isVisible = (element: Element, more: CheckVisibilityOptions = {}) =>
   real(element).checkVisibility({ contentVisibilityAuto: true, ...more });
 
+/** What an element is laid out in: its slot, its parent, or the host of its shadow root. */
+export function parentOf(element: Element): Element | null {
+  const { assignedSlot, parentElement, parentNode } = real(element);
+  return assignedSlot ?? parentElement ?? (parentNode as Partial<ShadowRoot> | null)?.host ?? null;
+}
+
+/** Has an element a box in it that only the browser knows, and that can be skipped? */
+function hasHiddenBox(element: Element): boolean {
+  if (element instanceof HTMLDetailsElement) return !element.open;
+  if (!(element instanceof HTMLElement) || real(element).shadowRoot) return false;
+  return !!chrome.dom.openOrClosedShadowRoot(element);
+}
+
 /** Is an element in a part of the page that `content-visibility` skips? It may not be asked then. */
 export function isSkipped(element: Element): boolean {
   let at: Element | null = element;
-  while (at && !isVisible(at)) {
-    const { parentElement, parentNode } = real(at) as Element;
-    at = parentElement ?? (parentNode as Partial<ShadowRoot> | null)?.host ?? null;
-  }
-  return !!at && at !== element && getComputedStyle(at).contentVisibility !== 'visible';
+  while (at && !isVisible(at)) at = parentOf(at);
+  if (!at || at === element) return false;
+  return getComputedStyle(at).contentVisibility !== 'visible' || hasHiddenBox(at);
 }

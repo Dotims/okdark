@@ -1,10 +1,10 @@
 # Colour model
 
-Status: **verified**, unless a part is marked **designed**. The code is `src/core/color`. The
-formulas come from `research/spike/ref-engine.js`. Two parts of section 4 were added in the product
-and are not in the reference engine: the rule for faint colours, and since 29.12.2026 the lines for
-pale greys (DECISIONS.md D52). JavaScript and the browser agree within 1/255 per channel on 1509
-colours in 3 roles, on pale colours with every preset and on see-through colours
+Status: **verified**. The code is `src/core/color`. The formulas come from
+`research/spike/ref-engine.js`. Three parts of section 4 were made in the product and are not in the
+reference engine: the rule for faint colours, the lines for pale greys (DECISIONS.md D52) and the
+role `bd` as it is since 29.12.2026 (D66). JavaScript and the browser agree within 1/255 per channel
+on 1509 colours in 3 roles, on pale colours with every preset and on see-through colours
 (`tests/browser/colour.spec.ts`). The invariants of section 7 and the random pairs of section 8 were
 measured again on 29.12.2026 with the code of the product, in the way of
 `research/spike/invariants.mjs` and `research/spike/contrast-study.mjs`.
@@ -54,11 +54,11 @@ Chrome clips the same way when it resolves an out-of-gamut `oklch()`, and the tw
 
 ## 2. Roles
 
-| Role | Used for                                                           | Intent                                                                                          |
-| ---- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `bg` | backgrounds, gradient stops, shadows, accent and scrollbar colours | light becomes dark, dark stays                                                                  |
-| `fg` | text, carets, text decoration, SVG fill and stroke                 | dark becomes light, light stays                                                                 |
-| `bd` | borders, outlines, column rules, thin shapes                       | greys land in a mid grey range that shows on a dark page, vivid colours stay as vivid as a fill |
+| Role | Used for                                                           | Intent                                                                                                      |
+| ---- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `bg` | backgrounds, gradient stops, shadows, accent and scrollbar colours | light becomes dark, dark stays                                                                              |
+| `fg` | text, carets, text decoration, SVG fill and stroke                 | dark becomes light, light stays                                                                             |
+| `bd` | borders, outlines, column rules, thin shapes                       | a grey line is about as clear as it was on the white page, up to 5:1. Vivid colours stay as vivid as a fill |
 
 Which property gets which role: REWRITE-RULES.md, section 2. A line colour does not always get
 `bd`: what the line is drawn on is checked first (REWRITE-RULES.md, section 16).
@@ -78,13 +78,15 @@ the range that `PARAM_RANGES` allows (`src/core/settings/migrate.ts`) is pulled 
 | `S`  | 0.3   | how much lighter source text lowers the floor                                                                                                                         |
 | `FC` | 0.17  | chroma cap for text that was lifted (keeps it inside sRGB)                                                                                                            |
 | `FU` | 10    | how fast the cap is released for text that was not lifted                                                                                                             |
-| `B0` | 0.62  | lightness that black borders map to                                                                                                                                   |
-| `B1` | 0.34  | slope for borders                                                                                                                                                     |
-| `DC` | 0.8   | chroma factor for grey borders                                                                                                                                        |
-| `BW` | 10    | how fast a border leaves the grey rule as its chroma grows: weight `min(1, C BW)`, which is 1 from chroma 0.1 on                                                      |
+| `B0` | 0.62  | lightness of a black line, and the most that a solid line gets                                                                                                        |
+| `B2` | 0.17  | lightness of a white line on a black ground. A lighter ground adds to it (section 4)                                                                                  |
+| `B3` | 0.9   | how much lighter a line gets on the way from white to black                                                                                                           |
 
 The lines for pale greys and the `glow` of another ground (section 4) have no parameter of their
 own. They follow from `A` and `K`.
+
+Until 29.12.2026 the role `bd` had `B1`, `DC` and `BW`. `migrate()` drops them from stored settings.
+The new slope is not called `B1`, because a stored one (0 to 0.4) would make every line dim.
 
 ## 4. Formulas
 
@@ -185,34 +187,58 @@ Output lightness is never below 0.715.
 ### bd
 
 ```
-inv = B0 - B1 L                       // the inverted line, the whole answer for greys
-w   = min(1, C BW)                    // 0 for greys, 1 from chroma 0.1 on
-L'  = inv + w max(0, min(L, top) - inv)
-C'  = C (DC + w (1 - min(1 - BC, d) - DC))
+white = B2 + 5 A^3                    // a white line: 0.2 with the default ground
+limit = 0.9 - (0.9 - B0) alpha        // B0 for a solid line, up to 0.9 for one that is hardly there
+floor = min(limit, white + B3 (1 - L) - min(C, 0.2))
+L'    = max(min(L, top), floor)       // top: that of the bg role
+C'    = the one of the bg role
 ```
 
-`top` and `d` are those of the `bg` role.
+So `bd` is `bg` with a floor: a line is never darker than the same colour as a fill, and has the
+same chroma. A line has to be seen beside the page, and a grey one as well as it was seen on white.
 
-Two rules, blended by chroma:
+**Greys.** Up to 4.5:1 a line has the contrast that it had, off by 7% at most with the default
+ground. Darker ones end at `B0`, which is `rgb(134, 134, 134)` and 5.15:1: a black table grid is
+clear and does not glare. A white line on a white page stays unseen. Contrast to the ground:
 
-- **Greys** (`w = 0`) are inverted: `L' = B0 - B1 L`, `C' = C DC`. Black borders become 0.62, white
-  borders 0.28. This part is **not** the identity on dark sources: a `#333` border in a dark section
-  becomes lighter (0.51). It is the best context-free choice we found for neutral lines: a tent like
-  `bg` makes black table borders vanish, a floor like `fg` makes light grid lines glare.
-- **Vivid colours** (`w = 1`, chroma 0.1 or more) get `L' = max(inv, lightness of the bg role)` and
-  the chroma of the `bg` role. A vivid border is never darker than the same colour used as a fill,
-  and for most colours it is the same colour bit for bit (section 7, invariant 11). The rim of a
-  primary button equals its fill (`#0d6efd`: both `rgb(4, 101, 239)`), a validation border keeps
-  its signal (`#dc3545`: `rgb(192, 37, 55)`), a focus outline stays visible.
-- Between chroma 0 and 0.1 the two blend linearly.
+| Line   | on the white page | default, "contrast" | "oled" | "soft" | default before |
+| ------ | ----------------- | ------------------- | ------ | ------ | -------------- |
+| `#fff` | 1.00              | 1.04                | 1.10   | 1.00   | 1.29           |
+| `#eee` | 1.16              | 1.22                | 1.25   | 1.18   | 1.36           |
+| `#ddd` | 1.36              | 1.36                | 1.35   | 1.34   | 1.44           |
+| `#ccc` | 1.61              | 1.60                | 1.59   | 1.61   | 1.55           |
+| `#bbb` | 1.92              | 1.92                | 1.90   | 1.94   | 1.67           |
+| `#aaa` | 2.32              | 2.36                | 2.33   | 2.42   | 1.78           |
+| `#888` | 3.54              | 3.62                | 3.60   | 3.69   | 2.08           |
+| `#777` | 4.48              | 4.49                | 4.49   | 4.54   | 2.29           |
+| `#333` | 12.63             | 5.15                | 5.77   | 4.73   | 3.26           |
+| `#000` | 21.00             | 5.15                | 5.77   | 4.73   | 5.15           |
 
-The first spike inverted every border. That dimmed exactly the borders that carry a meaning:
-`#0d6efd` came out as `rgb(0, 67, 175)` beside a fill of `rgb(4, 101, 239)`, `#dc3545` as
-`rgb(144, 11, 34)`. Decision record: DECISIONS.md, D24.
+`5 A^3` is there because the same step in contrast needs more light on a lighter ground. It is
+fitted to grounds from 0 to 0.25, the range of the dial in the popup. With a fixed 0.2 the lines
+were 12% too clear on black and 5% too dim with "soft".
 
-A formula sees one colour. What the line is drawn on matters more: a border can continue a surface,
-repeat the text colour or draw a tick. Those cases are picked out before this role is applied
-(REWRITE-RULES.md, section 16). Tuning candidate for the grey part: section 10.
+**See-through lines.** `rgb(0 0 0 / .1)` is the usual hairline of today. The limit of 0.62 is worked
+out for a solid line, and a black line of 10% cannot be seen with it. So the limit goes up as the
+alpha goes down. Contrast of a black line:
+
+| Alpha             | 5%   | 10%  | 12.5% | 20%  | 30%  |
+| ----------------- | ---- | ---- | ----- | ---- | ---- |
+| on the white page | 1.12 | 1.25 | 1.33  | 1.61 | 2.10 |
+| now               | 1.10 | 1.24 | 1.31  | 1.57 | 2.02 |
+| before            | 1.06 | 1.12 | 1.16  | 1.29 | 1.53 |
+
+**Vivid colours.** The chroma takes the floor away from them, so they keep the colour of the fill,
+bit for bit: the rim of a primary button equals the button (`#0d6efd`: both `rgb(4, 101, 239)`), a
+validation border keeps its signal (`#dc3545`: `rgb(192, 37, 55)`), a focus outline stays visible.
+Only the dark ones are lighter than their fill: `#004085` has 5.11, `#0000ee` 2.80. A chroma above
+0.2 (`VIVID_LINE`) counts as 0.2. Without that end the deepest blues lost light (`#0000ee` 1.99).
+
+What a formula cannot know is what the line is drawn on, and that matters more: a border can
+continue a surface, repeat the text colour or draw a tick. Those cases are picked out before this
+role is applied (REWRITE-RULES.md, section 16). A dark line that they do not catch in a dark part of
+a page becomes light (section 10, item 1). What was there before and why it changed: DECISIONS.md
+D24 and D66.
 
 ### Faint colours
 
@@ -223,14 +249,13 @@ hex byte is 0.302:
 
 ```
 faint = max(0, 1000 (0.305 - alpha))
-bg:     line = A + K (1 - L) + M C + glow min(1, 10 C + 5 (1 - L)) + faint
-bd:     the same line, and w = min(1, C BW + faint)
+line  = A + K (1 - L) + M C + glow min(1, 10 C + 5 (1 - L)) + faint      // for bg and bd
 ```
 
 At 30% and below the line lies above every colour, so `bg` returns the colour unchanged. `bd`
-returns a light line unchanged and still puts a dark one on the inverted line: a faint black
-hairline on white becomes a faint grey one. `fg` does not ask for the alpha: faint text is text. On
-a light page a faint light surface is hardly visible, before and after.
+returns a light line unchanged and still lifts a dark one to its floor: a faint black hairline on
+white becomes a faint light one. `fg` does not ask for the alpha: faint text is text. On a light
+page a faint light surface is hardly visible, before and after.
 
 The rule does not hold inside gradients, shadows and other values of several tokens. A low alpha is
 one end of a fade there, and white that fades out must stay a pair with the opaque white it comes
@@ -261,7 +286,7 @@ Used when the source is not a literal. `X` is any CSS colour expression. Constan
 ```css
 /* bg */ oklch(from X min(l, max(0.782 - 0.6 * l + 0.5 * c, min(1.7929 - 1.6109 * l, 0.7197 - 0.4725 * l))) calc(c * (1 - clamp(0, 1.6 * l - 0.5 * c - 0.782, 0.2))) h / alpha)
 /* fg */ oklch(from X max(l, 0.93 - 0.3 * l) min(c, 0.17 + 10 * max(0, 1.3 * l - 0.93)) h / alpha)
-/* bd */ oklch(from X calc(0.62 - 0.34 * l + min(1, c * 10) * max(0, min(l, max(0.782 - 0.6 * l + 0.5 * c, min(1.7929 - 1.6109 * l, 0.7197 - 0.4725 * l))) - 0.62 + 0.34 * l)) calc(c * (0.8 + min(1, c * 10) * (0.2 - clamp(0, 1.6 * l - 0.5 * c - 0.782, 0.2)))) h / alpha)
+/* bd */ oklch(from X max(min(l, max(0.782 - 0.6 * l + 0.5 * c, min(1.7929 - 1.6109 * l, 0.7197 - 0.4725 * l))), min(0.62, 1.1001 - 0.9 * l - min(c, 0.2))) calc(c * (1 - clamp(0, 1.6 * l - 0.5 * c - 0.782, 0.2))) h / alpha)
 ```
 
 Derivation of the constants, so the renderer can build the strings from any parameter set. A line
@@ -274,13 +299,14 @@ PALE   : (white + rise) - rise*l      white = A, rise = ground / (1.05 max(A, 0.
 MIDDLE : (white + rise) - rise*l      rise = s, white = stays - s (1 - stays)
 TOP    : min(l, max(LINE, min(PALE, MIDDLE)))
 CUT    : clamp(0, (1+K)*l - M*c - (A+K), 1-BC)
+FLOOR  : min(B0, (B2 + 5 A^3 + B3) - B3*l - min(c, 0.2))
 
 bg lightness : TOP
 bg chroma    : c * (1 - CUT)
 fg lightness : max(l, T - S*l)
 fg chroma    : min(c, FC + FU * max(0, (1+S)*l - T))
-bd lightness : B0 - B1*l + min(1, c*BW) * max(0, TOP - B0 + B1*l)
-bd chroma    : c * (DC + min(1, c*BW) * ((1-DC) - CUT))
+bd lightness : max(TOP, FLOOR)
+bd chroma    : c * (1 - CUT)
 ```
 
 With another ground than the default one `LINE` gets `+ glow * min(1, 10*c + 5 - 5*l)` and the first
@@ -292,9 +318,9 @@ argument that is clamped in `CUT` gets the same with a minus. For a lighter grou
 ```
 
 When the text of `X` names an alpha, the form also carries the rule for faint colours (`sheer` in
-`src/core/color/css-form.ts`). With `F = max(0, 305 - 1000 * alpha)` the `LINE` gets `+ F`, the
-weight `c*BW` gets `+ F`, and the first argument that is clamped in `CUT` gets `- F`. A bare
-`var(--x)` names none, so it gets the short form.
+`src/core/color/css-form.ts`). With `F = max(0, 305 - 1000 * alpha)` the `LINE` gets `+ F` and the
+first argument that is clamped in `CUT` gets `- F`. In `FLOOR` the `B0` becomes
+`0.9 - (0.9 - B0) * alpha`. A bare `var(--x)` names no alpha, so it gets the short form.
 
 Print numbers with at most 4 decimals.
 
@@ -346,33 +372,33 @@ decimals. In a mirror an opaque one is written as hex, beside the colour of the 
 
 ## 7. Invariants
 
-Measured on 200 000 random sRGB colours. Unit tests: `tests/unit/color/invariants.test.ts`, with
-20 000 colours. Number 8 is `tests/browser/colour.spec.ts`. All of them are about opaque colours,
-except number 12. Numbers 1, 3, 4, 5 and 15 are tested with every preset and with `A = 0.25`, the
-lightest ground of the slider, numbers 8 and 13 with every preset, number 14 with "oled" and "soft",
+Measured on 400 000 random sRGB colours, 395 416 different ones. Unit tests:
+`tests/unit/color/invariants.test.ts`, with 20 000 colours. Number 8 is
+`tests/browser/colour.spec.ts`. All of them are about opaque colours, except number 12 and the end
+of number 10. Numbers 1, 3, 4, 5, 10 and 15 are tested with every preset and with `A = 0.25`, the
+lightest ground of the dial, numbers 8 and 13 with every preset, number 14 with "oled" and "soft",
 the others with the default one. The numbers in brackets are for the default one.
 
-How far to trust the sample: its random generator repeats itself (PITFALLS.md P112), so the 200 000
-colours are 12 442 different ones, and so are the 20 000 of the unit tests. Checked once more by
-hand, with an even generator and 400 000 colours (29.12.2026, the script is not in the repository):
-1 to 6 and 11 hold without an exception, and the exceptions of 7 and 9 are named there.
+How far to trust the sample: until 29.12.2026 the random generator of these tests repeated itself
+(PITFALLS.md P112). It is an even one now, `seed * 48271 % 2147483647`. A test of 20 000 colours
+still does not see what one colour in 100 000 does, so the numbers below are from a run with 400 000
+(29.12.2026, the script is not in the repository).
 
-1. `bg(x) == x`, bit for bit, whenever `L <= min(A, 0.182) + K(1-L) + M C` (58 906 of the sample, 0
+1. `bg(x) == x`, bit for bit, whenever `L <= min(A, 0.182) + K(1-L) + M C` (114 037 of the sample, 0
    exceptions).
 2. `fg(x) == x`, bit for bit, whenever `L >= T - S L` and `C <= FC + FU (L - (T - S L))`
-   (67 843 of the sample, 0 exceptions).
+   (138 930 of the sample, 0 exceptions).
 3. `bg` output lightness is at most `(0.182 + K + M C) / (1 + K)`, whatever `A` is. Measured
-   maximum: 0.5815.
+   maximum: 0.581.
 4. `fg` output lightness is at least `T / (1 + S)`. Measured minimum: 0.7154.
 5. `bg`, `fg` and `bd` are continuous. Test bounds for M1: a step of 0.001 in L or in C moves the
    output (the OKLCH triple before the sRGB clip) by less than 0.002 in L and in C, with one
    exception: the chroma of `fg` for a step in L, bound 0.015. That one is the chroma cap of `fg`
-   being released, `FU (1 + S)` per unit of L. Measured maxima (200 000 colours per role):
+   being released, `FU (1 + S)` per unit of L. Measured maxima:
    - `bg`: a step in L moves L by 0.0016 (the slope of `pale`) and C by 0.00051, a step in C moves L
-     by 0.0005 and C by 0.00114;
+     by 0.0005 and C by 0.00115;
    - `fg`: a step in L moves L by 0.001 and C by 0.013, a step in C moves L by 0 and C by 0.001;
-   - `bd`: a step in L moves L by 0.001 and C by 0.00051, a step in C moves L by 0.00124 and C by
-     0.00122.
+   - `bd`: as `bg`, only that a step in C moves L by 0.001 (`- min(C, 0.2)`).
 
    The black preset is steeper: next to white a step in L moves the L of `bg` by 0.0074, and a step
    in C moves it by 0.0023. Its bounds for `bg` and `bd` are 0.0075 and 0.0024. It cannot be much
@@ -380,27 +406,31 @@ hand, with an even generator and 400 000 colours (29.12.2026, the script is not 
    slope of at least 5.93 to keep its step (number 13). The formula has 7.44.
 
    What can be seen of it is small. One byte more in the source moves `bg` by at most 3 bytes, and
-   the contrast of the two results stays below 1.045. With the black preset the colours of the test
-   come to 5 bytes and 1.043, the 400 000 to 6 bytes and 1.058.
+   the contrast of the two results stays below 1.045. With the black preset it is 6 bytes and 1.058,
+   and the test allows 6 and 1.06.
 
-6. The roles return hue and alpha unchanged: 0 of 600 000 calls changed the hue. Test this on the
+6. The roles return hue and alpha unchanged: 0 of 1 200 000 calls changed the hue. Test this on the
    OKLCH triple that the role returns, not on the bytes: the sRGB clip afterwards can move the hue
    of a result that lies outside sRGB.
-7. `bg(bg(x)) == bg(x)`: 4 of the 400 000 colours differ, by 1/255. `fg(fg(x))` differs from `fg(x)`
-   by more than 1/255 in 95 of 200 000 cases (maximum 19/255). Those are saturated colours that the
-   first pass pushed outside sRGB, where the clip changes them. Test `fg` idempotence with "at most
-   0.1% of cases above 1/255".
+7. `bg(bg(x)) == bg(x)`, up to a byte: 12 of the 400 000 colours move once more, by 1/255. The test
+   allows 1 of 5000. `fg(fg(x))` differs from `fg(x)` by more than 1/255 for 194 of them (0.05%), by
+   28 at most. Those are saturated colours that the first pass pushed outside sRGB, where the clip
+   changes them. The test allows 0.1%.
 8. The JavaScript result and the browser's result for the CSS form differ by at most 1/255 per
    channel (browser test, port of `js-vs-browser.mjs`). With every preset this is tested once more on
    the greys above 120 and on 3 tints of each.
 9. Light text on a darker background keeps its contrast: `fg` never lowers lightness and `bg` never
-   raises it. None of the pairs of the test loses more than 0.02. With the even generator 60 of
-   136 251 do, by 0.08 at most: a strong green loses some chroma, and with it some luminance.
-10. `bd` of a grey lies on the inverted line `B0 - B1 L`: all 256 greys. Output lightness over the
-    400 000 colours: 0.2803 to 0.6014 (the line itself ends at 0.62, for black).
-11. For a chroma of `1 / BW` (0.1) or more, the output lightness of `bd` is never below that of
-    `bg` (152 020 of the sample, 0 exceptions), and `bd(x) == bg(x)`, bit for bit, whenever the `bg`
-    lightness is at least `B0 - B1 L` (127 448 of them, 0 exceptions).
+   raises it. A strong green loses some chroma, and with it some luminance: 61 of 135 976 pairs lose
+   more than 0.02, and 0.093 at most. The test allows 0.1, and more than 0.02 for 1 pair of 1000.
+10. A grey line up to 4.5:1 has the contrast to the new ground that it had to white: off by 6.6% at
+    most and by 2.1% on average with the default ground (10.8% and 2.1% with "oled", 5.3% and 2.4%
+    with "soft", 7.9% and 3.8% with `A = 0.25`). Darker ones end between 4.2 and 5.8. Black lines
+    with an alpha of 3 to 30% are off by 4.0% at most (11.8% with "oled"). The test allows 8%, and
+    12% on black.
+11. `bd` is never darker than `bg`, and has the same chroma and the same hue (0 exceptions).
+    `bd(x) == bg(x)`, bit for bit, whenever the lightness of `bg` is at least the floor: 71.9% of
+    all colours, 82.4% of those with a chroma of 0.1 or more. Output lightness of `bd`: 0.193 to
+    0.62.
 12. With an alpha of up to 30%, also written as a hex byte, `bg(x) == x` for every colour and
     `bd(x) == x` for a light one.
 13. A grey from 255 to 221 stands out from the new ground as it stood out from white: the contrast
@@ -409,8 +439,9 @@ hand, with an even generator and 400 000 colours (29.12.2026, the script is not 
 14. With another ground a vivid colour and a dark grey come out as with the default one, bit for bit
     (`#0d6efd`, `#ff9900`, `#dc3545`, `#505050`).
 15. Of the random pairs with a contrast of at least 4.5 at most 12% end below 4.5, with "contrast"
-    at most 3%. None of the sample ends below 3. No preset gives a pair that ends below 4.5 less
-    than the default one does. What a larger sample shows is in section 8.
+    at most 3%. None ends below 2.9, and at most 1 of 1000 below 3. No preset gives a pair that ends
+    below 4.5 less than the default one does. The lightest ground of the dial does (`A = 0.25`): for
+    about 1 pair of 1200, by 0.24 at most. What a larger sample shows is in section 8.
 
 ## 8. Contrast behaviour (measured, not guaranteed)
 
@@ -432,12 +463,13 @@ contrast between an arbitrary pair is not guaranteed. What was measured:
 As long as every fill moved with the ground, 2 of these rows were other ones. "oled" was at 0%,
 because its vivid fills were nearly black. "soft" was at 21.6% and 1.1%, with 2.72 as the worst.
 
-These 60 000 pairs are only 739 different ones, because the generator repeats itself (PITFALLS.md
-P112). The test of number 15 has the same generator and sees about 630. With 2 even generators and
-400 000 pairs each (29.12.2026) default, "oled" and "soft" are at 9.4% and 9.5%, with 5 and 4 pairs
-below 3 and 2.96 as the worst: `rgb(152, 11, 45)` on `rgb(7, 221, 18)`, 4.69 before. "contrast" is
-at 1.9%, with none below 3 and 3.58 as the worst. So 0% below 3 is true for the sample and not for
-every pair.
+These 60 000 pairs are only 739 different ones, because the generator of `research/` repeats itself
+(PITFALLS.md P112). With 2 even generators and 400 000 pairs each (29.12.2026) default, "oled" and
+"soft" are at 9.4% and 9.5%, with 5 and 4 pairs below 3 and 2.96 as the worst: `rgb(152, 11, 45)` on
+`rgb(7, 221, 18)`, 4.69 before. "contrast" is at 1.9%, with none below 3 and 3.58 as the worst. So
+0% below 3 is true for the sample and not for every pair. The test of number 15 has an even
+generator since then. With 4 seeds it came to 8.9 to 9.5%, with "contrast" 1.8 to 1.9%, and 0 to 2
+of about 24 000 pairs below 3, with 2.92 as the worst.
 
 Random pairs are far more saturated than real pages, so read the table as a stress test.
 All losses are dark text on a vivid background. That is the weak spot of the model: a vivid
@@ -477,24 +509,30 @@ body text on its light grey 14.63, 11.21. Muted grey on white 4.69, 8.82. Link b
 8.16. White on Bootstrap primary 4.50, 5.11. Black on amber 12.88, 8.87. Black on pure red 5.25,
 4.55.
 
-### The pair rule (designed, numbers verified, not built)
+### The pair rule (measured, not built)
 
 When one style rule declares both `color` and `background-color` as literals, the pair is known and
-can be repaired at rewrite time:
+could be repaired at rewrite time:
 
 ```
 b' = bg(b)    f' = fg(f)    want = min(contrast(f, b), 4.5)
 if contrast(f', b') >= want: done
 else raise the lightness of f' in steps of 0.025 (reduce chroma as it nears 1) until contrast >= want
-if white is not enough: lower the lightness of f' in steps of 0.025 until contrast >= want
-if nothing reaches it: keep the best candidate
 ```
 
-Measured on the same 60 000 pairs with the defaults: the rule changes 10.6% of the pairs and
-afterwards 0 are below 4.5. It never touches a pair that is already fine, so ordinary pages are not
-affected. It belongs to milestone M7 (task "pair rule"), because it needs the audit to prove that
-it helps on real pages. It cannot help when the two colours come from different rules or from
-variables. Those cases are what the parameters above and the audit of M7 are for.
+It was built as a patch on 29.12.2026, measured and taken out again (DECISIONS.md D67). Pages do not
+write the pairs that it repairs:
+
+| Where                                 | rules with both colours | changed by it              |
+| ------------------------------------- | ----------------------- | -------------------------- |
+| test pages                            | 260                     | 2, both in F10             |
+| 19 real pages                         | 1014                    | 0                          |
+| 18 CSS frameworks                     | 2651                    | 5, all of them in AdminLTE |
+| random pairs with 4.5 or more, before | 7178                    | 10.3%                      |
+
+On 6 of the real pages (14 465 texts) not one text changed. It costs 528 bytes of the engine. What
+people write, white on a brand colour or dark text on a tint, is right by the formulas, and the
+common case is out of its reach: the text in one rule and the ground in another, or a variable.
 
 ## 9. Test vectors
 
@@ -512,27 +550,27 @@ again to get rid of a red test. That the values are right is what the invariants
 browser test are for.
 
 `research/spike/vectors.json` is history: it holds the answers of the reference engine, which has
-neither the lines for pale greys nor the rule for faint colours. Extract:
+neither the lines for pale greys nor the rule for faint colours, and another `bd`. Extract:
 
 | Input                       | bg                      | fg                         | bd                      |
 | --------------------------- | ----------------------- | -------------------------- | ----------------------- |
-| `#ffffff`                   | `rgb(18, 18, 18)`       | `rgb(255, 255, 255)`       | `rgb(41, 41, 41)`       |
+| `#ffffff`                   | `rgb(18, 18, 18)`       | `rgb(255, 255, 255)`       | `rgb(22, 22, 22)`       |
 | `#000000`                   | `rgb(0, 0, 0)`          | `rgb(232, 232, 232)`       | `rgb(134, 134, 134)`    |
-| `#f8f9fa`                   | `rgb(24, 25, 25)`       | `rgb(248, 249, 250)`       | `rgb(42, 42, 43)`       |
-| `#dee2e6`                   | `rgb(41, 43, 46)`       | `rgb(222, 226, 230)`       | `rgb(46, 49, 51)`       |
-| `#6c757d`                   | `rgb(80, 88, 95)`       | `rgb(170, 179, 188)`       | `rgb(75, 82, 88)`       |
-| `#212529`                   | `rgb(33, 37, 41)`       | `rgb(201, 207, 212)`       | `rgb(105, 108, 112)`    |
-| `#808080`                   | `rgb(81, 81, 81)`       | `rgb(174, 174, 174)`       | `rgb(76, 76, 76)`       |
-| `#f5f0e6`                   | `rgb(37, 34, 28)`       | `rgb(245, 240, 230)`       | `rgb(47, 44, 38)`       |
+| `#f8f9fa`                   | `rgb(24, 25, 25)`       | `rgb(248, 249, 250)`       | `rgb(25, 25, 26)`       |
+| `#dee2e6`                   | `rgb(41, 43, 46)`       | `rgb(222, 226, 230)`       | `rgb(41, 43, 46)`       |
+| `#6c757d`                   | `rgb(80, 88, 95)`       | `rgb(170, 179, 188)`       | `rgb(116, 124, 131)`    |
+| `#212529`                   | `rgb(33, 37, 41)`       | `rgb(201, 207, 212)`       | `rgb(130, 135, 140)`    |
+| `#808080`                   | `rgb(81, 81, 81)`       | `rgb(174, 174, 174)`       | `rgb(116, 116, 116)`    |
+| `#f5f0e6`                   | `rgb(37, 34, 28)`       | `rgb(245, 240, 230)`       | `rgb(37, 34, 28)`       |
 | `#ffff00`                   | `rgb(56, 49, 0)`        | `rgb(255, 255, 0)`         | `rgb(56, 49, 0)`        |
 | `#ffc107`                   | `rgb(94, 50, 0)`        | `rgb(255, 193, 7)`         | `rgb(94, 50, 0)`        |
 | `#ff0000`                   | `rgb(211, 0, 0)`        | `rgb(255, 124, 106)`       | `rgb(211, 0, 0)`        |
 | `#198754`                   | `rgb(12, 122, 74)`      | `rgb(104, 202, 147)`       | `rgb(12, 122, 74)`      |
-| `#0000ee`                   | `rgb(0, 0, 238)`        | `rgb(134, 186, 255)`       | `rgb(0, 42, 254)`       |
+| `#0000ee`                   | `rgb(0, 0, 238)`        | `rgb(134, 186, 255)`       | `rgb(1, 62, 255)`       |
 | `#0d6efd`                   | `rgb(4, 101, 239)`      | `rgb(109, 174, 255)`       | `rgb(4, 101, 239)`      |
 | `#6366f1`                   | `rgb(86, 87, 217)`      | `rgb(150, 162, 255)`       | `rgb(86, 87, 217)`      |
-| `#101418`                   | `rgb(16, 20, 24)`       | `rgb(208, 214, 220)`       | `rgb(111, 116, 120)`    |
-| `rgba(255, 255, 255, 0.8)`  | `rgba(18, 18, 18, 0.8)` | `rgba(255, 255, 255, 0.8)` | `rgba(41, 41, 41, 0.8)` |
+| `#101418`                   | `rgb(16, 20, 24)`       | `rgb(208, 214, 220)`       | `rgb(129, 135, 140)`    |
+| `rgba(255, 255, 255, 0.8)`  | `rgba(18, 18, 18, 0.8)` | `rgba(255, 255, 255, 0.8)` | `rgba(22, 22, 22, 0.8)` |
 | `oklch(0.637 0.237 25.331)` | `rgb(196, 4, 30)`       | `rgb(255, 121, 114)`       | `rgb(196, 4, 30)`       |
 
 ## 10. Tuning
@@ -551,13 +589,11 @@ The defaults were chosen with the measurements of section 8 and checked by eye o
 
 Known things to look at, in this order:
 
-1. The grey part of `bd` in dark sections: a `#333` border in a dark section becomes lighter (0.51)
+1. Lines in dark sections. A `#333` line in a dark part of a page becomes `rgb(134, 134, 134)`
    whenever the line rules do not catch it first (REWRITE-RULES.md R47: a line on a surface that
-   stays is kept, but only when that surface is found in the same sheet). Candidate:
-   `B0 0.5, B1 0.2`. It was tried on F07 when that fixture was built, and it hurts the marks that
-   are drawn with grey borders: a caret falls from 3.26 to 2.36, a chevron from 5.15 to 3.12. The
-   roll-off for near white borders that the first plan asked for is no longer a parameter question:
-   a border that repeats its own surface now continues it (R47).
+   stays is kept, but only when that surface is found in the same sheet). It is not the usual case:
+   on 19 real pages the lines on dark parts that the lookup did not find made 409 of 332 932 px, and
+   all of them were near white ones.
 2. Presets: "default" as above, "oled" with `A = 0`, "soft" with `A = 0.22`, "contrast" with
    `M = 0.3` (`PRESETS` in `roles.ts`, chosen in the popup and on the options page). They were
    checked on F10 and on the form pages (section 8). One thing is left: a strong button keeps the
@@ -565,16 +601,14 @@ Known things to look at, in this order:
    `#007bff` stays at 3.98 for that reason, where the darker fill of the preset would give 6.6.
 3. A tint for neutrals (Dark Reader's warm look) is not in v1. It needs the OKLab form of the CSS
    expression, see DECISIONS.md, "Later".
-4. Mid grey ink drawn with borders. The inverted line maps mid greys to mid greys (`#888` becomes
-   `rgb(73, 73, 73)`), which suits a hairline and is too dim for a small solid mark: the grey
-   triangle of a select falls from 3.54 to 2.08 (`research/spike/controls.mjs`, fixture F07).
-   Tune `B0` and `B1` on F07 together with item 1, and check tables and grids in the same run so
-   that light grid lines do not start to glare.
+4. A line that is drawn with a shadow: `box-shadow: 0 0 0 1px rgb(0 0 0 / .1)`, the edge of cards
+   and buttons in some frameworks. A shadow gets the role `bg` (REWRITE-RULES.md R28), so this line
+   goes from 1.25 to 1.01. In 18 CSS frameworks 179 of 2181 shadows are such lines (limit L45).
 5. A white knob on a light grey track (REWRITE-RULES.md, limit L13): both colours are backgrounds,
    both get dark, and the pair goes from 1.61 to 1.48. Before the lines for pale greys it was 1.27.
-6. A candidate only, not a rule of v1: the surface lookup of R48 could fall back to the page
-   background (the `body`, `html` or `:root` entry of the same sheet's index) when it finds
-   nothing. Expected gain: the borders of a natively dark page stay as they are before detection
-   (M7) exists, and a border in the page colour continues the page. Risk: a line inside a dark
-   component of a light page whose surface the lookup cannot see. Measure on F11, F12 and the
-   owner's sites in M7 before adopting it.
+   No number of these roles can turn the knob into a light one. It needs a rule of its own.
+6. Tried and not built: when the surface lookup of R48 finds nothing, take the background that the
+   same sheet gives to `body`, `html` or `:root`. It is 50 bytes. The numbers of 7 test pages stayed
+   the same, and of 743 borders on 6 real pages none got another colour (29.12.2026, DECISIONS.md
+   D67). What it was meant for is done by the detection of dark pages, and a white line on a white
+   page is unseen with the lines of today.

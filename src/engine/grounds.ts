@@ -2,7 +2,7 @@ import { contrast, type Rgb, rgbOf } from '../core/color/contrast.ts';
 import { type Color, parseColor } from '../core/color/parse.ts';
 import { real } from './form.ts';
 import { currentRender, hasOwnHalves } from './sheets.ts';
-import { isVisible } from './style.ts';
+import { isSkipped, isVisible, parentOf } from './style.ts';
 import { isLifted } from './written.ts';
 
 // What an element of the page lies on (docs/RUNTIME.md section 16).
@@ -19,11 +19,6 @@ export type Ground = {
 export function solid(text: string): Color | null {
   const color = parseColor(text);
   return color && color[3] > 0.5 ? color : null;
-}
-
-export function parentOf(element: Element): Element | null {
-  const { assignedSlot, parentElement, parentNode } = real(element);
-  return assignedSlot ?? parentElement ?? (parentNode as Partial<ShadowRoot> | null)?.host ?? null;
 }
 
 export const isIn = (element: Element, container: Element) => real(container).contains(element);
@@ -188,10 +183,8 @@ const CLOSED = /^(?:svg|img|video|canvas|iframe|object|embed|select|script|style
 /** It has no box, but what is in it has. `isIn`: what it is in is shown. */
 function isWrapper(element: Element, isIn: boolean): boolean {
   const parent = parentOf(element);
-  // in a part that is skipped nothing may be asked
-  const isSkipped = () => getComputedStyle(parent!).contentVisibility !== 'visible';
-  if (parent && ((!isIn && !isVisible(parent)) || isSkipped())) return false;
-  return getComputedStyle(element).display === 'contents';
+  if (parent && !isIn && !isVisible(parent)) return false;
+  return !isSkipped(element) && getComputedStyle(element).display === 'contents';
 }
 
 /**

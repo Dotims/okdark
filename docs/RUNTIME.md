@@ -134,7 +134,9 @@ Rules:
   sheet.
 - On a later visit a sheet that is kept needs no walk and no text (section 12). Condition 2 is then
   true only until its template is there. A sheet whose rules the page may not read waits for the
-  answer of the cache.
+  answer of the cache, and so does the curtain for a link to one. When its mirror was kept, the
+  curtain waits for nothing more, not even for the browser to load the file: the mirror comes with
+  the sheet, before the next paint (`fetchForeign()` in `src/engine/engine.ts`, DECISIONS.md D72).
 
 Before any page sheet has loaded there is nothing to hide: `color-scheme: dark` alone gives a dark
 canvas and light default text.
@@ -405,11 +407,12 @@ It never asks for what the policy of the page has stopped: `securitypolicyviolat
 and for the time before the engine came the reports that the browser keeps (`ReportingObserver` with
 `buffered: true`). Nor for what the browser could not load.
 
-1. As soon as the element is seen (mutation record or first scan), its text is wanted. If it may be
-   asked for, the `css.fetch` starts at once, in parallel with the browser's own load. If not, it
-   waits until the browser has loaded this sheet, or something else from its origin. When the media
-   of the link match, the curtain waits for the text from that moment. Texts are kept per absolute
-   URL, once per document (`src/engine/texts.ts`).
+1. As soon as a link is seen whose media match (mutation record or first scan), its text is wanted,
+   and the curtain waits for it. Unless an earlier visit has kept its mirror: then the text is only
+   compared, later (section 12). If it may be asked for, the `css.fetch` starts at once, in parallel
+   with the browser's own load. If not, it waits until the browser has loaded this sheet, or
+   something else from its origin. Texts are kept per absolute URL, once per document
+   (`src/engine/texts.ts`).
 2. For a `<link>`, or an `@import` in a readable sheet, the event can be over before the engine came,
    and an `error` of a `<style>` does not say which import it means. Then one request in the tab
    finds it out (`tryLoading()`):
@@ -438,12 +441,14 @@ A sheet that was stopped or could not be loaded is `empty`, and so is one for wh
 HTTP 404 or 410 or a file that is no style sheet: the browser has no rules of it either. Any other
 failure of the fetch gives state `failed`.
 
-A link whose media does not match the screen (the `media="print" onload` trick) is fetched too, but
-nothing waits for it. A link with a `crossorigin` attribute is readable once it has loaded and is
-walked like a same-origin sheet. Any other sheet whose `cssRules` throws (a same-origin URL that
-redirects to another origin) takes the same steps from the moment the throw is seen. A text of the
-page's own origin is asked for in the page first, with its own credentials, and only then in the
-worker. The worker's own checks (ARCHITECTURE.md, section 8) apply to every `css.fetch`.
+The text of a link whose media do not match is asked for when the browser has its sheet, and the
+curtain does not wait for the file. A sheet for print is left alone until its media change: with the
+`media="print" onload` trick its text is asked for only then. A link with a `crossorigin` attribute
+is readable once it has loaded and is walked like a same-origin sheet. Any other sheet whose
+`cssRules` throws (a same-origin URL that redirects to another origin) takes the same steps from the
+moment the throw is seen. A text of the page's own origin is asked for in the page first, with its
+own credentials, and only then in the worker. The worker's own checks (ARCHITECTURE.md, section 8)
+apply to every `css.fetch`.
 
 Why the curtain waits from the discovery on: an earlier draft began at `load`. A slow cross-origin
 sheet that had not loaded when the gate opened then met no curtain (condition 2 of section 3 was
@@ -529,7 +534,8 @@ Such a text needs no rule of its own (DECISIONS.md, D58). So a root has 2 lists:
 
 The state of a document (`Status` in `src/engine/messages.ts`): what the engine does there (`mode`,
 `native`), the last `verdict` of section 10, whether Chrome's flag is on (`chromeFlag`), whether
-something could not be mirrored (`degraded`), whether the engine gave up (`gaveUp`), and the counts:
+Dark Reader is at work in the page too (`rival`, section 10), whether something could not be
+mirrored (`degraded`), whether the engine gave up (`gaveUp`), and the counts:
 
 - sheets `ok`, `empty`, `pending`, `failed` (an import that could not be read counts here too);
 - rules with `lost` longhands (R25), after the late fix-up;
@@ -546,17 +552,18 @@ once, with its current text. The other sheets we adopt (curtain, base, attribute
 kept, invert) are no mirrors of a page sheet and are not counted.
 
 **The mark on the icon** is a `!`. It means that okdark is asked for on this page and cannot do all
-of its work: the mode is not `off`, and one of `degraded`, `chromeFlag` and `gaveUp` is true
-(`isMarked()` in `src/engine/messages.ts`, used by the engine and by the worker). The top frame
-sends its status to the service worker when that becomes true, and again when it no longer is:
-250 ms after the change, and never while the page is only prerendered. The worker keeps the last one
-of each tab and sets the mark. The popup asks the engine of the top frame itself (`status.get`).
-Inner frames report nothing (their coverage is not shown anywhere).
+of its work: the mode is not `off`, and one of `degraded`, `chromeFlag`, `rival` and `gaveUp` is
+true (`isMarked()` in `src/engine/messages.ts`, used by the engine and by the worker). The top frame
+sends its status to the service worker when that becomes true, and again when it no longer is: 250
+ms after the change, and never while the page is only prerendered. The worker keeps the last one of
+each tab and sets the mark. The popup asks the engine of the top frame itself (`status.get`). Inner
+frames report nothing (their coverage is not shown anywhere).
 
-**Errors.** Every entry point of the engine runs inside `guard()` (`src/engine/guard.ts`): an error
-of ours is counted and never reaches the page. At the third error in a document the engine takes
+**Errors.** The entry points of the engine run inside `guard()` (`src/engine/guard.ts`): an error of
+ours is counted and never reaches the page. At the third error in a document the engine takes
 everything back, reports `gaveUp` and stays away until the next load. A read of the settings that
-fails ends it at once, because nothing works without them.
+fails ends it at once, because nothing works without them. The very start (`run()` in `start.ts`)
+has no guard yet (STATUS.md, "What is open").
 
 - The first look at a root (`follow()` in `engine.ts`) and the look at the page (`check()` in
   `start.ts`) are entry points of their own. A root is on the list for `reconcile()` before it is
@@ -566,6 +573,10 @@ fails ends it at once, because nothing works without them.
 - Tests in `tests/e2e/odd-pages.spec.ts`, on pages that hide what the engine reads: "what cannot be
   read is counted, and the rest of the page is dark", "an engine that fails 3 times takes everything
   back and stays away", "a storm of events that look like ours breaks nothing".
+- `tests/e2e/failing.spec.ts` breaks the engine itself. A copy of the extension gets a line in front
+  of `engine.js`, and from a certain moment on no rule can be read in our world. Then 50 new rules
+  come, each one a hint of the hook script: after 3 errors the page has its own colours, and a
+  second storm adds no error.
 
 ## 9. Hook script (MAIN world)
 
@@ -705,13 +716,36 @@ One light ground does not mean `light`: one with light letters (above 0.6) in a 
 70% on, else `mixed`. The samples alone would not do, because many light pages begin with a dark
 part (DECISIONS.md, D59). What this does not find: limits L42 and L43.
 
+**Pages that turn their colours around.** Some pages make their dark mode with one filter over
+everything, `html.night { filter: invert(1) hue-rotate(180deg) }`, and turn their pictures back with
+the same filter on `img`. Their colours are light, and dark is what is seen. So every lightness of
+the measure is read as it is seen when exactly one of `html` and `body` has a filter that turns
+(`isTurned()` in `native.ts`, `inverted()` in `src/core/color/oklch.ts`). Two such filters cancel
+each other. The page counts as dark and is left alone.
+
+A mirror takes such a filter away (REWRITE-RULES.md R58), so with our sheets in the page it cannot
+be seen. The mirror leaves the helper `--dm--turns` instead. When `html` or `body` has it, the
+mirrors do not answer the question, and the page is measured. That is also the only moment to ask
+for the filter itself: `measure()` gives back `{ verdict, turns }`. Until 29.12.2026 such a page
+lost its filter, its pictures kept theirs, and photos came out as negatives. No such page is one
+with a light layer in `mix-blend-mode: difference` over everything, which gets dark like any other,
+and one that turns an element inside of `body` (limit L46). Test: "a page whose dark mode turns all
+its colours around, but not its pictures" (DECISIONS.md, D68).
+
+**Dark Reader in the same page.** It leaves a mark on `<html>` (`data-darkreader-mode`, `hasRival()`
+in `start.ts`). The page is measured as dark and left alone, but the verdict is not stored: without
+the other extension the page would be light. The status says `rival`, so the icon has its mark
+(section 8), and the popup says that only one of the two should be on and does not offer "Darken
+anyway". Test: "a page that Dark Reader has darkened does not count as dark by itself".
+
 **Act.**
 
 - Verdict `dark` in smart mode: switch to **native state**: remove mirrors, inline and attribute
   sheets, give back the pictures of the page (section 15), keep one rule
   `:where(:root) { color-scheme: dark }` (zero specificity, so any declaration of the page wins; it
-  only darkens scrollbars and unstyled controls of a dark page that declared nothing). Store the
-  verdict (below).
+  only darkens scrollbars and unstyled controls of a dark page that declared nothing). In a page
+  that turns its colours around not even that stays: its light controls are dark ones when they are
+  turned. Store the verdict (below).
 - Next visit starts in native state: no walk. The curtain is adopted at document start as always,
   because the verdict is only known when the gate's read returns (5 to 124 ms). It is dark like the
   page, and it is dropped when the gate opens. The measure runs as soon as the page can be judged.
@@ -723,10 +757,10 @@ part (DECISIONS.md, D59). What this does not find: limits L42 and L43.
   switches detection off.
 
 **Look again when the theme may have changed.** A cheap look comes first: in native state the
-measure without the scratch sheet, in smart mode a comparison of four values with those of the last
-measure (background of `body` and `html`, text colour, `color-scheme`; where a transition is
-running, its end). Only a difference starts the full measure. An earlier `mixed` and a look that is
-still owed do too.
+measure without the scratch sheet, in smart mode a comparison of five values with those of the last
+measure (background of `body` and `html`, text colour, `color-scheme`, and whether the page is
+turned around; where a transition is running, its end). Only a difference starts the full measure.
+An earlier `mixed` and a look that is still owed do too.
 
 | When                                                                                                                                                    | Delay                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -736,13 +770,14 @@ still owed do too.
 | the page has loaded (`load`)                                                                                                                            | the next frame                       |
 | in native state a click, or a navigation inside the document: it can lead to a light page                                                               | 300 ms                               |
 
-**Storing the verdict.** Not in the cache record and not in `settings`. The engine of the top
-frame sends `verdict.put { v }` to the worker. The worker writes
-`verdicts[<hostname of sender.origin>]` in `chrome.storage.local` under the key `verdicts`:
+**Storing the verdict.** Not in the cache record and not in `settings`. The engine of the top frame
+sends `verdict.put { v }` to the worker. The worker writes `verdicts[<hostname of sender.origin>]`
+in `chrome.storage.local` under the key `verdicts`:
 `Record<string, { v: 'dark' | 'light'; at: number }>`, at most 500 hosts, the oldest `at` dropped
-first. The gate reads it together with the settings (section 4), so detection does not depend on
-the cache of M6. The engine sends a verdict only when it differs from what the gate read: a first
-`light` is not stored, a missing entry means light.
+first. The gate reads it together with the settings (section 4), so detection does not depend on the
+cache of M6. The engine sends a verdict only when it differs from what the gate read: a first
+`light` is not stored, a missing entry means light. While Dark Reader is on in the page it sends
+none.
 
 ## 11. Invert mode
 
@@ -806,23 +841,28 @@ type CacheRecord = {
 
 **Key and print.** The key finds a sheet, the print says whether it is still the same:
 
-| Sheet                                                            | Key                                                                                              | Print (`fp`)                                                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a linked one with rules that the page may read                   | its address                                                                                      | a hash, and the size of the file (`decodedBodySize`). In the hash: the number of rules, and of the first, the middle and the last one the selector, the number of declarations and 3 of these, and the same of the rules inside. Of an at-rule without rules its text |
-| a `<style>`                                                      | `s:` and the hash of its text, and the base address of the document when there is a `url(` in it | the number of rules                                                                                                                                                                                                                                                   |
-| a linked one with hidden rules (of another origin, without CORS) | `h:` and its address                                                                             | empty: its text tells later                                                                                                                                                                                                                                           |
+| Sheet                                                            | Key                                                                                                                                                            | Print (`fp`)                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a linked one with rules that the page may read                   | its address                                                                                                                                                    | a hash, and the size of the file (`decodedBodySize`). In the hash: the number of rules, and of the first, the middle and the last one the selector, the number of declarations and 3 of these, and the same of the rules inside. Of an at-rule without rules its text |
+| a `<style>`                                                      | `s:`, the hash of its text, and the folder of the document when the text has an address that counts from there (`RELATIVE` in `sheets.ts`), else only the site | the number of rules                                                                                                                                                                                                                                                   |
+| a linked one with hidden rules (of another origin, without CORS) | `h:` and its address                                                                                                                                           | empty: its text tells later                                                                                                                                                                                                                                           |
 
 The hash (`src/core/hash.ts`) is quick and keeps no secret: two texts with the same one can be made
 on purpose. All that comes of it are wrong colours on pages of the same origin.
+
+No key holds the address of a page. Until 29.12.2026 that of a `<style>` did as soon as there was a
+`url(` in the text, so every article of a site had entries of its own (DECISIONS.md, D69). A file
+that has another address at the next visit is not found again (limit L47).
 
 **Not kept:**
 
 - sheets that script has changed, sheets with `@import`, empty ones, constructed ones and the
   `<style>` of an SVG: they have no key;
 - sheets with a rule that could not be walked (`errors`);
-- sheets with a template of less than 1500 characters, because a walk is as quick. Unless their
-  rules are hidden: there the page would have to wait for the text. The number of rules says little:
-  a theme file is often one rule with hundreds of variables (DECISIONS.md, D62);
+- sheets with a template of less than 1500 characters, because a walk is as quick. Unless the page
+  would have to wait for their text on every visit: their rules are hidden, or they have lost a
+  shorthand (section 6). The number of rules says little: a theme file is often one rule with
+  hundreds of variables (DECISIONS.md, D62);
 - anything in a private window. The cache is not even asked there.
 
 **Asking.** The top frame sends `cache.get` when smart mode starts, so right after the gate has
@@ -837,9 +877,11 @@ variables what it would know after a walk.
 
 - A sheet with rules that can be read does not wait for the answer. Its walk begins at once, and is
   dropped when the answer comes in time (section 6, "Time slicing").
-- A sheet with hidden rules waits for the answer. It gets its mirror before its text is there, as
-  soon as it is known that the text may be asked for (section 6, "What may be asked for"). The text
-  is asked for all the same. When its hash is another one than the kept one, the sheet is walked.
+- A sheet with hidden rules waits for the answer, and gets its mirror as soon as the browser has
+  the sheet. The proof that the browser may have the file, its `load` event, is not waited for: when
+  it was stopped instead, the sheet counts as `empty` and the mirror goes (section 6, "What may be
+  asked for"). Its text is asked for in a task with the priority `background`, and only to compare:
+  when its hash is another one than the kept one, the sheet is walked.
 
 **Storing.** 1 s after the page has loaded, or 5 s after the first sheet when it does not finish
 loading. One sheet after the other, the one with the most rules first, because the page can be left
@@ -848,7 +890,8 @@ each one everything else in the page goes first: `scheduler.postTask()` with the
 `background`, and not `requestIdleCallback()`, which never comes on a page that animates all the
 time (PITFALLS.md P103). The text of rules is read for at most 8 ms in one go. A text in the page
 can be another one on every visit. So the first time only its key is stored, with an empty `tpl`,
-and its template when it comes a second time.
+and its template when it comes a second time. A template of 30 000 characters or more is kept at
+once (`LONG` in `cache.ts`): to walk it again takes longer than to keep it for nothing.
 
 **Comparing.** The print of a linked file does not see an edit in the middle that leaves its size as
 it was. So the hash of the whole text is kept as well, and when the page rests it is compared: for

@@ -30,7 +30,6 @@ import {
   isOnKept,
   type Kind,
   paintOf,
-  parentOf,
   solid,
   startLook,
   walk,
@@ -41,7 +40,7 @@ import { ownSheet } from './own.ts';
 import { exactly, onGround, pathTo } from './places.ts';
 import { addRule, clearRules, dropRule, sheetOf } from './rule-list.ts';
 import { currentRender, currentVersion, work } from './sheets.ts';
-import { freshStyle, isVisible } from './style.ts';
+import { freshStyle, isSkipped, isVisible, parentOf } from './style.ts';
 import { isLifted } from './written.ts';
 
 // Buttons and shapes (docs/RUNTIME.md section 16). They are made for what they lie on. Where that was
@@ -126,6 +125,7 @@ function shapeOf(button: Element): Shape | null {
 function withoutPictures(button: Element): string | null {
   const names = new Set<string>();
   for (const one of [button, ...real(button).querySelectorAll('*')]) {
+    if (isSkipped(one)) continue;
     for (const part of [null, '::before', '::after']) {
       const { backgroundImage: image } = getComputedStyle(one, part);
       const own = image.includes('url(') ? picturesIn(image) : [];
