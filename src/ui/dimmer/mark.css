@@ -31,10 +31,3 @@
   transform: translateY(20px);
   clip-path: inset(17.298px 0 0);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .logo path,
-  .logo:not([data-on]) path:nth-of-type(n + 2) {
-    transition: none;
-  }
-}
