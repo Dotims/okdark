@@ -1,0 +1,60 @@
+.key {
+  display: block;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--shade);
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.key > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 14px 1px;
+  background: var(--plate);
+  box-shadow: inset 1px 1px 0 var(--edge);
+  transition:
+    transform 280ms var(--ease-out),
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.key:active > span {
+  transform: translate(2.5px, 2.5px);
+  transition-duration: 60ms;
+}
+
+.key:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -5px;
+}
+
+/* What cannot be used is no key, only words. */
+.key:disabled {
+  background: none;
+  cursor: default;
+}
+
+.key:disabled > span {
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+/* This one stays down. */
+.key:is([aria-current='page'], [aria-expanded='true']) > span {
+  background: var(--shade);
+  box-shadow: inset 2.5px 2.5px 0 var(--hole);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .key:hover:not(:disabled, [aria-current='page'], [aria-expanded='true']) > span {
+    box-shadow: inset 1px 1px 0 color-mix(in srgb, var(--edge) 45%, #fff);
+  }
+}

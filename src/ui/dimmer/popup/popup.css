@@ -1,0 +1,254 @@
+.popup {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+}
+
+.popup main {
+  height: 100%;
+}
+
+/* ---- the display ---- */
+
+.display {
+  position: absolute;
+  overflow: hidden;
+  font-size: 14.5px;
+  line-height: 17px;
+}
+
+.drum {
+  will-change: transform;
+}
+
+.face {
+  position: relative;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.words {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+/* The strip goes on past its ends, for a swing that goes too far. */
+.face:first-child::before,
+.face:nth-child(4)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background: inherit;
+}
+
+.face:first-child::before {
+  bottom: 100%;
+}
+
+.face:nth-child(4)::after {
+  top: 100%;
+}
+
+[data-paper='dead'] {
+  --ground: #c4bdb5;
+  --ink: #46403c;
+  --faded: #46403c;
+}
+
+/* The colours that the settings give to a white page, one step of the scale after the other. */
+[data-paper='smart'] {
+  --ground: var(--page);
+  --ink: var(--page-ink);
+  --faded: var(--page-quiet);
+  transition: background-color 120ms linear;
+}
+
+[data-paper='invert'] {
+  --ground: #000;
+  --ink: #fff;
+  --faded: #ccc;
+}
+
+[data-paper='light'] {
+  --ground: #fff;
+  --ink: #161616;
+  --faded: #4c4c4c;
+}
+
+[data-paper='own'] {
+  --ground: #0f1424;
+  --ink: #e4e6f1;
+  --faded: #a3a9c4;
+}
+
+[data-text]::before {
+  content: attr(data-text);
+}
+
+.head {
+  padding: 17px 14px 0 20px;
+}
+
+.host {
+  margin-left: -1.5px;
+  font-size: 27px;
+  line-height: 30px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+.drum[data-size='m'] .host {
+  font-size: 21px;
+  line-height: 25px;
+}
+
+.drum[data-size='s'] .host {
+  font-size: 17px;
+  line-height: 20px;
+  letter-spacing: 0;
+  white-space: normal;
+}
+
+.drum:is([data-size='xs'], [data-size='xxs']) .host {
+  font-size: 15px;
+  line-height: 18px;
+  letter-spacing: 0;
+  white-space: normal;
+}
+
+/* A line break element breaks even where white-space forbids it. */
+.drum:is([data-size='l'], [data-size='m']) wbr {
+  display: none;
+}
+
+/* The last resort: what the rule line says is also on the key under the lever. */
+.drum[data-size='xxs'] .head {
+  padding-top: 11px;
+}
+
+.drum[data-size='xxs'] .foot {
+  padding-block: 4px 11px;
+}
+
+.drum[data-size='xxs'] .scope {
+  display: none;
+}
+
+.host [data-sub] {
+  color: var(--faded);
+}
+
+.scope {
+  margin-top: 2px;
+  color: var(--faded);
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 8px 14px 17px 20px;
+  color: var(--faded);
+  transition: transform 280ms var(--ease-out);
+}
+
+.drum[data-raised] .foot {
+  transform: translateY(-34px);
+}
+
+.status {
+  display: flex;
+  gap: 9px;
+}
+
+.status b {
+  color: var(--ink);
+  font-weight: inherit;
+}
+
+/*
+ * A flag, as in the instruments of an aircraft. Plain: all is well. Stripes: have a look. Half way:
+ * something is changing. An empty frame has nothing to say.
+ */
+.flag {
+  flex: none;
+  position: relative;
+  width: 20px;
+  height: 12px;
+  margin-top: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1.5px var(--faded);
+}
+
+.flag::before,
+.flag::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateY(-101%);
+  transition: transform 260ms var(--ease-out);
+}
+
+.flag::before {
+  background: var(--ink);
+}
+
+.flag::after {
+  background: repeating-linear-gradient(135deg, var(--red) 0 4.24px, #fff 4.24px 8.48px);
+}
+
+[data-tone='ok'] .flag::before,
+[data-tone='alert'] .flag::after {
+  transform: none;
+}
+
+[data-tone='busy'] .flag::before {
+  transform: translateY(-50%);
+}
+
+.stick {
+  cursor: pointer;
+  touch-action: none;
+}
+
+button.hit:focus-visible {
+  outline-offset: -5px;
+}
+
+/* ---- keys that come up out of the seam ---- */
+
+.strip {
+  position: absolute;
+  display: flex;
+  gap: 2px;
+  background: var(--shade);
+  clip-path: inset(0);
+  transition:
+    clip-path 280ms var(--ease-out),
+    visibility 0s;
+}
+
+.strip .key {
+  flex: 1 1 auto;
+}
+
+/* Wide enough for all words, so the room beside them can be small. */
+.strip .key > span {
+  padding-inline: 4px;
+}
+
+.strip.down {
+  visibility: hidden;
+  clip-path: inset(34px 0 0);
+  transition:
+    clip-path 160ms ease,
+    visibility 0s 160ms;
+}
+
+.strip.down .key > span {
+  transform: translateY(34px);
+}

@@ -75,7 +75,7 @@ async function streamSlowly(res, file, query) {
   res.end();
 }
 
-function handler(root) {
+function handler(root, pages) {
   return async (req, res) => {
     try {
       const url = new URL(req.url, 'http://fixture');
@@ -86,7 +86,7 @@ function handler(root) {
         root,
         slow ? url.pathname.slice('/__slow-html'.length) : url.pathname,
       );
-      const content = file && (await contentOf(file));
+      const content = pages.get(url.pathname) ?? (file && (await contentOf(file)));
       if (content === null) {
         return void res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found');
       }
@@ -104,18 +104,22 @@ function handler(root) {
   };
 }
 
-const listen = (root, port) =>
+const listen = (root, pages, port) =>
   new Promise((resolve, reject) => {
-    const server = http.createServer(handler(root));
+    const server = http.createServer(handler(root, pages));
     server.once('error', reject);
     server.listen(port, '127.0.0.1', () => resolve(server));
   });
 
-/** Starts both origins. Port 0 picks a free port, which the unit tests use. */
-export async function startServers({ root = FIXTURES, ports = [PORT_A, PORT_B] } = {}) {
+/** Starts both origins. Port 0 picks a free port. `pages`: texts by path, which are in no file. */
+export async function startServers({
+  root = FIXTURES,
+  ports = [PORT_A, PORT_B],
+  pages = new Map(),
+} = {}) {
   const servers = [];
   try {
-    for (const port of ports) servers.push(await listen(root, port));
+    for (const port of ports) servers.push(await listen(root, pages, port));
   } catch (error) {
     for (const server of servers) server.close();
     throw error;

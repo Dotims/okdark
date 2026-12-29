@@ -32,6 +32,19 @@ export const THRESHOLDS = {
  */
 export const OPTIONAL_METRICS = ['identity', 'walks', 'engineMs'];
 
+/** docs/PLAN.md section 9: the highest value that passes. Only the owner moves one of them. */
+export const BUDGETS = {
+  engine: 30 * 1024, // bytes
+  hook: 2 * 1024,
+  walk: 15, // ms for 1000 style rules
+  cached: 2, // times the parse of the page's own style sheets
+  recalc: 1.5, // times the page alone
+  mirror: 2.5, // times the text of the page's own style sheets
+  frame: 50, // ms
+  idle: 0, // callbacks
+  dom: 0, // nodes and attributes
+};
+
 /** How far a metric may move from harness/baseline.json before the run fails. Others: not at all. */
 export const TOLERANCE = { lightShare: 0.003, identity: 0.0005, engineMs: Infinity };
 
