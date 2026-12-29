@@ -10,7 +10,7 @@ import { hold, release } from './curtain.ts';
 import { fail, guard, spent } from './guard.ts';
 import { makeJudge } from './judge.ts';
 import { type Live, startLive } from './live.ts';
-import { isStopped, mayAsk, tryLoading, untilKnown } from './origins.ts';
+import { isStopped, mayAsk, tryLoading } from './origins.ts';
 import { ownSheet } from './own.ts';
 import { patch } from './patch.ts';
 import { isPrintOnly } from './surface-index.ts';
@@ -244,17 +244,18 @@ const canBeEdited = (sheet: CSSStyleSheet) =>
 const MIN_LENGTH = 1500;
 /** Is it known only by its address? */
 const isHidden = ({ key }: Id) => key.startsWith('h:');
+const hiddenId = (url: string): Id => ({ key: `h:${url}`, print: '' });
+/** Is there a mirror from an earlier visit for this link, whose rules the page may not read? */
+export const isKept = (url: string) => !!recall(hiddenId(url));
 
 /** What an earlier visit has written for a sheet. A promise: it can be had after that. */
 function earlier(entry: Entry, sheet: CSSStyleSheet): Known | Promise<unknown> | null {
   const { id, isNew } = entry;
   if (!id || isNew) return null;
   if (isHidden(id)) {
-    const url = sheet.href!;
-    if (isStopped(url)) return null;
-    // it can arrive before the text
+    if (isStopped(sheet.href!)) return null;
+    // it can arrive before the text. If the browser says then that it has no such file, it goes
     if (awaited()) return awaited();
-    if (!mayAsk(url)) return recall(id) && untilKnown(url);
   }
   const known = recall(id);
   if (!known || known instanceof Promise || isUpToDate(known.template)) return known;
@@ -276,14 +277,15 @@ function take(entry: Entry, sheet: CSSStyleSheet, known: Known) {
   draw(entry);
   note(entry, sheet, known);
   if (!isHidden(entry.id!)) return;
-  // its text says whether it is still the same
-  findOutLater(sheet.href!);
-  const text = textOf(sheet.href!);
-  const compare = guard(() => {
+  // only its text says whether it is still the same, and nothing waits for that
+  const compare = async () => {
+    findOutLater(sheet.href!);
+    const text = textOf(sheet.href!);
+    await text.ready;
     const isSame = text.text === null || hashOf(text.text) === known.whole;
     if (!isSame && entry.template === template) renew(entry, sheet);
-  });
-  text.ready.then(compare).catch(fail);
+  };
+  scheduler.postTask(compare, { priority: 'background' }).catch(fail);
 }
 
 /** Walks a sheet that is not what was kept of it. */
@@ -299,9 +301,9 @@ const renew = guard((entry: Entry, sheet: CSSStyleSheet) => {
 function note(entry: Entry, sheet: CSSStyleSheet, recalled?: Known) {
   const { id, template } = entry;
   if (!id || !template || template.stats.errors) return;
-  // a walk is as quick, but for the text of a hidden one the page has to wait
+  // a walk is as quick, but for the text of a hidden or a lossy one the page has to wait
   const length = template.parts.reduce((sum, part) => sum + part.length, 0);
-  if (length < MIN_LENGTH && !isHidden(id)) return;
+  if (length < MIN_LENGTH && !isHidden(id) && !sources.has(sheet.href ?? '')) return;
   const { names } = options.memo;
   const isLink = sheet.ownerNode instanceof HTMLLinkElement;
   const known = recalled ?? {
@@ -513,7 +515,7 @@ function idOf(sheet: CSSStyleSheet): Id | null {
     return { key: `s:${hashOf(text)} ${base}`, print: `${rules.length}` };
   } catch {
     // its text is fetched by its address
-    return isLink ? { key: `h:${href}`, print: '' } : null;
+    return isLink ? hiddenId(href!) : null;
   }
 }
 
