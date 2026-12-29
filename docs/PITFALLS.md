@@ -804,3 +804,81 @@ row then repeats itself after 10 466 numbers. Do: `Math.imul(seed, 1103515245)`,
 `tests/browser/gate-fuzz.ts`. The old form is still in `tests/unit/color/invariants.test.ts`,
 `tests/browser/colour.spec.ts`, `tests/browser/attributes.spec.ts` and in several scripts of
 `research/spike` (COLOR.md, sections 7 and 8 say what that means for their numbers).
+
+## Found with odd pages, the bench and the new popup
+
+29.12.2026, Chromium 161.
+
+**P113. A form has to be read through its prototype everywhere, and only once.**
+You see: a page with an input named `parentElement` or `matches` stays light, and nothing says why.
+`<input name="style">` lost the inline colours of its form after a `trim()`. Why: P67 was known, but
+not every read went through `real()`. The inputs hide the members of the form in every world, also
+in the isolated one. (`document` is different: there the browser leaves the names of elements out of
+an isolated world, so `<img name="body">` does no harm.) Do: every read of a member of an element
+that may be a form goes through `real()` (`src/engine/form.ts`). Not twice: `real(real(form))`
+throws "Illegal invocation". And what it gives is good for reading members only: functions of the
+browser such as `getComputedStyle()` get the element itself. Test: "a form that hides its members
+behind its inputs is like any other form" in `tests/e2e/odd-pages.spec.ts`.
+
+**P114. A `catch` that only cleans up hides the reason.**
+You see: the page keeps its colours, the engine counts 0 errors, the icon has no mark, and the popup
+says "Switching over" for good. Why: `readSettings().catch(stop)` took everything back and told
+nobody. The read was fine, the error came from the first look at the page, which ran inside of it.
+Do: count first, then decide (`fail()` in `src/engine/guard.ts`), and give every part of the start
+an entry point of its own (RUNTIME.md, section 8). Test: "what cannot be read is counted, and the
+rest of the page is dark" in `tests/e2e/odd-pages.spec.ts`.
+
+**P115. A tab behind another one gets one animation frame in a second.**
+You see: fixtures F47 and F55 have not finished their own animation after 9 s, and a page that
+should be idle is not. Do: give each page a window of its own, `Target.createTarget` with
+`newWindow` (`idle()` in `harness/bench/counted.mjs`).
+
+**P116. A processor that has slept is slow for a while.**
+You see: the same work takes 3.0 ms in most runs and 16.2 ms in some: 5 of 15 tries after 300 ms of
+`setTimeout()`. Fixture F03 waits 300 ms for its sheet, and to draw its mirrors took 4 or 15 ms. Do:
+no pause right before a part that is timed, or keep the processor busy for 30 ms first
+(`harness/bench/source.mjs`, `harness/bench/pages.mjs`).
+
+**P117. A trace leaves things out.**
+You see: 2600 new inline colours cost 93 ms of our script and no style at all. Why: the browser was
+still busy with the style when the recording was stopped, and a task that has not ended is missing.
+Do: wait for one more frame, then stop (`nextFrame()` in `harness/bench/timed.mjs`). Two more things
+to know when you read one: `FunctionCall` ends before the microtasks of the call, `v8.callFunction`
+holds them. And a slice after `scheduler.yield()` has no address: there is only the `RunTask` with
+its `BlinkScheduler_PerformMicrotaskCheckpoint` (`harness/bench/trace.mjs`).
+
+**P118. Every rule for a `style` text is compared with every element that has one.**
+You see: a page that gets 2600 new inline colours at once stands still for 0.7 to 0.9 s, and only
+0.1 s of that is script. Why: each rule of the form `[style="..."]` is tried on every element that
+has a `style` attribute, whatever the text in it is. Shorter slices of our own work would not help.
+Do: fewer such rules (R41, DECISIONS.md D58). For colours that are all different nothing is built.
+The same holds for many rules that end in one class: 1250 rules of the form `.c1.wide` on 5000
+elements with `wide` cost 32 ms, and 58 with ours beside them. So a made-up style sheet for a
+measurement gives every rule a class of its own.
+
+**P119. In an animation a custom property jumps.**
+You see: an animated `fill` goes from its first colour to its last one in the middle, in a drawing
+that keeps or turns its paints. Why: a custom property without a type cannot be mixed, so the
+browser changes it at half time. Each keyframe wrote the same helper with another value, and the
+paint reads the helper. Do: each keyframe has helpers with names of their own, and all of them have
+one value for the whole animation (REWRITE-RULES.md R37). Test: "a paint that fades in a drawing
+does not jump" in `tests/e2e/odd-pages.spec.ts`.
+
+**P120. The first `{` in the text of a rule need not open its block.**
+You see: a page changes `@supports (content: "{a")` to `"{b"`, and its mirror keeps the old
+condition. Why: `patch()` took the text up to the first `{` for the head of the rule, and a string
+or an escaped name can hold one. Do: step over strings and escapes (`headOf()` in
+`src/engine/patch.ts`). The text is the browser's own `cssText`, and nothing that is safe or not
+depends on it, so this is no reading of the kind that P46 warns of. Test:
+`tests/browser/patch.spec.ts`, 1500 random pairs of sheets.
+
+**P121. The accessibility check does not see a drawing that is hidden from it.**
+You see: axe finds nothing in the popup, whatever the words on the plate look like. Why: the drawing
+is `aria-hidden`, because the controls above it speak. Do: test the contrast of its words by
+themselves, for each material (`tests/unit/ui/materials.test.ts`). And while a new material runs
+over the old one the drawing is there twice: a test looks at `.skin:last-child`.
+
+**P122. `pnpm` installs again in a copy with a linked `node_modules`.**
+You see: `pnpm exec` or `pnpm run` in a copy of the repository replaces the packages of the worktree
+that the link leads to (pnpm 12). Do: call the program with node there,
+`node node_modules/wxt/bin/wxt.mjs build`.

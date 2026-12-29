@@ -72,9 +72,8 @@ export const DIALS: readonly { title: string; dials: readonly Dial[] }[] = [
     title: 'Borders',
     dials: [
       { name: 'B0', label: 'Dark lines', min: 0.4, max: 1, step: 0.01 },
-      { name: 'B1', label: 'Light lines dimmer', min: 0, max: 0.4, step: 0.01 },
-      { name: 'DC', label: 'Colour kept', min: 0, max: 1, step: 0.01 },
-      { name: 'BW', label: 'Vivid lines', min: 0, max: 20, step: 0.5 },
+      { name: 'B3', label: 'Grey lines', min: 0.4, max: 1.5, step: 0.01 },
+      { name: 'B2', label: 'White lines', min: 0, max: 0.4, step: 0.01 },
     ],
   },
 ];

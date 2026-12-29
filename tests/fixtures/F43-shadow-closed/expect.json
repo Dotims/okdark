@@ -3,7 +3,7 @@
   "viewport": { "width": 900, "height": 330 },
   "probes": [
     { "name": "host of a closed root", "sel": "#first", "prop": "background-color", "is": "rgb(25, 23, 17)" },
-    { "name": "line of the host", "sel": "#first", "prop": "border-top-color", "is": "rgb(63, 52, 34)" },
+    { "name": "line of the host", "sel": "#first", "prop": "border-top-color", "is": "rgb(59, 49, 31)" },
     { "name": "heading inside", "sel": "h2", "prop": "color", "is": "rgb(253, 179, 156)" },
     { "name": "closed in closed, brown button stays", "sel": "#play-b", "prop": "background-color", "is": "same" },
     { "name": "closed in closed, its text", "sel": "#play-b", "prop": "color", "is": "same" },

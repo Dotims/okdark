@@ -9,10 +9,7 @@ test.beforeEach(async ({ page }) => {
 test('an old HTML colour is read as the browser reads it', async ({ page }) => {
   const { cases, wrong } = await page.evaluate(() => {
     let seed = 3;
-    const rnd = (n: number) => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return seed % n;
-    };
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const parts = [
       '0',
       '7',

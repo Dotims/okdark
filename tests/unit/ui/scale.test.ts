@@ -31,7 +31,7 @@ describe('the scale of the dial', () => {
     expect(nameOf({ ...PRESETS.contrast, M: PRESETS.default.M })).toBe('default');
     expect(nameOf({ ...DEFAULTS, A: 0.2 })).toBeNull();
     // what a preset does not set by itself does not take its name away
-    expect(nameOf({ ...DEFAULTS, DC: 0.9 })).toBe('default');
+    expect(nameOf({ ...DEFAULTS, B3: 1 })).toBe('default');
   });
 
   it('puts a ground that is lighter than the scale at its end', () => {

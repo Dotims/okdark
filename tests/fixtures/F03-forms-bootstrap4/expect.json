@@ -7,7 +7,7 @@
     { "sel": "#tab", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "sel": "#team", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "sel": "#team", "prop": "color", "is": "rgb(183, 191, 200)" },
-    { "sel": "#team", "prop": "border-top-color", "is": "rgb(49, 53, 56)" },
+    { "sel": "#team", "prop": "border-top-color", "is": "rgb(45, 49, 52)" },
     { "sel": "#mail", "pseudo": "::placeholder", "prop": "color", "is": "rgb(170, 179, 188)" },
     { "sel": "#good", "prop": "border-top-color", "is": "rgb(0, 116, 36)" },
     { "sel": "#feedback", "prop": "color", "is": "rgb(255, 125, 126)" },
