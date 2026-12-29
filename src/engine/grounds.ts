@@ -256,7 +256,7 @@ const hostOf = (element: Element): Element | undefined =>
   (real(element).getRootNode() as Partial<ShadowRoot>).host;
 
 /** Is an element in another one, also one outside of its shadow root? */
-function isWithin(element: Element, container: Element): boolean {
+export function isWithin(element: Element, container: Element): boolean {
   for (let at: Element | undefined = element; at; at = hostOf(at)) {
     if (isIn(at, container)) return true;
   }
