@@ -66,7 +66,7 @@ let until = 0;
 let render: Render;
 let changed: () => void;
 let options: WalkOptions;
-export const work = { walks: 0, rules: 0, renders: 0, edits: 0, recalls: 0 };
+export const work = { walks: 0, rules: 0, renders: 0, mirrors: 0, edits: 0, recalls: 0 };
 
 /**
  * The url() tokens that were written so far and could be another picture on a dark page, each with
@@ -421,6 +421,7 @@ export const mirrorChars = ({ template, media }: Entry) =>
 function draw(entry: Entry) {
   const css = render(mirrorText(entry.template!, entry.media, options.judge));
   work.renders++;
+  work.mirrors++;
   entry.version = version;
   entry.state = css ? 'ok' : 'empty';
   entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
