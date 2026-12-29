@@ -1264,7 +1264,8 @@ evidence (command and output), and which doc was fixed.
   `48da85c` and `569bc1b`. The check of the package, `9946f1a`. All docs brought in line with the
   code of `54cba75`.
 - 29.12.2026. The texts for the store written, `docs/STORE.md`. What they say about data was looked
-  up in the code, and what the store asks for in its docs.
+  up in the code, and what the store asks for in its docs. Later the same day: the way through the
+  dashboard step by step, a box to copy for each field, and what each sentence rests on.
 - 29.12.2026. Merged into `feature/next`: the options page in its new look, `3344379`. Grey lines,
   `24e5c9a`. A test for an engine that fails, `477b863`. The page ratios in `pnpm sites`, `cf3268b`.
   Even random colours in the tests, `1446f37`. Pages that turn all their colours around, `5fcc6bf`
