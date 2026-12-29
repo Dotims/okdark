@@ -1372,6 +1372,16 @@ never while the curtain is down.
     rule of ours, where only another colour counts and not every new class; parts that are `fixed`
     or `sticky`; parts that lie on something that they are not in; and what has a line or a rim of
     its own;
+  - an element that gets another class, when a rule asks for exactly the classes that it had (R72
+    for a strong colour, R73, R77 to R79). Such names are noted (`pin()`), and when the element is
+    in a button the button is looked at. It happens before the next paint, so nobody sees the
+    colours in between (PITFALLS.md P160);
+  - a ground with rules for what is on it, when it paints something else than before, with all that
+    is in it, components too (`reviewGrounds()`). What changes it can be far away: a class, a
+    `data-theme` or a variable in a `style`. So all attributes of the ground and of everything that
+    it is in are watched. When the ground changes slowly the end of the transition counts. After
+    changes that meant nothing to any ground there is a pause of 50 ms, and twice as long each time,
+    up to 1 s: some pages move something all the time;
   - what was out of view, once 60% of it is in view (`IntersectionObserver`), and parts that were
     not shown at all, a closed menu or the next slide, as soon as something of them is.
 
@@ -1390,6 +1400,7 @@ P103).
 | elements that a new rule is tried on        | 60 that are visible, in a look at new elements                                                                                                                                                    |
 | hidden ones of a kind that are waited for   | 3                                                                                                                                                                                                 |
 | what is waited for at a time                | 300 elements out of view and 100 parts that are not shown                                                                                                                                         |
+| names with their classes that are noted     | 5000. Above that they are forgotten, and the list begins again                                                                                                                                    |
 | the box of a button                         | 8 to 100 px high, up to 520 px wide                                                                                                                                                               |
 | elements in a button that keeps its colours | 30                                                                                                                                                                                                |
 | a label or a dot                            | up to 72 px high and 19 200 square px large, or up to 4 px thin, with at most 8 elements in it                                                                                                    |

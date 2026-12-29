@@ -1124,3 +1124,10 @@ You see: a kept button is not looked at again after its picture was exchanged. W
 new look was how many pictures of ours there are, and one that takes the place of another does not
 change that. Do: count the changes (`picturesShown()` in `src/engine/images.ts`). Worked out, not
 seen on a page.
+
+**P160. A rule for exactly these classes is gone with the first click.**
+You see: the yellow button of a shop turns brown when it is pressed. Why: the rule that keeps it is
+for `a[class="btn yellow"]`, and script adds a class for the press. Do: note which names stand in
+such rules, and look at an element whose class was one of them before the next paint (`pin()` in
+`src/engine/keep.ts`). Test: "a button or a line that script gives one more class" in
+`tests/e2e/keep.spec.ts`.

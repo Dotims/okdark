@@ -6,7 +6,7 @@ the pictures, section 8 about what only he can decide, and section 9 says what e
 on.
 
 What this page says about data and requests is [ARCHITECTURE.md](ARCHITECTURE.md), sections 4 to 8,
-in plain words, checked against the code of `72b2875`. Whoever changes the one changes the other.
+in plain words, checked against the code of `6e1ddcb`. Whoever changes the one changes the other.
 What it says about the store comes from <https://developer.chrome.com/docs/webstore/>, read on
 29.12.2026.
 
