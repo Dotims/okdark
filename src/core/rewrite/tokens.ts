@@ -43,6 +43,8 @@ export function tidy(text: string): string {
 
 /** Splits at top level commas, or at top level white space. */
 export function splitTop(text: string, separator: ',' | ' '): string[] {
+  // most selectors are only one
+  if (separator === ',' && !text.includes(',')) return text.trim() ? [tidy(text)] : [];
   const out: string[] = [];
   let depth = 0;
   let start = 0;

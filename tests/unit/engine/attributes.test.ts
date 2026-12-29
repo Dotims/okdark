@@ -46,6 +46,8 @@ describe('rules for style="" (R41)', () => {
     expect(made({ color: 'inherit', 'background-color': '#fff' })).not.toMatch(/(^|;)color:/);
     // not its own value: the switch for icons that other rules look at
     expect(made({ 'mask-image': 'none' })).toBe('--dm--mask:initial!important');
+    expect(made({ 'mask-image': 'url(a.svg)' })).toBe('--dm--mask:!important');
+    expect(made({ 'background-clip': 'text' })).toBe('--dm--clip:!important');
   });
 });
 

@@ -51,7 +51,9 @@ export const isTrackedStyle = (text: string) => TRACKED.test(text) && styled(tex
 export function inlineDeclarations(style: StyleBlock, ctx: BlockContext, all = false): string {
   const isNew = (text: string) => {
     const colon = text.indexOf(':');
-    return style.getPropertyValue(text.slice(0, colon)) !== text.slice(colon + 1);
+    const value = text.slice(colon + 1);
+    // a switch of ours can be empty
+    return !value || style.getPropertyValue(text.slice(0, colon)) !== value;
   };
   return mirrorBlock(style, { ...ctx, isInline: true })
     .filter((text) => text.length <= MAX_STYLE && (all || isNew(text)))

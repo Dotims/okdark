@@ -54,10 +54,13 @@ export function addInlineRule(
   if (!text || !style || whole.rules.has(text) || idle.has(text)) return null;
   if (!isTrackedStyle(text)) return null;
   const own = inlineDeclarations(style, ctx);
+  const { unclosed } = ctx.gate;
   const { sum, selector } = partsOf(text, read, ctx);
   // a property that comes twice, or parts that change each other: rules for parts are wrong here
   const isSum = sum === own;
   const declarations = isSum ? own : inlineDeclarations(style, ctx, true);
+  // what is refused counts once
+  ctx.gate.unclosed = unclosed;
   if (!declarations) {
     if (idle.size >= MOST_IDLE) idle.clear();
     idle.add(text);

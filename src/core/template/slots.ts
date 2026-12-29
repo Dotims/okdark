@@ -46,12 +46,15 @@ export type RenderOptions = {
 };
 
 const print = ([l, c, h, alpha]: Color) => printColor([l, c, h], alpha);
-/** The shortest way to write a colour without an alpha. */
-const hex = (rgb: string) =>
-  /^rgb\((\d+), (\d+), (\d+)\)$/
-    .exec(rgb)
-    ?.slice(1)
-    .reduce((out, byte) => out + (+byte).toString(16).padStart(2, '0'), '#') ?? rgb;
+/** The way that the browser and print() write a colour without an alpha. */
+const PRINTED = /^rgb\((\d+), (\d+), (\d+)\)$/;
+/** The shortest way to write it. */
+function hex(rgb: string): string {
+  const m = PRINTED.exec(rgb);
+  if (!m) return rgb;
+  const bytes = (1 << 24) | (+m[1]! << 16) | (+m[2]! << 8) | +m[3]!;
+  return `#${bytes.toString(16).slice(1)}`;
+}
 
 /** Turns template text into CSS text for one set of parameters. */
 export function makeRender(params: Params, { names, keeps }: RenderOptions = {}): Render {
@@ -68,7 +71,7 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
         if (memo.size >= MEMO_LIMIT) memo.clear();
         const own = parseColor(color);
         const made = literalOut(color, role, params, isStop) ?? color;
-        const isSame = !own || made === print(own);
+        const isSame = !own || made === (PRINTED.test(color) ? color : print(own));
         const text = keeps ? (isSame ? color : either(color, hex(made))) : made;
         memo.set(color, (out = { made, isSame, text }));
       }
