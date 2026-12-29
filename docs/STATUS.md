@@ -206,11 +206,16 @@ size are from 21:49, of the same code.
   depends on whether the settings come before the style of the page or with it, and since `c2c6b97`
   the harness waits until they are stored. An older build has 2 errors in the same harness too.
   Since `e1837a2` the test takes 1 or 2.
-- After the full run, with `9de264f`: `keep`, `native`, `smoke` and `failing`, 78 of 79. The one
-  that failed is "a dark page that turns light without a click", by a fault of the test that
-  `e8559cb` repairs. Repaired it is red with `7dca00c`, as it should be, and green 5 times out of 5
-  with `9de264f`. No run of what came after that (`81e90cb`, `bed7626`, `1361e02`) is on record
-  here.
+- After the full run, on `feature/next` with `9de264f`: `keep`, `native`, `smoke` and `failing`, 78
+  of 79. The one that failed is "a dark page that turns light without a click", by a fault of the
+  test that `e8559cb` repairs. Repaired it is red with `7dca00c`, as it should be, and green 5 times
+  out of 5 with `9de264f`.
+- The 4 newest commits on the looks have been run in parts, on `feature/keep-lines`. `59776e2`:
+  `keep` and `native`, 73 of 73, and after one test was written anew that one and the one beside it,
+  2 of 2. `81e90cb`: `keep`, 63 of 63. `bed7626`: its own 3 tests. `1361e02`: the 22 tests about
+  grounds that turn and classes that go away. With each of the last 3 the pages F07, F12, F13, F42,
+  F60, F61 and F63 pass. `native` has not run on these 3, and all of `keep` not on `bed7626` and
+  `1361e02`: 75 of 75 at 22:49 were on a build with one more line, which was taken out again.
 - **F47 is further over its limit than before.** It took 53 ms at `a60fa38`, 293 before `5c6060b`,
   140 alone after it (21:41) and 126 in this run. The report counts 0.7 ms for the walks and 1.8 for
   the writing of the mirrors, so the time goes somewhere else. Where is not in the report. Older
@@ -544,12 +549,14 @@ contrast of such shapes to their ground, one load each (29.12.2026):
   Wikipedia 78 and 229, Hacker News 26 and 26, onet.pl 26 and 104, theguardian.com 77 and 181,
   figma.com 16 and 95. On the start page of GitHub the longest one takes 155 to 175 ms. All of these
   are from before `974f7f0`. A look at lines, dots, labels and logos as well takes longer. All looks
-  together, and the longest one, in ms, the mean of 2 loads (29.12.2026, 22:41):
+  of a load together, in ms, the mean of 2 loads, and the longest single look in both of them
+  (29.12.2026, 22:41). Where a load has one look only, the longest can be above the mean:
 
   |             | Before `974f7f0` | `7dca00c`       | In turns, `81e90cb` |
   | ----------- | ---------------- | --------------- | ------------------- |
   | ikea.com    | 136, longest 13  | 299, longest 73 | 285, longest 18     |
   | youtube.com | 25, longest 7    | 74, longest 23  | 66, longest 10      |
+  | F12         | 7, longest 8     | 8, longest 9    | 9, longest 9        |
   | F63         | 5, longest 3     | 37, longest 30  | 49, longest 13      |
 
   The longest one is what a page feels, because nothing else can happen meanwhile. Light parts that
