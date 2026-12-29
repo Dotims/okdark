@@ -35,7 +35,7 @@ declaration of a tracked property is mirrored, changed or not.
 |                                    |   output gate: all page text checked  |
 |                                    |   native dark detector                |
 |                                    |   pictures: finds them, shows new ones|
-|                                    |   kept parts: buttons on dark grounds |
+|                                    |   kept parts: what is on dark grounds |
 |                                    |   cache: templates of the last visit  |
 |                                    |  audit script, only on request        |
 +------------------------------------+-------------------+-------------------+
@@ -306,6 +306,7 @@ All messages are objects with a `t` field. Types live in `src/engine/messages.ts
 | engine (top frame) | worker             | `status`       | `{ status }` (`Status`, RUNTIME.md section 8)                                                                                                                          | none (worker keeps it per tab and sets the mark on the icon, an open popup hears it too)                                                               |
 | popup              | engine (top frame) | `status.get`   | none                                                                                                                                                                   | same status object                                                                                                                                     |
 | popup              | worker             | `site.set`     | `{ host, rule }`, `rule: null` removes it                                                                                                                              | none, sent when the settings are written and the registration is up to date. The storage event then injects into open tabs when a site was switched on |
+| options page       | worker             | `data.clear`   | none                                                                                                                                                                   | `true` when the cache (section 6) and `verdicts` (section 5) are empty. The settings stay                                                              |
 
 Settings reach the engine through `chrome.storage.onChanged`, so a toggle applies to open tabs
 without a reload. A tab whose site was off when it loaded has no engine in it: there the worker
@@ -383,10 +384,11 @@ here changes it too.
     that is not in order are not decoded, and at most 3 pictures are decoded at the same time, over
     all tabs. What is left: an AVIF file whose frame is larger than it says. What the worker keeps
     for a picture is kept under `sender.origin`, so a page can spoil its own answers and no others.
-  - `site.set` is accepted only from extension pages: `sender.id === chrome.runtime.id` and
+  - `site.set` and `data.clear` are accepted only from extension pages:
+    `sender.id === chrome.runtime.id` and
     `sender.origin === 'chrome-extension://' + chrome.runtime.id`. A content script can never send
-    with the extension origin. (`sender.tab` says nothing here: the options page and a popup
-    opened in a tab both have a tab.)
+    with the extension origin. (`sender.tab` says nothing here: the options page and a popup opened
+    in a tab both have a tab.)
   - `verdict.put` uses `sender.origin` like `cache.*`: the hostname of that origin is the key, and
     `v` must be `dark` or `light`. It counts only from the top frame of a tab, and so does `status`,
     which is copied field by field and kept only below 2000 characters.

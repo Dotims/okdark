@@ -708,9 +708,13 @@ pictures. When our world has asked, the policy of the page is not looked at (P68
 `getComputedStyle()` does the same. Do: `checkVisibility({ contentVisibilityAuto: true })`, which
 says no for such an element and touches nothing (`isVisible()` in `src/engine/style.ts`). An element
 can be hidden for another reason, though. To tell the two apart, go up to the first element that is
-visible and ask that one for its `content-visibility` (`isSkipped()`). The style of an element
-without a box (`display: none`) loads nothing. Test: "what the browser has not laid out yet is not
-loaded for the extension" in `tests/e2e/requests.spec.ts`.
+visible and ask that one for its `content-visibility` (`isSkipped()`). The way up is the one of the
+layout: from an element to its slot, from a root to its host. Some skipped boxes are known to the
+browser alone, those in a closed `<details>` and in a closed shadow root, so what is in there counts
+as skipped. `getBoundingClientRect()` is no way around it: it lays the part out. The style of an
+element without a box (`display: none`) loads nothing. Tests in `tests/e2e/requests.spec.ts`: "what
+the browser has not laid out yet is not loaded for the extension", "nor what it skips in boxes that
+only the browser knows".
 
 ## Found while building M6
 
@@ -940,3 +944,101 @@ carries words is an element of its own.
 You see: a test presses a control that is just appearing, and nothing happens. Why: until the edge
 has passed it, the point belongs to what lies below. Do: `hover()` first, which waits until the
 element is the one under the point.
+
+## Found by the review of the engine and with the faster walk
+
+**P132. The text of a `<style>` does not say what is in it.**
+You see: a `<style>` has the colours of another one, or those of the last visit. Why:
+`insertRule()`, `deleteRule()` and `rule.style` change the rules and leave `textContent` as it was.
+One that script has filled from the start has the text `''`. Do: no text, no key. The print comes
+from the rules. An entry that script has edited loses its key, and what was kept for the next visit
+is compared with the rules (RUNTIME.md, sections 6 and 12).
+
+**P133. A question that is put to `html` gets the answer of the page.**
+You see: on a page that was open before the extension came, okdark says that Chrome darkens pages by
+itself, and does nothing. Why: the probe for Chrome's flag is a rule for `:root`. A page can have
+a heavier rule for `html` with `!important`, or a transition, whose start value is read then (P31).
+Do: 3 ids in the selector, `transition: none`, and a test with pages that are open already, not only
+with new ones.
+
+**P134. A new field of the status does not arrive in the tests.**
+You see: a test gets `undefined` for a field that the popup shows. Why: the report of a page is not
+trusted, so `cleanProbe()` in `harness/probe.mjs` hands on only the fields and numbers that it
+knows. Do: add the field there as well.
+
+**P135. In a page the engine runs cold, and a warm profile shows other lines.**
+You see: a function that costs nothing in a profile takes a large part of a first walk. Why: most of
+the engine runs only a few times before the page is painted, so it is not optimised yet. Then
+`const [l, c, h] = color` is dear, because it goes through the iterator of the array. And
+`Array.from(cssRules)` asks the browser for the length again before every rule. Do: read by index
+(`listOf()` in `src/engine/walker.ts`), and compare 2 versions with a new process for each round, in
+turns.
+
+## Found with the shapes on dark grounds
+
+29.12.2026, Chromium 161. Rules and look: REWRITE-RULES.md, section 19; RUNTIME.md, section 16.
+
+**P136. `insertRule()` takes one rule and throws when it gets two.**
+You see: a real page turns light again a moment after it was dark. Why: the text for a kept part had
+2 rules. Each look threw, and after 3 errors the engine gave up, as it should. The test pages did
+not show it. Do: what belongs together is one rule with the others nested in it.
+`tests/e2e/keep.spec.ts` fails now when a line of ours is in the console.
+
+**P137. White text proves nothing on a page that has set no text colour.**
+You see: the search button of a page is a white block for a moment while the page is loading. Why:
+its first style sheet sets no text colour, so the text has the white of our dark scheme. That was
+read as "light letters, so the ground was dark on the page too". Do: the text colour of the page
+itself says nothing about a ground (`pageInk` in `src/engine/grounds.ts`).
+
+**P138. A test that waits for a colour can be over before anything has happened.**
+You see: `expect.poll()` on a colour passes with a build that does nothing. Why: the page has that
+colour by itself. `rgb(41, 41, 41)` is also both, a white line after us and the `#292929` of a page.
+Do: wait for something that only the engine can have done, and choose colours for the test page that
+do not come out of ours.
+
+**P139. `checkVisibility()` says no for `display: contents`, and what is in it is shown.**
+You see: everything in such an element is left out of a look. Why: it has no box of its own. Do: ask
+for `display` when the answer is no and the parent is shown, and go on with what is in it
+(`isWrapper()` in `src/engine/grounds.ts`).
+
+**P140. Every number of a DOMRect is a call into the browser.**
+You see: a comparison of 300 boxes with 600 others takes longer than all questions for styles
+together. Why: `left`, `top` and the others are getters. Do: copy what is read often into a plain
+object once (`boxesOf()` in `src/engine/grounds.ts`).
+
+**P141. An address in a page need not be one.**
+You see: with `<link rel="stylesheet" href="https://">` in a page, what comes after it stays light.
+Why: `new URL()` throws for it, and the rest of the batch was never reached. Do:
+`URL.parse()`, which gives null. Test: "a link with an address that is none does not hide what comes
+after it" in `tests/e2e/edits.spec.ts`.
+
+**P142. A timer can come before the clock says that its time is over.**
+You see: nothing, until it happens. On a page with a style sheet that never comes the curtain would
+stay for good, about once in 200 loads (worked out, not seen on a page). Why: of 6000 timers of 1500
+ms, 31 came 0.1 ms before `performance.now()` had moved by 1500. The end of the curtain asked that
+clock, heard "not yet", and there was no second question. Do: give the timer 1 ms more, or do not
+ask the clock at its end (`startCountdown()` in `src/engine/curtain.ts`,
+`tests/unit/engine/curtain.test.ts`).
+
+**P143. When the extension is gone, a message throws before there is a promise.**
+You see: "Extension context invalidated." as an uncaught error of the page, although every
+`sendMessage()` has a `.catch()`. Why: after the extension was removed or updated,
+`chrome.runtime.sendMessage()` throws at once, and a `.catch()` behind it is never reached. Do: send
+from an `async` function, which makes a rejected promise of it (`send()` in `src/engine/texts.ts`).
+
+**P144. "After 3 errors" needs 3 occasions.**
+You see: a page stays covered for good, and the status does not say that the engine has given up.
+Why: every flush fails, but in a page where nothing happens there are only 2 of them. Do: ask of
+each rule that counts what happens in a page where nothing moves, and give what must not stay an end
+of its own (RUNTIME.md, section 3).
+
+**P145. Before the first paint no transition starts.**
+You see: a test for a page with slow colours passes, also with the protection taken out. Why: after
+a normal load our mirrors are there before the first paint, and nothing fades. Do: let the page be
+painted first and start the engine then, as when a site is switched on ("a light page whose colours
+change slowly is light, and turns dark in one step" in `tests/e2e/native.spec.ts`).
+
+**P146. Right after the installation the worker writes the settings once more.**
+You see: a test saves settings of its own at once, and now and then they are lost. Why: `setUp()`
+reads what is stored, checks it and writes it back. Do: wait until both content scripts are
+registered, which comes after it.

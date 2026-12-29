@@ -1211,7 +1211,7 @@ examples on MDN went from a dark grey of their own to `rgb(134, 134, 134)`.
 
 Price: a dark line in a dark part that R48 does not find is lighter than before,
 `rgb(134, 134, 134)` in place of `rgb(102, 102, 102)` for `#333`. A line that is drawn with a shadow
-is not reached (limit L45).
+was not reached at first. Since `09b92f9` it counts as a line (REWRITE-RULES.md R28).
 
 ## D67. The pair rule and a fallback to the ground of the page are not built
 
@@ -1322,6 +1322,52 @@ Evidence: "what Chrome has no room for is not kept, and the page does not notice
 `tests/e2e/cache.spec.ts`, where Chrome gives the extension 1 byte. When Chrome closes the database
 itself, the worker opens it again with the next question (`onclose` in
 `src/background/cache-db.ts`). For that there is no test.
+
+## D74. A page is dark when its rest is dark too, and is looked at again when something comes into it
+
+Changes RUNTIME.md, section 10. The verdict looked at the window alone, and a page that had been
+left alone was looked at again only after a click, a navigation or a change of its theme. So 2 kinds
+of light parts stayed light:
+
+- white sections below a dark first screen;
+- what comes later than the look after a click: a white app behind a splash screen, a white view
+  whose style sheet needs 1 s.
+
+Now the wide parts above and below the window have a say, and in native state an observer tells that
+something has come. The parts are asked for their boxes, because `elementsFromPoint()` knows no
+point outside of the window. Half the width, a quarter of the height and half a window height of
+light are set by hand: that they were tried on real pages is not on record.
+
+Evidence: 3 tests in `tests/e2e/native.spec.ts`. "a dark page with a light part further down, there
+from the start or made later" and "a dark page that gets a light view some time after a click, or
+after a splash screen" fail with the build before. "a dark page whose light parts are small, covered
+or not to be seen stays as it is" keeps the rule from going too far.
+
+Price: every look at a dark page asks up to 500 elements. How long that takes is not measured. A
+dark page with a large light part is mirrored as a whole, so the lines and small steps of its dark
+parts change too (as in limit L42). On a page that changes all the time, a light part can be seen
+for up to 5 s before it is looked at.
+
+## D75. What is drawn on a ground that stays is found by looking at the page
+
+Goes on from D55 and closes limit L36. Until now only buttons kept their colours on a ground that
+stays. A white line in a dark header, the dots of a slider, a label on a photo and a white logo went
+dark with the rest.
+
+The style sheets cannot tell. R47 and R48 leave a line alone when its own rule, or one with the same
+selector, has a dark surface. What was still lost on real pages has its ground in another element,
+and which one that is only the page knows. So the look of D55 has become wider: it walks over the
+page once, asks one of each kind of elements what it paints, finds what every shape lies on, and
+writes all rules together (RUNTIME.md, section 16; REWRITE-RULES.md, R76 to R78).
+
+Only what is small is kept with its fill. A light panel, a card or a menu on a dark part stays ours,
+because light areas are what the extension is there to remove.
+
+Evidence: fixture F63 with 31 probes, and `tests/e2e/keep.spec.ts`. What changed on real pages, and
+where it does not work yet: STATUS.md, "Known defects".
+
+Price: a look asks more than before, and a kind of elements that is mixed can be judged by its first
+one alone. `engine.js` has grown by about 10 KB (STATUS.md, "Cost").
 
 ## Later (not planned in detail)
 

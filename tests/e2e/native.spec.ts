@@ -28,6 +28,7 @@ const tall = (more: string) => `<!doctype html><title>t</title><style>
   header, section { height: 110vh } .day { background: #fff; color: #222 }
   .card { width: 300px; height: 400px }</style><header>Title</header>${more}`;
 const LAYER = 'position: fixed; inset: 0; overflow: auto';
+const ON_TOP = 'position: absolute; top: 0; left: 0; right: 0';
 const edged = (more: string) => `<!doctype html><title>t</title><style>
   :root { color-scheme: dark } body { margin: 0; background: #fff; color: #eee }</style>${more}`;
 /** A page whose dark mode is a filter over everything, and once more over its pictures. */
@@ -53,13 +54,16 @@ const FILES = {
     '<div style="display: contents"><form><section class="day">Text</section></form></div>',
   ),
   ...Object.fromEntries(
-    ['position: absolute; top: 0; left: 0; right: 0', 'float: left; width: 100%', LAYER].map(
-      (place, i) => [
-        `below-${i}.html`,
-        tall('').replace('<header>', `<div style="${place}"><header>`) +
-          '<section class="day">Text</section></div>',
-      ],
-    ),
+    [
+      `<div style="${ON_TOP}">`,
+      '<div style="float: left; width: 100%">',
+      `<div style="${LAYER}">`,
+      `<nav style="height: 60px">Menu</nav><div style="${ON_TOP}">`,
+      `<div><nav style="height: 60px">Menu</nav><div style="${ON_TOP}">`,
+    ].map((outer, i) => [
+      `below-${i}.html`,
+      tall('').replace('<header>', `${outer}<header>`) + '<section class="day">Text</section>',
+    ]),
   ),
   // the dark parts lie on a light edge, and nothing says so but the text and the scheme
   'edge-layer.html': edged(`<div style="${LAYER}; z-index: -1; background: ${NIGHT}"></div>`),
@@ -237,7 +241,7 @@ test('a dark page with a light part further down, there from the start or made l
   const page = await ext.context.newPage();
   const part = () =>
     page.evaluate(() => getComputedStyle(document.querySelector('.day')!).backgroundColor);
-  for (const name of ['below', 'below-0', 'below-1', 'below-2']) {
+  for (const name of ['below', ...Array.from({ length: 5 }, (_, i) => `below-${i}`)]) {
     await page.goto(at(`${name}.test`, `${name}.html`));
     const { status } = (await engineSettled(page))!;
     expect(status, name).toMatchObject({ native: false, verdict: 'mixed' });
