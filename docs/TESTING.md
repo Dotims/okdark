@@ -350,7 +350,7 @@ every pixel in the box of the text. The sample gets the value that a tenth of th
 than, so a small light spot does not count and a light edge does (`contrastOn()` in
 `harness/pixels.mjs`). It is a sample like any other for `below3`, `below45` and `worse`. What
 cannot be measured in that way is no sample: it is counted as `apart`, and the report says "not
-measured". In the last run these were 11 of 1568 texts: 7 options of closed selects, which have no
+measured". In the last run these were 11 of 1620 texts: 7 options of closed selects, which have no
 box, and 4 headings that a gradient gives their colour, which have no ink. A text outside of the
 screenshot and one in a frame inside the page belong here too. "Check this page" in the popup has no
 screenshot and leaves such text out.
@@ -380,20 +380,21 @@ Otherwise it is reported.
 
 **Engine probe.** Test builds (`OKDARK_PROBE=1`) write a report to
 `sessionStorage['okdark:probe:<performance.timeOrigin>']`, where the harness reads it: `t0` (the
-same time), `status` (RUNTIME.md section 8), `marks` (`start`, `gate`, `flushed`, `images`, in ms),
-`work` (`walks`, `rules`, `renders`, `mirrors`, `edits`, `recalls`, `ms`, `walkMs`, `drawMs`,
-`open`) and `looks` (`all`, `some`, `ms`, `longest`). `images` is the moment in which the work with
-pictures began. `mirrors` counts the mirrors that were written, `renders` these and the texts of the
-other sheets, `recalls` the sheets that came from the cache. `ms` is the time inside the engine by
-the clock, `walkMs` the part of it in walks, `drawMs` the part that writes mirrors and gives them to
-the browser: the bench needs both (section 8). `open` counts what is left: pictures, and a look at
-the buttons that is still to come. `looks` is about those looks (RUNTIME.md, section 16): how many
-of all buttons and of some, their time in all and the longest one. The harness does not read it.
-`sessionStorage` survives a reload, and frames of one origin share it, so the key and `t0` say which
-document wrote it. "The probe is absent" means: there is none whose `t0` equals the
-`performance.timeOrigin` of the current document. The page can write there as well, so the harness
-takes only known names and finite numbers (`harness/probe.mjs`). Release builds contain no probe
-code. (`sessionStorage` is shared between the page and the isolated world. Verified in the spike.)
+same time), `status` (RUNTIME.md section 8), `marks` (`start`, `gate`, `flushed`, `images`, in ms,
+and `measures`, how often the page was measured without our sheets), `work` (`walks`, `rules`,
+`renders`, `mirrors`, `edits`, `recalls`, `ms`, `walkMs`, `drawMs`, `open`) and `looks` (`all`,
+`some`, `ms`, `longest`). `images` is the moment in which the work with pictures began. `mirrors`
+counts the mirrors that were written, `renders` these and the texts of the other sheets, `recalls`
+the sheets that came from the cache. `ms` is the time inside the engine by the clock, `walkMs` the
+part of it in walks, `drawMs` the part that writes mirrors and gives them to the browser: the bench
+needs both (section 8). `open` counts what is left: pictures, and a look at the buttons that is
+still to come. `looks` is about those looks (RUNTIME.md, section 16): how many of all buttons and of
+some, their time in all and the longest one. The harness does not read it. `sessionStorage` survives
+a reload, and frames of one origin share it, so the key and `t0` say which document wrote it. "The
+probe is absent" means: there is none whose `t0` equals the `performance.timeOrigin` of the current
+document. The page can write there as well, so the harness takes only known names and finite numbers
+(`harness/probe.mjs`). Release builds contain no probe code. (`sessionStorage` is shared between the
+page and the isolated world. Verified in the spike.)
 
 **When a page is measured.** The harness waits for the engine: no sheet is pending, the work with
 pictures has begun and nothing is open, and the report has not changed for 300 ms. After 8 s it

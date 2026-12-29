@@ -6,7 +6,7 @@ the pictures, section 8 about what only he can decide, and section 9 says what e
 on.
 
 What this page says about data and requests is [ARCHITECTURE.md](ARCHITECTURE.md), sections 4 to 8,
-in plain words, checked against the code of `6e1ddcb`. Whoever changes the one changes the other.
+in plain words, checked against the code of `7dca00c`. Whoever changes the one changes the other.
 What it says about the store comes from <https://developer.chrome.com/docs/webstore/>, read on
 29.12.2026.
 
@@ -261,7 +261,7 @@ these changes, the sentence changes.
 | Sentence                                                     | It rests on                                                                                                                                                                                      |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | shows light websites in dark colours                         | the light share of the test pages and of real ones before and with okdark: STATUS.md, "Test runs" and "Real pages". Wikipedia 94.7% and 2.0%, a repository on GitHub 88.7% and 1.0%              |
-| the page itself stays as it was written                      | the document of each of the 56 test pages is the same with and without okdark (STATUS.md, "Test runs")                                                                                           |
+| the page itself stays as it was written                      | the document of each of the 57 test pages is the same with and without okdark (STATUS.md, "Test runs")                                                                                           |
 | a blue button stays blue                                     | `#0d6efd`, the button of fixture F04, becomes `rgb(4, 101, 239)`                                                                                                                                 |
 | logos, icons and charts, photos                              | fixtures F60 to F62, REWRITE-RULES.md section 18                                                                                                                                                 |
 | dark by itself is left alone, and so is a dark header        | fixtures F11 (no pixel is another one) and F12                                                                                                                                                   |

@@ -287,10 +287,10 @@ readable is mirrored before the user can see it unmirrored.
   once too, in one root or in many (section 6, "Copies of a sheet"). MDN has 142 roots with
   repeated styles, so this matters.
 - A page can move a component into a frame. The root is in another document then, and that one may
-  not have the sheets of ours (PITFALLS.md P149): `reconcile()` leaves it alone. When the component
-  comes back it has lost its sheets, so `addRoot()` has it looked at again
-  (`tests/e2e/edits.spec.ts`, "a component that script moves into another document, and back
-  again").
+  not have the sheets of ours (PITFALLS.md P149). As long as it is there no part of the engine sees
+  the root (`isAway()`, `allRoots()`). When the component comes back it has lost its sheets, so
+  `addRoot()` has it looked at again (`tests/e2e/edits.spec.ts`, "a component that script moves into
+  another document, and back again").
 - Page code may assign `root.adoptedStyleSheets = [a, b]` and drop ours. The hook reports the
   assignment, the engine reconciles in the same task. `adoptedStyleSheets.push(x)` calls no setter,
   but the page has to read the list first, so the hook wraps the getter as well and the engine looks
@@ -764,9 +764,10 @@ anyway (`inFrame()`: `requestAnimationFrame()`, in a hidden tab `setTimeout()`).
    scratch sheet has put into `caret-color`. A background counts from an alpha of 0.5 on;
 2. read `color` of `body`;
 3. sample a 5 by 5 grid of viewport points with `document.elementsFromPoint`, for each take the
-   first element whose background counts, or the ground. The element whose background the browser
-   paints on the canvas is passed over: `body`, or `html` when it has one of its own. It lies below
-   everything, also below a layer with a negative `z-index` (PITFALLS.md P151);
+   first element whose background counts, or the ground. When `html` has no background, the browser
+   paints the one of `body` on the canvas. Then `body` is passed over, because its ground lies below
+   everything, also below a layer with a negative `z-index` (PITFALLS.md P151). When `html` has one,
+   nothing is passed over: beside a narrow dark `body` a light root is seen;
 4. put our sheets back;
 5. read one computed value again, then drop the scratch sheet.
 
@@ -866,6 +867,14 @@ measure without the scratch sheet, in smart mode a comparison of five values wit
 measure (background of `body` and `html`, text colour, `color-scheme`, and whether the page is
 turned around; where a transition is running, its end). Only a difference starts the full measure.
 An earlier `mixed` and a look that is still owed do too.
+
+For the full measure the browser works out every style twice, without our sheets and with them. A
+`mixed` page is measured at each change of an attribute of `html` or `body`, and some set a class
+there while the page is scrolled: about 250 ms each time on a page with 4000 rules. So after a
+measure a `mixed` page has rest for 20 times as long as it took, and is measured once more at the
+end of the rest if something asked for it (`isRested()` in `start.ts`). Another ground is no reason
+to wait. Test: "a page with dark and light parts whose body gets another class all the time" in
+`tests/e2e/native.spec.ts`.
 
 | When                                                                                                                                                    | Delay                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |

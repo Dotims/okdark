@@ -1064,9 +1064,11 @@ let the test with the full disk be the first one of its file, before anything wa
 You see: a page turns white after script has moved a component into an `<iframe>`. Why: the shadow
 root goes to the other document with its host, and `adoptedStyleSheets` throws there for a sheet
 that was made here. Every change in the page tried it again, and after 3 errors the engine gives up.
-Do: compare `ownerDocument` before a sheet is adopted (`reconcile()`), and look at the root again
-when it comes back, because the move has taken its sheets. Test: "a component that script moves into
-another document, and back again" in `tests/e2e/edits.spec.ts`.
+Do: compare `ownerDocument` where the roots are listed (`allRoots()` in `src/engine/engine.ts`). In
+`reconcile()` alone it was not enough: a new button in the component had a rule written and adopted
+on another way. Look at the root again when it comes back, because the move has taken its sheets.
+Test: "a component that script moves into another document, and back again" in
+`tests/e2e/edits.spec.ts`.
 
 **P150. An id in `:not()` that is there for its weight can be the id of a page.**
 You see: on a page with `<html id="a">` okdark says that Chrome darkens pages by itself, and does
@@ -1077,8 +1079,9 @@ page does with its root is not taken for a browser that darkens pages" (`tests/e
 **P151. The ground of `body` is painted below everything, and `elementsFromPoint()` does not say so.**
 You see: a page with a dark layer behind its text counts as light. Why: the layer has a negative
 `z-index`, so `body` comes before it in the list. But the browser paints the ground of `body` on the
-canvas, as long as `html` has none, and the layer covers it. Do: pass over the element whose ground
-is on the canvas (`lightnessAt()` in `src/engine/native.ts`). Test: the page `edge-layer` in
+canvas, as long as `html` has none, and the layer covers it. Do: pass over `body` when `html` has no
+ground of its own (`lightnessAt()` in `src/engine/native.ts`), and only then: a light root is seen
+on both sides of a narrow dark `body`. Tests: the pages `edge-layer` and `below-8` in
 `tests/e2e/native.spec.ts`.
 
 **P152. A limit on how many texts are kept is no limit on how much.**
