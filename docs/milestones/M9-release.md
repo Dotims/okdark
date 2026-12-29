@@ -22,7 +22,7 @@
    statement says what ARCHITECTURE.md section 8 says: no data is collected. The only requests are
    for style sheets a page already uses: cross-origin ones by the service worker without
    credentials, and a same-origin sheet once more from inside the page when it has lost shorthands.
-   From M8 also the page's own images. The wording waits for the owner: STATUS.md, open question 9,
+   From M8 also the page's own images. The wording waits for the owner: STATUS.md, open question 8,
    lists what it leaves out. A security section names the two things a reviewer should read:
    REWRITE-RULES.md section 17 (how page text gets into our sheets, and how it cannot become rules
    of ours) and ARCHITECTURE.md section 8 (what the service worker trusts and what it fetches).

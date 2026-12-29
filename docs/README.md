@@ -32,13 +32,13 @@ A file without a folder is in `src/engine`.
 6. **Before the next paint** all mirrors go into `adoptedStyleSheets` in a fixed order
    (`reconcile()` in `engine.ts`). The curtain goes when no sheet is awaited, after 1.5 s at the
    latest.
-7. **What stands in no style sheet** gets rules of its own: `style=""` and old attributes such as
-   `bgcolor` (`attributes.ts`), and drawings in the page (`drawings.ts`).
+7. **What stands in no style sheet** gets rules of its own: `style=""` (`inline.ts`), old attributes
+   such as `bgcolor` (`attributes.ts`), and drawings in the page (`drawings.ts`).
 8. **In the next frame** the engine looks at the buttons. One that lies on a part that was dark
    already keeps the colours of the page (`keep.ts`, `grounds.ts`).
-9. **When the document has been read** the engine asks if the page is dark by itself. If so, it
-   takes the mirrors back (`native.ts`). When the browser is idle it looks for pictures
-   (`images.ts`), and the worker recolours those that need it (`src/background/images.ts`).
+9. **When the document has been read and has its colours** the engine asks if the page is dark by
+   itself. If so, it takes the mirrors back (`native.ts`). When the browser is idle it looks for
+   pictures (`images.ts`), and the worker recolours those that need it (`src/background/images.ts`).
 10. **1 second after loading** what was written for the sheets is stored for the next visit
     (`cache.ts`, `src/background/cache-db.ts`).
 11. **From then on** only what changes is done again: new elements and sheets, sheets that a script
@@ -67,48 +67,50 @@ Files that belong together share a line, and what is said about them has the sam
 | `settings/site-match.ts`, `patterns.ts`, `host.ts`, `dark-reader.ts` | The rule for a host. The match patterns for Chrome. What is a hostname. The import from Dark Reader                                   |
 | `hash.ts`, `template/slots.ts`                                       | A short print of a text, for the cache. From a template to CSS text                                                                   |
 
-| `src/engine/`: in the page, in a world of its own | What is in it                                                                                                          |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `start.ts`, `engine.ts`                           | The start, the settings, when to ask if a page is dark, the status. Smart mode: roots, observers, what is adopted      |
-| `sheets.ts`, `walker.ts`                          | From a sheet of the page to its mirror. From its rules to a template                                                   |
-| `live.ts`, `patch.ts`                             | Sheets that a script edits. A mirror that is changed rule by rule                                                      |
-| `cache.ts`                                        | What is kept between visits: asking for it, packing it, comparing it                                                   |
-| `texts.ts`, `origins.ts`, `source-index.ts`       | Texts of sheets that the page may not read. What may be asked for. Shorthands that the browser has lost                |
-| `attributes.ts`, `rule-list.ts`, `drawings.ts`    | The base sheet, and rules for inline styles and old attributes. A sheet that grows rule by rule. What an inline SVG is |
-| `keep.ts`, `grounds.ts`                           | Buttons that keep the colours of the page. What an element lies on                                                     |
-| `images.ts`, `written.ts`                         | The pictures of a page: finding them, showing the new ones. If dark text lies on one                                   |
-| `surface-index.ts`, `judge.ts`                    | Which background a selector has. The browser's parser as the judge of the output gate                                  |
-| `style.ts`, `form.ts`                             | Brings styles up to date before the engine asks for one. The real members of a `<form>`                                |
-| `native.ts`, `curtain.ts`, `invert.ts`            | If the page is dark by itself. The dark cover at the start. The sheet of invert mode                                   |
-| `own.ts`, `guard.ts`, `status.ts`                 | The mark of our sheets. Catches errors, gives up after 3. Counts for the popup                                         |
-| `messages.ts`, `chrome.d.ts`, `audit.ts`          | The types of all messages. Types of Chrome. "Check this page", which is a script of its own                            |
+| `src/engine/`: in the page, in a world of its own | What is in it                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `start.ts`, `engine.ts`                           | The start, the settings, when to ask if a page is dark, the status. Smart mode: roots, observers, what is adopted         |
+| `sheets.ts`, `walker.ts`                          | From a sheet of the page to its mirror. From its rules to a template                                                      |
+| `live.ts`, `patch.ts`                             | Sheets that a script edits. A mirror that is changed rule by rule                                                         |
+| `cache.ts`                                        | What is kept between visits: asking for it, packing it, comparing it                                                      |
+| `texts.ts`, `origins.ts`, `source-index.ts`       | Texts of sheets that the page may not read. What may be asked for. Shorthands that the browser has lost                   |
+| `attributes.ts`, `inline.ts`                      | The base sheet, rules for old attributes, and how a rule for a `style` text is written. Which of these texts share a rule |
+| `rule-list.ts`, `drawings.ts`                     | A sheet that grows rule by rule. What an inline SVG is                                                                    |
+| `keep.ts`, `grounds.ts`                           | Buttons that keep the colours of the page. What an element lies on                                                        |
+| `images.ts`, `written.ts`                         | The pictures of a page: finding them, showing the new ones. If dark text lies on one                                      |
+| `surface-index.ts`, `judge.ts`                    | Which background a selector has. The browser's parser as the judge of the output gate                                     |
+| `style.ts`, `form.ts`                             | Brings styles up to date before the engine asks for one. The real members of a `<form>`                                   |
+| `native.ts`, `curtain.ts`, `invert.ts`            | If the page is dark by itself. The dark cover at the start. The sheet of invert mode                                      |
+| `own.ts`, `guard.ts`, `status.ts`                 | The mark of our sheets. Catches errors, gives up after 3. Counts for the popup                                            |
+| `messages.ts`, `chrome.d.ts`, `audit.ts`          | The types of all messages. Types of Chrome. "Check this page", which is a script of its own                               |
 
-| `src/hook/`, `src/background/`, `src/ui/`, `entrypoints/`       | What is in it                                                                                              |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `hook/hook.ts`                                                  | Wraps the methods that change style sheets, and says so with events                                        |
-| `globals.d.ts`                                                  | `__PROBE__`: is this a test build, which writes down what the engine did                                   |
-| `background/start.ts`, `messages.ts`                            | The listeners of the worker and the limits of the cache. The check of each message and its sender          |
-| `background/registration.ts`, `inject.ts`                       | The 2 scripts for the sites that are on. The same in tabs that are open                                    |
-| `background/settings.ts`, `sync.ts`, `serial.ts`                | Reads and changes the settings. Registration and icon follow them. One job after the other                 |
-| `background/verdicts.ts`, `cache-db.ts`                         | Hosts that are dark by themselves. The store of the cache, in IndexedDB                                    |
-| `background/fetch-file.ts`, `fetch-css.ts`, `images.ts`         | What may be fetched for a page. The text of a style sheet. Pictures and their new colours                  |
-| `background/icon.ts`, `status.ts`, `commands.ts`                | The toolbar icon. Its `!`. The shortcuts                                                                   |
-| `ui/api.ts`, `store.ts`, `hooks.ts`                             | The only file of both pages that calls the browser. The settings while they are changed. React hooks       |
-| `ui/look.ts`, `modes.ts`, `hosts.ts`                            | Presets, darkness and dials. The modes. Which host a tab or a typed text means                             |
-| `ui/status-text.ts`, `report.ts`, `settings-file.ts`            | The status in words. "Copy report". Export and import                                                      |
-| `ui/Button.tsx`, `Switch.tsx`, `Slider.tsx`, `Segmented.tsx`    | The plain controls: a button, a switch, a slider, radio buttons in one bar                                 |
-| `ui/Presets.tsx`, `Darkness.tsx`, `Mark.tsx`, `Icon.tsx`        | The 4 presets, each in its own colours. The slider for how dark it gets. The logo. Small icons             |
-| `ui/Fold.tsx`, `Swap.tsx`, `HostLine.tsx`                       | Opens and closes a part. A label that changes and moves nothing. A long host in one line                   |
-| `ui/tokens.css`, `controls.css`                                 | Colours and sizes. The look of the controls                                                                |
-| `entrypoints/background.ts`, `engine.ts`, `hook.ts`, `audit.ts` | What Chrome loads: each one starts the code above                                                          |
-| `entrypoints/popup/`                                            | `App.tsx` and `popup.css`, started by `index.html` and `main.tsx`                                          |
-| `entrypoints/options/`                                          | The same with `options.css`, and the views `Sites.tsx`, `General.tsx` and `Look.tsx` with its `Sample.tsx` |
+| `src/hook/`, `src/background/`, `src/ui/`, `entrypoints/`       | What is in it                                                                                                               |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `hook/hook.ts`                                                  | Wraps the methods that change style sheets, and says so with events                                                         |
+| `globals.d.ts`                                                  | `__PROBE__`: is this a test build, which writes down what the engine did                                                    |
+| `background/start.ts`, `messages.ts`                            | The listeners of the worker and the limits of the cache. The check of each message and its sender                           |
+| `background/registration.ts`, `inject.ts`                       | The 2 scripts for the sites that are on. The same in tabs that are open                                                     |
+| `background/settings.ts`, `sync.ts`, `serial.ts`                | Reads and changes the settings. Registration and icon follow them. One job after the other                                  |
+| `background/verdicts.ts`, `cache-db.ts`                         | Hosts that are dark by themselves. The store of the cache, in IndexedDB                                                     |
+| `background/fetch-file.ts`, `fetch-css.ts`, `images.ts`         | What may be fetched for a page. The text of a style sheet. Pictures and their new colours                                   |
+| `background/icon.ts`, `status.ts`, `commands.ts`                | The toolbar icon. Its `!`. The shortcuts                                                                                    |
+| `ui/api.ts`, `store.ts`, `hooks.ts`                             | The only file of both pages that calls the browser. The settings while they are changed. React hooks                        |
+| `ui/look.ts`, `modes.ts`, `hosts.ts`                            | Presets, darkness and dials. The modes. Which host a tab or a typed text means                                              |
+| `ui/status-text.ts`, `report.ts`, `settings-file.ts`            | The status in words. "Copy report". Export and import                                                                       |
+| `ui/Button.tsx`, `Switch.tsx`, `Slider.tsx`, `Segmented.tsx`    | The plain controls: a button, a switch, a slider, radio buttons in one bar                                                  |
+| `ui/Presets.tsx`, `Darkness.tsx`, `Icon.tsx`                    | The 4 presets, each in its own colours. The slider for how dark it gets. Small icons                                        |
+| `ui/dimmer/mark.ts`, `Mark.tsx`, `mark.css`                     | The logo: its drawing, from which the toolbar icons are made too. As a part of the 2 pages. How it moves between on and off |
+| `ui/Fold.tsx`, `Swap.tsx`, `HostLine.tsx`                       | Opens and closes a part. A label that changes and moves nothing. A long host in one line                                    |
+| `ui/tokens.css`, `controls.css`                                 | Colours and sizes. The look of the controls                                                                                 |
+| `entrypoints/background.ts`, `engine.ts`, `hook.ts`, `audit.ts` | What Chrome loads: each one starts the code above                                                                           |
+| `entrypoints/popup/`                                            | `App.tsx` and `popup.css`, started by `index.html` and `main.tsx`                                                           |
+| `entrypoints/options/`                                          | The same with `options.css`, and the views `Sites.tsx`, `General.tsx` and `Look.tsx` with its `Sample.tsx`                  |
 
 | Folder      | What is in it                                                                                    |
 | ----------- | ------------------------------------------------------------------------------------------------ |
 | `harness/`  | Loads pages in a browser without a window, measures and scores them ([TESTING.md](TESTING.md))   |
 | `tests/`    | `unit/`, `browser/`, `gate/` and `e2e/`, see below, and `fixtures/`, a folder for each test page |
-| `public/`   | The toolbar icon, on and off                                                                     |
+| `public/`   | The toolbar icon, on and off, made by `node harness/icons.mjs`                                   |
 | `research/` | The experiments from before the product, read only ([research/README.md](../research/README.md)) |
 
 ## How to
@@ -150,9 +152,10 @@ pictures into `harness/out/sites/`. It judges nothing.
 **I want another colour for backgrounds.** For yourself: the popup has the presets and the darkness,
 the options page all 12 parameters. For everybody: compare candidates with
 `pnpm tune F10 'dim={"A":0.15}'`, then change `DEFAULTS` or `PRESETS` in `src/core/color/roles.ts`.
-The invariants have to pass, and the test vectors are written again ([COLOR.md](COLOR.md), sections
-3, 7 and 9). What a parameter may be is in `PARAM_RANGES` (`migrate.ts`) and `DIALS`
-(`src/ui/look.ts`). Pictures always take the defaults (limit L26).
+The invariants have to pass, the test vectors are written again ([COLOR.md](COLOR.md), sections 3, 7
+and 9), and `node harness/score.mjs F10 --as=soft` scores a test page with a preset. What a
+parameter may be is in `PARAM_RANGES` (`migrate.ts`) and `DIALS` (`src/ui/look.ts`). Pictures always
+take the defaults (limit L26).
 
 **I add a setting.** In `src/core/settings`: its type and default in `schema.ts`, how it is read in
 `migrate.ts`, what it does in `decide.ts`. A switch in `SWITCHES` of
@@ -164,7 +167,8 @@ and sender in `src/background/messages.ts`, its handler in `src/background/start
 
 **I change the popup.** `entrypoints/popup/App.tsx` and `popup.css`, with the controls of `src/ui`.
 Calls to the browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both pages, and
-`node tests/e2e/ui-shots.mjs <folder>` takes a picture of each state.
+`node tests/e2e/ui-shots.mjs <folder>` takes a picture of each state. After a change of the logo
+(`src/ui/dimmer/mark.ts`) `node harness/icons.mjs` makes the toolbar icons from it.
 
 ## Why, which branch, what is open
 
@@ -172,8 +176,9 @@ Calls to the browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both
   rejected. **Traps:** PITFALLS.md (ids P). **Rules and limits:** REWRITE-RULES.md (ids R and L). An
   id is never used twice.
 - **What was planned:** [PLAN.md](PLAN.md), and the tasks of M0 to M9 in [milestones/](milestones).
-- **Branches:** `main` has the plan and the experiments. The product is one line of commits on
-  feature branches. Which one is the newest: STATUS.md, "Branches".
+- **Branches:** `main` has the plan and the experiments. The product is `feature/next`: each piece
+  of work has a branch of its own and is merged into it when it is ready. What is in work:
+  STATUS.md, "Branches".
 - **What is open:** STATUS.md, "What is open", "Known defects" and "Open questions for the owner".
 
 ## Our own words
