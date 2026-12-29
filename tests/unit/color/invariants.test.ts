@@ -3,6 +3,7 @@ import { type Lch, oklchToBytes, rgbToOklch } from '../../../src/core/color/oklc
 import {
   DEFAULTS as P,
   FAINT,
+  greysOf,
   type Params,
   PRESETS,
   type Role,
@@ -12,7 +13,8 @@ import {
 import { parseColor } from '../../../src/core/color/parse.ts';
 
 const N = 20_000;
-const SETS = Object.values(PRESETS);
+/** The presets, and the lightest ground of the slider in the popup. */
+const SETS: Params[] = [...Object.values(PRESETS), { ...P, A: 0.25 }];
 const ROLES: Role[] = ['bg', 'fg', 'bd'];
 type Bytes = [number, number, number];
 
@@ -42,7 +44,8 @@ describe('invariants of docs/COLOR.md section 7', () => {
   });
 
   it.each(SETS)('1: bg returns dark and mid dark colours bit for bit, A $A, M $M', (set) => {
-    const same = sample.filter(({ l: [L, C] }) => L <= set.A + set.K * (1 - L) + set.M * C);
+    const ground = Math.min(set.A, P.A);
+    const same = sample.filter(({ l: [L, C] }) => L <= ground + set.K * (1 - L) + set.M * C);
     expect(same.length).toBeGreaterThan(N / 10);
     expect(same.filter(({ c }) => spread(apply(c, 'bg', set), c) > 0)).toEqual([]);
   });
@@ -57,7 +60,7 @@ describe('invariants of docs/COLOR.md section 7', () => {
   });
 
   it.each(SETS)('3 and 4: bg has a ceiling and fg a floor, A $A, M $M', (set) => {
-    const most = (C: number) => (Math.max(set.A, P.A) + set.K + set.M * C) / (1 + set.K);
+    const most = (C: number) => (P.A + set.K + set.M * C) / (1 + set.K);
     const wrong = sample.filter(
       ({ l }) =>
         transform('bg', l, set)[0] > most(l[1]) + 1e-12 ||
@@ -66,24 +69,48 @@ describe('invariants of docs/COLOR.md section 7', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('5: every role is continuous', () => {
+  it.each(SETS)('5: every role is continuous, A $A, M $M', (set) => {
+    // next to black a step in contrast is a long way in lightness: a panel would be lost below that
+    const isBlack = set.A === 0;
+    if (isBlack) expect(greysOf(set)[0].rise).toBeLessThan(7.5);
     for (const role of ROLES) {
       let [ll, lc, cl, cc] = [0, 0, 0, 0];
       for (const { l } of sample) {
         const [L, C, h] = l;
-        const at = transform(role, l, P);
-        const inL = transform(role, [L + 0.001, C, h], P);
-        const inC = transform(role, [L, C + 0.001, h], P);
+        const at = transform(role, l, set);
+        const inL = transform(role, [L + 0.001, C, h], set);
+        const inC = transform(role, [L, C + 0.001, h], set);
         ll = Math.max(ll, Math.abs(inL[0] - at[0]));
         lc = Math.max(lc, Math.abs(inL[1] - at[1]));
         cl = Math.max(cl, Math.abs(inC[0] - at[0]));
         cc = Math.max(cc, Math.abs(inC[1] - at[1]));
       }
-      expect(ll).toBeLessThan(0.002);
+      const isSteep = isBlack && role !== 'fg';
+      expect(ll).toBeLessThan(isSteep ? 0.0075 : 0.002);
       expect(lc).toBeLessThan(role === 'fg' ? 0.015 : 0.002);
-      expect(cl).toBeLessThan(0.002);
+      expect(cl).toBeLessThan(isSteep ? 0.0024 : 0.002);
       expect(cc).toBeLessThan(0.002);
     }
+  });
+
+  it.each(SETS)('5: a step that is just seen before is just seen after, A $A, M $M', (set) => {
+    let [most, edge] = [0, 0];
+    const greys = Array.from({ length: 255 }, (_, v): Bytes => [v, v, v]);
+    for (const c of [...greys, ...sample.map(({ c }) => c)]) {
+      const was = apply(c, 'bg', set);
+      for (const step of [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+        [1, 1, 1],
+      ]) {
+        const is = apply(c.map((v, i) => Math.min(255, v + step[i]!)) as Bytes, 'bg', set);
+        most = Math.max(most, spread(is, was));
+        edge = Math.max(edge, contrast(is, was));
+      }
+    }
+    expect(most).toBeLessThanOrEqual(set.A === 0 ? 5 : 3);
+    expect(edge).toBeLessThan(1.045);
   });
 
   it('6: hue passes through', () => {
@@ -116,6 +143,24 @@ describe('invariants of docs/COLOR.md section 7', () => {
       expect(after).toBeGreaterThanOrEqual(Math.min(before, 4.5) - 0.02);
     }
     expect(pairs).toBeGreaterThan(N / 4);
+  });
+
+  it.each(SETS)('few pairs that could be read are hard to read, A $A, M $M', (set) => {
+    let [pairs, below45, below3] = [0, 0, 0];
+    for (let i = 0; i < N; i++) {
+      const [fg, bg] = [bytes(), bytes()];
+      if (contrast(fg, bg) < 4.5) continue;
+      pairs++;
+      const after = contrast(apply(fg, 'fg', set), apply(bg, 'bg', set));
+      if (after < 4.5) below45++;
+      if (after < 3) below3++;
+      // no preset is worse than the default one
+      const own = contrast(apply(fg, 'fg'), apply(bg, 'bg'));
+      if (own < 4.5) expect(after).toBeGreaterThanOrEqual(own - 0.02);
+    }
+    expect(pairs).toBeGreaterThan(N / 10);
+    expect(below45 / pairs).toBeLessThan(set.M < P.M ? 0.03 : 0.12);
+    expect(below3).toBe(0);
   });
 
   it('10: borders in grey lie on the inverted line', () => {
@@ -160,15 +205,15 @@ describe.each(Object.entries(PRESETS))('pale greys, %s', (_, params) => {
   });
 });
 
-describe('a black ground', () => {
-  it('is for white only: another colour gets what it gets on the default ground', () => {
+describe('another ground than the default one', () => {
+  it.each([PRESETS.oled, PRESETS.soft])('is for white only, A $A', (set) => {
     for (const c of [
       [13, 110, 253],
       [255, 153, 0],
       [220, 53, 69],
       [80, 80, 80],
     ] as Bytes[]) {
-      expect(apply(c, 'bg', PRESETS.oled)).toEqual(apply(c, 'bg'));
+      expect(apply(c, 'bg', set)).toEqual(apply(c, 'bg'));
     }
   });
 });
