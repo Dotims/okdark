@@ -3,6 +3,7 @@ import { cssTail } from '../color/css-form.ts';
 import { oklchToBytes } from '../color/oklch.ts';
 import { type Color, parseColor } from '../color/parse.ts';
 import { type Params, printBytes, printColor, type Role, transform } from '../color/roles.ts';
+import { KEPT } from '../rewrite/filters.ts';
 
 // A slot is a colour left open in mirror text: \x01 kind role \x02 source [\x02 alpha] \x03
 // (docs/REWRITE-RULES.md section 13).
@@ -43,7 +44,10 @@ export type Render = {
 export type RenderOptions = {
   /** The custom property that another image for a url() token is put in, when there is one. */
   names?: ReadonlyMap<string, string> | undefined;
-  /** Every colour also names the one of the page: an element with a light scheme shows that. */
+  /**
+   * Every colour also names the one of the page, which an element with a light scheme shows, and
+   * every picture the one of the page, for an element that is kept.
+   */
   keeps?: boolean;
 };
 
@@ -62,6 +66,8 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
     type Made = { made: string; isSame: boolean; text: string };
     const colors = new Map<string, Made>();
     const stops = new Map<string, Made>();
+    /** The same the other way round: from which colours each one was made. */
+    const origins = new Map<string, string[]>();
     const make = (color: string, isStop: boolean): Made => {
       const own = parseColor(color);
       if (!own) return { made: color, isSame: true, text: color };
@@ -76,13 +82,19 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
       const memo = isStop ? stops : colors;
       let out = memo.get(color);
       if (!out) {
-        if (memo.size >= MEMO_LIMIT) memo.clear();
+        if (memo.size >= MEMO_LIMIT) {
+          memo.clear();
+          if (!isStop) origins.clear();
+        }
         memo.set(color, (out = make(color, isStop)));
+        const known = origins.get(out.made);
+        if (known && !isStop) known.push(color);
+        else if (!isStop) origins.set(out.made, [color]);
       }
       return out;
     };
     return {
-      colors,
+      origins,
       literal,
       tail: cssTail(role, params),
       sheerTail: cssTail(role, params, true),
@@ -110,7 +122,9 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
         return encodeURIComponent(made.literal(body).made) + rest;
       case 'P': {
         const name = names?.get(body);
-        return (name ? `var(${name},${body})` : body) + rest;
+        if (!name) return body + rest;
+        const shown = `var(${name},${body})`;
+        return (keeps ? `if(style(${KEPT}):${body};else:${shown})` : shown) + rest;
       }
       case 'A': {
         const [color, alpha = '1'] = body.split('\x02') as [string, string?];
@@ -130,11 +144,14 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
     return parts.join('');
   };
   const sourcesOf = (role: Role, made: string, more: Iterable<string>) => {
-    const { colors, literal } = makers[CODE[role]];
+    const { origins, literal } = makers[CODE[role]];
     const color = parseColor(made);
-    const text = color && print(color);
-    const sources = [...new Set([...colors.keys(), ...more])];
-    return sources.filter((source) => literal(source).made === text);
+    if (!color) return [];
+    const text = print(color);
+    // taken first: a new colour can make room for itself
+    const sources = new Set(origins.get(text));
+    for (const source of more) if (literal(source).made === text) sources.add(source);
+    return [...sources];
   };
   const made = (role: Role, color: string) => makers[CODE[role]].literal(color).made;
   return Object.assign(render, { made, sourcesOf });

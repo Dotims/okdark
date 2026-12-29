@@ -185,12 +185,14 @@ async function load(address: string, use: Use): Promise<Made> {
   if (reply.as === 'same') return { ...SAME, light: reply.light };
   if (reply.as === 'ask' || reply.as === 'source') return SAME;
   const own = { ...SAME, turns: reply.turns, dims: reply.dims };
+  if (reply.dims) plates.add(address);
   if (reply.as === 'own') return own;
   const [content, type, width] =
     reply.as === 'svg'
       ? [reply.text, 'image/svg+xml', 0]
       : [Uint8Array.fromBase64(reply.data), 'image/png', reply.width];
   const copy = await addressOf(new Blob([content], { type }));
+  if (copy && reply.dims) plates.add(copy);
   return copy ? { ...SAME, url: copy, width } : own;
 }
 
@@ -206,30 +208,58 @@ function remake(address: string, use: Use): Promise<Made> {
 
 /** Values of the custom properties. */
 const shown = new Map<string, string>();
+/** Pictures with a light plate: files of the page, and what is shown instead of them. */
+const plates = new Set<string>();
+/** How often another picture was shown somewhere, or one was turned. */
+let changes = 0;
 let sheet: CSSStyleSheet | null = null;
 let isWaiting = false;
 
 export const pictureSheet = () => sheet;
-export const picturesShown = () => shown.size;
+export const picturesShown = () => changes;
 
-/** The custom properties of the pictures of ours in a computed background, or null for others. */
-export function picturesIn(image: string): string[] | null {
-  const names: string[] = [];
-  let rest = image;
-  for (const [name, value] of shown) {
-    const url = /url\("[^"]*"\)/.exec(value)?.[0];
-    if (!url || !rest.includes(url) || value.includes('cross-fade') !== /cross-fade/.test(rest))
-      continue;
-    names.push(name);
-    rest = rest.replaceAll(url, '');
+/** A computed value without the pictures of ours. */
+function withoutOurs(value: string): string {
+  let rest = value;
+  for (const image of shown.values()) {
+    const url = /url\("[^"]*"\)/.exec(image)?.[0];
+    if (url && !image.includes('cross-fade')) rest = rest.replaceAll(url, '');
   }
-  // a drawing in the style sheet itself: its colours are changed in place
-  return /url\("?data:image\/svg/i.test(rest) ? null : names;
+  return rest;
+}
+
+const isLight = (value: string) => [...plates].some((address) => value.includes(address));
+
+/**
+ * What a computed background shows: the picture of the page, or one of ours for a drawing with
+ * nothing behind it or for a light picture. null: maybe a drawing that is changed in its place.
+ */
+export function shownIn(image: string): 'page' | 'ink' | 'light' | null {
+  if (image.includes('cross-fade')) return 'light';
+  if (!/url\("?(?:data|blob):/.test(image)) return 'page';
+  const rest = withoutOurs(image);
+  if (/url\("?data:image\/svg/i.test(rest)) return null;
+  return rest === image ? 'page' : isLight(image) ? 'light' : 'ink';
+}
+
+/** The same for a picture that a kept element shows as it is on the page. null: it does already. */
+export function changeOf(
+  { backgroundImage, content, filter }: CSSStyleDeclaration,
+  image?: HTMLImageElement,
+): 'ink' | 'light' | null {
+  if (!changes) return null;
+  // light, with text on it
+  if (image && filter.includes('brightness')) return 'light';
+  const value = image ? content : backgroundImage;
+  if (value.includes('cross-fade')) return null;
+  if (!TURNED_NOW.test(filter) && withoutOurs(value) === value) return null;
+  return isLight(image ? `${value} ${image.currentSrc}` : value) ? 'light' : 'ink';
 }
 
 const showNow = guard(() => {
   isWaiting = false;
   if (!host) return;
+  changes++;
   const all = [...shown].map(([name, image]) => `${name}:${image}`);
   sheet ??= ownSheet('');
   sheet.replaceSync(`:root{${all.join(';')}}`);
@@ -309,6 +339,7 @@ function onSight(image: HTMLImageElement) {
     }
     if (!text) return;
     addRule(list, selector, host!.gate.wrap('', selector, text));
+    changes++;
     host!.touch(root);
   });
 }
@@ -476,6 +507,7 @@ function turn({ selector }: Rule, root: Root, filters: Set<string>): boolean {
   // where a stronger rule of the page turns it, that one gets its filter back
   const text = `${OWN_FILTER}:;filter:${own}${unlessKept(TURNED)}`;
   addRule(root.images, GROUND + selector, host!.gate.wrap('', selector, text));
+  changes++;
   host!.touch(root);
   return true;
 }
@@ -647,5 +679,7 @@ export function stopImages() {
   for (const url of made) URL.revokeObjectURL(url);
   jobs.length = 0;
   count = 0;
-  for (const all of [made, answers, files, properties, shown, known, held, turned]) all.clear();
+  changes = 0;
+  for (const all of [made, answers, files, properties, shown, plates, known, held, turned])
+    all.clear();
 }

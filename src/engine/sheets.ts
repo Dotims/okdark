@@ -90,10 +90,15 @@ let names = 0;
 /** A custom property for one more picture. */
 export const pictureName = () => `--dm--p${names++}`;
 
+/** In characters: a page can make a new picture every second. */
+const MAX_TOKENS = 4_000_000;
+let tokensLength = 0;
+
 function noteToken(token: string) {
-  if (!tokens.has(token) && token.length < MAX_ADDRESS && PICTURE.test(token)) {
-    tokens.set(token, pictureName());
-  }
+  if (tokens.has(token) || token.length >= MAX_ADDRESS || !PICTURE.test(token)) return;
+  if (tokensLength > MAX_TOKENS) return;
+  tokensLength += token.length;
+  tokens.set(token, pictureName());
 }
 
 /** Absolute addresses, each in a slot of its own: another picture can take its place. */

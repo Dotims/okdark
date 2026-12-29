@@ -122,6 +122,8 @@ let isTurning = false;
 
 function reconcile(root: Root) {
   const { node } = root;
+  // a component in another document may not have the sheets of this one
+  if (node !== document && node.ownerDocument !== document) return;
   const now = Array.from(node.adoptedStyleSheets);
   const page = now.filter((sheet) => !isOurs(sheet));
   const next: (CSSStyleSheet | null)[] = [...page];
@@ -369,7 +371,11 @@ const newLists = () => ({
 
 function addRoot(node: Document | ShadowRoot): Root {
   const known = roots.get(node);
-  if (known) return known;
+  if (known) {
+    // back from another document, where it has lost its sheets
+    if (state === 'smart' && !node.adoptedStyleSheets.some(isOurs)) touch(known);
+    return known;
+  }
   const root: Root = { node, ...newLists(), sheets: 0 };
   roots.set(node, root);
   if (node !== document) shadows.add(new WeakRef(root));
