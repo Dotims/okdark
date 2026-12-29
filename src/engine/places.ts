@@ -14,12 +14,17 @@ export function exactly(element: Element): string | null {
   return own && own.length <= MAX_CLASSES ? CSS.escape(plain.localName) + own : null;
 }
 
+/** Names and classes of the elements that loosely() was asked for: without one of them it fits no more. */
+export const loose = new Set<string>();
+const MAX_LOOSE = 5000;
 export const nameWith = (element: Element, names: string | null) =>
   `${real(element).localName} ${names}`;
 
 /** The elements with the same name and at least the same classes: more can come and go. */
 export function loosely(element: Element): string {
   const { localName, classList } = real(element);
+  if (loose.size > MAX_LOOSE) loose.clear();
+  if (classList.length) loose.add(nameWith(element, real(element).getAttribute('class')));
   return [localName, ...Array.from(classList).slice(0, 8)]
     .map((name) => CSS.escape(name))
     .join('.');
