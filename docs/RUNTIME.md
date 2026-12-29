@@ -883,22 +883,28 @@ to wait. Test: "a page with dark and light parts whose body gets another class a
 | the colour scheme of the OS changes: always a full measure, our own dark scheme hides the difference                                                    | 100 ms                                  |
 | the page has loaded (`load`)                                                                                                                            | the next frame                          |
 | in native state a click, the end of a scroll (`scrollend`), or a navigation inside the document: each can lead to a light part                          | 300 ms                                  |
-| in native state something comes into the page or goes, or a `class` or `hidden` changes anywhere in it                                                  | the next frame, and once more after 1 s |
+| in native state something comes into the page or goes, or an attribute changes anywhere in it                                                           | the next frame, and once more after 1 s |
 | in native state a `<link>` has loaded                                                                                                                   | the same                                |
 | in native state the tab is shown again                                                                                                                  | the same                                |
 
-**What comes into a dark page** (`mayTurn()` in `start.ts`). A splash screen gives way to a white
-app. A white view follows a click, but its style sheet needs 1 s. Neither changes an attribute of
-`html` or `body`, and the look after the click comes too early. So in native state one
-`MutationObserver` on the document says when nodes come or go and when a `class` or `hidden`
+**What comes into a dark page** (`mayTurn` and `mayMove` in `start.ts`). A splash screen gives way
+to a white app. A white view follows a click, but its style sheet needs 1 s. Neither changes an
+attribute of `html` or `body`, and the look after the click comes too early. A page can also turn
+light by itself: with a `data-theme` on an element inside, a `data-state` or a style. So in native
+state one `MutationObserver` on the document says when nodes come or go and when an attribute
 changes, and a listener hears the `load` of every link. The look is made in the next frame, before
 the new part is painted, so nobody sees it light. One more is made 1 s after the first change, when
 things have settled. Where something changes all the time, looks get rare: after each of these there
-is a pause of 100 ms, then of 200, 400 and so on up to 5 s. A click, the end of a scroll and a
-navigation begin anew without a pause, and a link that has loaded is looked at during a pause too. A
-tab in the background is not looked at until it is shown. The observer is on in native state only,
-and only where the page is asked for its verdict: with `leaveNative`, or without `detectNativeDark`,
-there is none. A dark page in which nothing happens has no timer and no loop.
+is a pause of 100 ms, then of 200, 400 and so on up to 5 s. There are 2 such rows of pauses
+(`turns()`). One is for nodes, `class`, `hidden` and `data-*`. The other is for every other
+attribute, because scripts write a `style` in every frame to move things, and a switch of the theme
+must not wait for that. The price: in a page where something moves all the time, a part that turns
+light by its `style` alone can be seen light until the next look, at most 5 s. A click, the end of a
+scroll and a navigation begin anew without a pause, and a link that has loaded is looked at during a
+pause too. A tab in the background is not looked at until it is shown. The observer is on in native
+state only, and only where the page is asked for its verdict: with `leaveNative`, or without
+`detectNativeDark`, there is none. A dark page in which nothing happens has no timer and no loop.
+Test: "a dark page that turns light without a click" in `tests/e2e/native.spec.ts`.
 
 **Storing the verdict.** Not in the cache record and not in `settings`. The engine of the top frame
 sends `verdict.put { v }` to the worker. The worker writes `verdicts[<hostname of sender.origin>]`

@@ -10,21 +10,21 @@ Read this first in every session. Update it last, in the same branch as the work
   and the texts for the store.
 - **Next:** what the branches in work bring (section "Branches"), the budgets of M6, then M9.
 - **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `7dca00c`.
+  `8ef56ce`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`. Since
   29.12.2026, 22:14, it is `7dca00c` (version 0.1.1229.2214).
 - **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 123 353 bytes, the
   budget is 30 720. The page F47 takes 126 ms of engine time, its limit is 50. One page test of 265
-  fails, by a fault of the test (section "Test runs"). `pnpm bench` misses the budgets for the walk,
-  a later visit, large mirrors, the style and the longest task (section "Bench"). Everything else
-  that was run passes.
+  failed in the full run of `7dca00c`, by a fault of the test that `8ef56ce` repairs (section "Test
+  runs"). `pnpm bench` misses the budgets for the walk, a later visit, large mirrors, the style and
+  the longest task (section "Bench"). Everything else that was run passes.
 - **Waits for the owner:** which size budget holds (open question 1), and if the new look shall stay
   (4). Questions 2, 3 and 5 to 9 block nothing.
 
 ### Branches
 
-State of 29.12.2026, 22:15. Each piece of work has a branch of its own. It is merged into
+State of 29.12.2026, 22:20. Each piece of work has a branch of its own. It is merged into
 `feature/next` when it is finished and tested. "In work" is what is not merged yet, and these docs
 do not describe it. Working branches are pushed as the work goes on. `main` and pull requests wait
 for the owner.
@@ -32,7 +32,7 @@ for the owner.
 | Branch                                       | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `main`                                       | the plan and the experiments, nothing of the product yet                                                                                                                                                                                                                                                                                                                                                                                |
-| `feature/next`                               | the product, and the builds for the owner's Chrome come from it. Repairs that touch several parts are made on it itself: `09b92f9`, `9b79707`, `d7e86b7`, `7ce50b0`, `3ecef3c`, `7efd19a`, `5c6060b`, `7dca00c`                                                                                                                                                                                                                         |
+| `feature/next`                               | the product, and the builds for the owner's Chrome come from it. Repairs that touch several parts are made on it itself: `09b92f9`, `9b79707`, `d7e86b7`, `7ce50b0`, `3ecef3c`, `7efd19a`, `5c6060b`, `7dca00c`, `8ef56ce`                                                                                                                                                                                                              |
 | `docs/m6`                                    | these docs, merged like the others                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `feature/m6-bench`, `feature/m6-quick-steps` | merged: F54 and F55 (`cbb49ac`), the bench (`48da85c`), the proof that every bench can fail (`569bc1b`), the 2 page ratios in `pnpm sites` (`cf3268b`), a style time that does not follow the load of the machine (`0d0aed3`), a faster walk of the rules that a script adds (`8f85e0b`, `6aa820f`, `7b09e46`), and of a sheet that has lost shorthands (`2dc5c21`)                                                                     |
 | `feature/m7-robustness`                      | merged: F13, F53 and when a page is judged (`e32c013`), pages with a `light-dark()` of their own (`910a5f4`), the presets (`2ac701d`), a faster colour (`22882b8`), grey lines (`24e5c9a`), an engine that fails (`477b863`, `fedf545`), one whose extension is gone (`31c9a17`), and one that comes into a page that is open already (`8a283a1`)                                                                                       |
@@ -199,11 +199,11 @@ size are from 21:49, of the same code.
 | `pnpm bench`                                                      | on the engine of `e71430a`: 22 of 38 rows with a budget pass, see "Bench"                                                       |
 | `pnpm test:bench`                                                 | 2 of 2, on the engine of `e71430a`: every bench notices an engine that breaks its budget                                        |
 
-- The page test that fails is "the cover does not stay when no mirror can be made"
-  (`tests/e2e/failing.spec.ts`). It expects 1 error at the start and gets 2. How many there are
+- The page test that failed is "the cover does not stay when no mirror can be made"
+  (`tests/e2e/failing.spec.ts`). It expects 1 error at the start and got 2. How many there are
   depends on whether the settings come before the style of the page or with it, and since `c2c6b97`
-  the harness waits until they are stored. An older build has 2 errors in the same harness too. In
-  the repair the test gets the style after the script. It is not in `feature/next` yet.
+  the harness waits until they are stored. An older build has 2 errors in the same harness too.
+  Since `8ef56ce` the test gets the style after the script. No run with it is on record here.
 - **F47 is further over its limit than before.** It took 53 ms at `a60fa38`, 293 before `5c6060b`,
   140 alone after it (21:41) and 126 in this run. The report counts 0.7 ms for the walks and 1.8 for
   the writing of the mirrors, so the time goes somewhere else. Where is not in the report. Older
@@ -1432,4 +1432,6 @@ evidence (command and output), and which doc was fixed.
   dark page on a light root, new buttons in a component that is in another document, and rest
   between 2 measures of a mixed page. The full run of `7dca00c` (22:00 to 22:09) is in "Test runs":
   56 of 57 pages, 85 of 85 browser tests, 264 of 265 page tests. This build is in the owner's
-  Chrome. All docs brought in line with it.
+  Chrome. After the run: a dark page that turns light by itself, and the repaired test, `8ef56ce`,
+  with one new page test. A run of it is not on record here. All docs brought in line with the code
+  of `8ef56ce`.
