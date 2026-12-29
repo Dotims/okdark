@@ -74,8 +74,10 @@ export function onGround(
     watch(ground, true);
     return pathTo(element, last, ground, placeOf(ground));
   }
-  if (real(ground).getRootNode() !== real(element).getRootNode())
+  if (real(ground).getRootNode() !== real(element).getRootNode()) {
+    watch(ground, true);
     return pathTo(element, exactly(element)!);
+  }
   // it lies on something else as long as the part of the page that it is in has these classes
   let part = element;
   let around = element.parentElement;

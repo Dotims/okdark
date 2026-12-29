@@ -394,6 +394,111 @@ for (const name of ['grows', 'is cut'] as const) {
   });
 }
 
+test('a button or a line that script gives one more class', async () => {
+  const page = await open(
+    `<a href="#" class="btn yellow">x</a> <a href="#" class="btn black">x</a>
+     <section class="dark row"><i class="line"></i></section>`,
+    '.line { display: block; border-top: 1px solid #fff } .open { outline-offset: 1px }',
+  );
+  const seen = async () => [
+    ...(await look(page, '.yellow')),
+    /inset/.test(await lineOf(page, '.black')),
+    await styleOf(page, '.line', 'border-top-color'),
+  ];
+  const kept = [YELLOW, INK, true, WHITE];
+  await expect.poll(seen).toEqual(kept);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    for (const one of document.querySelectorAll('.btn, .line')) one.classList.add('open');
+  });
+  await page.waitForTimeout(300);
+  expect(await seen()).toEqual(kept);
+  await page.close();
+});
+
+const HERO = `:root { --hero: #0b1f3a } .band { background: var(--hero); padding: 12px } .cta { background: #fff; color: #111 }
+[data-theme=day], .day { --hero: #f4f6fa } .day.band { color: #111 }
+.slow { transition: background-color 0.3s }`;
+const BAND = '<section class="band"><a href="#" class="cta">x</a></section>';
+const COMPONENT = '<section class="band"><div id="host"></div></section>';
+const TURNS: Record<string, [body: string, turn: () => void]> = {
+  'the class of something around it': [
+    `<div class="theme">${BAND}</div>`,
+    () => document.querySelector('.theme')!.classList.add('day'),
+  ],
+  'data-theme of something around it': [
+    `<div class="theme">${BAND}</div>`,
+    () => ((document.querySelector('.theme') as HTMLElement).dataset.theme = 'day'),
+  ],
+  'the class of something around it, slowly': [
+    `<div class="theme">${BAND.replace('band', 'band slow')}</div>`,
+    () => document.querySelector('.theme')!.classList.add('day'),
+  ],
+  'the style of something around it': [
+    `<div class="theme">${BAND}</div>`,
+    () => (document.querySelector('.theme') as HTMLElement).style.setProperty('--hero', '#f4f6fa'),
+  ],
+  'its own data-theme': [
+    BAND,
+    () => ((document.querySelector('.band') as HTMLElement).dataset.theme = 'day'),
+  ],
+  'its own style': [
+    BAND,
+    () => ((document.querySelector('.band') as HTMLElement).style.background = '#f4f6fa'),
+  ],
+  'the class of a new body': [
+    BAND,
+    () => {
+      document.body.replaceWith(document.body.cloneNode(true));
+      setTimeout(() => document.body.classList.add('day'), 300);
+    },
+  ],
+  'its own class, with the button in a component': [
+    COMPONENT,
+    () => document.querySelector('.band')!.classList.add('day'),
+  ],
+};
+for (const [name, [body, turn]] of Object.entries(TURNS)) {
+  test(`a dark part that turns light with ${name}`, async () => {
+    const page = await open(body, HERO, () => {
+      addEventListener('DOMContentLoaded', () => {
+        const inside = document.getElementById('host')?.attachShadow({ mode: 'open' });
+        if (inside)
+          inside.innerHTML =
+            '<style>.cta { background: #fff; color: #111 }</style><a href="#" class="cta">x</a>';
+      });
+    });
+    await expect.poll(() => look(page, '.cta')).toEqual([WHITE, INK]);
+    await page.waitForTimeout(300);
+    await page.evaluate(turn);
+    await expect.poll(() => look(page, '.cta')).toEqual([SURFACE, out('fg', '#111111')]);
+    await page.close();
+  });
+}
+
+test('a page that moves something around a dark part all the time', async () => {
+  const page = await open(`<div class="theme">${BAND}</div>`, HERO);
+  await expect.poll(() => look(page, '.cta')).toEqual([WHITE, INK]);
+  await page.waitForTimeout(500);
+  const looks = () =>
+    page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((key) => key.startsWith('okdark:probe'))!;
+      return JSON.parse(sessionStorage.getItem(key)!).looks.some as number;
+    });
+  const before = await looks();
+  await page.evaluate(async () => {
+    const theme = document.querySelector('.theme') as HTMLElement;
+    for (let i = 0; i < 90; i++) {
+      theme.style.transform = `translateY(${i % 9}px)`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+  await page.waitForTimeout(1200);
+  // the pauses double up to 1 s: 7 of them fit in here, and one look in every frame would be 90
+  expect((await looks()) - before).toBeLessThan(12);
+  await page.close();
+});
+
 test('the choice stays the same however often the page changes', async () => {
   const page = await open(`${row('it')}<section class="dark">${row('there')}</section>`);
   await expect.poll(() => look(page, '#there .white')).toEqual([WHITE, INK]);
@@ -627,12 +732,13 @@ test('a drawing that the page turns around with a filter', async () => {
 
 test('a dark mark on a strong colour that is a little darker with us', async () => {
   const page = await open(
-    `<i class="box"></i><i class="box light"></i>`,
-    `.box { display: block; position: relative; width: 30px; height: 30px; background: #0d6efd }
+    `<i class="box on"></i><i class="box on light"></i>`,
+    `.box { display: block; position: relative; width: 30px; height: 30px; background: #fff }
      .box { border: 2px solid #333 }
      .box::after { content: ''; position: absolute; inset: 8px; border-bottom: 2px solid #333;
        transform: rotate(45deg) }
-     .light::after { border-color: #fff }`,
+     .light::after { border-color: #fff }
+     .on { background-color: #0d6efd }`,
   );
   const mark = (selector: string) =>
     page.evaluate(
