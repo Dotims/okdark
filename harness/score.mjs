@@ -4,11 +4,13 @@
 //          [--milestone=M4]       enforce as if this were the current milestone
 //          [--run=name]           write to harness/out/name and keep the other fixtures of that run
 //          [--visits=3]           score a later visit: a text in the page is stored on the second one
+//          [--as=oled]            score okdark with another preset, or in the mode 'invert'
 //          [--update-baseline]    accept these numbers in harness/baseline.json
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PRESETS } from '../src/core/color/roles.ts';
 import { capture, visitAll } from './capture.mjs';
 import { MILESTONE, MILESTONES } from './config.mjs';
 import { COUNTERS, failing, judge, metricsOf, verdict } from './evaluate.mjs';
@@ -58,7 +60,7 @@ function acceptNumbers(baseline, id, columns) {
 }
 
 /** Captures of every fixture in every column. The original comes last: its browser also joins the pictures. */
-async function captureAll(fixtures, variants, dir, log, visits) {
+async function captureAll(fixtures, variants, dir, log, { visits, as }) {
   const captures = new Map(fixtures.map(({ id }) => [id, {}]));
   const absent = {};
   let chromium = 'unknown';
@@ -68,7 +70,7 @@ async function captureAll(fixtures, variants, dir, log, visits) {
       absent[variant] = missing(variant);
       if (absent[variant]) continue;
       const start = performance.now();
-      const browser = await openVariant(variant);
+      const browser = await openVariant(variant, { as });
       try {
         chromium = chromiumVersion(browser);
         for (let i = 1; browser.engine && i < visits; i++) {
@@ -149,6 +151,7 @@ export async function score({
   milestone = MILESTONE,
   run,
   visits = 1,
+  as,
   updateBaseline = false,
   log = console.log,
 } = {}) {
@@ -156,9 +159,11 @@ export async function score({
   const stamp = new Date().toISOString();
   const dir = path.join(OUT, run ?? stamp.slice(0, 19).replace(/:/g, '-'));
   fs.mkdirSync(dir, { recursive: true });
-  const { captures, absent, chromium } = await captureAll(fixtures, variants, dir, log, visits);
+  const options = { visits, as };
+  const { captures, absent, chromium } = await captureAll(fixtures, variants, dir, log, options);
 
-  const baseline = readJson(BASELINE, {});
+  // the accepted numbers are those of the default settings
+  const baseline = as ? {} : readJson(BASELINE, {});
   const earlier = run ? readJson(path.join(dir, 'summary.json'), {}).fixtures : {};
   const results = { ...earlier };
   const context = { judged, absent, milestone, baseline };
@@ -203,11 +208,13 @@ export function parseArgs(args) {
     else if (key === 'judge') options.judged = value;
     else if (key === 'run') options.run = value;
     else if (key === 'visits') options.visits = Number(value);
+    else if (key === 'as' && (value === 'invert' || value in PRESETS)) options.as = value;
     else if (key === 'update-baseline') options.updateBaseline = true;
     else if (key === 'milestone' && MILESTONES.includes(value)) options.milestone = value;
     else throw new Error(`unknown argument ${arg}`);
   }
   if (options.judged && !options.variants) options.variants = ['none', options.judged];
+  if (options.as && options.updateBaseline) throw new Error('the baseline is for the defaults');
   return options;
 }
 

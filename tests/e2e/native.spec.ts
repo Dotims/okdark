@@ -6,15 +6,17 @@ import { engineSettled } from '../../harness/capture.mjs';
 import { launchWithExtension } from '../../harness/extension.mjs';
 import { startServers } from '../../harness/server.mjs';
 import { literalOut, PRESETS } from '../../src/core/color/roles.ts';
+import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
 
 // Pages that are dark by themselves (docs/RUNTIME.md section 10), next to light ones on one site.
 
 declare const chrome: typeof import('wxt/browser').browser;
 
 const [WHITE, NIGHT] = ['rgb(255, 255, 255)', 'rgb(16, 18, 27)'];
-const DARK = literalOut('#fff', 'bg', PRESETS.default)!;
-const page = (sheet: string) =>
-  `<!doctype html><title>t</title><link rel="stylesheet" href="${sheet}"><h1>Title</h1><p>Text</p>`;
+const darkOf = (color: string) => literalOut(color, 'bg', PRESETS.default)!;
+const DARK = darkOf('#fff');
+const page = (sheet: string, more = '') =>
+  `<!doctype html><title>t</title><link rel="stylesheet" href="${sheet}">${more}<h1>Title</h1><p>Text</p>`;
 /** A light ground, and on it a dark part that fills the window but for its edges. */
 const framed = (rules: string) =>
   `<!doctype html><title>t</title><style>body { margin: 0; background: #fff } ${rules}
@@ -22,6 +24,11 @@ const framed = (rules: string) =>
 const FILES = {
   'light.html': page('light.css'),
   'dark.html': page('dark.css'),
+  // each with a style sheet that nobody has seen before, later than the end of the document
+  ...Object.fromEntries(
+    [1, 2, 3, 4, 5].map((n) => [`far${n}.html`, page(`OTHER/dark.css?delay=250&n=${n}`)]),
+  ),
+  'slow.html': page('/light.css', '<p>A page that comes in parts</p>'.repeat(20)),
   'framed.html': framed(':root { color-scheme: dark } body { color: #eee }'),
   'hero.html': framed('body { color: #eee }'),
   'hero-ink.html': framed(':root { color-scheme: dark } body { color: #222 }'),
@@ -33,12 +40,17 @@ const FILES = {
 
 let root: string;
 let servers: Awaited<ReturnType<typeof startServers>>;
+let fixtures: Awaited<ReturnType<typeof startServers>>;
 let ext: Awaited<ReturnType<typeof launchWithExtension>>;
 
 test.beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'okdark-native-'));
-  for (const [name, text] of Object.entries(FILES)) fs.writeFileSync(path.join(root, name), text);
   servers = await startServers({ root, ports: [0, 0] });
+  fixtures = await startServers({ ports: [0, 0] });
+  const other = `http://other.test:${new URL(servers.b!).port}`;
+  for (const [name, text] of Object.entries(FILES)) {
+    fs.writeFileSync(path.join(root, name), text.replace('OTHER', other));
+  }
   const args = ['--host-resolver-rules=MAP *.test 127.0.0.1'];
   ext = await launchWithExtension({ args: args as never[] });
 });
@@ -46,9 +58,12 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await ext?.close();
   await servers?.close();
+  await fixtures?.close();
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+const at = (host: string, file: string, { a } = servers) =>
+  `http://${host}:${new URL(a!).port}/${file}`;
 const ground = (page: Page) => () =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 const known = (host: string) => () =>
@@ -57,10 +72,46 @@ const known = (host: string) => () =>
     return (verdicts as Record<string, { v: string }> | undefined)?.[host]?.v;
   }, host);
 
+type Frame = { at: number; ground: string; lights: string[]; line: string };
+/**
+ * Notes what every frame shows. A size that changes in a frame is reported in the same frame, right
+ * before it is painted.
+ */
+function record() {
+  const ruler = document.createElement('i');
+  const isLight = (color: string) => {
+    const [r, g, b, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
+    return alpha > 0.5 && Math.min(r!, g!, b!) > 150;
+  };
+  window.shown = [];
+  const look = () => {
+    const fills = [...document.querySelectorAll('html, body, body *')].map((element) => [
+      `${element.localName}#${element.id}`,
+      getComputedStyle(element).backgroundColor,
+    ]);
+    window.shown.push({
+      at: performance.now(),
+      ground: getComputedStyle(document.body).backgroundColor,
+      lights: fills.filter(([, fill]) => isLight(fill!)).map(([name]) => name!),
+      line: getComputedStyle(document.querySelector('header') ?? ruler).borderBottomColor,
+    });
+  };
+  new ResizeObserver(look).observe(ruler);
+  let width = 1;
+  const tick = () => {
+    if (document.body && !ruler.isConnected) document.body.append(ruler);
+    ruler.style.cssText = `position: fixed; height: 1px; width: ${(width ^= 3)}px`;
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+/** What was light in one of these frames. */
+const lights = (frames: Frame[]) => [...new Set(frames.flatMap(({ lights }) => lights))];
+
 test('light and dark pages of one site, one after the other', async () => {
   const page = await ext.context.newPage();
   const visit = async (file: string) => {
-    await page.goto(`http://both.test:${new URL(servers.a!).port}/${file}.html`);
+    await page.goto(at('both.test', `${file}.html`));
     await engineSettled(page);
   };
   for (const _ of [1, 2]) {
@@ -89,9 +140,23 @@ test('a dark page with a light edge around it, and light pages that begin with a
   await page.close();
 });
 
+test('a light page of a site that is known as dark is not seen light while it loads', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('mixed.test', 'dark.html'));
+  await expect.poll(known('mixed.test')).toBe('dark');
+  await page.addInitScript(record);
+  await page.goto(at('mixed.test', '__slow-html/slow.html?chunks=6&pause=100'));
+  await engineSettled(page);
+  const frames = await page.evaluate(() => window.shown);
+  expect(frames.length).toBeGreaterThan(20);
+  expect(lights(frames)).toEqual([]);
+  expect(frames.at(-1)!.ground).toBe(DARK);
+  await page.close();
+});
+
 test('a dark page that turns light, and dark again', async () => {
   const page = await ext.context.newPage();
-  await page.goto(`http://turns.test:${new URL(servers.a!).port}/dark.html`);
+  await page.goto(at('turns.test', 'dark.html'));
   await expect.poll(known('turns.test')).toBe('dark');
   const day = (isDay: boolean) =>
     page.evaluate((isDay) => document.documentElement.classList.toggle('day', isDay), isDay);
@@ -104,3 +169,108 @@ test('a dark page that turns light, and dark again', async () => {
   expect(await ground(page)()).not.toBe(WHITE);
   await page.close();
 });
+
+test('a page that turns light is covered until the text of its style sheet is there', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('far.test', 'far1.html'));
+  await expect.poll(known('far.test')).toBe('dark');
+  // the site is left as it is now, and nobody has asked for the text of this sheet
+  await page.goto(at('far.test', 'far2.html'));
+  expect((await engineSettled(page))!.status).toMatchObject({ native: true });
+  await page.evaluate(record);
+  await page.evaluate(() => document.documentElement.classList.add('day'));
+  await expect.poll(ground(page)).toBe(DARK);
+  await page.waitForTimeout(400);
+  const frames = await page.evaluate(() => window.shown);
+  expect(lights(frames)).toEqual([]);
+  expect(frames.at(-1)!.ground).toBe(DARK);
+  await page.close();
+});
+
+test('a dark page is not judged before its style sheet is there', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('late.test', 'far1.html'));
+  await expect.poll(known('late.test')).toBe('dark');
+  for (const n of [2, 3, 4, 5]) {
+    await page.goto(at('late.test', `far${n}.html`));
+    const { status, work } = (await engineSettled(page))!;
+    expect(await ground(page)()).toBe(NIGHT);
+    expect(status).toMatchObject({ native: true, verdict: 'dark' });
+    expect(work).toMatchObject({ walks: 0, recalls: 0 });
+    expect(await known('late.test')()).toBe('dark');
+  }
+  await page.close();
+});
+
+/** Every property of every element of a page as it is now. */
+const everything = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('html, body, body *')].flatMap((element) =>
+      [null, '::before', '::after', '::placeholder'].flatMap((part) => {
+        const style = getComputedStyle(element, part);
+        const place = `${element.localName}#${element.id}${part ?? ''}`;
+        return Array.from(style, (name) => `${place} ${name}: ${style.getPropertyValue(name)}`);
+      }),
+    ),
+  );
+
+test('a page with a dark theme for a dark system: the same on every visit, and no second walk', async () => {
+  const settings = { ...DEFAULT_SETTINGS, sites: { 'plain.test': { mode: 'off' } } };
+  await ext.worker.evaluate((settings) => chrome.storage.local.set({ settings }), settings);
+  const page = await ext.context.newPage();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(at('plain.test', 'F13-own-dark-theme/', fixtures));
+  // the setting can come a moment after the page
+  await expect.poll(() => page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+  const wanted = new Set(await everything(page));
+  expect(wanted.size).toBeGreaterThan(10_000);
+  for (const visit of [1, 2, 3]) {
+    await page.goto(at('fern.test', 'F13-own-dark-theme/', fixtures));
+    const { status, work } = (await engineSettled(page))!;
+    expect(status).toMatchObject({ mode: 'smart', native: true, verdict: 'dark' });
+    // nothing is asked of the cache either
+    if (visit > 1) expect(work).toMatchObject({ walks: 0, recalls: 0 });
+    const now = new Set(await everything(page));
+    expect([...wanted.symmetricDifference(now)]).toEqual([]);
+  }
+  // the same site on a light system
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(ground(page)).toBe(DARK);
+  await page.goto(at('fern.test', 'F13-own-dark-theme/', fixtures));
+  expect((await engineSettled(page))!.status).toMatchObject({ native: false, verdict: 'light' });
+  await expect.poll(ground(page)).toBe(DARK);
+  await page.close();
+});
+
+test('a page that switches its own theme: the state follows within a second', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('board.test', 'F53-theme-toggle/', fixtures));
+  // it has pressed its own switch, and is dark
+  await page.waitForFunction(() => (window as { __ready?: boolean }).__ready);
+  await page.evaluate(record);
+  const [NIGHT_LINE, DAY_LINE] = ['rgb(44, 55, 67)', literalOut('#dde3ea', 'bd', PRESETS.default)];
+  for (const isDay of [true, false, true, false]) {
+    const pressed = await page.evaluate(() => {
+      window.shown.length = 0;
+      document.getElementById('switch')!.click();
+      return performance.now();
+    });
+    await page.waitForTimeout(1000);
+    const frames = await page.evaluate(() => window.shown);
+    expect(lights(frames)).toEqual([]);
+    const [ground, line] = isDay ? [darkOf('#fafbfc'), DAY_LINE] : ['rgb(16, 22, 29)', NIGHT_LINE];
+    const reached = frames.find((frame) => frame.ground === ground && frame.line === line);
+    expect(reached!.at - pressed).toBeLessThan(1000);
+    const { status } = (await engineSettled(page))!;
+    expect(status).toMatchObject({ native: !isDay, verdict: isDay ? 'light' : 'dark' });
+    expect(frames.at(-1)!.ground).toBe(ground);
+  }
+  await page.close();
+});
+
+declare global {
+  interface Window {
+    /** What was painted, frame by frame. */
+    shown: Frame[];
+  }
+}

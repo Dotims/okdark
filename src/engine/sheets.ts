@@ -63,6 +63,9 @@ const touched = new WeakSet<CSSStyleSheet>();
 
 let version = 0;
 let until = 0;
+let hasHalves = false;
+/** Has the page colours of its own for a dark theme, in light-dark()? */
+export const hasOwnHalves = () => hasHalves;
 let render: Render;
 let changed: () => void;
 let options: WalkOptions;
@@ -122,6 +125,7 @@ export function stopSheets() {
   version++;
   entries = new WeakMap();
   byKey = new Map();
+  hasHalves = false;
   tokens.clear();
   if (options) options.memo = newMemo();
 }
@@ -426,6 +430,8 @@ function draw(entry: Entry) {
   entry.version = version;
   entry.state = css ? 'ok' : 'empty';
   entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
+  // the outer one is ours
+  hasHalves ||= css.includes('light-dark(light-dark(');
   if (!css) entry.mirror = null;
   else if (!entry.mirror) entry.mirror = ownSheet(css);
   else {

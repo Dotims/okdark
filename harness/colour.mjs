@@ -42,3 +42,12 @@ export const distance = (a, b) =>
     ...[0, 1, 2].map((i) => Math.abs(a[i] - b[i])),
     Math.abs((a[3] ?? 1) - (b[3] ?? 1)) * 255,
   );
+
+const clamp = (v) => Math.min(255, Math.max(0, v));
+/** An opaque colour as `invert(1) hue-rotate(180deg)` paints it, the filter of invert mode. */
+export function inverted([r, g, b]) {
+  const [x, y, z] = [255 - r, 255 - g, 255 - b];
+  // half a turn: twice the luminance that the filter counts with, less the colour itself
+  const grey = 2 * (0.213 * x + 0.715 * y + 0.072 * z);
+  return [grey - x, grey - y, grey - z].map(clamp).concat(1);
+}

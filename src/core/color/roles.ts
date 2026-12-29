@@ -72,8 +72,8 @@ export function greysOf({ A, K }: Params): [pale: Line, middle: Line] {
   ];
 }
 
-/** A ground darker than the default one is for what is about white. Other colours do not follow it. */
-export const glow = ({ A }: Params) => Math.max(0, DEFAULTS.A - A);
+/** Another ground than the default one is for what is about white. Other colours do not follow it. */
+export const glow = ({ A }: Params) => DEFAULTS.A - A;
 
 /** The role formulas of docs/COLOR.md section 4. Hue and alpha never change. */
 export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch {
