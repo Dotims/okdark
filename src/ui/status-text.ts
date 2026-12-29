@@ -43,6 +43,9 @@ export function statusLine({ page, settings, mode, systemDark, status, stuck }: 
   if (status.chromeFlag) {
     return { tone: 'alert', text: 'Chrome darkens this page, okdark waits', action: 'flag' };
   }
+  if (status.rival) {
+    return { tone: 'alert', text: 'Dark Reader is on here too, use only one of them' };
+  }
   if (status.gaveUp) {
     return { tone: 'alert', text: 'Stopped after errors, the page has its own colours back' };
   }

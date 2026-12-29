@@ -44,6 +44,10 @@ const FILES = {
   'turned.html': turned(''),
   // the way a page does it that remembers what its reader has chosen
   'turned-night.html': turned("<script>document.documentElement.className = 'night'</script>"),
+  'rival.html': page(
+    'dark.css',
+    "<script>document.documentElement.setAttribute('data-darkreader-mode', 'dynamic')</script>",
+  ),
   'light.css': 'body { background: #fff; color: #222 }',
   'dark.css':
     'body { background: rgb(16, 18, 27); color: #eee } .day body { background: #fff; color: #222 }',
@@ -228,6 +232,19 @@ test('a page whose dark mode turns all its colours around, but not its pictures'
       page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
     await expect.poll(scheme).toBe('normal');
   }
+  await page.close();
+});
+
+test('a page that Dark Reader has darkened does not count as dark by itself', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('rival.test', 'rival.html'));
+  expect((await engineSettled(page))!.status).toMatchObject({ rival: true, native: true });
+  await page.waitForTimeout(500);
+  expect(await known('rival.test')()).toBeUndefined();
+  // without the other extension the same page does
+  await page.goto(at('rival.test', 'dark.html'));
+  expect((await engineSettled(page))!.status).toMatchObject({ rival: false, native: true });
+  await expect.poll(known('rival.test')).toBe('dark');
   await page.close();
 });
 
