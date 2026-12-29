@@ -30,6 +30,8 @@ th { color: var(--soft); background: #eef1f5; font-weight: 600; }
 .guess { color: #6a4b06; background: #fbeac2; }
 .log { margin: 0 0 12px; padding: 10px 12px; color: #26303c; background: #f3f5f8; border: 1px solid #e1e6ec; border-radius: 6px; font: 13px/1.5 monospace; }
 .log i { font-style: normal; color: #8a2f83; }
+.box { margin: 0 0 12px; padding: 8px 12px; color: light-dark(#000000, #ffffff); background: light-dark(#eef2f8, #1d2430); }
+.quiet { margin-left: 8px; padding: 3px 12px; font: inherit; color: light-dark(#17202b, #f2f6fb); background: transparent; border: 1px solid light-dark(#17202b, #f2f6fb); border-radius: 6px; }
 .tip { padding: 7px 12px; background: var(--panel); border: 1px solid var(--line); border-left-width: 3px; }
 .card { display: grid; gap: 8px; margin: 0 0 16px; padding: 14px; background: #ffffff; border: 1px solid #d9dee5; border-radius: 8px; box-shadow: 0 1px 3px rgba(20, 30, 45, 0.14); accent-color: var(--accent); }
 .card label { display: grid; grid-template-columns: 52px 1fr; align-items: center; }
