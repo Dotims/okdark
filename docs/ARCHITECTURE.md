@@ -35,7 +35,7 @@ declaration of a tracked property is mirrored, changed or not.
 |                                    |   output gate: all page text checked  |
 |                                    |   native dark detector                |
 |                                    |   pictures: finds them, shows new ones|
-|                                    |   kept parts: buttons on dark grounds |
+|                                    |   kept parts: what is on dark grounds |
 |                                    |   cache: templates of the last visit  |
 |                                    |  audit script, only on request        |
 +------------------------------------+-------------------+-------------------+

@@ -33,9 +33,9 @@ Rule ids (R1, R2, ...) are stable. Tests and commits refer to them.
 | `fg` | `color`, `-webkit-text-fill-color`, `-webkit-text-stroke-color`, `caret-color`, `text-decoration-color`, `text-emphasis-color`, `fill`, `stroke`, `stop-color`, `flood-color`, `lighting-color`                                          |
 | `bd` | `border-top-color`, `border-right-color`, `border-bottom-color`, `border-left-color`, `border-block-start-color`, `border-block-end-color`, `border-inline-start-color`, `border-inline-end-color`, `outline-color`, `column-rule-color` |
 
-| Role | Structured longhands (colours inside a larger value)                                                                                 |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `bg` | `background-image` (gradient stops), `box-shadow`, `text-shadow`, `scrollbar-color`, `filter` (the colour of a `drop-shadow()`, R57) |
+| Role | Structured longhands (colours inside a larger value)                                                                                                                    |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bg` | `background-image` (gradient stops), `box-shadow` (a layer of it can be a line, R28), `text-shadow`, `scrollbar-color`, `filter` (the colour of a `drop-shadow()`, R57) |
 
 Special: `color-scheme` (R30), `background-clip` (R27), `mix-blend-mode` (R56), a `filter` that
 turns dark and light around (R58), `all` (R59).
@@ -878,7 +878,9 @@ Terms:
   (R23, R24);
 - a **thin shape** is defined by R49. Its `background-color` is handled like an edge colour, with
   the differences marked below;
-- a **line colour** is either of the two;
+- a **line drawn with a shadow** is defined by R28. Inside its box it is handled like an edge
+  colour, outside of it like a thin shape;
+- a **line colour** is one of the three;
 - the **surface** `S` of a block is the colour its lines are drawn on (R48). It can be unknown.
 
 **R47 role of a line colour.** First match wins:

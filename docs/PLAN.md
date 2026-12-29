@@ -165,9 +165,9 @@ look, walk) are in [README.md](README.md) in plain words. Here are the exact one
 - **Mirror sheet**: constructed style sheet holding the transformed colour declarations of one page
   sheet.
 - **Role**: what a colour is used for. `bg` background, `fg` text and other ink, `bd` border.
-- **Line colour**: a border, outline or column rule colour, or the background of a thin shape. Its
-  role is decided by the **surface** it is drawn on, which is read from the style sheet
-  (REWRITE-RULES.md, section 16).
+- **Line colour**: a border, outline or column rule colour, the background of a thin shape, or a
+  thin shadow without blur. Its role is decided by the **surface** it is drawn on, which is read
+  from the style sheet (REWRITE-RULES.md, section 16).
 - **Companion**: custom property we define next to a page custom property, holding its transformed
   value for one role, for example `--brand--dmfg`.
 - **Relative colour syntax (RCS)**: CSS such as `oklch(from var(--x) calc(l * .5) c h)`. The browser
