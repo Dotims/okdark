@@ -96,12 +96,12 @@ label.line {
 }
 
 /* The flag that the popup shows when something is wrong. */
-.notice[data-bad]::before {
+.notice[data-bad] p::before {
   content: '';
-  align-self: start;
+  display: inline-block;
   width: 20px;
   height: 12px;
-  margin-top: 11px;
+  margin-right: 9px;
   border-radius: 1px;
   background: var(--stripes);
 }

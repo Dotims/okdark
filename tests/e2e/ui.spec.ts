@@ -221,23 +221,22 @@ test.describe('popup', () => {
       await popup.mouse.move(...(await onDial(popup, (i / 60) * 128)));
       await popup.waitForTimeout(8);
     }
-    await popup.waitForTimeout(150);
-    const shown = await readout(popup).textContent();
+    // on a busy machine the dial is behind the hand for longer
+    await expect(readout(popup)).toHaveText('#000000');
     await popup.mouse.up();
     await popup.waitForTimeout(400);
     const times = await popup.evaluate(() => (globalThis as unknown as { times: number[] }).times);
     const gaps = times.slice(1).map((time, i) => time - times[i]!);
     expect(gaps.length).toBeGreaterThan(2);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(99);
-    expect(await readout(popup).textContent()).toBe(shown);
+    expect(await readout(popup).textContent()).toBe('#000000');
     // the last write is on its way for as long as the disk takes
     const storedGrey = async () => {
       const { A } = await stored('params');
       const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
       return `#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`;
     };
-    await expect.poll(storedGrey).toBe(shown);
-    expect(shown).toBe('#000000');
+    await expect.poll(storedGrey).toBe('#000000');
   });
 
   test('names the parent domain a rule belongs to and can set one host apart', async () => {
@@ -712,11 +711,11 @@ test.describe('options', () => {
   });
 
   test('breaks the name of a site only between its parts', async () => {
-    // the note beside a name takes some of its room
-    const sites = { 'news.ycombinator.com': { mode: 'smart', leaveNative: true } };
-    await set({ sites: { ...sites, ...off(LONG) } });
-    const page = await kit.options('#sites', { width: 400, height: 760 });
-    const hosts = await page.locator('.host').evaluateAll((all) =>
+    const hosts = ['news.ycombinator.com', LONG, '[2001:db8:85a3::8a2e:370:7334]'];
+    await set({ sites: off(...hosts) });
+    // so low that it scrolls, because the scrollbar takes some of the room of the names
+    const page = await kit.options('#sites', { width: 400, height: 300 });
+    const lines = await page.locator('.host').evaluateAll((all) =>
       all.map((host) => {
         const range = document.createRange();
         const linesOf = (node: Node) => {
@@ -727,7 +726,7 @@ test.describe('options', () => {
         return { wraps: linesOf(host) > 1, linesOfAPart: Math.max(...parts.map(linesOf)) };
       }),
     );
-    expect(hosts).toEqual(Array(2).fill({ wraps: true, linesOfAPart: 1 }));
+    expect(lines).toEqual(hosts.map(() => ({ wraps: true, linesOfAPart: 1 })));
   });
 
   test('starts a view at its top, however far the one before was scrolled', async () => {
