@@ -41,10 +41,11 @@ P36, P38, P39 and P44, `docs/DECISIONS.md` D26, D28, D29 and D30.
    worker's validation, each of which must give no body: a wrong content type, a scheme that is not
    `http:` or `https:`, a private host asked for by a page on another host, a URL that redirects
    (the worker follows none, DECISIONS.md D33), an `http:` URL asked for by an `https:` page, a body
-   over 5 MB. The fetch starts when the `<link>` is seen, not at `load`, and the link is `pending`
-   from that moment (RUNTIME.md section 6). The entry is keyed by the link element until its sheet
-   exists. An unreadable `@import` inside a readable sheet is fetched the same way and walked in
-   place. The curtain may come back until first contentful paint (RUNTIME.md section 3).
+   over 5 MB. The text is wanted when the `<link>` is seen, not at `load`, and the link is `pending`
+   from that moment. Since M8 the fetch waits until the file may be asked for (RUNTIME.md section 6,
+   DECISIONS.md D49). The entry is keyed by the link element until its sheet exists. An unreadable
+   `@import` inside a readable sheet is fetched the same way and walked in place. The curtain may
+   come back until first contentful paint (RUNTIME.md section 3).
 6. **Inline styles** (R41) and **attributes** (R42) with the caps of RUNTIME.md section 7: the
    one-shot functions of M2 task 12 become incremental. The inline rule is
    `:where([style="..."])` (pitfall P36), and check T14c is a probe in F40. The attribute text

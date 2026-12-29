@@ -49,7 +49,7 @@ kinds('image', 'background-image');
 kinds('clip', 'background-clip -webkit-background-clip');
 kinds('scheme', 'color-scheme');
 /** A colour scheme that is dark for everybody, or not known. */
-const ONLY_DARK = /^(?!.*light).*dark|var\(/i;
+export const ONLY_DARK = /^(?!.*light).*dark|var\(/i;
 kinds('blend', 'mix-blend-mode');
 kinds('all', 'all');
 // not mirrored, but the role of a line depends on them

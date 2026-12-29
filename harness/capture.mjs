@@ -175,7 +175,7 @@ export async function visitAll(browser, fixtures, origin) {
 
 /**
  * browser: from openVariant(). flash: also record the painted frames of the load.
- * Returns { png, bare, frames, lightest, samples, readings, masks, html, height, errors, engine, computed, problem }.
+ * Returns { png, bare, frames, lightest, samples, readings, masks, html, height, errors, engine, computed, as, problem }.
  */
 export async function capture(browser, fixture, origin, { flash = false } = {}) {
   const page = await browser.context.newPage();
@@ -248,6 +248,7 @@ export async function capture(browser, fixture, origin, { flash = false } = {}) 
       errors: seen,
       engine,
       computed: browser.computed,
+      as: browser.as,
       problem,
     };
   } finally {

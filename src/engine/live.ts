@@ -1,4 +1,5 @@
 import type { SurfaceIndex } from '../core/rewrite/lines.ts';
+import { splitTop } from '../core/rewrite/tokens.ts';
 import type { Render } from '../core/template/slots.ts';
 import { surfaceIndex } from './surface-index.ts';
 import {
@@ -23,36 +24,61 @@ export type Live = Walk & {
   replay(mirror: RuleList, render: Render): boolean;
 };
 
-/** Selectors whose background differs between two indexes. */
-function difference(a: SurfaceIndex, b: SurfaceIndex): string[] {
-  const changed = [...a.keys()].filter((selector) => a.get(selector) !== b.get(selector));
-  for (const selector of b.keys()) if (!a.has(selector)) changed.push(selector);
-  return changed;
+/** The selectors in a rule, and in the rules inside it. */
+function selectorsIn(rule: CSSRule): string[] {
+  if (rule instanceof CSSStyleRule) return splitTop(rule.selectorText, ',');
+  return Array.from((rule as CSSGroupingRule).cssRules ?? [], selectorsIn).flat();
 }
 
-/** Indexes of growing lists of rules. What a single rule adds is read once. */
-function indexer() {
-  const known = new WeakMap<CSSRule, SurfaceIndex | null>();
-  const read = (rule: CSSRule) => {
-    const own = surfaceIndex([rule]);
-    known.set(rule, own.size ? own : null);
-  };
-  const indexOf = (rules: Iterable<CSSRule>): SurfaceIndex => {
-    const index: SurfaceIndex = new Map();
-    for (const rule of rules) {
-      if (!known.has(rule)) read(rule);
-      known.get(rule)?.forEach((value, selector) => index.set(selector, value));
+/**
+ * The backgrounds that a list of rules gives to selectors. Most sheets that script fills have no
+ * line that asks for one, so rules at the end are read when an answer can depend on them.
+ */
+function backgrounds(rules: CSSRule[], asked: Track['asked']) {
+  const known = new WeakMap<CSSRule, SurfaceIndex>();
+  let index: SurfaceIndex = new Map();
+  /** Not read so far. No selector that was asked for is in them. */
+  let unread = rules;
+  const read = () => {
+    for (const rule of unread) {
+      let own = known.get(rule);
+      if (!own) known.set(rule, (own = surfaceIndex([rule])));
+      own.forEach((value, selector) => index.set(selector, value));
     }
+    unread = [];
     return index;
   };
-  return { read, indexOf };
+  return {
+    get: (selector: string) => read().get(selector),
+    /**
+     * Takes in the list as it is now. `edited`: the rules that came or went. `isAdded`: they are
+     * the new end of the list. `groups`: the at-rules, when something in one may have changed, also
+     * in one that is gone. Gives the selectors that were asked for and have another background now.
+     */
+    update(now: CSSRule[], edited: CSSRule[], isAdded: boolean, groups: CSSRule[] | null) {
+      const concerned = groups
+        ? [...asked.keys()]
+        : edited.flatMap(selectorsIn).filter((selector) => asked.has(selector));
+      const before = concerned.map((selector) => index.get(selector));
+      groups?.forEach((rule) => known.delete(rule));
+      if (isAdded && !groups) {
+        unread = unread.concat(edited);
+        if (concerned.length) read();
+      } else {
+        index = new Map();
+        unread = now;
+        if (asked.size) read();
+      }
+      return concerned.filter((selector, i) => index.get(selector) !== before[i]);
+    },
+  };
 }
 
 export function startLive(content: Content, options: WalkOptions): Live {
-  const { read, indexOf } = indexer();
-  const track: Track = { index: indexOf(content.rules), rule: null, asked: new Map() };
-  const walk = startWalk(content, options, track);
   let rules = Array.from(content.rules);
+  const asked: Track['asked'] = new Map();
+  const surfaces = backgrounds(rules, asked);
+  const walk = startWalk(content, options, { surfaces, rule: null, asked });
   let template: Template | null = null;
   let removed = 0;
   /** Mirror text before the updates that were not replayed yet, and what they left alone. */
@@ -63,9 +89,9 @@ export function startLive(content: Content, options: WalkOptions): Live {
     if (removed < rules.length + 500) return;
     removed = 0;
     const kept = new Set(rules);
-    for (const [selector, asking] of track.asked) {
+    for (const [selector, asking] of asked) {
       for (const rule of asking) if (!kept.has(rule)) asking.delete(rule);
-      if (!asking.size) track.asked.delete(selector);
+      if (!asking.size) asked.delete(selector);
     }
   };
 
@@ -84,25 +110,22 @@ export function startLive(content: Content, options: WalkOptions): Live {
       const gone = rules.slice(start, rules.length - end);
       const come = now.slice(start, now.length - end);
 
-      const again = new Set<CSSRule>();
-      if (groups) {
-        for (const rule of now) if (!(rule instanceof CSSStyleRule)) again.add(rule);
-        again.forEach(read);
-      }
-      if (groups || indexOf([...gone, ...come]).size) {
-        const index = indexOf(now);
-        for (const selector of difference(track.index, index)) {
-          for (const rule of track.asked.get(selector) ?? []) again.add(rule);
-        }
-        track.index = index;
+      const atRules = groups ? now.filter((rule) => !(rule instanceof CSSStyleRule)) : null;
+      const again = new Set(atRules);
+      const isAdded = start === rules.length;
+      for (const selector of surfaces.update(now, [...gone, ...come], isAdded, atRules)) {
+        for (const rule of asked.get(selector) ?? []) again.add(rule);
       }
 
       const known = new Map(gone.map((rule, i) => [rule, old[start + i]!]));
+      for (const rule of come) if (!known.has(rule)) again.add(rule);
+      const walked = now.filter((rule) => again.has(rule));
+      const texts = walk.again(walked).values();
       template!.parts = now.map((rule, i) => {
-        if (again.has(rule)) return walk.again(rule);
+        if (again.has(rule)) return texts.next().value!;
         if (i < start) return old[i]!;
         if (i >= now.length - end) return old[i - now.length + old.length]!;
-        return known.get(rule) ?? walk.again(rule);
+        return known.get(rule)!;
       });
       rules = now;
       removed += gone.length;
@@ -120,8 +143,9 @@ export function startLive(content: Content, options: WalkOptions): Live {
       const { parts: before, start, end } = shown;
       shown = null;
       const middle = before.length + parts.length - 2 * (start + end);
-      // many changes at once: one new text is cheaper than one call per rule
-      if (middle > 50 && middle > parts.length / 2) return false;
+      // many changes at once: one new text is cheaper, but not for a sheet with layers (see patch.ts)
+      const hasLayer = template!.stats.layer !== undefined;
+      if (!hasLayer && middle > 50 && middle > parts.length / 2) return false;
       if (mirror.cssRules.length !== before.filter(Boolean).length) return false;
       let at = 0;
       const compare = (was: string, is: string) => {

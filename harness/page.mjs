@@ -111,21 +111,20 @@ export function measureFrame({ probes }) {
     const style = styleOf(el);
     const ink = el instanceof SVGElement ? style.fill : style.webkitTextFillColor;
     const { layers, image } = behind(el);
-    const sample = {
+    const range = document.createRange();
+    range.selectNodeContents(own[0]);
+    const place = range.getBoundingClientRect();
+    // the text node of a textarea is not what is painted
+    const { x, y, width, height } = place.width ? place : el.getBoundingClientRect();
+    samples.push({
       key,
       name: el.id ? `#${el.id}` : key.split('/').slice(-2).join('/'),
       text: own[0].data.trim().replace(/\s+/g, ' ').slice(0, 40),
       ink: rgba(ink) ?? rgba(style.color),
       layers,
       image,
-    };
-    if (image) {
-      const range = document.createRange();
-      range.selectNodeContents(own[0]);
-      const { x, y, width, height } = range.getBoundingClientRect();
-      sample.box = { x, y, width, height };
-    }
-    samples.push(sample);
+      box: { x, y, width, height },
+    });
   }
 
   // the first paint of a kind inside the SVG of a data: URL that is not on the root tag, else the root's

@@ -35,7 +35,7 @@ times slower. Do: plain custom properties, no `@function`.
 
 **P7. Dynamic colours compute to `oklch(...)`.**
 You see: a page script that parses `getComputedStyle(...).color` with an `rgb(` pattern breaks.
-Do: literals and companions are written as `rgb()`; the relative form is the fallback only.
+Do: literals and companions are written as sRGB colours; the relative form is the fallback only.
 
 **P8. JavaScript and the browser must clip the same way.**
 You see: a literal and the same colour through a variable differ slightly. Why: different gamut
@@ -150,8 +150,9 @@ every colour declaration was mirrored. Why: the icon is an SVG inside a `data:` 
 scanner skips as a string, or it is a `background-color` seen through a `mask-image`, where the
 "background" is the ink. Inside such an image `currentColor` and a missing paint are black, whatever
 the text colour of the page is. The mask and the colour often come from two different rules. Do:
-REWRITE-RULES.md R45 and R46. What still slips through: icons in SVG files behind a normal URL
-(limit L14, which also names the opposite error: a plain picture taken for an icon).
+REWRITE-RULES.md R45 and R46. Icons in SVG files behind a normal URL are pictures: section 18 there.
+What still slips through is limit L14, which also names the opposite error: a plain picture taken
+for an icon.
 
 ## Found by the review of the plan
 
@@ -419,8 +420,10 @@ keeps it (R43).
 You see: a cover with `!important` and the specificity of `*` is beaten by a page rule like
 `#top .bar { background: #fff !important }`. Why: outside of layers specificity decides. An
 important rule inside a layer beats every important rule outside of layers, whatever its
-specificity. Do: the curtain is in a layer (RUNTIME.md section 3). An important rule in an earlier
-layer of the page and an important inline style still win.
+specificity. Do: a layer is the strongest place for an important rule of ours, but such a sheet may
+not come and go (P97). So the curtain has no layer, and its selector counts as 3 ids (RUNTIME.md
+section 3). A page rule with more ids, an important rule in a layer of the page and an important
+inline style still win.
 
 **P58. A rule in the first cascade layer of the page loses to every other rule.**
 You see: our rule for `bgcolor` beats a page rule in a layer, which an attribute never does. Why: a
@@ -481,13 +484,16 @@ You see: the engine stops on a page with `<input name="style">` or `<input name=
 Why: `form.style` is then the input. Do: read a form through the prototype (`real()` in
 `src/engine/form.ts`).
 
-**P68. A picture in our sheet is judged by the policy of the page.**
+**P68. The policy of the page judges our pictures, and a style question of ours gets past it.**
 You see: under `img-src 'self'` a `data:` picture in a sheet of ours is blocked: `content` on an
 `<img>` falls back to the original, a `background-image` goes blank, and each is reported as a
 violation. `blob:` URLs and `filter: url(data:...)` are blocked too. Why: the sheet belongs to the
-document. The picture is not blocked when the engine asks for the style of the element with
-`getComputedStyle()` from the isolated world, right after the sheet was adopted. An element that
-came later still gave a violation. Do: STATUS.md, section "Images".
+document. But when the engine calls `getComputedStyle()` from the isolated world, the browser loads
+the pictures of that style with the rights of the isolated world: ours, and also those of the page
+that its policy has stopped. Do: never ask for a style before the world of the page has brought all
+styles up to date (`freshStyle()`), and ask the policy about a kind of address before it is used
+(RUNTIME.md, sections 9 and 15; "what the policy of a page stops is not asked for by the extension"
+in `tests/e2e/requests.spec.ts`).
 
 ### Extension platform
 
@@ -543,3 +549,207 @@ starts before the first script of the page (`tests/e2e/loading.spec.ts`).
 You see: a rule that a page inserted is not mirrored, once in many runs. Why: the hook sent its
 event at the first call and the engine looked at once, before the second call came. Do: send it in a
 microtask, after the last call ("a burst of calls" in `tests/browser/hook.spec.ts`).
+
+## Found while building M8
+
+Browser facts were seen in Chromium 161.
+
+### Pictures
+
+**P79. White letters on a clear ground look like a white plate.**
+You see: a white logo turns black, or is gone. Why: all its outermost pixels are white, as with a
+drawing on a white plate. Do: count the clear pixels between the first and the last solid one of
+each row. Letters have gaps between them, a plate has none (R61, `rimOf()` in
+`src/core/images/look.ts`).
+
+**P80. A picture that was loaded for a question of ours is in no resource list.**
+You see: the browser shows a background and `PerformanceObserver` never names its address, so nobody
+looks at it. Why: Resource Timing says nothing about a picture that the browser loads because the
+isolated world asked for a computed style, and nothing about the pictures of a cross-origin sheet
+without CORS. Do: bring the styles up to date in the world of the page first (P68), and ask the
+elements as well which background they show (`tokensInUse()` in `src/engine/images.ts`).
+
+**P81. `content: url()` on an `<img>` replaces its natural size too.**
+You see: an `<img>` without a width in the page gets another size with our copy. A copy that cannot
+be loaded leaves a broken picture. Do: `image-set(url("...") <density>x)`, where the density is the
+width of the copy divided by the natural width of the original (R68).
+
+**P82. `createImageBitmap` cannot decode an SVG in a service worker.**
+You see: every SVG file is refused there. Do: the engine draws it, with a `new Image()` that is in
+no document and a `data:` address. That works under a strict policy of the page and in a sandboxed
+frame too.
+
+**P83. One more layer in front of a picture moves the positions of the page.**
+You see: the photo is dark enough for its text, but it is tiled or in the wrong place. Why:
+`background-size`, `-position` and `-repeat` are lists that count from the first layer, and they
+often stand in other rules. Do: mix the black into the layer itself with `-webkit-cross-fade()`
+(R67). `cross-fade()` without the prefix does not exist there.
+
+**P84. A relative `url()` in a variable counts from the sheet that uses the variable.**
+You see: a companion with an absolute address shows nothing, or another file. Why: the browser puts
+the text of the variable in place first and reads the address after that. Do: a companion only for
+an address that is absolute already (R19, limit L18).
+
+### CSS
+
+**P85. `all` reads back empty as soon as another declaration stands beside it.**
+You see: a widget with `:host { all: initial; font: ... }` has black text on a dark ground. Why:
+CSSOM gives the value of a shorthand only when all its longhands agree. Do: read a longhand that
+nobody sets, `math-depth` (R59, fixture F42).
+
+**P86. A filter of the page turns colours that we have turned already.**
+You see: a white icon in a dark header is black. Why: the page made a black icon white with
+`invert(1)`. Our mirror had made it light before, and the filter turned it back. Do: R58.
+
+**P87. A filter that is copied into a keyframe or into a rule for a `style` text does harm.**
+You see: a fade stands still, or an icon is turned twice. Why: our rule for a `style` text is
+`!important`, which beats every animation, and a frame that we write again holds the declarations of
+the page already. Do: write a filter there only when it has a shadow, and for a `style` text also
+when R58 turns it. The two tests are not the same one: `invert(1)` slipped into keyframes that way
+(R57).
+
+**P88. A blend mode that hides a white plate hides the whole photo on a dark ground.**
+You see: the products of a shop are gone. Why: `mix-blend-mode: multiply` with a dark tile is dark
+everywhere. Do: R56.
+
+### Testing and the live copy
+
+**P89. The style of no element says what text on a photo lies on.**
+You see: the measure of contrast has nothing to say about text on a picture or a gradient. Do: take
+the page once with its letters and once without, and compare the ink with the ground that was
+painted (`contrastOn()` in `harness/pixels.mjs`, TESTING.md section 5).
+
+**P90. Two tests that ask for the same file share the HTTP cache.**
+You see: a test that counts requests finds none. Do: a host name of its own for each test
+(`tests/e2e/images.spec.ts`).
+
+**P91. An unpacked extension that reloads itself stays away without developer mode.**
+You see: `chrome.runtime.reload()` runs and the extension is gone. Do: developer mode has to be on
+in that profile. And Playwright does not see the new service worker after such a reload: ask a page
+of the extension.
+
+**P92. With the same version number Chrome keeps the old service worker.**
+You see: the new files are on the disk, the extension was reloaded, and the old worker answers. Do:
+a version of its own for each copy (`harness/live.mjs` writes
+`0.1.<month and day>.<hour and minute>`).
+
+### What the browser tells
+
+**P93. The browser keeps only the latest 100 reports.**
+You see: a file that the policy of the page has stopped is in no report, although
+`ReportingObserver` is asked with `buffered: true`. Why: the page has caused more than 100 of them,
+and the older ones are gone. Do: when there are 100, take an address that nobody has said anything
+about for stopped. It is not asked for, and nothing waits for it. When the browser loads the file
+after all, its `load` event puts that right ("tries nothing when the browser has forgotten some of
+the reports" in `tests/unit/engine/origins.test.ts`).
+
+**P94. `await` on a promise of the page swallows its `unhandledrejection`.**
+You see: a page calls `replace()` on a sheet that is not constructed, and its listener for unhandled
+rejections hears nothing. Why: a promise that somebody waits for counts as handled. Do: wait only
+for the promise of a constructed sheet. That of any other sheet is always rejected (`onSheet()` in
+`src/hook/hook.ts`; "a page sees the same results, errors, promises and properties as without it" in
+`tests/browser/hook.spec.ts`).
+
+**P95. The curtain has to count as lifted when the engine rests.**
+You see: a site has a dark and a light page. After the dark one the light one stays light. Why: the
+site is known as dark, so the engine rests from the start. There is no verdict while the curtain is
+down, and nobody had noted that it was gone. Do: work out in every state whether it is down
+(`needsCurtain()` in `src/engine/curtain.ts`; "light and dark pages of one site, one after the
+other" in `tests/e2e/native.spec.ts`). The scoring of all fixtures found this, no other test did.
+
+**P96. An `@import` in a document that loads nothing has a sheet all the same.**
+You see: a rule of a text that we have parsed ourselves looks as if the page had loaded what it
+imports. Why: in a document made by `createHTMLDocument()` such a rule has a `styleSheet` object
+too. Do: look at the sheet around the rule. Only one with an owner belongs to the page
+(`isLoadedByPage()` in `src/engine/sheets.ts`).
+
+### Work that the browser does for us
+
+Found while looking for the reason why okdark doubled the layout time of notion.com. Measured in
+Chromium 161, on a page with 1500 rows of text and a font file of its own.
+
+**P97. A sheet with `@layer` that comes or goes has the whole page laid out again.**
+You see: nothing on the page is new, and Chrome computes every style and lays out all of its text
+once more. In a trace the reason is "Fonts changed". Why: the order of the cascade layers can be
+another one now, and Chrome keeps nothing that depends on it, fonts included. What sets it off, and
+what does not:
+
+| Change in the list of a document                                              | Work for Chrome             |
+| ----------------------------------------------------------------------------- | --------------------------- |
+| a sheet with a layer is taken away, also from the end                         | all styles and all text     |
+| a sheet with a layer comes in between two others                              | all styles and all text     |
+| a sheet with a layer gets a new text (`replaceSync()`)                        | all styles and all text     |
+| an `@layer` block is inserted into a sheet that is in the list                | all styles and all text     |
+| a sheet with a layer is added at the very end                                 | only what its rules are for |
+| `insertRule()` into a sheet that has a layer block already, or into the block | only what the rule is for   |
+| any of these without a layer                                                  | only what the rules are for |
+
+Do: no sheet of ours that comes and goes has a layer (the curtain had one). A mirror with layers
+gets no new text: `patch()` in `src/engine/patch.ts` makes it equal to the new one rule by rule, up
+to 200 000 characters. The sheet for attributes has to be in the first layer of the page, so it is
+there as soon as that layer is known, with or without rules. The lists of shadow roots do not
+matter. Not to be avoided: adopted sheets come after those of the page, so a new sheet of the page
+with a layer is always one in between as soon as we have adopted anything. That is one full layout
+for each time such sheets arrive. Test: "the text of a page is not laid out again for our sheets" in
+`tests/e2e/layout.spec.ts`, which counts the layouts in a trace.
+
+**P98. A question for one computed style can have the whole page laid out.**
+You see: one `getComputedStyle()` of ours in an empty `about:blank` frame took 146 ms on notion.com.
+Why: the browser has to know the size of the frame first, so it lays out the page around it. On a
+page with container queries styles depend on sizes, and there every such question needs a layout,
+`document.getAnimations()` too. Do: ask as rarely as possible, and everything at one time. Chrome's
+own dark mode is asked for by the top frame only, which keeps the answer for the frames inside
+(`chromeFlag`, RUNTIME.md section 2).
+
+**P99. `checkVisibility()` without options looks into parts that `content-visibility` skips.**
+You see: a picture far below the view is loaded, even one that the policy of the page has stopped.
+Why: Chrome brings the style of the skipped element up to date to answer, and a new style loads its
+pictures. When our world has asked, the policy of the page is not looked at (P68).
+`getComputedStyle()` does the same. Do: `checkVisibility({ contentVisibilityAuto: true })`, which
+says no for such an element and touches nothing (`isVisible()` in `src/engine/style.ts`). An element
+can be hidden for another reason, though. To tell the two apart, go up to the first element that is
+visible and ask that one for its `content-visibility` (`isSkipped()`). The style of an element
+without a box (`display: none`) loads nothing. Test: "what the browser has not laid out yet is not
+loaded for the extension" in `tests/e2e/requests.spec.ts`.
+
+## Found while building M6
+
+Chromium 161, on real pages and on recordings of them.
+
+**P100. A page that gives every element a transition fades to our colours.**
+You see: booking.com hangs for 3 seconds for somebody who wants less motion. Why: many pages have
+`* { transition-duration: 0.01ms !important }` in `prefers-reduced-motion`. That is a transition of
+all properties for every element, so each colour that our sheets change starts one, thousands at a
+time. It took 3054 ms, and 453 ms after the fix, which is the time of the page itself. Do: switch
+all transitions off while our sheets come in: `adoptStill()` in `src/engine/style.ts` (RUNTIME.md,
+section 5). Test: "our colours start no transition on a page where everything has one" in
+`tests/e2e/keep.spec.ts`.
+
+**P101. `document.elementsFromPoint()` does not look into shadow roots.**
+You see: a button in a shadow root seems to lie on nothing, or on its host. Why: the list holds the
+elements of the tree that was asked, and of a shadow root only its host. Do: ask the root of the
+element, `element.getRootNode().elementsFromPoint()` (`src/engine/grounds.ts`).
+
+**P102. A page that loads a sheet with `@layer` more than once pays for every change of any sheet.**
+You see: every sheet that comes, goes or gets a rule costs a full pass of all styles and all text,
+also one without a layer, and also without the extension. The start page of GitHub loads one file
+with layers 4 times: a pass takes 60 ms there, and 150 to 155 ms with us (2091 elements). Why: the
+reason inside of Chrome was not looked for. It is more than the table of P97 says, which holds for
+sheets that stand once. Do: fewer changes. Copies share one mirror (DECISIONS.md, D56), and the list
+is not written again for a sheet of ours that goes by itself (`isQuiet()` in `src/engine/keep.ts`).
+
+**P103. `requestIdleCallback()` never comes on a page that animates all the time.**
+You see: nothing was stored for the start page of GitHub, painted without a graphics card. Why: each
+frame takes all of its time, so the page is never idle. Do: a `timeout`, or
+`scheduler.postTask(..., { priority: 'background' })`, which comes when nothing else waits
+(`src/engine/cache.ts`).
+
+**P104. `scheduler.yield()` goes on before a message that has arrived.**
+You see: the answer of the worker is there, and the walk that it would save runs to its end. Why:
+what follows a `yield()` goes before all other tasks of the page, messages too. Do: as long as an
+answer is awaited, give way with `setTimeout()` (the slices in `src/engine/sheets.ts`). Test: "what
+is stored can arrive while a long sheet is walked" in `tests/e2e/cache.spec.ts`.
+
+**P105. `CompressionStream` knows `gzip`, `deflate` and `deflate-raw`, and nothing else.**
+You see: a `TypeError` for `zstd` and for `br`. Do: `deflate-raw`, which has no header
+(`src/engine/cache.ts`).

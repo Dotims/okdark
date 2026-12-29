@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tide board</title>
+<script>
+// the usual script in the head: what the reader has chosen the last time, before anything is painted
+if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.classList.add('dark');
+</script>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<header class="bar" id="bar"><b id="brand">Tide board</b><nav><a class="on" id="on" href="#">Today</a><a href="#">Week</a><a href="#">Harbours</a></nav>
+<button class="switch" id="switch" type="button" aria-label="Change the theme"><svg class="sun" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="4"/><path d="M9 1v2M9 15v2M1 9h2M15 9h2M3.3 3.3l1.4 1.4M13.3 13.3l1.4 1.4M3.3 14.7l1.4-1.4M13.3 4.7l1.4-1.4"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 18 18"><path d="M14.5 11.5A6.5 6.5 0 0 1 6.5 3.5a6.5 6.5 0 1 0 8 8z"/></svg></button></header>
+<main>
+<section class="now" id="now"><h1 id="title">High water at 14:52</h1><p id="lead">4.6 m, rising for two more hours. Wind from the west, force 4.</p><div class="scale" id="scale"><i id="level"></i></div></section>
+<ul class="list">
+<li id="row"><b>08:31</b><span>Low</span><em class="tag calm" id="calm">1.1 m</em></li>
+<li><b>14:52</b><span>High</span><em class="tag high" id="high">4.6 m</em></li>
+<li><b>21:04</b><span>Low</span><em class="tag calm">1.3 m</em></li>
+</ul>
+<form class="ask" onsubmit="return false"><label for="field">Harbour</label><input id="field" value="North pier"><select id="pick"><option>Metres</option><option>Feet</option></select><button class="go" id="go">Show</button><button class="plain" id="plain">Reset</button></form>
+<p class="note" id="note">The numbers come from the gauge at the lock and are not for navigation.</p>
+</main>
+<script type="module">
+// one press on the switch, some time after the page is there
+window.__ready = false;
+document.getElementById('switch').addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+if (document.readyState !== 'complete') await new Promise((resolve) => addEventListener('load', resolve, { once: true }));
+await new Promise((resolve) => setTimeout(resolve, 700));
+document.getElementById('switch').click();
+await new Promise((resolve) => setTimeout(resolve, 400));
+window.__ready = true;
+</script>
+</body>
+</html>

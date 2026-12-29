@@ -375,8 +375,7 @@ const withoutFragment = (address: string) => address.replace(/#.*/s, '');
 function* templatesOf({ node, inline, attributes }: Root): Generator<string> {
   const sheets = [...node.styleSheets, ...node.adoptedStyleSheets];
   for (const entry of new Set(sheets.map(entryOf))) yield* entry?.template?.parts ?? [];
-  yield* inline.rules.values();
-  yield* attributes.rules.values();
+  for (const { rules } of [inline.parts, inline.whole, attributes]) yield* rules.values();
 }
 
 type Rule = { token: string; selector: string; node: Root['node'] };
