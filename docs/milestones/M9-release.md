@@ -15,7 +15,7 @@ On 29.12.2026, in the code of `b57a8e6`. What is left to do: STATUS.md, "What is
 | 1 name                  | waits for the owner (STATUS.md, open question 3)                                                                                                                                        |                                                                  |
 | 2 icon                  | built in the first of the 4 looks of open question 4 (`ee5ed6f`). The one of 128 px has the clear space that the store asks for (`3344379`)                                             | `public/icon`, `harness/icons.mjs`                               |
 | 3 full run              | open                                                                                                                                                                                    |                                                                  |
-| 4 README                | written. Its picture still shows the first engine, not the product                                                                                                                      | `README.md`                                                      |
+| 4 README                | written. Its picture shows the product                                                                                                                                                  | `README.md`, `harness/readme.mjs`                                |
 | 5 store material        | the texts are written, with the way through the dashboard and what each sentence rests on. The pictures are in work on `feature/new-look`, and STORE.md, section 8, waits for the owner | [`docs/STORE.md`](../STORE.md)                                   |
 | 6 version, package, tag | the check of the package is built (`9946f1a`)                                                                                                                                           | `pnpm release`: `harness/release.mjs`, `tests/e2e/smoke.spec.ts` |
 | 7 going public          | waits for the owner                                                                                                                                                                     |                                                                  |
@@ -32,15 +32,18 @@ On 29.12.2026, in the code of `b57a8e6`. What is left to do: STATUS.md, "What is
    and the mutants. 0 texts broke a sheet, every mutant caught.
 4. **README.** What it is, how it differs (the table of PLAN.md section 5 with current numbers from
    the harness), install from source, how it works in one screen, limits (REWRITE-RULES.md section
-   14 in plain words), privacy statement, licence. Comparison pictures from the harness. The privacy
-   statement says what ARCHITECTURE.md section 8 says: no data is collected. The only requests are
-   for style sheets a page already uses: cross-origin ones by the service worker without
-   credentials, and a same-origin sheet once more from inside the page when it has lost shorthands.
-   From M8 also the page's own images. The wording waits for the owner: STATUS.md, open question 8,
-   lists what it leaves out. The whole text is STORE.md, section 6. A security section names the two
-   things a reviewer should read: REWRITE-RULES.md section 17 (how page text gets into our sheets,
-   and how it cannot become rules of ours) and ARCHITECTURE.md section 8 (what the service worker
-   trusts and what it fetches). Before the release, read both against the code once more.
+   14 in plain words), privacy statement, licence. Comparison pictures from the harness: the one at
+   the top, `docs/before-after.jpg`, is 3 fixtures as they are and with okdark. To make it again
+   when colours have changed: `OKDARK_PROBE=1 pnpm exec wxt build`, then `node harness/readme.mjs`.
+   The privacy statement says what ARCHITECTURE.md section 8 says: no data is collected. The only
+   requests are for style sheets a page already uses: cross-origin ones by the service worker
+   without credentials, and a same-origin sheet once more from inside the page when it has lost
+   shorthands. From M8 also the page's own images. The wording waits for the owner: STATUS.md, open
+   question 8, lists what it leaves out. The whole text is STORE.md, section 6. A security section
+   names the two things a reviewer should read: REWRITE-RULES.md section 17 (how page text gets into
+   our sheets, and how it cannot become rules of ours) and ARCHITECTURE.md section 8 (what the
+   service worker trusts and what it fetches). Before the release, read both against the code once
+   more.
 5. **Store material** (texts only, the owner submits): short and long description, the reason for
    each permission, privacy answers, the privacy policy. All of it is in STORE.md.
 6. **Version** 1.0.0, `pnpm release` (makes the zip and tries it, TESTING.md section 2), tag.
