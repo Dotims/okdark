@@ -284,6 +284,8 @@ test('a text in the page whose rules script changes to something else on each vi
   const other = await see('ddffe8');
   await expect.poll(() => colorOf(other.page), { timeout: 4000 }).toBe(GREEN);
   await other.page.waitForTimeout(1500);
+  // it is a new text now: what is kept at once would show the wrong colour when it changes again
+  expect(await stay('/theme.html?c=%23ddffe8')).toMatchObject({ walks: 2, recalls: 0 });
   const again = await see('ddffe8');
   expect(again.work).toMatchObject({ walks: 1, recalls: 1 });
   expect(await colorOf(again.page)).toBe(GREEN);
