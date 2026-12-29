@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { shortHost } from '../../hosts.ts';
+import { partsOf, shortHost } from '../../hosts.ts';
 import type { Line } from '../../status-text.ts';
 
 export type Title = {
@@ -20,8 +20,8 @@ const LONGEST = 60;
  */
 export function Words({ title: { host, owner, rule }, line, ghost = false }: Props) {
   const say = (text: string) => (ghost ? { 'data-text': text } : { children: text });
-  const parts = shortHost(host, LONGEST).split(/(?<=[.-])/);
-  const own = owner.split(/(?<=[.-])/).length;
+  const parts = partsOf(shortHost(host, LONGEST));
+  const own = partsOf(owner).length;
   const Name = ghost ? 'p' : 'h1';
   return (
     <>

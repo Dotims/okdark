@@ -1,5 +1,5 @@
-.general section {
-  margin-bottom: 30px;
+.general section + section {
+  margin-top: 30px;
 }
 
 .general .head {
@@ -41,7 +41,7 @@ label.line {
   margin-top: 8px;
 }
 
-/* The keys on the plate, and beside them what there is to read about them. */
+/* The keys on the plate, and beside them what comes of it when one is pressed. */
 .beside {
   display: grid;
   grid-template-columns: var(--col) minmax(0, 1fr);
@@ -85,12 +85,25 @@ label.line {
 }
 
 .kept {
-  max-width: 560px;
+  grid-column: 2;
+  max-width: 600px;
+  padding: 0 20px 14px;
 }
 
 .answer .key {
   min-width: 76px;
   height: 34px;
+}
+
+/* The flag that the popup shows when something is wrong. */
+.notice[data-bad]::before {
+  content: '';
+  align-self: start;
+  width: 20px;
+  height: 12px;
+  margin-top: 11px;
+  border-radius: 1px;
+  background: var(--stripes);
 }
 
 .notice :is(h3, ul) {

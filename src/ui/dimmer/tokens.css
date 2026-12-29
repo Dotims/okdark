@@ -69,6 +69,7 @@
 :root {
   /* The one signal: a pointer, a switch, stripes that ask for a look. */
   --red: #ec3f34;
+  --stripes: repeating-linear-gradient(135deg, var(--red) 0 4.24px, #fff 4.24px 8.48px);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   /* gravity, and one small bounce */

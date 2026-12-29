@@ -404,6 +404,17 @@ test.describe('popup', () => {
     expect(await popup.locator('.popup').evaluate((e) => e.scrollHeight)).toBe(height);
   });
 
+  for (const [what, host] of [
+    ['an address', '[2001:db8:85a3::8a2e:370:7334]'],
+    ['a name without a place to break', `${'a'.repeat(63)}.example.com`],
+  ]) {
+    test(`shows ${what} up to its end`, async () => {
+      const { popup } = await openPopup(`https://${host}/`);
+      await expect(popup.getByRole('heading')).toBeVisible();
+      expect(await badTexts(popup)).toEqual([]);
+    });
+  }
+
   test('is operable by keyboard alone, with a visible focus', async () => {
     const { popup } = await openPopup('https://github.com/');
     expect(await tabStops(popup)).toEqual([
@@ -700,6 +711,25 @@ test.describe('options', () => {
     await expect(row(page, 'new.example.com')).toBeInViewport();
   });
 
+  test('breaks the name of a site only between its parts', async () => {
+    // the note beside a name takes some of its room
+    const sites = { 'news.ycombinator.com': { mode: 'smart', leaveNative: true } };
+    await set({ sites: { ...sites, ...off(LONG) } });
+    const page = await kit.options('#sites', { width: 400, height: 760 });
+    const hosts = await page.locator('.host').evaluateAll((all) =>
+      all.map((host) => {
+        const range = document.createRange();
+        const linesOf = (node: Node) => {
+          range.selectNodeContents(node);
+          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        };
+        const parts = [...host.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE);
+        return { wraps: linesOf(host) > 1, linesOfAPart: Math.max(...parts.map(linesOf)) };
+      }),
+    );
+    expect(hosts).toEqual(Array(2).fill({ wraps: true, linesOfAPart: 1 }));
+  });
+
   test('starts a view at its top, however far the one before was scrolled', async () => {
     await set({ sites: off(...Array.from({ length: 60 }, (_, i) => `shop-${i}.example.com`)) });
     const page = await kit.options('#sites', { width: 1280, height: 420 });
@@ -927,6 +957,7 @@ test.describe('options', () => {
     const page = await kit.options('#general');
     await choose(page, 'a.json', '{ not json');
     await expect(told(page, 'Settings')).toHaveText('That file is not JSON');
+    await expect(told(page, 'Settings').locator('[data-bad]')).toBeVisible();
     await choose(page, 'b.json', '{"v":7}');
     await expect(told(page, 'Settings')).toHaveText('That file holds no settings');
     await willStore('sites', off('a.com'));
@@ -938,7 +969,7 @@ test.describe('options', () => {
     const key = page.getByRole('button', { name: 'Delete what is kept' });
     const says = told(page, 'Your data');
     await key.click();
-    await expect(says).toHaveText('Deleted, your settings are as before');
+    await expect(says).toHaveText(/^Deleted, your settings are as before\. Pages that are open/);
     await says.locator('.notice').evaluate((notice) => notice.toggleAttribute('data-old'));
     await key.click();
     await expect(says.locator('.notice:not([data-old])')).toHaveText(/^Deleted/);
