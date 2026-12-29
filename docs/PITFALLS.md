@@ -1042,3 +1042,17 @@ change slowly is light, and turns dark in one step" in `tests/e2e/native.spec.ts
 You see: a test saves settings of its own at once, and now and then they are lost. Why: `setUp()`
 reads what is stored, checks it and writes it back. Do: wait until both content scripts are
 registered, which comes after it.
+
+**P147. A text of the page can be long enough to break a small piece of code.**
+You see: a page stands still, or a `RangeError` stops the walk of a sheet. Why: `/^\d*\.?\d+$/`
+tries every place where the digits can be parted: 20 000 digits with something wrong behind them
+take 1.5 s, 40 000 take 6 s. And `Math.max(...list)` puts the whole list on the stack, which is full
+between 120 000 and 130 000 entries (both in Node 26). Do: write patterns in which each part can
+begin at one place only (`\d+(?:\.\d+)?|\.\d+`), and take `reduce()` for a list whose length the
+page decides. Test: "is read fast, however long it is" in `tests/unit/rewrite/declarations.test.ts`.
+
+**P148. After a write Chrome goes on with the room that it counted then.**
+You see: a test sets the quota of an origin to 1 byte with `Storage.overrideQuotaForOrigin`, and
+what the page stores is kept all the same. Why: Chrome does not count again right after a write. Do:
+let the test with the full disk be the first one of its file, before anything was stored
+(`tests/e2e/cache.spec.ts`).

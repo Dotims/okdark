@@ -372,8 +372,10 @@ random edits, each compared with a fresh walk).
 
 An edit inside another rule (`insertRule`, `deleteRule` of a `CSSGroupingRule` or a `CSSStyleRule`)
 leaves the top-level rule object as it was. The hook reports it with its own event, `okdark:group`:
-then every at-rule of the sheet is walked again, and every style rule that has rules in it or had
-some at its last walk (`groupsOf()`).
+it does not say which rule it was. So the at-rules of the sheet are looked at, and the style rules
+that have rules in them or had some at their last walk (`groupsOf()`), and those are walked again
+whose `cssText` is another one than at the last such edit. An `@import` always is, because its text
+does not say what is in its sheet.
 
 The mirror is changed in the same way, with `insertRule` and `deleteRule` for the rules whose text
 differs. When the sheet has media, all its rules are in one block, the last rule of the mirror: only
@@ -669,10 +671,10 @@ the sheet is in the mirror, and a later visit looks if it is still the same (sec
 "Comparing"). The `MediaList` object of a sheet (`sheet.media.mediaText = ...`, `appendMedium`) is
 not hooked either, with the same limit. An edit of a sheet that an `@import` holds
 (`rule.styleSheet.insertRule(...)`) is seen only with the next edit inside an at-rule of the outer
-sheet, which reads every import again. Not hooked and not measured: `appendRule` and `deleteRule` of a keyframes rule, `disabled` of an SVG
-`<style>`, functions that the page saved before the hook came late (section 4), and a root that
-`setHTMLUnsafe()` or a cloned template puts on an element without `-` in its name after the look of
-section 5.
+sheet, which reads every import again. Not hooked and not measured: `appendRule` and `deleteRule` of
+a keyframes rule, `disabled` of an SVG `<style>`, functions that the page saved before the hook came
+late (section 4), and a root that `setHTMLUnsafe()` or a cloned template puts on an element without
+`-` in its name after the look of section 5.
 
 ## 10. Native dark detection
 
@@ -753,12 +755,13 @@ place the last of these parts in the order of the tree is on top, and where ther
 ground is seen. If light places (above 0.6) add up to half a window height, the verdict is `mixed`.
 What does not count: small things like a white button or a card, a light part under a dark one, one
 with no opacity, and one that lies beside the window. An element that is too small is skipped with
-all that is in it. One without an area is gone through, because what is in it can be out of the
-flow: an app that is absolute, floated or fixed leaves the `body` 0 px high. So is one that has no
-box, up to 3 of them in each other (`display: contents`). Only what is shown is asked for its style
-(PITFALLS.md P99). At most 500 elements are looked at, those in open shadow roots too, and at most
-200 places. A light page never gets here, so only dark ones pay for it, with every look. How much is
-not measured.
+all that is in it, but what is in one can also be out of its flow: an app that is absolute, floated
+or fixed leaves the `body` 0 px high, or as low as the menu above it. So the `body`, its children
+and every element without an area are gone through, whatever their size. An element that has no box
+is too, up to 3 of them in each other (`display: contents`). The `body` itself is no part: its
+colour is the ground. Only what is shown is asked for its style (PITFALLS.md P99). At most 500
+elements are looked at, those in open shadow roots too, and at most 200 places. A light page never
+gets here, so only dark ones pay for it, with every look. How much is not measured.
 
 One light ground does not mean `light`: one with light letters (above 0.6) in a page whose computed
 `color-scheme` is only dark. That is the edge of a dark page. There the samples and the rest of the

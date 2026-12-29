@@ -34,6 +34,9 @@ const MOST_PARTS = 200;
 /** Texts that need no rule. */
 const idle = new Set<string>();
 const MOST_IDLE = 5000;
+/** In characters: a text can have a whole picture in it. */
+const MOST_IDLE_LENGTH = 2_000_000;
+let idleLength = 0;
 
 let scratch: CSSStyleDeclaration | null = null;
 /** A piece of a style="" text, read by the parser. */
@@ -62,8 +65,12 @@ export function addInlineRule(
   // what is refused counts once
   ctx.gate.unclosed = unclosed;
   if (!declarations) {
-    if (idle.size >= MOST_IDLE) idle.clear();
+    if (idle.size >= MOST_IDLE || idleLength > MOST_IDLE_LENGTH) {
+      idle.clear();
+      idleLength = 0;
+    }
     idle.add(text);
+    idleLength += text.length;
     return null;
   }
   if (isSum && selector) {
