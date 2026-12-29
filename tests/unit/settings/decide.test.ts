@@ -87,6 +87,18 @@ describe('parameters', () => {
     expect(decide(given, {}, 'other.com', false).params.A).toBe(0.2);
   });
 
+  // the engine reads what is stored as it is, and writes these numbers into style sheets
+  it('are numbers in their range, whatever is stored', () => {
+    const bad = { A: '0); } body { color: red', S: 7, T: Number.NaN, own: 1 };
+    const params = bad as unknown as SiteRule['params'];
+    const expected = { ...DEFAULTS, S: 0.5 };
+    expect(paramsFor(settings({ params: params! }))).toEqual(expected);
+    expect(paramsFor(settings(), { mode: 'smart', params })).toEqual(expected);
+    expect(paramsFor(settings({ params: null as unknown as Settings['params'] }))).toEqual(
+      DEFAULTS,
+    );
+  });
+
   it('are complete even when the stored preset is unknown', () => {
     for (const preset of ['gone', 'toString']) {
       expect(paramsFor(settings({ preset: preset as Settings['preset'] }))).toEqual(DEFAULTS);

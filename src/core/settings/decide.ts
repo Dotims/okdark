@@ -1,4 +1,5 @@
 import { DEFAULTS, PRESETS, type Params } from '../color/roles.ts';
+import { toParams } from './migrate.ts';
 import type { Mode, Settings, SiteRule, Verdicts } from './schema.ts';
 import { ruleFor } from './site-match.ts';
 
@@ -15,7 +16,8 @@ export type Decision = {
 
 export function paramsFor(settings: Settings, rule?: SiteRule): Params {
   // The defaults first: a preset this version does not know must not leave a parameter out.
-  return { ...DEFAULTS, ...PRESETS[settings.preset], ...settings.params, ...rule?.params };
+  const own = { ...toParams(settings.params), ...toParams(rule?.params) };
+  return { ...DEFAULTS, ...PRESETS[settings.preset], ...own };
 }
 
 /** What the engine does in a document, by the hostname of its top frame (docs/RUNTIME.md section 4). */

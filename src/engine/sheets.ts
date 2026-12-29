@@ -1,14 +1,16 @@
 import type { Params } from '../core/color/roles.ts';
-import { BLEND, newMemo } from '../core/rewrite/declarations.ts';
+import { hashOf } from '../core/hash.ts';
+import { BLEND, learn, newMemo } from '../core/rewrite/declarations.ts';
 import { FILTER_HELPERS } from '../core/rewrite/filters.ts';
 import { absolutizer } from '../core/rewrite/tokens.ts';
 import type { Absolutize } from '../core/rewrite/value.ts';
-import { makeRender, pictureSlot, type Render } from '../core/template/slots.ts';
+import { makeRender, PICTURE_MARK, pictureSlot, type Render } from '../core/template/slots.ts';
+import { askCache, awaited, type Id, keepForLater, type Known, recall } from './cache.ts';
 import { hold, release } from './curtain.ts';
 import { fail, guard, spent } from './guard.ts';
 import { makeJudge } from './judge.ts';
 import { type Live, startLive } from './live.ts';
-import { isStopped, mayAsk, tryLoading } from './origins.ts';
+import { isStopped, mayAsk, tryLoading, untilKnown } from './origins.ts';
 import { ownSheet } from './own.ts';
 import { patch } from './patch.ts';
 import { isPrintOnly } from './surface-index.ts';
@@ -26,8 +28,20 @@ export type Entry = {
   /** What the mirror was written for. */
   media: string;
   version: number;
-  /** Several <style> elements with the same text use this entry. */
+  /** Several sheets with the same rules use this entry. */
   shared: boolean;
+  /** Null for a sheet that is like no other: script has changed it, or it has imports. */
+  id: Id | null;
+  /** Under which others with the same rules find it, or ''. */
+  key: string;
+  /** What an earlier visit has written for it does not fit. */
+  isNew: boolean;
+  /** The entry of another sheet with the same rules, walked when more was known. */
+  newer: Entry | null;
+  /** It was walked a second time, for copies that have waited. */
+  isAgain: boolean;
+  /** The state of the memo at which a walk would still write the same. */
+  raises: number;
   /** It has a switch in it that the base sheet sets on pictures. */
   hasSwitch: boolean;
   /** Imported sheets that could not be read. */
@@ -42,7 +56,8 @@ const MAX_IMPORT_DEPTH = 5;
 const MAX_PATCH = 200_000;
 
 let entries = new WeakMap<CSSStyleSheet, Entry>();
-let byText = new Map<string, Entry>();
+/** Entries that others can share, as long as a sheet has them. */
+let byKey = new Map<string, WeakRef<Entry>>();
 /** Sheets that page script has changed: their text does not tell what is in them. */
 const touched = new WeakSet<CSSStyleSheet>();
 
@@ -51,7 +66,7 @@ let until = 0;
 let render: Render;
 let changed: () => void;
 let options: WalkOptions;
-export const work = { walks: 0, rules: 0, renders: 0, edits: 0 };
+export const work = { walks: 0, rules: 0, renders: 0, edits: 0, recalls: 0 };
 
 /**
  * The url() tokens that were written so far and could be another picture on a dark page, each with
@@ -65,14 +80,18 @@ let names = 0;
 /** A custom property for one more picture. */
 export const pictureName = () => `--dm--p${names++}`;
 
+function noteToken(token: string) {
+  if (!tokens.has(token) && token.length < MAX_ADDRESS && PICTURE.test(token)) {
+    tokens.set(token, pictureName());
+  }
+}
+
 /** Absolute addresses, each in a slot of its own: another picture can take its place. */
 export function slotted(base: string): Absolutize {
   const absolute = absolutizer(base);
   return (token) => {
     const full = absolute(token);
-    if (!tokens.has(full) && full.length < MAX_ADDRESS && PICTURE.test(full)) {
-      tokens.set(full, pictureName());
-    }
+    noteToken(full);
     return pictureSlot(full);
   };
 }
@@ -80,7 +99,7 @@ export function slotted(base: string): Absolutize {
 /** Parameters for everything that is written from now on. `images`: are pictures looked at? */
 export function setParams(params: Params, images: boolean) {
   version++;
-  render = makeRender(params, images ? tokens : undefined);
+  render = makeRender(params, { names: images ? tokens : undefined, keeps: true });
   options = { ...options, render };
 }
 
@@ -95,12 +114,14 @@ export function startSheets(params: Params, images: boolean, onChange: () => voi
     open: openImport,
   };
   setParams(params, images);
+  // a frame asks when it has a sheet that is worth it
+  if (window === top) askCache();
 }
 
 export function stopSheets() {
   version++;
   entries = new WeakMap();
-  byText = new Map();
+  byKey = new Map();
   tokens.clear();
   if (options) options.memo = newMemo();
 }
@@ -187,19 +208,25 @@ function openImport(rule: CSSImportRule, base: string): Content | null {
   return isText(content) ? null : content;
 }
 
+/** The imports of a sheet. Only @layer statements can stand between them. */
+function* importsOf(rules: Iterable<CSSRule>): Generator<CSSImportRule> {
+  for (const rule of rules) {
+    if (rule instanceof CSSImportRule) yield rule;
+    else if (!(rule instanceof CSSLayerStatementRule)) return;
+  }
+}
+
 /** Texts of imported sheets that have to arrive before the walk. `chain`: see Env. */
 function missingImports(content: Content, entry: Entry, chain: string[] = []): Promise<void>[] {
   const waiting: Promise<void>[] = [];
   const path = [...chain, content.base];
-  for (const rule of content.rules) {
-    if (rule instanceof CSSImportRule) {
-      if (path.length > MAX_IMPORT_DEPTH || isPrintOnly(rule.media.mediaText)) continue;
-      const next = importContent(rule, content.base);
-      if (isText(next)) waiting.push(next.ready);
-      else if (!next) entry.missing++;
-      else if (!path.includes(next.base)) waiting.push(...missingImports(next, entry, path));
-      if (isAwaited(rule)) entry.isPartial = true;
-    } else if (!(rule instanceof CSSLayerStatementRule)) break;
+  for (const rule of importsOf(content.rules)) {
+    if (path.length > MAX_IMPORT_DEPTH || isPrintOnly(rule.media.mediaText)) continue;
+    const next = importContent(rule, content.base);
+    if (isText(next)) waiting.push(next.ready);
+    else if (!next) entry.missing++;
+    else if (!path.includes(next.base)) waiting.push(...missingImports(next, entry, path));
+    if (isAwaited(rule)) entry.isPartial = true;
   }
   return waiting;
 }
@@ -207,8 +234,96 @@ function missingImports(content: Content, entry: Entry, chain: string[] = []): P
 const canBeEdited = (sheet: CSSStyleSheet) =>
   touched.has(sheet) || !(sheet.ownerNode instanceof HTMLLinkElement);
 
+// ---- what earlier visits have written ----
+
+const MIN_RULES = 20;
+/** Is it known only by its address? */
+const isHidden = ({ key }: Id) => key.startsWith('h:');
+
+/** What an earlier visit has written for a sheet. A promise: it can be had after that. */
+function earlier(entry: Entry, sheet: CSSStyleSheet): Known | Promise<unknown> | null {
+  const { id, isNew } = entry;
+  if (!id || isNew) return null;
+  if (isHidden(id)) {
+    const url = sheet.href!;
+    if (isStopped(url)) return null;
+    // it can arrive before the text
+    if (awaited()) return awaited();
+    if (!mayAsk(url)) return recall(id) && untilKnown(url);
+  }
+  const known = recall(id);
+  if (!known || known instanceof Promise || isUpToDate(known.template)) return known;
+  entry.isNew = true;
+  return null;
+}
+
+function take(entry: Entry, sheet: CSSStyleSheet, known: Known) {
+  const { template, names } = known;
+  work.recalls++;
+  entry.live = null;
+  entry.missing = 0;
+  entry.isPartial = false;
+  for (const [name, , level] of names) learn(options.memo, name, level);
+  for (const part of template.parts[0]!.split(PICTURE_MARK).slice(1)) {
+    noteToken(part.slice(0, part.indexOf('\x03')));
+  }
+  entry.template = template;
+  draw(entry);
+  note(entry, sheet, known);
+  if (!isHidden(entry.id!)) return;
+  // its text says whether it is still the same
+  findOutLater(sheet.href!);
+  const text = textOf(sheet.href!);
+  const compare = guard(() => {
+    const isSame = text.text === null || hashOf(text.text) === known.whole;
+    if (!isSame && entry.template === template) renew(entry, sheet);
+  });
+  text.ready.then(compare).catch(fail);
+}
+
+/** Walks a sheet that is not what was kept of it. */
+const renew = guard((entry: Entry, sheet: CSSStyleSheet) => {
+  if (entries.get(sheet) !== entry) return;
+  entry.isNew = true;
+  startSlice();
+  fill(entry, sheet);
+  changed();
+});
+
+/** Notes a template: for the next visit, or to be compared with its sheet when it was recalled. */
+function note(entry: Entry, sheet: CSSStyleSheet, recalled?: Known) {
+  const { id, template } = entry;
+  if (!id || !template || template.stats.errors) return;
+  // a walk is as quick, but for the text of a hidden one the page has to wait
+  if (template.stats.rules < MIN_RULES && !isHidden(id)) return;
+  const { names } = options.memo;
+  const isLink = sheet.ownerNode instanceof HTMLLinkElement;
+  const known = recalled ?? {
+    template,
+    names: [...template.levels].map(([name, level]) => [name, level, names.get(name) ?? 0]),
+    whole: isHidden(id) ? hashOf(textOf(sheet.href!).text!) : '',
+  };
+  keepForLater(sheet, {
+    id,
+    known,
+    isRecalled: !!recalled,
+    // the key of a text in the page says it all
+    rules: isLink && !isHidden(id) ? sheet.cssRules : null,
+    isLoaded:
+      isLink && filesOf(sheet.href!).some((file) => file.transferSize > file.encodedBodySize),
+    isCurrent: () =>
+      entries.get(sheet) === entry && entry.template === template && !touched.has(sheet),
+    redo: () => renew(entry, sheet),
+  });
+}
+
 /** Fills the entry of a sheet, now or when its texts are there. */
 function fill(entry: Entry, sheet: CSSStyleSheet) {
+  const early = earlier(entry, sheet);
+  if (early && !(early instanceof Promise)) {
+    take(entry, sheet, early);
+    return;
+  }
   const content = contentOf(sheet);
   if (!content) {
     entry.state = 'failed';
@@ -218,9 +333,17 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
   entry.isPartial = false;
   const waiting = isText(content) ? [content.ready] : missingImports(content, entry);
   if (waiting.length || isText(content)) {
-    later(entry, Promise.all(waiting), () => fill(entry, sheet));
+    const texts = Promise.all(waiting);
+    later(entry, early ? Promise.race([early, texts]) : texts, () => fill(entry, sheet));
     return;
   }
+  if (early) {
+    later(entry, early, () => fill(entry, sheet));
+    return;
+  }
+  // it is known only now
+  if (importsOf(content.rules).some(() => true)) entry.id = null;
+  const hadText = !!sheet.href && !!sources.get(sheet.href)?.done;
   const walk = canBeEdited(sheet) ? startLive(content, options) : startWalk(content, options);
   entry.live = 'update' in walk ? (walk as Live) : null;
   work.walks++;
@@ -230,7 +353,12 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
     if (!entry.live) template.parts = [template.parts.join('')];
     entry.template = template;
     draw(entry);
-    if (template.stats.lost) recover(entry, sheet);
+    if (template.stats.lost && !hadText && recover(entry, sheet)) return;
+    // copies have waited for it: a walk of their own would know more
+    if (entry.shared && !entry.isAgain && !isComplete(entry)) {
+      entry.isAgain = true;
+      fill(entry, sheet);
+    } else note(entry, sheet);
   };
   const template = walk.run(until);
   if (template) finish(template);
@@ -238,13 +366,15 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
     let done: Template | null = null;
     const slices = async () => {
       while (!done) {
-        await scheduler.yield();
+        // what an earlier visit has written comes as a task: yield() would go on before it
+        await (awaited() ? new Promise((go) => setTimeout(go)) : scheduler.yield());
+        if (!awaited() && earlier(entry, sheet)) return;
         const start = performance.now();
         done = walk.run(start + SLICE);
         if (__PROBE__) spent.ms += performance.now() - start;
       }
     };
-    later(entry, slices(), () => finish(done!));
+    later(entry, slices(), () => (done ? finish(done) : fill(entry, sheet)));
   }
 }
 
@@ -264,22 +394,23 @@ function later(entry: Entry, ready: Promise<unknown>, next: () => void) {
 }
 
 /** Fetches the text of a linked sheet that has lost shorthands, and walks it again (R25). */
-function recover(entry: Entry, sheet: CSSStyleSheet) {
+function recover(entry: Entry, sheet: CSSStyleSheet): boolean {
   const url = sheet.href;
-  if (!url || sources.has(url) || !(sheet.ownerNode instanceof HTMLLinkElement)) return;
+  if (!url || !(sheet.ownerNode instanceof HTMLLinkElement)) return false;
   const text = textOf(url);
   sources.set(url, text);
   // until then what was lost has the colour of the page
   hold(text);
   const started = entries;
-  const again = guard(() => {
+  const go = guard(() => {
     release(text);
     if (started !== entries) return;
     startSlice();
     if (text.text !== null) fill(entry, sheet);
     changed();
   });
-  text.ready.then(again).catch(fail);
+  text.ready.then(go).catch(fail);
+  return true;
 }
 
 /** Length of the text of a mirror, for the test report. */
@@ -302,7 +433,7 @@ function draw(entry: Entry) {
   }
 }
 
-function newEntry(sheet: CSSStyleSheet, media: string): Entry {
+function newEntry(sheet: CSSStyleSheet, media: string, id: Id | null): Entry {
   const entry: Entry = {
     state: 'pending',
     mirror: null,
@@ -311,6 +442,12 @@ function newEntry(sheet: CSSStyleSheet, media: string): Entry {
     media,
     version,
     shared: false,
+    id,
+    key: '',
+    isNew: false,
+    newer: null,
+    isAgain: false,
+    raises: -1,
     hasSwitch: false,
     missing: 0,
     isPartial: false,
@@ -319,32 +456,95 @@ function newEntry(sheet: CSSStyleSheet, media: string): Entry {
   return entry;
 }
 
-/** Text under which the entry of a <style> in a shadow root can be shared, or ''. */
-function shareKey(sheet: CSSStyleSheet, media: string): string {
-  const owner = sheet.ownerNode;
-  if (!(owner instanceof HTMLStyleElement) || touched.has(sheet)) return '';
-  if (owner.getRootNode() === document) return '';
-  const text = owner.textContent;
-  return text && !text.includes('@import') ? `${media}|${sheet.cssRules.length}|${text}` : '';
+/** The number of rules in a list, and the text of 3 of them. Of a large at-rule the same. */
+function printOf(rules: CSSRuleList): string {
+  const { length } = rules;
+  const parts = [0, length >> 1, length - 1].map((i) => {
+    const rule = rules[i]!;
+    const inner = rule instanceof CSSStyleRule ? undefined : (rule as CSSGroupingRule).cssRules;
+    return inner?.length ? printOf(inner) : rule.cssText;
+  });
+  return `${length}{${parts.join('|')}}`;
+}
+
+const filesOf = (url: string) => performance.getEntriesByName(url) as PerformanceResourceTiming[];
+
+/** What tells a sheet from others, or null when it is like no other. */
+function idOf(sheet: CSSStyleSheet): Id | null {
+  const { href, ownerNode: owner } = sheet;
+  if (touched.has(sheet)) return null;
+  const isLink = owner instanceof HTMLLinkElement;
+  try {
+    const { cssRules: rules } = sheet;
+    if (!rules.length || importsOf(rules).some(() => true)) return null;
+    if (isLink) {
+      const size = filesOf(href!)[0]?.decodedBodySize ?? 0;
+      return { key: href!, print: `${hashOf(printOf(rules))} ${size}` };
+    }
+    if (!(owner instanceof HTMLStyleElement)) return null;
+    const text = owner.textContent;
+    const base = /url\(/i.test(text) ? document.baseURI : '';
+    return { key: `s:${hashOf(text)} ${base}`, print: `${rules.length}` };
+  } catch {
+    // its text is fetched by its address
+    return isLink ? { key: `h:${href}`, print: '' } : null;
+  }
+}
+
+/** Would a walk write the same now? What is known about the names of variables can have grown. */
+function isUpToDate({ levels }: Template): boolean {
+  const { names } = options.memo;
+  for (const [name, level] of levels) if ((names.get(name) ?? 0) > level) return false;
+  return true;
+}
+
+function isComplete(entry: Entry): boolean {
+  const { raises } = options.memo;
+  if (!entry.template || entry.raises === raises) return true;
+  if (!isUpToDate(entry.template)) return false;
+  entry.raises = raises;
+  return true;
+}
+
+/** Was a copy of this sheet walked when more was known? */
+export const isOutdated = (sheet: CSSStyleSheet) => !!entries.get(sheet)?.newer;
+
+/** The entry of a sheet, of its own or shared. */
+function entryFor(sheet: CSSStyleSheet, media: string): Entry {
+  let entry = entries.get(sheet);
+  // one of several with the same rules has got other media
+  if (entry?.shared && entry.media !== media) entry = undefined;
+  if (entry) {
+    const { newer } = entry;
+    if (!newer || newer.state === 'pending') return entry;
+    entries.set(sheet, newer);
+    return newer;
+  }
+  const id = idOf(sheet);
+  const key = id ? `${media}|${id.key}|${id.print}` : '';
+  const known = byKey.get(key)?.deref();
+  const twin = known?.media === media ? known : undefined;
+  if (twin && isComplete(twin)) {
+    twin.shared = true;
+    entries.set(sheet, twin);
+    return twin;
+  }
+  entry = newEntry(sheet, media, id);
+  if (key) byKey.set((entry.key = key), new WeakRef(entry));
+  if (id) askCache();
+  if (twin) {
+    twin.newer = entry;
+    entry.shared = true;
+  }
+  fill(entry, sheet);
+  return entry;
 }
 
 /** The mirror of a sheet of the page as it stands now, or null. */
 export function mirrorOf(sheet: CSSStyleSheet): CSSStyleSheet | null {
   const media = sheet.media.mediaText;
   if (sheet.disabled || isPrintOnly(media)) return null;
-  let entry = entries.get(sheet);
-  if (!entry) {
-    const key = shareKey(sheet, media);
-    const twin = key ? byText.get(key) : undefined;
-    if (twin) {
-      twin.shared = true;
-      entries.set(sheet, (entry = twin));
-    } else {
-      entry = newEntry(sheet, media);
-      if (key) byText.set(key, entry);
-      fill(entry, sheet);
-    }
-  }
+  const entry = entryFor(sheet, media);
   if (entry.template && (entry.media !== media || entry.version !== version)) {
     entry.media = media;
     draw(entry);
@@ -390,8 +590,18 @@ export const hasDarkCanvas = (sheets: Iterable<CSSStyleSheet>) =>
     return entry.template.stats.darkFor?.some((one) => document.documentElement.matches(one));
   });
 
+/** Does a sheet turn every change of a colour into a transition now? */
+export const isMovingAll = (sheet: CSSStyleSheet) =>
+  !!entries
+    .get(sheet)
+    ?.template?.stats.movesAll?.some((media) => matchMedia(media || 'all').matches);
+
 /** Forgets what is known about a sheet: it is read again when its root is reconciled. */
-export const forget = (sheet: CSSStyleSheet) => entries.delete(sheet);
+export function forget(sheet: CSSStyleSheet) {
+  const key = entries.get(sheet)?.key;
+  if (key) byKey.delete(key);
+  entries.delete(sheet);
+}
 
 /** A sheet was changed by script. `groups`: maybe inside an at-rule. */
 export function edited(sheet: CSSStyleSheet, groups: boolean) {
@@ -400,7 +610,7 @@ export function edited(sheet: CSSStyleSheet, groups: boolean) {
   if (!entry) return;
   const { live, mirror } = entry;
   if (!live || !entry.template || entry.shared) {
-    forget(sheet);
+    entries.delete(sheet);
     return;
   }
   work.edits++;
@@ -419,15 +629,11 @@ function isAwaited(rule: CSSImportRule): boolean {
 /** Does a sheet wait for one that it imports? */
 export function isImporting(sheet: CSSStyleSheet): boolean {
   try {
-    for (const rule of sheet.cssRules) {
-      if (rule instanceof CSSImportRule) {
-        if (isAwaited(rule)) return true;
-      } else if (!(rule instanceof CSSLayerStatementRule)) return false;
-    }
+    return importsOf(sheet.cssRules).some(isAwaited);
   } catch {
     // not readable: its imports are fetched with its text
+    return false;
   }
-  return false;
 }
 
 /** What a sheet imports has arrived. */
@@ -438,10 +644,8 @@ export function forgetPartial(sheet: CSSStyleSheet) {
 /** Addresses of the sheets below this one whose rules are hidden, or its own address. */
 export function* hiddenIn(sheet: CSSStyleSheet): Generator<string> {
   try {
-    for (const rule of sheet.cssRules) {
-      if (rule instanceof CSSImportRule) {
-        if (rule.styleSheet) yield* hiddenIn(rule.styleSheet);
-      } else if (!(rule instanceof CSSLayerStatementRule)) return;
+    for (const { styleSheet } of importsOf(sheet.cssRules)) {
+      if (styleSheet) yield* hiddenIn(styleSheet);
     }
   } catch {
     if (sheet.href) yield sheet.href;

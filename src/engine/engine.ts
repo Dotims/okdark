@@ -23,6 +23,7 @@ import {
   startImages,
   stopImages,
 } from './images.ts';
+import { isQuiet, keepLater, startKeeping, stopKeeping } from './keep.ts';
 import { hasLoaded, onPolicy, tryLoading } from './origins.ts';
 import { isOurs, ownSheet } from './own.ts';
 import {
@@ -46,6 +47,8 @@ import {
   hiddenIn,
   inUse,
   isImporting,
+  isMovingAll,
+  isOutdated,
   mirrorOf,
   setParams,
   slotted,
@@ -54,6 +57,7 @@ import {
   stopSheets,
   switchOn,
 } from './sheets.ts';
+import { adoptStill } from './style.ts';
 import { textOf } from './texts.ts';
 
 // Smart mode in one document: finds every root, keeps the mirrors in its adoptedStyleSheets and
@@ -64,6 +68,8 @@ export type Root = {
   inline: RuleList;
   attributes: RuleList;
   images: RuleList;
+  /** Parts that keep the colours of the page. */
+  kept: RuleList;
   /** Number of style sheets at the last look: a removed one changes only this. */
   sheets: number;
 };
@@ -111,23 +117,33 @@ function reconcile(root: Root) {
   const now = Array.from(node.adoptedStyleSheets);
   const page = now.filter((sheet) => !isOurs(sheet));
   const next: (CSSStyleSheet | null)[] = [...page];
+  let movesAll = false;
   root.sheets = node.styleSheets.length;
   if (state === 'smart') {
     // titles count only in a document
     const sheets = [...(node === document ? inUse(node.styleSheets) : node.styleSheets), ...page];
-    const mirrors = sheets.map(mirrorOf);
+    let all = sheets.map(mirrorOf);
+    if (sheets.some(isOutdated)) all = sheets.map(mirrorOf);
+    // copies share a mirror: only its last place counts
+    const mirrors = [...new Set(all.reverse())].reverse();
     const layer = firstLayer(sheets);
+    movesAll = sheets.some(isMovingAll);
     setLayer(root.attributes, context!.gate.fits('@layer ', layer) ? layer : '');
     if (root === main || sheets.some((sheet) => entryOf(sheet)?.hasSwitch)) next.push(base);
-    next.push(sheetOf(root.attributes), ...mirrors, sheetOf(root.inline), sheetOf(root.images));
+    next.push(sheetOf(root.attributes), ...mirrors);
+    next.push(...[root.inline, root.images, root.kept].map(sheetOf));
   }
   if (root === main) {
     next.push(pictureSheet(), extra);
     if (needsCurtain(state)) next.push((curtain ??= ownSheet(CURTAIN)));
   }
   const list = next.filter((sheet) => sheet !== null);
-  if (list.length !== now.length || list.some((sheet, i) => sheet !== now[i])) {
-    node.adoptedStyleSheets = list;
+  // a sheet that will go by itself is no reason for a change
+  const had = state === 'smart' ? now.filter((sheet) => !isQuiet(sheet)) : now;
+  if (list.length !== had.length || list.some((sheet, i) => sheet !== had[i])) {
+    const isMore = list.some((sheet) => !now.includes(sheet));
+    if (movesAll && isMore) adoptStill(node, list);
+    else node.adoptedStyleSheets = list;
   }
 }
 
@@ -152,6 +168,7 @@ const flush = guard(() => {
   backgroundsLater();
   mark('flushed');
   afterFlush();
+  keepLater();
 });
 
 let afterFlush = () => {};
@@ -206,14 +223,17 @@ function onMutations(records: MutationRecord[]) {
     if (target === document) listen(document);
     for (const node of addedNodes) if (node instanceof Element) added.add(node);
   }
-  for (const element of added) {
-    // the subtree of an added parent is scanned with it
-    if (added.has(real(element).parentNode as Element)) continue;
+  // the subtree of an added parent is scanned with it
+  const tops = [...added].filter((one) => !added.has(real(one).parentNode as Element));
+  for (const element of tops) {
     const root = rootOf(element);
     if (root) scan(element, root);
   }
   addDrawings();
-  if (added.size) elementsCame();
+  if (tops.length) {
+    elementsCame();
+    keepLater(tops);
+  }
   for (const root of targets) if (root.node.styleSheets.length !== root.sheets) touch(root);
   if (isQueued) flush();
 }
@@ -336,6 +356,7 @@ const newLists = () => ({
   inline: newRuleList(),
   attributes: newRuleList(),
   images: newRuleList(),
+  kept: newRuleList(),
 });
 
 function addRoot(node: Document | ShadowRoot): Root {
@@ -549,6 +570,7 @@ export function smart(params: Params, images: boolean) {
     absolutize: slotted(document.baseURI),
   };
   for (const root of [...allRoots()]) follow(root);
+  startKeeping({ roots: allRoots, adopt: reconcile, done: afterFlush, gate: context.gate });
   flush();
   startCountdown(() => touch(main));
   if (document.readyState !== 'loading') afterParsing();
@@ -587,6 +609,7 @@ export function rest(sheet: CSSStyleSheet | null) {
   observer.disconnect();
   stopSheets();
   stopImages();
+  stopKeeping();
   loading.clear();
   for (const root of allRoots()) {
     Object.assign(root, newLists());

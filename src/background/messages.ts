@@ -33,14 +33,12 @@ const MAX_URL = 8192;
 const isObject = (raw: unknown): raw is Fields => typeof raw === 'object' && raw !== null;
 const isOneOf = (raw: unknown, values: readonly unknown[]) => values.includes(raw);
 
-function toEntries(raw: unknown, now: number): [string, CacheEntry][] | null {
+function toEntries(raw: unknown): [string, CacheEntry][] | null {
   if (!isObject(raw)) return null;
   return Object.entries(raw).flatMap(([key, entry]): [string, CacheEntry][] => {
     if (!isObject(entry)) return [];
-    const { fp, tpl, lost, checked } = entry;
-    if (typeof fp !== 'string' || typeof tpl !== 'string') return [];
-    if (typeof lost !== 'number' || typeof checked !== 'number') return [];
-    return [[key, { fp, tpl, lost, checked: Math.min(checked, now) }]];
+    const { fp, tpl } = entry;
+    return typeof fp === 'string' && typeof tpl === 'string' ? [[key, { fp, tpl }]] : [];
   });
 }
 
@@ -112,7 +110,7 @@ export function answer(
   if (message.t === 'cache.get') return site ? handlers.getCache(origin) : Promise.resolve(null);
   if (!site) return;
   if (message.t === 'cache.put') {
-    const entries = toEntries(message.sheets, Date.now());
+    const entries = toEntries(message.sheets);
     if (!entries || !Array.isArray(message.used)) return;
     const used = message.used.filter((key) => typeof key === 'string');
     return handlers.putCache(origin, entries, used);

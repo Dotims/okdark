@@ -3,7 +3,7 @@ import { companions } from '../../../src/core/rewrite/companions.ts';
 import { effectOf, isLightened } from '../../../src/core/rewrite/filters.ts';
 import { context, literal, mirror, render } from './helpers.ts';
 
-const LIGHTER = 'invert(1) hue-rotate(180deg)';
+const LIGHTER = 'var(--dm--keep, invert(1) hue-rotate(180deg))';
 const greyOf = (filter: string) => {
   const effect = effectOf(filter);
   return effect && 'grey' in effect ? effect.grey : null;
@@ -70,11 +70,11 @@ describe('a filter on a dark page (R58)', () => {
 
   it('one that turns ink into light is only left to pictures', () => {
     expect(filter('invert(1) opacity(0.8)')).toEqual({
-      '--dm--i': 'var(--dm--own) invert(1) opacity(0.8)',
+      '--dm--i': 'var(--dm--own, var(--dm--keep)) invert(1) opacity(0.8)',
       filter: 'var(--dm--i, opacity(0.8))',
     });
     expect(filter('invert(100%) !important')).toEqual({
-      '--dm--i': 'var(--dm--own) invert(100%)!important',
+      '--dm--i': 'var(--dm--own, var(--dm--keep)) invert(100%)!important',
       filter: 'var(--dm--i, none)!important',
     });
     const shadow = `drop-shadow(0px 1px 0px ${literal('#fff', 'bg')})`;
@@ -94,7 +94,7 @@ describe('a filter on a dark page (R58)', () => {
   it('is found in a variable that holds a whole filter, not in a part of one', () => {
     const of = (value: string) => companions('--f', value, '').declarations.map(render);
     expect(of('invert(1) grayscale(100%) brightness(200%)')).toEqual([
-      '--dm--i:var(--dm--own) invert(1) grayscale(100%) brightness(200%)',
+      '--dm--i:var(--dm--own, var(--dm--keep)) invert(1) grayscale(100%) brightness(200%)',
       '--f--dmbg:var(--dm--i, )',
     ]);
     expect(of('brightness(0) saturate(1)')).toEqual([

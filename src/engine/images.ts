@@ -1,5 +1,5 @@
 import { parseColor } from '../core/color/parse.ts';
-import { effectOf, isLightened, OWN_FILTER } from '../core/rewrite/filters.ts';
+import { effectOf, isLightened, OWN_FILTER, unlessKept } from '../core/rewrite/filters.ts';
 import type { Gate } from '../core/rewrite/gate.ts';
 import { cssString, urlArgument } from '../core/rewrite/tokens.ts';
 import { short } from '../core/color/roles.ts';
@@ -209,6 +209,22 @@ let sheet: CSSStyleSheet | null = null;
 let isWaiting = false;
 
 export const pictureSheet = () => sheet;
+export const picturesShown = () => shown.size;
+
+/** The custom properties of the pictures of ours in a computed background, or null for others. */
+export function picturesIn(image: string): string[] | null {
+  const names: string[] = [];
+  let rest = image;
+  for (const [name, value] of shown) {
+    const url = /url\("[^"]*"\)/.exec(value)?.[0];
+    if (!url || !rest.includes(url) || value.includes('cross-fade') !== /cross-fade/.test(rest))
+      continue;
+    names.push(name);
+    rest = rest.replaceAll(url, '');
+  }
+  // a drawing in the style sheet itself: its colours are changed in place
+  return /url\("?data:image\/svg/i.test(rest) ? null : names;
+}
 
 const showNow = guard(() => {
   isWaiting = false;
@@ -278,9 +294,9 @@ function onSight(image: HTMLImageElement) {
     const { url, width, turns, dims, light } = await remake(file, { logo, ground });
     if (files.get(selector) !== file || root.images !== list) return;
     let text = '';
-    if (turns) text = `filter:${TURNED}`;
+    if (turns) text = `filter:${unlessKept(TURNED)}`;
     else if (ground && (dims || light)) {
-      text = `filter:brightness(${short(1 - blackOn(dims, light))})`;
+      text = `filter:${unlessKept(`brightness(${short(1 - blackOn(dims, light))})`)}`;
     }
     if (url) {
       const density = width && image.naturalWidth ? width / image.naturalWidth : 1;
@@ -288,7 +304,7 @@ function onSight(image: HTMLImageElement) {
       const name = properties.get(picture) ?? pictureName();
       if (!properties.has(picture)) show(name, picture);
       properties.set(picture, name);
-      text = `content:var(${name})`;
+      text = `content:${unlessKept(`var(${name})`)}`;
     }
     if (!text) return;
     addRule(list, selector, host!.gate.wrap('', selector, text));
@@ -357,9 +373,8 @@ function matter(): string {
 const withoutFragment = (address: string) => address.replace(/#.*/s, '');
 
 function* templatesOf({ node, inline, attributes }: Root): Generator<string> {
-  for (const sheet of [...node.styleSheets, ...node.adoptedStyleSheets]) {
-    yield* entryOf(sheet)?.template?.parts ?? [];
-  }
+  const sheets = [...node.styleSheets, ...node.adoptedStyleSheets];
+  for (const entry of new Set(sheets.map(entryOf))) yield* entry?.template?.parts ?? [];
   yield* inline.rules.values();
   yield* attributes.rules.values();
 }
@@ -459,7 +474,7 @@ function turn({ selector }: Rule, root: Root, filters: Set<string>): boolean {
   const [first] = filters;
   const own = filters.size > 1 || first === 'none' ? '' : `${first} `;
   // where a stronger rule of the page turns it, that one gets its filter back
-  const text = `${OWN_FILTER}:;filter:${own}${TURNED}`;
+  const text = `${OWN_FILTER}:;filter:${own}${unlessKept(TURNED)}`;
   addRule(root.images, GROUND + selector, host!.gate.wrap('', selector, text));
   host!.touch(root);
   return true;

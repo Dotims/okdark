@@ -3,7 +3,7 @@ import { readEngineProbe } from './page.mjs';
 
 const COUNTS =
   'ok empty pending failed lost unscoped unclosed asked rules roots mirrorChars errors'.split(' ');
-const WORK = 'walks rules renders edits ms open'.split(' ');
+const WORK = 'walks rules renders edits recalls ms open'.split(' ');
 const MARKS = 'start gate flushed images'.split(' ');
 
 const numbers = (source, names) => {

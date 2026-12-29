@@ -27,7 +27,8 @@ const fields = (raw: unknown): Fields | null =>
 
 const flag = (raw: unknown, fallback: boolean) => (typeof raw === 'boolean' ? raw : fallback);
 
-function toParams(raw: unknown): Partial<Params> {
+/** The parameters in what is stored: numbers in their range. */
+export function toParams(raw: unknown): Partial<Params> {
   const from = fields(raw) ?? {};
   const out: Partial<Params> = {};
   for (const name of Object.keys(DEFAULTS) as (keyof Params)[]) {

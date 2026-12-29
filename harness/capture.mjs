@@ -154,6 +154,25 @@ const sum = (list) => {
   return out;
 };
 
+/** How long a page has to stay open until the engine has stored what it has written for its sheets. */
+const STAY = 2500;
+const TABS = 8;
+
+/** Visits all fixtures once, so that the next visit finds what the engine has stored. */
+export async function visitAll(browser, fixtures, origin) {
+  for (let i = 0; i < fixtures.length; i += TABS) {
+    const visit = async ({ url, viewport, scheme }) => {
+      const page = await browser.context.newPage();
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(new URL(url, origin).href, { waitUntil: 'load', timeout: 20000 });
+      await page.waitForTimeout(STAY);
+      await page.close();
+    };
+    await Promise.all(fixtures.slice(i, i + TABS).map(visit));
+  }
+}
+
 /**
  * browser: from openVariant(). flash: also record the painted frames of the load.
  * Returns { png, bare, frames, lightest, samples, readings, masks, html, height, errors, engine, computed, problem }.

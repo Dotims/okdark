@@ -25,8 +25,8 @@ async function setUp(): Promise<void> {
 /** All listeners are added at once: Chrome wakes the worker only for listeners it knows of. */
 export function start(): void {
   const cache = openCache({
-    origin: 16 * MB,
-    total: 256 * MB,
+    origin: 2 * MB,
+    total: 64 * MB,
     build: browser.runtime.getManifest().version,
     browser: Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0),
   });

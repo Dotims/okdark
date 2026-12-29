@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeGate } from '../../../src/core/rewrite/gate.ts';
 import { block, context, css, literal, mirror, surface } from './helpers.ts';
-import { mirrorBlock } from '../../../src/core/rewrite/declarations.ts';
+import { type BlockContext, mirrorBlock } from '../../../src/core/rewrite/declarations.ts';
 
 const WHITE = literal('#fff', 'bg');
 const WHITE_SURFACE = surface(WHITE, literal('#fff', 'fg'));
@@ -453,5 +453,42 @@ describe('the gate (R55)', () => {
       '--e\\;x\\}y--dmfg',
       '--e\\;x\\}y--dmbd',
     ]);
+  });
+});
+
+describe('what is known about the names of variables', () => {
+  /** So many other declarations that the memo of values starts again. */
+  const fill = (ctx: BlockContext) => {
+    for (let i = 0; i < 20_100; i++) mirror({ width: '1px', '--n': `${i}px` }, { ctx });
+  };
+
+  it('is not lost with the values that a large sheet has had', () => {
+    const ctx = context();
+    mirror({ '--a': '#fff' }, { ctx });
+    fill(ctx);
+    expect(mirror({ '--a': '' }, { ctx })).toEqual({
+      '--a--dmbg': '',
+      '--a--dmfg': '',
+      '--a--dmbd': '',
+    });
+  });
+
+  it('tells which text would be another one when more is known', () => {
+    const levels = new Map();
+    const ctx = context({ levels });
+    mirror({ '--a': '#fff', '--b': '4px', '--c': 'url(a.png) #fff' }, { ctx });
+    expect([...levels]).toEqual([
+      ['--a', 1],
+      ['--b', 0],
+      ['--c', 2],
+    ]);
+    mirror({ '--b': '#fff' }, { ctx });
+    expect(ctx.memo.names.get('--b'), 'the first one has no reset').toBeGreaterThan(
+      levels.get('--b'),
+    );
+    // another sheet, with the same memo
+    ctx.levels = new Map();
+    mirror({ '--b': '4px' }, { ctx });
+    expect([...ctx.levels]).toEqual([['--b', 1]]);
   });
 });

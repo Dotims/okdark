@@ -38,8 +38,8 @@ export type Status = {
   counts: Counts;
 };
 
-/** One cached sheet, docs/RUNTIME.md section 12. The worker sets `at`. */
-export type CacheEntry = { fp: string; tpl: string; lost: number; checked: number };
+/** One cached sheet, docs/RUNTIME.md section 12. `tpl` is packed. The worker sets `at`. */
+export type CacheEntry = { fp: string; tpl: string };
 export type StoredEntry = CacheEntry & { at: number };
 export type CacheRecord = {
   v: 1;
