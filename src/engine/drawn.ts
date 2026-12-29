@@ -15,6 +15,7 @@ import {
   isOverKept,
   type Kind,
   paintOf,
+  PICTURE,
   solid,
 } from './grounds.ts';
 import { changeOf } from './images.ts';
@@ -84,15 +85,19 @@ function isOurs(text: string): boolean {
 const SIDES = ['top', 'right', 'bottom', 'left'];
 
 /** The sides of a box that have a line, and the colour of each. */
-export const linesOf = (style: CSSStyleDeclaration): [name: string, color: string][] =>
-  SIDES.filter((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) >= 0.5)
+export function linesOf(style: CSSStyleDeclaration): [name: string, color: string][] {
+  // most have none
+  if (style.borderWidth === '0px') return [];
+  return SIDES.filter((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) >= 0.5)
     .map((side) => `border-${side}-color`)
     .map((name) => [name, style.getPropertyValue(name)]);
+}
 
 /** The colours of the rings around a box, and of what is drawn in its background. */
-function colorsOf({ outlineStyle, outlineColor, boxShadow, backgroundImage }: CSSStyleDeclaration) {
-  const drawn = [boxShadow, backgroundImage.includes('url(') ? '' : backgroundImage];
-  if (outlineStyle !== 'none') drawn.push(outlineColor);
+function colorsOf(style: CSSStyleDeclaration): string[] {
+  const { boxShadow, backgroundImage } = style;
+  const ring = style.outlineStyle === 'none' ? '' : style.outlineColor;
+  const drawn = [boxShadow, backgroundImage.includes('url(') ? '' : backgroundImage, ring];
   return drawn.join(' ').match(COLOR) ?? [];
 }
 
@@ -152,7 +157,7 @@ export function colorsIn({ form, element }: Shape): string[] {
 
 // ---- pictures ----
 
-type Part = readonly [part: Picture['part'], style: CSSStyleDeclaration];
+type Part = [part: Picture['part'], style: CSSStyleDeclaration];
 
 /** Where a kind shows a picture of ours. With a light panel among them everything stays ours. */
 function picturesOf({ name, alike }: Kind, parts: (Part | null)[]): Picture[] {
@@ -172,6 +177,8 @@ function picturesOf({ name, alike }: Kind, parts: (Part | null)[]): Picture[] {
 }
 
 // ---- one kind ----
+
+const PSEUDO = ['::before', '::after'] as const;
 
 /** Is only a rim of a box seen, because of what is in it? */
 function isRim(element: Element, { width, height }: DOMRect): boolean {
@@ -212,111 +219,119 @@ type Page = {
   wait(element: Element): void;
 };
 
-/** What is drawn on grounds that stay, one of each kind. */
-export function shapesIn(kinds: Kind[], { isButton, wait }: Page): Shape[] {
-  const shapes: Shape[] = [];
+/** What is drawn on grounds that stay, one of each kind. It gives a list for every kind. */
+export function* shapesIn(kinds: Kind[], page: Page): Generator<Shape[]> {
   /** Kinds that are taken care of with everything in them. */
   const closed = new Set<Kind>();
   answers = new Map();
-  for (const kind of kinds) {
-    const { name, alike, parent, paint, outer } = kind;
-    const [element] = alike as [Element];
-    if ((parent && closed.has(parent)) || isButton(element, true)) {
-      closed.add(kind);
-      continue;
-    }
-    const isOver = !outer.isKept && isOverKept(element);
-    const isOn = !!outer.isKept || isOver;
-    let place: Omit<Shape, 'form'> | null | undefined;
-    /** One of them that is seen, and what is below it, when that stays and goes all around it. */
-    const below = () => {
-      if (place !== undefined) return place;
-      place = null;
-      let unseen = 0;
-      for (const one of alike) {
-        const { ground, isSeen } = groundOf(one);
-        if (!isSeen) {
-          if (unseen++ < MAX_WAITING) wait(one);
-          continue;
-        }
-        const around = ground.element;
-        const isIn = !around || around === document.body || isAround(around, boxOf(one));
-        if (ground.isKept && isIn) place = { element: one, ground };
-        break;
-      }
-      return place;
-    };
-    const add = (form: Form, at: Omit<Shape, 'form'> | null) => at && shapes.push({ form, ...at });
-    // what the page turns around with a filter has the other lightness from us, without the filter
-    const isTurnedAround = (one: Element | null = element) =>
-      !!one && getComputedStyle(one).getPropertyValue(TURNS) !== '';
+  for (const kind of kinds) yield shapesOf(kind, page, closed);
+}
 
-    if (name === 'svg') {
-      if (isOn) {
-        if (!isTurnedAround() && below() && [...paintsOf(element)].some(isOurs))
-          add('whole', below());
-      } else if (outer.isKept === false && isFaint(element, outer)) {
-        add('faint', { element, ground: outer });
-      }
-      continue;
-    }
-    // of what turned dark on a dark page only a rim counts
-    if (!isOn && !(paint && (paint.isKept || isStrong(paint.rgb)))) continue;
-    const style = styleOf(element);
-    const box = boxOf(element);
-    const parts = (['::before', '::after'] as const).map((name) => {
-      const part = styleOf(element, name);
-      return part.content === 'none' ? null : ([name, part] as const);
-    });
-    // also for one whose lines are kept already: a picture can come later
-    const isFilled = name !== 'img' && !!solid(style.backgroundColor);
-    const mayShow = isFilled ? paint?.isKept : isOn;
-    const pictures = mayShow ? picturesOf(kind, [['', style], ...parts]) : [];
-    // its own filter is given back with it, not the one of what it is in
-    if (pictures.length && !isTurnedAround(parentOf(element))) {
-      const at = isFilled ? { element, ground: paint! } : below();
-      if (at) for (const picture of pictures) shapes.push({ form: 'picture', ...at, picture });
-      if (name === 'img') continue;
-    }
-    if (style.colorScheme === 'light' || isTurnedAround()) continue;
-    const plate = isTurned(style, paint)
-      ? style
-      : paint
-        ? null
-        : parts.find((part) => part && isTurned(part[1], null) && isCover(part[1], element))?.[1];
-    if (plate) {
-      const isLabel = isOn && isSmall(box) && isPlain(element) && !isButton(element, false);
-      const at = isLabel ? (below() ?? (isOver && besideOf(alike))) : null;
-      if (at && !isJoined(at.element, paint?.rgb ?? [0, 0, 0])) {
-        add('whole', at);
-        closed.add(kind);
-      } else if (paint && isStrong(paint.rgb) && isRim(element, box)) {
-        add('rim', { element, ground: outer });
-      }
-      continue;
-    }
-    if (paint?.isKept === null) continue;
-    const isPicture = /^(?:img|video|canvas)$/.test(name);
-    const hasLine = linesOf(style).some(([, color]) => isOurs(color));
-    if (hasLine && !isPicture && (box.width > innerWidth / 2 || !isOn)) {
-      // a bar can get another ground while the page is scrolled
-      add('edge', paint ? { element, ground: paint } : below());
-    } else if (isOn && (hasLine || colorsOf(style).some(isOurs)) && below()) {
-      const isLabel = isSmall(box) && isPlain(element) && !isPicture;
-      add(isLabel ? 'whole' : 'box', below());
-      if (isLabel) {
-        closed.add(kind);
+/** What the elements of one kind draw. */
+function shapesOf(kind: Kind, { isButton, wait }: Page, closed: Set<Kind>): Shape[] {
+  const shapes: Shape[] = [];
+  const { name, alike, parent, paint, outer } = kind;
+  const [element] = alike as [Element];
+  if ((parent && closed.has(parent)) || isButton(element, true)) {
+    closed.add(kind);
+    return shapes;
+  }
+  const isOver = !outer.isKept && isOverKept(element);
+  const isOn = !!outer.isKept || isOver;
+  let place: Omit<Shape, 'form'> | null | undefined;
+  /** One of them that is seen, and what is below it, when that stays and goes all around it. */
+  const below = () => {
+    if (place !== undefined) return place;
+    place = null;
+    let unseen = 0;
+    for (const one of alike) {
+      const { ground, isSeen } = groundOf(one);
+      if (!isSeen) {
+        if (unseen++ < MAX_WAITING) wait(one);
         continue;
       }
+      const base = ground.element;
+      const isIn = !base || base === document.body || isAround(base, boxOf(one));
+      if (ground.isKept && isIn) place = { element: one, ground };
+      break;
     }
-    for (const part of parts) {
-      if (!part || isPicture || part[1].colorScheme === 'light') continue;
-      const [form, look] = part;
-      const size = { width: parseFloat(look.width), height: parseFloat(look.height) } as DOMRect;
-      const colors = [...linesOf(look).map(([, color]) => color), ...colorsOf(look)];
-      const isDrawn = isTurned(look, null) ? isSmall(size) : colors.some(isOurs);
-      if (isDrawn) add(form, paint ? { element, ground: paint } : isOn ? below() : null);
+    return place;
+  };
+  const add = (form: Form, at: Omit<Shape, 'form'> | null) => at && shapes.push({ form, ...at });
+  const style = styleOf(element);
+  // what the page turns around with a filter has the other lightness from us, without the filter
+  const isTurnedAround = (one = style) => one.getPropertyValue(TURNS) !== '';
+  const around = parentOf(element);
+
+  if (name === 'svg') {
+    if (isOn) {
+      if (!isTurnedAround() && below() && [...paintsOf(element)].some(isOurs))
+        add('whole', below());
+    } else if (outer.isKept === false && isFaint(element, outer)) {
+      add('faint', { element, ground: outer });
     }
+    return shapes;
+  }
+  // of what turned dark on a dark page only a rim counts
+  const mayBeRim = !!paint && isStrong(paint.rgb) && !!real(element).firstElementChild;
+  if (!isOn && !paint?.isKept && !mayBeRim) return shapes;
+  const isPicture = PICTURE.test(name);
+  const parts: (Part | null)[] = isPicture
+    ? []
+    : PSEUDO.map((name) => {
+        const part = styleOf(element, name);
+        return part.content === 'none' ? null : [name, part];
+      });
+  const fill = style.backgroundColor;
+  // also for one whose lines are kept already: a picture can come later
+  const isFilled = name !== 'img' && !!solid(fill);
+  const mayShow = isFilled ? paint?.isKept : isOn;
+  const pictures = mayShow ? picturesOf(kind, [['', style], ...parts]) : [];
+  // its own filter is given back with it, not the one of what it is in
+  if (pictures.length && !(around && isTurnedAround(getComputedStyle(around)))) {
+    const at = isFilled ? { element, ground: paint! } : below();
+    if (at) for (const picture of pictures) shapes.push({ form: 'picture', ...at, picture });
+    if (name === 'img') return shapes;
+  }
+  if (style.colorScheme === 'light' || isTurnedAround()) return shapes;
+  // when it is a colour that stays the rule changes nothing
+  const isUnknown = isFilled && paint?.isKept === null && !fill.startsWith('rgb');
+  const isPlate =
+    isUnknown ||
+    isTurned(style, paint) ||
+    (!paint && parts.some((part) => part && isTurned(part[1], null) && isCover(part[1], element)));
+  const box = boxOf(element);
+  if (isPlate) {
+    const isLabel = isOn && isSmall(box) && isPlain(element) && !isButton(element, false);
+    const at = isLabel ? (below() ?? (isOver && besideOf(alike))) : null;
+    if (at && !isJoined(at.element, paint?.rgb ?? [0, 0, 0])) {
+      add('whole', at);
+      closed.add(kind);
+    } else if (paint && isStrong(paint.rgb) && isRim(element, box)) {
+      add('rim', { element, ground: outer });
+    }
+    return shapes;
+  }
+  if (paint?.isKept === null) return shapes;
+  const hasLine = linesOf(style).some(([, color]) => isOurs(color));
+  if (hasLine && !isPicture && (box.width > innerWidth / 2 || !isOn)) {
+    // a bar can get another ground while the page is scrolled
+    add('edge', paint ? { element, ground: paint } : below());
+  } else if (isOn && (hasLine || colorsOf(style).some(isOurs)) && below()) {
+    const isLabel = isSmall(box) && isPlain(element) && !isPicture;
+    add(isLabel ? 'whole' : 'box', below());
+    if (isLabel) {
+      closed.add(kind);
+      return shapes;
+    }
+  }
+  for (const part of parts) {
+    if (!part || part[1].colorScheme === 'light') continue;
+    const [form, look] = part as [Form, CSSStyleDeclaration];
+    const size = { width: parseFloat(look.width), height: parseFloat(look.height) } as DOMRect;
+    const colors = [...linesOf(look).map(([, color]) => color), ...colorsOf(look)];
+    const isDrawn = isTurned(look, null) ? isSmall(size) : colors.some(isOurs);
+    if (isDrawn) add(form, paint ? { element, ground: paint } : isOn ? below() : null);
   }
   return shapes;
 }

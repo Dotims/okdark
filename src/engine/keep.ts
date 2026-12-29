@@ -22,17 +22,21 @@ import {
   above,
   boxOf,
   COLOR,
-  endLook,
   forgetGrounds,
   type Ground,
   groundOf,
   isAsBefore,
   isJoined,
   isOnKept,
+  isSeen,
+  isSilent,
+  isStill,
   isWithin,
   type Kind,
+  type Memo,
   pageColorOf,
   paintOf,
+  resumeLook,
   solid,
   startLook,
   walk,
@@ -40,7 +44,7 @@ import {
 import { guard } from './guard.ts';
 import { picturesShown, shownIn } from './images.ts';
 import { ownSheet } from './own.ts';
-import { exactly, onGround, pathTo } from './places.ts';
+import { exactly, nameWith, onGround, pathTo } from './places.ts';
 import { addRule, dropRule, sheetOf } from './rule-list.ts';
 import { currentRender, currentVersion, work } from './sheets.ts';
 import { freshStyle, isSkipped, isVisible, parentOf, readFades, styleOf } from './style.ts';
@@ -72,6 +76,10 @@ const RING = `box-shadow:inset 0 0 0 1px ${literalSlot('bd', '#000')}!important`
 const BUTTONS = 'a,button,summary,[role=button],input:is([type=submit],[type=button])';
 const FIELDS = 'input,select,textarea';
 const TARGETS = `${BUTTONS},${FIELDS}`;
+const NAMES = /^(?:a|button|summary|input|select|textarea)$/;
+/** The same as a question for TARGETS, that is asked for every element. */
+const isTarget = (element: Element) =>
+  NAMES.test(element.localName) || real(element).getAttribute('role') === 'button';
 /** So many elements with the same name and classes are looked at, and asked whether they are seen. */
 const MAX_ALIKE = 12;
 const MAX_ASKED = 60;
@@ -97,14 +105,16 @@ const CLEAR = 3;
 // ---- what a button looks like ----
 
 type Shape = {
-  /** From the button to the box that is seen. */
+  /** From the button to the box that is seen, and the part of it that draws it. */
   path: Element[];
+  part: string | null;
   style: CSSStyleDeclaration;
   fill: Color | null;
   line: Color | null;
 };
 
 function lineOf(style: CSSStyleDeclaration): Color | null {
+  if (style.borderWidth === '0px') return null;
   for (const side of ['top', 'right', 'bottom', 'left']) {
     if (parseFloat(style.getPropertyValue(`border-${side}-width`)) < 0.5) continue;
     const color = parseColor(style.getPropertyValue(`border-${side}-color`));
@@ -113,18 +123,20 @@ function lineOf(style: CSSStyleDeclaration): Color | null {
   return null;
 }
 
-/** The box of a button: itself, or the only element in it. */
-function shapeOf(button: Element): Shape | null {
+/** The box of a button: itself, or the only element in it. `like`: it is where this one has it. */
+function shapeOf(button: Element, like?: Shape): Shape | null {
   const path: Element[] = [];
   for (let box: Element | null = button; box && path.length < 3; box = box.firstElementChild) {
     path.push(box);
-    for (const part of [null, '::before', '::after']) {
+    const isThere = path.length === like?.path.length;
+    for (const part of like ? (isThere ? [like.part] : []) : [null, '::before', '::after']) {
       const style = styleOf(box, part);
       if (part && !isCover(style, box)) continue;
       const [fill, line] = [solid(style.backgroundColor), lineOf(style)];
-      if (fill || line || style.backgroundImage !== 'none') return { path, style, fill, line };
+      if (fill || line || style.backgroundImage !== 'none')
+        return { path, part, style, fill, line };
     }
-    if (box.childElementCount !== 1) return null;
+    if (isThere || box.childElementCount !== 1) return null;
   }
   return null;
 }
@@ -166,8 +178,9 @@ type Choice = {
 };
 type Look = {
   root: Root;
-  kinds: Kind[];
-  /** Are these all that the root has? */
+  /** What was walked over, by the names of the elements. */
+  kinds: Map<string, Kind[]>;
+  /** Is that all that the root has? */
   isAll: boolean;
   known: Known;
   /** Selectors that could be for a button, and whether each such button wants its rule. */
@@ -176,8 +189,10 @@ type Look = {
   /** Selectors of rules for a ground that is no longer as on the page. */
   wrong: Set<string>;
 };
+/** Elements that a rule is for: their name, a class of them, and what the rule asks for. */
+type Same = { name: string; mark: string; selector: string };
 /** A rule for what is on one ground. `isInside`: it is in the element that paints this. */
-type Here = { name: string; selector: string; isPart: boolean; isInside: boolean };
+type Here = Same & { isPart: boolean; isInside: boolean };
 /** What is known about the rules of a root, by selector. Components like each other have the same. */
 type Known = {
   /** The element that a rule was made for. */
@@ -185,11 +200,14 @@ type Known = {
   here: Map<string, Here>;
   /** The colour of the page for a text that has it from outside of its button. */
   inks: Map<string, string>;
-  /** Rules that made a text hard to read all the same, or are for something else too. */
+  /** Rules that made a text hard to read all the same. */
   refused: Set<string>;
+  /** Rules that were for something else too at the last look at everything, or since then. */
+  unfit: Set<string>;
   /** Above this many rules it is time to look which ones are still needed. */
   limit: number;
 };
+const isRefused = ({ refused, unfit }: Known, key: string) => refused.has(key) || unfit.has(key);
 let known = new WeakMap<Root, Known>();
 function knownOf(root: Root): Known {
   let one = known.get(root);
@@ -199,6 +217,7 @@ function knownOf(root: Root): Known {
       here: new Map(),
       inks: new Map(),
       refused: new Set(),
+      unfit: new Set(),
       limit: MAX_RULES,
     };
     known.set(root, one);
@@ -225,7 +244,7 @@ function lookAtButton(button: Element, shape: Shape, { root, known, votes, chose
   const same = pathTo(button, exact);
   const ring = `${pathTo(button, boxes.join('>'))}:where(:not(:focus-visible))`;
   const choose = (selector: string | null, text: string | null, form: Choice['form'] = 'whole') => {
-    if (!selector || text === null || known.refused.has(selector)) return;
+    if (!selector || text === null || isRefused(known, selector)) return;
     chosen.set(selector, { form, text, element: button, ground: selector === own ? ground : null });
   };
 
@@ -287,7 +306,7 @@ function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, l
   // it is not the rule for the lines of this element
   if (isPart) pin(root, [element]);
   const key = `:is(${selector})${part}`;
-  if (known.refused.has(key) || chosen.has(key)) return;
+  if (isRefused(known, key) || chosen.has(key)) return;
   chosen.set(key, { form: 'picture', text: KEPT_ON, element, ground, isPart, isLabel: isPlate });
 }
 
@@ -312,7 +331,7 @@ function chooseShape(shape: Drawn, look: Look) {
   if (!selector) return;
   if (isOwn || is === 'box' || is === 'edge') pin(root, [element]);
   const key = isPseudo ? selector + form : selector;
-  if (known.refused.has(key) || chosen.has(key)) return;
+  if (isRefused(known, key) || chosen.has(key)) return;
   const text = is === 'faint' ? FLIP : is === 'whole' ? all || '' : LIGHT;
   const isPart = isPseudo || is === 'edge';
   const isLabel = is === 'whole';
@@ -358,10 +377,17 @@ const fixed = (element: Element, name: string) =>
 const isStaying = (element: Element, isPart = false) =>
   (isPart ? paintOf(element)?.isKept : null) ?? isOnKept(element);
 
-/** What a rule for elements with this name is for, as far as a look has met it. */
-const metBy = ({ kinds }: Look, name: string, selector: string): Element[] =>
-  kinds
-    .filter((kind) => kind.name === name && real(kind.alike[0]!).matches(selector))
+const sameAs = (element: Element, selector: string): Same => {
+  const { localName, classList } = real(element);
+  return { name: localName, mark: classList[0] ?? '', selector };
+};
+
+/** What a rule is for, as far as a look has met it. */
+const metBy = ({ kinds }: Look, { name, mark, selector }: Same): Element[] =>
+  (kinds.get(name) ?? [])
+    .filter(
+      ({ names, alike }) => names?.includes(mark) !== false && real(alike[0]!).matches(selector),
+    )
     .flatMap(({ alike }) => alike);
 
 /** Takes a rule back. */
@@ -397,7 +423,7 @@ function isAllKept(look: Look, selector: string, choice: Choice): boolean | null
   const { root, isAll } = look;
   const { element, isPart, isLabel } = choice;
   const all = isAll
-    ? metBy(look, real(element).localName, selector)
+    ? metBy(look, sameAs(element, selector))
     : [...root.node.querySelectorAll(selector)].filter((one) => isVisible(one)).slice(0, MAX_ASKED);
   let isSure = true;
   for (const one of all) {
@@ -424,28 +450,35 @@ function isPanel(boxes: DOMRect[]): boolean {
 
 /** Finds the rules whose elements lie on a ground now that has changed. */
 function review(look: Look) {
-  for (const [key, { name, selector, isPart, isInside }] of look.known.here) {
+  for (const [key, one] of look.known.here) {
+    const { isPart, isInside } = one;
     const isOff = (element: Element) =>
       (isPart ? paintOf(element)?.isKept : null) ??
       (isInside ? above(element).isKept : isOnKept(element));
-    if (metBy(look, name, selector).some((element) => isOff(element) === false))
-      look.wrong.add(key);
+    if (metBy(look, one).some((element) => isOff(element) === false)) look.wrong.add(key);
   }
 }
 
-/** Looks at buttons and shapes. Gives back the rules that are new. `isAll`: there are no others. */
-function lookAt(root: Root, targets: Iterable<Element>, kinds: Kind[], isAll: boolean) {
+/** Everything in one part of a root that was walked over. */
+type Part = { root: Root; tops: Element[]; kinds: Kind[]; isAll: boolean };
+
+/** Looks at buttons and shapes. Gives back the rules that are new. It can wait at every yield. */
+function* lookAt({ root, tops, kinds, isAll }: Part): Generator<void, Map<string, Choice>> {
   const known = knownOf(root);
   const news = { votes: new Map(), chosen: new Map(), wrong: new Set<string>() };
-  const all: Look = { root, kinds, isAll, known, ...news };
+  const all: Look = { root, kinds: Map.groupBy(kinds, ({ name }) => name), isAll, known, ...news };
   const { votes, chosen, wrong } = all;
-  for (const alike of buttonsIn(targets)) {
+  if (isAll) known.unfit.clear();
+  for (const alike of buttonsIn(targetsIn(tops))) {
+    let last: Shape | undefined;
     for (const button of alike) {
-      const shape = shapeOf(button);
+      const shape: Shape | null = (last && shapeOf(button, last)) ?? shapeOf(button);
       // what has the same classes in the same place has none either
       if (!shape) break;
       lookAtButton(button, shape, all);
+      last = shape;
     }
+    yield;
   }
   review(all);
   dropOld(root);
@@ -453,26 +486,35 @@ function lookAt(root: Root, targets: Iterable<Element>, kinds: Kind[], isAll: bo
     if (!isWanted) chosen.delete(selector);
     if (isAll && !chosen.has(selector)) drop(root, selector);
   }
+  // without its rule it can need another one
+  keepLater([...wrong].flatMap((key) => known.made.get(key)?.deref() ?? []));
   for (const key of wrong) {
     chosen.delete(key);
     drop(root, key);
   }
   const kept = [...chosen].filter(([, { form }]) => form === 'whole').map(([selector]) => selector);
   const isButton = (element: Element, isKept: boolean) =>
-    real(element).matches(TARGETS) &&
-    (isKept ? kept.some((selector) => element.matches(selector)) : boxOf(element).height >= 8);
-  for (const shape of shapesIn(kinds, { isButton, wait })) chooseShape(shape, all);
+    isTarget(element) &&
+    (isKept
+      ? kept.some((selector) => real(element).matches(selector))
+      : boxOf(element).height >= 8);
+  for (const shapes of shapesIn(kinds, { isButton, wait })) {
+    for (const shape of shapes) chooseShape(shape, all);
+    yield;
+  }
   for (const [key, choice] of chosen) {
     const selector = elementsOf(key);
     const isNew = !root.kept.rules.has(key);
     const { ground, element, isPart = false } = choice;
-    const isRight = !isNew || !ground || isAllKept(all, selector, choice);
-    if (isRight === false) known.refused.add(key);
-    if (isRight === null) keepAgain();
+    const isRight =
+      !isNew || !ground || (isStill(ground) ? isAllKept(all, selector, choice) : null);
+    if (isRight === false) known.unfit.add(key);
+    // what changed while this look waited leads to the next one by itself
+    if (isRight === null && !isAll) keepAgain();
     if (!isRight || !write(root, key, choice, known.inks.get(key))) chosen.delete(key);
     else if (ground) {
       const isInside = isWithin(element, ground.element ?? element);
-      known.here.set(key, { name: real(element).localName, selector, isPart, isInside });
+      known.here.set(key, { ...sameAs(element, selector), isPart, isInside });
     }
   }
   return chosen;
@@ -637,16 +679,37 @@ let most = MANY;
 /** What the styles were at the last look at everything. */
 let looked = '';
 let isQueued = false;
-/** After a look at everything the page has rest for this many times as long as it took. */
+/** After a look the page has rest from the next one of its sort for this many times as long. */
 const REST = 20;
+/** The longest rest that is only there because the looks find nothing, in ms. */
+const MAX_PAUSE = 1000;
 let restUntil = 0;
-let rest: ReturnType<typeof setTimeout> | undefined;
+/** The styles at the last look at everything, and so many times is the rest longer since then. */
+let lookedLast = '';
+let calm = 1;
+/** Other classes lead to no look before this. */
+let classesUntil = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let wakeAt = 0;
+
+/** Looks at this time at the latest. */
+function lookAtTime(time: number) {
+  const left = time - performance.now();
+  if (left <= 0) return keepLater();
+  if (timer !== undefined && wakeAt <= time) return;
+  clearTimeout(timer);
+  wakeAt = time;
+  timer = setTimeout(() => {
+    timer = undefined;
+    keepLater();
+  }, left);
+}
 
 /** Looks of this document so far, in test builds. */
 export const looks = { all: 0, some: 0, ms: 0, longest: 0 };
 
 /** Is there a look to come? */
-export const isKeepingLater = () => isQueued || rest !== undefined || paused !== undefined;
+export const isKeepingLater = () => isQueued || timer !== undefined || going.length > 0;
 
 const stamp = () => {
   const sheets = Array.from(host!.roots(), (root) => root.sheets);
@@ -682,73 +745,127 @@ function newTops(): Map<Node, Element[]> {
 /** The buttons among elements and in them. */
 function* targetsIn(tops: Element[]): Generator<Element> {
   for (const top of tops) {
-    if (real(top).matches(TARGETS)) yield top;
-    yield* real(top).querySelectorAll(TARGETS);
+    if (isTarget(top)) yield top;
+    if (real(top).firstElementChild) yield* real(top).querySelectorAll(TARGETS);
   }
 }
+
+/** So long a look goes on before the page has its turn, in ms. */
+const TURN = 8;
+/** A look with what it knows, what it still has to do, and how long it took so far. */
+type Going = { memo: Memo; steps: Generator<void>; isAll: boolean; ms: number };
+/** Looks that wait for their next turn. */
+let going: Going[] = [];
+
+/** A look in steps. It can wait at every yield. */
+function* stepsOf(isAll: boolean, { floating, veiled }: Memo): Generator<void> {
+  tidy();
+  for (const part of changed) {
+    const [before, now] = [watched.get(part), signOf(part)];
+    if (before === now) continue;
+    fresh.add(part);
+    if (before) watched.set(part, now);
+  }
+  reviewGrounds(isAll);
+  const parts: Part[] = [];
+  const news = isAll ? null : newTops();
+  // what comes while this look waits is for the next one
+  for (const all of [fresh, changed, turned]) all.clear();
+  most = MANY;
+  for (const root of host!.roots()) {
+    const tops = news ? (news.get(root.node) ?? []) : topsIn(root);
+    if (tops.length) parts.push({ root, tops, kinds: yield* walk(tops, waitForPart), isAll });
+  }
+  yield;
+  const added = new Map<Root, Map<string, Choice>>();
+  for (const part of parts) {
+    const rules = yield* lookAt(part);
+    if (rules.size || part.root.kept.version < 0) added.set(part.root, rules);
+  }
+  for (const part of floating) watch(part);
+  for (const part of veiled) waitForLight(part);
+  if (!added.size) return;
+  yield;
+  show(added);
+}
+
+/** Goes on with a look for one turn. */
+function go(one: Going) {
+  const start = performance.now();
+  let took: number;
+  let isDone: boolean | undefined;
+  do {
+    isDone = one.steps.next().done;
+    took = performance.now() - start;
+  } while (!isDone && took < TURN);
+  readFades([]);
+  one.ms += took;
+  if (__PROBE__) {
+    looks.ms += took;
+    looks.longest = Math.max(looks.longest, took);
+  }
+  if (!isDone) {
+    going.push(one);
+    void scheduler.postTask(goOn, { priority: 'user-blocking' });
+    return;
+  }
+  if (one.isAll) {
+    const rest = REST * one.ms;
+    restUntil = performance.now() + Math.max(rest, Math.min(MAX_PAUSE, rest * calm));
+    // what has changed in the meantime
+    if (looked !== stamp()) keepLater();
+  } else {
+    classesUntil = performance.now() + REST * one.ms;
+    pausedUntil = Math.max(pausedUntil, classesUntil);
+  }
+  if (!__PROBE__) return;
+  looks[one.isAll ? 'all' : 'some']++;
+  if (!going.length) host?.done();
+}
+
+const goOn = guard(() => {
+  const one = going.shift();
+  if (!host || !one) return;
+  // a computed colour is the one of the cover: everything is looked at when it is gone
+  if (isCovering()) {
+    going = [];
+    looked = '';
+    return;
+  }
+  freshLook();
+  resumeLook(one.memo);
+  go(one);
+});
 
 const look = guard(() => {
   isQueued = false;
   if (!host || isCovering()) return;
-  const left = restUntil - performance.now();
-  const isOld = looked !== stamp();
-  const isAll = isOld && left <= 0;
-  if (isOld && !isAll) {
-    rest ??= setTimeout(() => {
-      rest = undefined;
-      keepLater();
-    }, left);
-  }
+  const now = performance.now();
+  const isOld = looked !== stamp() && !going.some(({ isAll }) => isAll);
+  const isAll = isOld && now >= restUntil;
+  if (isOld && !isAll) lookAtTime(restUntil);
+  if (stirred.size && !isAll && now < pausedUntil) lookAtTime(pausedUntil);
   if (isAll) {
     looked = stamp();
-    clearTimeout(rest);
-    rest = undefined;
+    calm = looked === lookedLast && now - restUntil < MAX_PAUSE ? Math.min(2 * calm, MAX_PAUSE) : 1;
+    lookedLast = looked;
+  } else if (!fresh.size && !changed.size && (!stirred.size || now < pausedUntil)) {
+    if (__PROBE__ && !going.length) host.done();
+    return;
   }
-  let start = performance.now();
-  if (isAll || fresh.size || changed.size || stirred.size) {
-    freshLook();
-    start = performance.now();
-    tidy();
-    startLook(isAll);
-    for (const part of changed) {
-      const [before, now] = [watched.get(part), signOf(part)];
-      if (before === now) continue;
-      fresh.add(part);
-      if (before) watched.set(part, now);
-    }
-    reviewGrounds();
-    const todo: [Root, Element[], Kind[]][] = [];
-    const news = isAll ? null : newTops();
-    for (const root of host.roots()) {
-      const tops = news ? (news.get(root.node) ?? []) : topsIn(root);
-      if (tops.length) todo.push([root, tops, walk(tops, waitForPart)]);
-    }
-    fresh.clear();
-    most = MANY;
-    changed.clear();
-    turned.clear();
-    const added = new Map<Root, Map<string, Choice>>();
-    for (const [root, tops, kinds] of todo) {
-      const rules = lookAt(root, targetsIn(tops), kinds, isAll);
-      if (rules.size || root.kept.version < 0) added.set(root, rules);
-    }
-    for (const part of endLook()) watch(part);
-    show(added);
-    readFades([]);
-  }
-  const now = performance.now();
-  if (isAll) restUntil = now + REST * (now - start);
-  if (!__PROBE__) return;
-  looks[isAll ? 'all' : 'some']++;
-  looks.ms += now - start;
-  looks.longest = Math.max(looks.longest, now - start);
-  host.done();
+  freshLook();
+  const memo = startLook(isAll);
+  go({ memo, steps: stepsOf(isAll, memo), isAll, ms: 0 });
 });
 
 /** Looks before the next paint, at new elements, or at everything when the styles are others. */
 export function keepLater(elements?: Iterable<Element>) {
   if (!host) return;
-  for (const element of elements ?? []) fresh.add(element);
+  if (elements) {
+    const before = fresh.size;
+    for (const element of elements) if (!isSilent(element)) fresh.add(element);
+    if (fresh.size === before) return;
+  }
   // where nothing is painted there is no look, and a frame that is not shown can go on for hours
   if (fresh.size > most) {
     for (const element of fresh) if (!real(element).isConnected) fresh.delete(element);
@@ -762,6 +879,7 @@ export function keepLater(elements?: Iterable<Element>) {
 /** Looks at everything again: the page has other colours, or shows other parts. */
 export function keepAgain() {
   looked = '';
+  going = going.filter(({ isAll }) => !isAll);
   keepLater();
 }
 
@@ -779,15 +897,15 @@ const signOf = (part: Element) => {
 
 const classes = new MutationObserver(
   guard((records: MutationRecord[]) => {
-    const others = new Set<Element>();
+    const before = fresh.size + changed.size;
     for (const { target, oldValue } of records) {
       const element = target as Element;
       if (real(element).getAttribute('class') === oldValue) continue;
+      if (pinned.has(nameWith(element, oldValue)))
+        fresh.add(real(element).closest(BUTTONS) ?? element);
       if (watched.has(element)) changed.add(element);
-      else if (pinned.has(nameWith(element, oldValue)))
-        others.add(real(element).closest(BUTTONS) ?? element);
     }
-    if (changed.size || others.size) keepLater(others);
+    if (fresh.size + changed.size > before) lookAtTime(classesUntil);
   }),
 );
 
@@ -797,7 +915,6 @@ const CLASS = { attributeFilter: ['class'], attributeOldValue: true };
 const pinned = new Set<string>();
 const MAX_PINNED = 5000;
 let pinnedIn = new WeakSet<Root>();
-const nameWith = (element: Element, names: string | null) => `${real(element).localName} ${names}`;
 
 /** Says that a rule is for elements with exactly the classes of these. */
 function pin(root: Root, elements: Element[]) {
@@ -817,18 +934,18 @@ function watch(part: Element, isGround = false) {
   classes.observe(part, CLASS);
 }
 
-/** Grounds with rules for what is on them, and what each painted at the last look. */
+/** Grounds with something on them that depends on it, and what each painted at the last look. */
 const grounds = new Set<WeakRef<Element>>();
 let signs = new WeakMap<Element, string>();
+/** What `themes` watches. */
+let heard = new WeakSet<Element>();
 /** Elements whose attributes have changed that grounds are in: a theme can hang on them. */
 const stirred = new Set<Element>();
 /** Grounds that paint something else now. */
 const turned = new Set<Element>();
 /** So long nobody looks at the grounds after changes that meant nothing to them, in ms. */
-const MAX_PAUSE = 1000;
 let pause = 0;
 let pausedUntil = 0;
-let paused: ReturnType<typeof setTimeout> | undefined;
 
 const themes = new MutationObserver(
   guard((records: MutationRecord[]) => {
@@ -836,45 +953,31 @@ const themes = new MutationObserver(
       const element = target as Element;
       if (real(element).getAttribute(attributeName!) !== oldValue) stirred.add(element);
     }
-    if (!stirred.size) return;
-    const left = pausedUntil - performance.now();
-    if (left <= 0) return keepLater();
-    paused ??= setTimeout(() => {
-      paused = undefined;
-      keepLater();
-    }, left);
+    if (stirred.size) lookAtTime(pausedUntil);
   }),
 );
-
-/** At the first look after a change a ground can still have the colour that it comes from. */
-const onMoved = guard(({ target }: Event) => {
-  if (!(target instanceof Element) || !signs.has(target)) return;
-  stirred.add(target);
-  keepLater();
-});
 
 /** Has a look at a ground again when it, or something that it is in, has other attributes. */
 function watchGround(ground: Element) {
   if (!signs.has(ground)) {
     grounds.add(new WeakRef(ground));
-    for (let at: Element | null = ground; at; at = parentOf(at))
+    for (let at: Element | null = ground; at; at = parentOf(at)) {
+      if (heard.has(at)) continue;
+      heard.add(at);
       themes.observe(at, { attributes: true, attributeOldValue: true });
+    }
   }
   signs.set(ground, signOf(ground));
 }
 
 /** Finds the grounds that something around them has changed. */
-function reviewGrounds() {
-  if (!stirred.size) return;
+function reviewGrounds(isAll: boolean) {
+  if (!stirred.size || (!isAll && performance.now() < pausedUntil)) return;
   const before = turned.size;
   for (const ref of grounds) {
     const ground = ref.deref();
-    if (!ground || !real(ground).isConnected) {
-      grounds.delete(ref);
-      if (ground) signs.delete(ground);
-      continue;
-    }
-    if (!isVisible(ground) || ![...stirred].some((one) => isWithin(ground, one))) continue;
+    if (!ground || !isVisible(ground)) continue;
+    if (![...stirred].some((one) => isWithin(ground, one))) continue;
     const now = signOf(ground);
     if (signs.get(ground) === now) continue;
     signs.set(ground, now);
@@ -913,8 +1016,14 @@ function waitForPart(part: Element) {
   waitIn(queues.parts, part);
 }
 
-/** Makes room in the queues. Nobody says it when the page removes what is waited for. */
+/** Forgets what the page has removed. Nobody says it when that happens. */
 function tidy() {
+  for (const ref of grounds) {
+    const ground = ref.deref();
+    if (ground && real(ground).isConnected) continue;
+    grounds.delete(ref);
+    if (ground) signs.delete(ground);
+  }
   for (const { refs } of Object.values(queues)) {
     for (const ref of refs) {
       const element = ref.deref();
@@ -928,6 +1037,40 @@ function tidy() {
     }
   }
 }
+
+/** Photos and dark parts that had no opacity at the last look: later they are a ground too. */
+const veils = new Set<WeakRef<Element>>();
+/** Each is waited for once: the pictures of a slider come and go. */
+let lifted = new WeakSet<Element>();
+const MAX_VEILS = 50;
+
+function waitForLight(part: Element) {
+  if (lifted.has(part) || veils.size >= MAX_VEILS) return;
+  lifted.add(part);
+  veils.add(new WeakRef(part));
+}
+
+/**
+ * Something has moved into its colour or its opacity. At the first look after the change it was
+ * still what it comes from.
+ */
+const onMoved = guard(({ target }: Event) => {
+  if (!(target instanceof Element)) return;
+  if (signs.has(target)) {
+    stirred.add(target);
+    lookAtTime(pausedUntil);
+  }
+  let isLit = false;
+  for (const ref of veils) {
+    const part = ref.deref();
+    const isHere = part && isWithin(part, target) && isSeen(part);
+    if (part && !isHere) continue;
+    veils.delete(ref);
+    isLit ||= !!isHere;
+  }
+  if (isLit) keepAgain();
+});
+const MOVES = ['transitionend', 'animationend'];
 
 /** So much of an element in view that its middle is. */
 const IN_VIEW = 0.6;
@@ -946,7 +1089,7 @@ const onSight = guard((entries: IntersectionObserverEntry[]) => {
 export function startKeeping(engine: Host) {
   host = engine;
   sight = new IntersectionObserver(onSight, { threshold: [0, IN_VIEW] });
-  document.addEventListener('transitionend', onMoved, true);
+  for (const name of MOVES) document.addEventListener(name, onMoved, true);
   keepAgain();
 }
 
@@ -956,17 +1099,19 @@ export function stopKeeping() {
   sight?.disconnect();
   classes.disconnect();
   themes.disconnect();
-  document.removeEventListener('transitionend', onMoved, true);
-  clearTimeout(rest);
-  clearTimeout(paused);
+  for (const name of MOVES) document.removeEventListener(name, onMoved, true);
+  clearTimeout(timer);
   sight = null;
-  rest = paused = undefined;
-  looked = '';
-  restUntil = pausedUntil = pause = 0;
+  timer = undefined;
+  looked = lookedLast = '';
+  restUntil = classesUntil = pausedUntil = pause = 0;
+  calm = 1;
   [awaited, parts, watched] = [new WeakMap(), new WeakSet(), new WeakMap()];
+  lifted = new WeakSet();
   for (const { refs } of Object.values(queues)) refs.clear();
   known = new WeakMap();
-  [pinnedIn, signs] = [new WeakSet(), new WeakMap()];
-  for (const all of [fresh, changed, still, pinned, grounds, stirred, turned]) all.clear();
+  [pinnedIn, signs, heard] = [new WeakSet(), new WeakMap(), new WeakSet()];
+  going = [];
+  for (const all of [fresh, changed, still, pinned, grounds, stirred, turned, veils]) all.clear();
   forgetGrounds();
 }

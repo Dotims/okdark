@@ -14,6 +14,9 @@ export function exactly(element: Element): string | null {
   return own && own.length <= MAX_CLASSES ? CSS.escape(plain.localName) + own : null;
 }
 
+export const nameWith = (element: Element, names: string | null) =>
+  `${real(element).localName} ${names}`;
+
 /** The elements with the same name and at least the same classes: more can come and go. */
 export function loosely(element: Element): string {
   const { localName, classList } = real(element);

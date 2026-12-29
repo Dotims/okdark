@@ -416,6 +416,77 @@ test('a button or a line that script gives one more class', async () => {
   await page.close();
 });
 
+const NIGHT = '#0b1f3a';
+const DAY = '#f4f6fa';
+const heroOf = (first: string, then: string) => `:root { --hero: ${first} }
+.band { background: var(--hero); padding: 12px } .cta { background: #fff; color: #111 }
+[data-theme=other], .other { --hero: ${then} }
+.slow { transition: background-color 0.3s }`;
+const BAND = '<section class="band"><a href="#" class="cta">x</a></section>';
+const COMPONENT = '<section class="band"><div id="host"></div></section>';
+const TURNS: Record<string, [body: string, turn: (color: string) => void]> = {
+  'the class of something around it': [
+    `<div class="theme">${BAND}</div>`,
+    () => document.querySelector('.theme')!.classList.add('other'),
+  ],
+  'data-theme of something around it': [
+    `<div class="theme">${BAND}</div>`,
+    () => ((document.querySelector('.theme') as HTMLElement).dataset.theme = 'other'),
+  ],
+  'the class of something around it, slowly': [
+    `<div class="theme">${BAND.replace('band', 'band slow')}</div>`,
+    () => document.querySelector('.theme')!.classList.add('other'),
+  ],
+  'the style of something around it': [
+    `<div class="theme">${BAND}</div>`,
+    (color) => (document.querySelector('.theme') as HTMLElement).style.setProperty('--hero', color),
+  ],
+  'its own data-theme': [
+    BAND,
+    () => ((document.querySelector('.band') as HTMLElement).dataset.theme = 'other'),
+  ],
+  'its own style': [
+    BAND,
+    (color) => ((document.querySelector('.band') as HTMLElement).style.background = color),
+  ],
+  'the class of a new body': [
+    BAND,
+    () => {
+      document.body.replaceWith(document.body.cloneNode(true));
+      setTimeout(() => document.body.classList.add('other'), 300);
+    },
+  ],
+  'its own class, with the button in a component': [
+    COMPONENT,
+    () => document.querySelector('.band')!.classList.add('other'),
+  ],
+};
+const HEROES = heroOf(NIGHT, DAY);
+const OURS = [SURFACE, out('fg', '#111111')];
+const OF_PAGE = [WHITE, INK];
+const SIDES = [
+  { from: 'dark', to: 'light', first: NIGHT, then: DAY, before: OF_PAGE, after: OURS },
+];
+for (const { from, to, first, then, before, after } of SIDES) {
+  for (const [name, [body, turn]] of Object.entries(TURNS)) {
+    test(`a ${from} part that turns ${to} with ${name}`, async () => {
+      const page = await open(body, heroOf(first, then), () => {
+        addEventListener('DOMContentLoaded', () => {
+          const inside = document.getElementById('host')?.attachShadow({ mode: 'open' });
+          if (inside)
+            inside.innerHTML =
+              '<style>.cta { background: #fff; color: #111 }</style><a href="#" class="cta">x</a>';
+        });
+      });
+      await expect.poll(() => look(page, '.cta')).toEqual(before);
+      await page.waitForTimeout(300);
+      await page.evaluate(turn, then);
+      await expect.poll(() => look(page, '.cta')).toEqual(after);
+      await page.close();
+    });
+  }
+}
+
 test('a white button on a dark part that shows its changes slowly', async () => {
   const page = await open(
     `<header class="part"><a href="#" class="cta">Go</a></header><p>White page</p>
@@ -440,12 +511,7 @@ test('a fade of the page goes on while everything is looked at', async () => {
   );
   await expect.poll(() => look(page, '#it .yellow')).toEqual([YELLOW, INK]);
   await page.waitForTimeout(500);
-  const looks = () =>
-    page.evaluate(() => {
-      const text = sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`)!;
-      return JSON.parse(text).looks.all as number;
-    });
-  const before = await looks();
+  const before = (await looksOf(page)).all;
   const { blue, took } = await page.evaluate(async () => {
     const moving = document.querySelector('.moving')!;
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -460,95 +526,92 @@ test('a fade of the page goes on while everything is looked at', async () => {
     const [, , blue] = getComputedStyle(moving).backgroundColor.match(/\d+/g)!.map(Number);
     return { blue, took: await end };
   });
-  expect(await looks()).toBeGreaterThan(before);
+  expect((await looksOf(page)).all).toBeGreaterThan(before);
   expect(blue).toBeGreaterThan(3);
   expect(blue).toBeLessThan(57);
   expect(took).toBeGreaterThan(1400);
   await page.close();
 });
 
-const HERO = `:root { --hero: #0b1f3a } .band { background: var(--hero); padding: 12px } .cta { background: #fff; color: #111 }
-[data-theme=day], .day { --hero: #f4f6fa } .day.band { color: #111 }
-.slow { transition: background-color 0.3s }`;
-const BAND = '<section class="band"><a href="#" class="cta">x</a></section>';
-const COMPONENT = '<section class="band"><div id="host"></div></section>';
-const TURNS: Record<string, [body: string, turn: () => void]> = {
-  'the class of something around it': [
-    `<div class="theme">${BAND}</div>`,
-    () => document.querySelector('.theme')!.classList.add('day'),
-  ],
-  'data-theme of something around it': [
-    `<div class="theme">${BAND}</div>`,
-    () => ((document.querySelector('.theme') as HTMLElement).dataset.theme = 'day'),
-  ],
-  'the class of something around it, slowly': [
-    `<div class="theme">${BAND.replace('band', 'band slow')}</div>`,
-    () => document.querySelector('.theme')!.classList.add('day'),
-  ],
-  'the style of something around it': [
-    `<div class="theme">${BAND}</div>`,
-    () => (document.querySelector('.theme') as HTMLElement).style.setProperty('--hero', '#f4f6fa'),
-  ],
-  'its own data-theme': [
-    BAND,
-    () => ((document.querySelector('.band') as HTMLElement).dataset.theme = 'day'),
-  ],
-  'its own style': [
-    BAND,
-    () => ((document.querySelector('.band') as HTMLElement).style.background = '#f4f6fa'),
-  ],
-  'the class of a new body': [
-    BAND,
-    () => {
-      document.body.replaceWith(document.body.cloneNode(true));
-      setTimeout(() => document.body.classList.add('day'), 300);
-    },
-  ],
-  'its own class, with the button in a component': [
-    COMPONENT,
-    () => document.querySelector('.band')!.classList.add('day'),
-  ],
+test('a large dark part that gets another colour from script in every frame', async () => {
+  const page = await open(
+    `<section class="band">${'<p>text <a href="#" class="cta">x</a></p>'.repeat(400)}</section>`,
+    HEROES,
+  );
+  await expect.poll(() => look(page, '.cta')).toEqual(OF_PAGE);
+  await page.waitForTimeout(500);
+  const before = (await looksOf(page)).ms;
+  const took = await page.evaluate(async () => {
+    const band = document.querySelector('.band') as HTMLElement;
+    const start = performance.now();
+    for (let i = 0; i < 60; i++) {
+      band.style.background = `rgb(${i}, 20, 50)`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    return performance.now() - start;
+  });
+  await page.waitForTimeout(1200);
+  // a look rests 20 times as long as it took
+  expect((await looksOf(page)).ms - before).toBeLessThan(took / 5);
+  expect(await look(page, '.cta')).toEqual(OF_PAGE);
+  await page.close();
+});
+
+test('a black button in a dark part that turns light', async () => {
+  const page = await open(
+    `<section class="band"><a href="#" class="btn black">x</a></section>`,
+    heroOf('#0b3a6f', DAY),
+  );
+  const button = async () => [
+    ...(await look(page, '.black')),
+    /inset/.test(await lineOf(page, '.black')),
+  ];
+  await expect.poll(button).toEqual([INK, WHITE, false]);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.band')!.classList.add('other'));
+  await expect.poll(button).toEqual([INK, WHITE, true]);
+  await page.close();
+});
+
+const looksOf = (page: Page) =>
+  page.evaluate(() => {
+    const text = sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`)!;
+    return JSON.parse(text).looks as { all: number; some: number; ms: number };
+  });
+
+/** Changes something in 90 frames, and gives the number of looks that it led to. */
+async function looksAt(page: Page, change: (i: number) => void) {
+  const looks = async () => {
+    const { all, some } = await looksOf(page);
+    return all + some;
+  };
+  await page.waitForTimeout(500);
+  const before = await looks();
+  await page.evaluate(`(async () => {
+    const change = ${change};
+    for (let i = 0; i < 90; i++) {
+      change(i);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  })()`);
+  await page.waitForTimeout(1200);
+  return (await looks()) - before;
+}
+
+// the pauses double up to 1 s: 7 of them fit in here, and one look in every frame would be 90
+const BUSY: Record<string, (i: number) => void> = {
+  'moves something around a dark part': (i) =>
+    ((document.querySelector('.theme') as HTMLElement).style.transform = `translateY(${i % 9}px)`),
+  'changes a class of html': (i) => document.documentElement.classList.toggle('even', i % 2 === 0),
 };
-for (const [name, [body, turn]] of Object.entries(TURNS)) {
-  test(`a dark part that turns light with ${name}`, async () => {
-    const page = await open(body, HERO, () => {
-      addEventListener('DOMContentLoaded', () => {
-        const inside = document.getElementById('host')?.attachShadow({ mode: 'open' });
-        if (inside)
-          inside.innerHTML =
-            '<style>.cta { background: #fff; color: #111 }</style><a href="#" class="cta">x</a>';
-      });
-    });
-    await expect.poll(() => look(page, '.cta')).toEqual([WHITE, INK]);
-    await page.waitForTimeout(300);
-    await page.evaluate(turn);
-    await expect.poll(() => look(page, '.cta')).toEqual([SURFACE, out('fg', '#111111')]);
+for (const [name, change] of Object.entries(BUSY)) {
+  test(`a page that ${name} all the time`, async () => {
+    const page = await open(`<div class="theme">${BAND}</div>`, HEROES);
+    await expect.poll(() => look(page, '.cta')).toEqual(OF_PAGE);
+    expect(await looksAt(page, change)).toBeLessThan(15);
     await page.close();
   });
 }
-
-test('a page that moves something around a dark part all the time', async () => {
-  const page = await open(`<div class="theme">${BAND}</div>`, HERO);
-  await expect.poll(() => look(page, '.cta')).toEqual([WHITE, INK]);
-  await page.waitForTimeout(500);
-  const looks = () =>
-    page.evaluate(() => {
-      const key = Object.keys(sessionStorage).find((key) => key.startsWith('okdark:probe'))!;
-      return JSON.parse(sessionStorage.getItem(key)!).looks.some as number;
-    });
-  const before = await looks();
-  await page.evaluate(async () => {
-    const theme = document.querySelector('.theme') as HTMLElement;
-    for (let i = 0; i < 90; i++) {
-      theme.style.transform = `translateY(${i % 9}px)`;
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-  });
-  await page.waitForTimeout(1200);
-  // the pauses double up to 1 s: 7 of them fit in here, and one look in every frame would be 90
-  expect((await looks()) - before).toBeLessThan(12);
-  await page.close();
-});
 
 test('the choice stays the same however often the page changes', async () => {
   const page = await open(`${row('it')}<section class="dark">${row('there')}</section>`);
@@ -802,6 +865,46 @@ test('a dark mark on a strong colour that is a little darker with us', async () 
   await expect.poll(marks).toEqual(right);
   await page.waitForTimeout(300);
   expect(await marks()).toEqual(right);
+  await page.close();
+});
+
+for (const [name, css] of [
+  ['a transition', '.photo { opacity: 0; transition: opacity 0.2s } .on .photo { opacity: 1 }'],
+  [
+    'an animation',
+    '@keyframes in { from { opacity: 0 } } .photo { opacity: 0 } .on .photo { opacity: 1; animation: in 0.2s }',
+  ],
+] as const) {
+  test(`a label on a photo that comes in with ${name}`, async () => {
+    const page = await open(
+      `<section class="hero"><div class="photo"></div><b class="tag white">x</b></section>`,
+      `${DRAWN} .photo { position: absolute; inset: 0; background: url(cliff.png) 0 0 / cover }
+       .tag { position: absolute; left: 20px; top: 20px } ${css}`,
+    );
+    const tag = () => look(page, '.tag');
+    await expect.poll(tag).toEqual([SURFACE, out('fg', '#111111')]);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => document.querySelector('.hero')!.classList.add('on'));
+    await expect.poll(tag).toEqual([WHITE, INK]);
+    await page.close();
+  });
+}
+
+test('labels on two photos, and one of these comes in later', async () => {
+  const hero = (names: string) =>
+    `<section class="hero"><div class="${names}"></div><b class="tag white">x</b></section>`;
+  const page = await open(
+    hero('photo on') + hero('photo'),
+    `${DRAWN} .photo { position: absolute; inset: 0; background: url(cliff.png) 0 0 / cover }
+     .photo { opacity: 0; transition: opacity 0.2s } .photo.on { opacity: 1 }
+     .tag { position: absolute; left: 20px; top: 20px }`,
+  );
+  const second = () => look(page, '.hero + .hero .tag');
+  await expect.poll(second).toEqual([SURFACE, out('fg', '#111111')]);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.photo:not(.on)')!.classList.add('on'));
+  await expect.poll(second).toEqual([WHITE, INK]);
+  expect(await look(page, '.hero .tag')).toEqual([WHITE, INK]);
   await page.close();
 });
 

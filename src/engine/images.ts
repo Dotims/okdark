@@ -248,14 +248,15 @@ export function shownIn(image: string): 'page' | 'ink' | 'light' | null {
 
 /** The same for a picture that a kept element shows as it is on the page. null: it does already. */
 export function changeOf(
-  { backgroundImage, content, filter }: CSSStyleDeclaration,
+  style: CSSStyleDeclaration,
   image?: HTMLImageElement,
 ): 'ink' | 'light' | null {
   if (!changes) return null;
+  const value = image ? style.content : style.backgroundImage;
+  if (value.includes('cross-fade') || (!image && !value.includes('url('))) return null;
+  const { filter } = style;
   // light, with text on it
   if (image && filter.includes('brightness')) return 'light';
-  const value = image ? content : backgroundImage;
-  if (value.includes('cross-fade')) return null;
   if (!filter.includes(currentRender()(TURNED)) && withoutOurs(value) === value) return null;
   return isLight(image ? `${value} ${image.currentSrc}` : value) ? 'light' : 'ink';
 }
