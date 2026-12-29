@@ -3,6 +3,7 @@ import type { BlockContext } from '../core/rewrite/declarations.ts';
 import { makeGate } from '../core/rewrite/gate.ts';
 import { newStats } from '../core/rewrite/types.ts';
 import { ATTRIBUTES, BASE, PRESENTED, presentedRules } from './attributes.ts';
+import { awaited } from './cache.ts';
 import { coverAgain, CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
 import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
@@ -41,6 +42,7 @@ import {
   hiddenIn,
   inUse,
   isImporting,
+  isKept,
   isMovingAll,
   isOutdated,
   mirrorOf,
@@ -441,25 +443,27 @@ function watch(owner: Owner) {
   if (!owner.sheet) fetchForeign(owner as HTMLLinkElement);
 }
 
-/** The rules of a sheet of another origin are not readable: its text is fetched in parallel. */
+/**
+ * The rules of a sheet of another origin are not readable: its text is fetched in parallel, unless
+ * there is a mirror from an earlier visit.
+ */
 function fetchForeign(link: HTMLLinkElement) {
   const url = new URL(link.href);
   if (!/^http/.test(url.protocol) || url.origin === self.origin || link.crossOrigin !== null)
     return;
-  const text = textOf(link.href);
-  if (text.done || !isInUse(link)) return;
+  if (!isInUse(link)) return;
   hold(link);
-  const go = () => {
+  const wait = async () => {
+    await awaited();
+    if (!isKept(url.href)) await textOf(url.href).ready;
     release(link);
     touch(main);
   };
-  text.ready.then(go).catch(fail);
+  wait().catch(fail);
 }
 
 /** The sheet of an owner is there, or what it imports. */
 function arrived(owner: Owner) {
-  // the cover waits for the entry of the sheet now, which can come from an earlier visit
-  if (release(owner)) touch(main);
   if (owner.sheet) forgetPartial(owner.sheet);
   const root = rootOf(owner);
   if (root) touch(root);

@@ -79,6 +79,10 @@ async function onDial(popup: Page, angle: number, far = 80): Promise<[x: number,
   ];
 }
 
+/** Whether what has the keys shows it, as a native control does: not after a press, but after a key. */
+const hasRing = (page: Page) =>
+  page.evaluate(() => document.activeElement!.matches('input:focus-visible'));
+
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   const serious = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
@@ -220,11 +224,15 @@ test.describe('popup', () => {
     const gaps = times.slice(1).map((time, i) => time - times[i]!);
     expect(gaps.length).toBeGreaterThan(2);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(99);
-    const { A } = await stored('params');
-    expect(A).toBeLessThan(0.08);
     expect(await readout(popup).textContent()).toBe(shown);
-    const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
-    expect(shown).toBe(`#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`);
+    // the last write is on its way for as long as the disk takes
+    const storedGrey = async () => {
+      const { A } = await stored('params');
+      const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
+      return `#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`;
+    };
+    await expect.poll(storedGrey).toBe(shown);
+    expect(shown).toBe('#000000');
   });
 
   test('names the parent domain a rule belongs to and can set one host apart', async () => {
@@ -482,8 +490,10 @@ test.describe('popup', () => {
     await popup.mouse.up();
     await expect.poll(async () => Number((await stored('params')).A)).toBeLessThan(left);
     // the keys go on where the hand has stopped
+    expect(await hasRing(popup)).toBe(false);
     await popup.keyboard.press('Home');
     await willStore('params', { A: 0.25 });
+    expect(await hasRing(popup)).toBe(true);
   });
 
   test('moves the lever by hand and by a press beside it', async () => {
@@ -502,8 +512,10 @@ test.describe('popup', () => {
     await willStore('sites', off('github.com'));
     await expect(mode(popup, 'Off')).toBeChecked();
     // the keys go on where the hand has stopped
+    expect(await hasRing(popup)).toBe(false);
     await popup.keyboard.press('ArrowUp');
     await willStore('sites', { 'github.com': { mode: 'invert' } });
+    expect(await hasRing(popup)).toBe(true);
     await popup.mouse.click(x, top + 2 * throwing);
     await willStore('sites', off('github.com'));
     await popup.mouse.click(x, top);

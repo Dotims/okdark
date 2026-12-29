@@ -13,9 +13,16 @@ export function useMachine({ mark, lever, face }: Places, on: boolean) {
   return machine;
 }
 
-/** A part of the drawing was taken: from now on the keys go to its input. */
-export const giveKeys = (input: HTMLInputElement) =>
+/** A part of the drawing was taken: the keys go to its input now, and the first of them brings the ring. */
+export function giveKeys(input: HTMLInputElement) {
   input.focus({ preventScroll: true, focusVisible: false });
+  input.addEventListener('keydown', showRing, { once: true });
+}
+
+function showRing(this: HTMLInputElement) {
+  this.blur();
+  this.focus({ preventScroll: true, focusVisible: true });
+}
 
 /** Without it the browser takes the keys away again, because the part itself cannot have them. */
 export const keepKeys = { onMouseDown: (event: MouseEvent) => event.preventDefault() };

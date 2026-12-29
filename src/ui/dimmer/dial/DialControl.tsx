@@ -88,9 +88,9 @@ export function DialControl({ machine, mark, value, preset, onMark, onPreset, on
   }
 
   const onWheel = useEffectEvent((event: WheelEvent) => {
-    // a page that scrolls keeps the wheel until somebody has taken the dial
+    // a page that scrolls, by more than a rounded pixel, keeps the wheel until the dial was taken
     const { scrollHeight, clientHeight } = document.documentElement;
-    if (scrollHeight > clientHeight && document.activeElement !== range.current) return;
+    if (scrollHeight - clientHeight > 1 && document.activeElement !== range.current) return;
     event.preventDefault();
     if (hand.current) return;
     const { deltaX, deltaY } = event;
