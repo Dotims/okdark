@@ -100,6 +100,24 @@ const html = (head: string, body = '<div id="a">a</div>') => ({
   body: `<!doctype html><title>t</title>${head}${body}`,
 });
 
+// the first one: after a write Chrome counts for a while with the room that there was
+test('what Chrome has no room for is not kept, and the page does not notice', async () => {
+  own['/full.css'] = { body: sheet('#fff') };
+  own['/full.html'] = html('<link rel="stylesheet" href="full.css">');
+  const cdp = await ext.context.newCDPSession(await ext.context.newPage());
+  const origin = `chrome-extension://${ext.id}`;
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 1 });
+  await stay('/full.html');
+  const { page, work } = await visit('/full.html', 2000);
+  expect(work).toMatchObject({ walks: 1, recalls: 0 });
+  expect(await colorOf(page)).toBe(WHITE);
+  expect((await readProbe(page))!.status).toMatchObject({ degraded: false, gaveUp: false });
+
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin });
+  await stay('/full.html');
+  expect(await stay('/full.html')).toMatchObject({ walks: 0, recalls: 1 });
+});
+
 test('a second visit walks nothing and has the same colours', async () => {
   own['/same.css'] = { body: sheet('#fff') };
   own['/same.html'] = html('<link rel="stylesheet" href="same.css">');
@@ -248,7 +266,8 @@ test('a short text in the page is kept when it comes a second time', async () =>
 test('a text in the page whose rules script changes to something else on each visit', async () => {
   // nothing reports a change of the style of a rule
   const names = Array.from({ length: 40 }, (_, i) => `--c${i}: rgb(${i}, 0, 0)`);
-  own['/theme.html'] = html(`<script>
+  own['/late.css'] = { body: '#b { color: red }' };
+  own['/theme.html'] = html(`<link rel="stylesheet" href="late.css"><script>
     const style = document.createElement('style');
     style.textContent = ${JSON.stringify(`:root { ${names.join('; ')} } ${sheet('#fff')}
       #a { background: var(--c7) }`)};
@@ -257,16 +276,16 @@ test('a text in the page whose rules script changes to something else on each vi
   </script>`);
   const see = (color: string) => visit(`/theme.html?c=%23${color}`, 300);
   for (const _ of [1, 2]) {
-    expect(await stay('/theme.html?c=%23ffdde8')).toMatchObject({ walks: 1, recalls: 0 });
+    expect(await stay('/theme.html?c=%23ffdde8')).toMatchObject({ walks: 2, recalls: 0 });
   }
   const same = await see('ffdde8');
-  expect(same.work).toMatchObject({ walks: 0, recalls: 1 });
+  expect(same.work).toMatchObject({ walks: 1, recalls: 1 });
   expect(await colorOf(same.page)).toBe(PINK);
   const other = await see('ddffe8');
   await expect.poll(() => colorOf(other.page), { timeout: 4000 }).toBe(GREEN);
   await other.page.waitForTimeout(1500);
   const again = await see('ddffe8');
-  expect(again.work).toMatchObject({ walks: 0, recalls: 1 });
+  expect(again.work).toMatchObject({ walks: 1, recalls: 1 });
   expect(await colorOf(again.page)).toBe(GREEN);
 });
 
@@ -327,21 +346,4 @@ test('a short sheet is kept too when it has lost a shorthand', async () => {
   expect(asked.filter((path) => path === '/brief.css')).toHaveLength(1);
   expect(work).toMatchObject({ walks: 0, recalls: 1 });
   expect(await colorOf(page)).toBe(WHITE);
-});
-
-test('what Chrome has no room for is not kept, and the page does not notice', async () => {
-  own['/full.css'] = { body: sheet('#fff') };
-  own['/full.html'] = html('<link rel="stylesheet" href="full.css">');
-  const cdp = await ext.context.newCDPSession(await ext.context.newPage());
-  const origin = `chrome-extension://${ext.id}`;
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 1 });
-  await stay('/full.html');
-  const { page, work } = await visit('/full.html', 2000);
-  expect(work).toMatchObject({ walks: 1, recalls: 0 });
-  expect(await colorOf(page)).toBe(WHITE);
-  expect((await readProbe(page))!.status).toMatchObject({ degraded: false, gaveUp: false });
-
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin });
-  await stay('/full.html');
-  expect(await stay('/full.html')).toMatchObject({ walks: 0, recalls: 1 });
 });
