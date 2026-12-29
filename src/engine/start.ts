@@ -2,8 +2,8 @@ import { ONLY_DARK } from '../core/rewrite/declarations.ts';
 import { decide, type Decision } from '../core/settings/decide.ts';
 import { DEFAULT_SETTINGS, type Settings, type Verdicts } from '../core/settings/schema.ts';
 import { modeFor } from '../core/settings/site-match.ts';
-import { isCovering } from './curtain.ts';
-import { marks, onFlush, onFrame, rest, smart, start } from './engine.ts';
+import { isCovering, isPainted } from './curtain.ts';
+import { isInUse, marks, onFlush, onFrame, rest, smart, start } from './engine.ts';
 import { errors, fail, guard, spent } from './guard.ts';
 import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
@@ -127,24 +127,41 @@ function inFrame(question: () => void) {
   questions.add(question);
 }
 
+/** A look is owed: there was none yet, or the page could not be judged. */
+let isDue = true;
+
+/** Is nothing painted yet because a style sheet is on its way? Then the page has no colours. */
+const isBare = () =>
+  document.readyState !== 'complete' &&
+  !isPainted() &&
+  [...document.querySelectorAll('link')].some((link) => !link.sheet && isInUse(link));
+
 /** Looks at the page without us, and steps back or comes back. */
 const check = guard(() => {
-  // while the cover is down the page is not complete, and its colours are not to be seen
-  const isEarly = !document.body || document.readyState === 'loading' || isCovering();
-  if (!decision?.detect || chromeFlag || isEarly) return;
+  if (!decision?.detect || chromeFlag) return;
+  const isLoading = document.readyState === 'loading';
+  // while the cover is down the colours of the page are not to be seen
+  isDue = !document.body || (isLoading && !isNative) || isCovering() || isBare();
+  if (isDue) {
+    // a light page of a site that is known as dark: nobody else tells when it has got its colours
+    if (isNative && document.readyState !== 'complete' && !document.hidden) inFrame(check);
+    return;
+  }
   verdict = isClear() ? 'light' : measure();
   const native = verdict === 'dark';
   if (native !== isNative) apply(native);
+  isDue = isCovering();
   ground = groundKey();
-  if (!isTop || native === isKnownDark) return;
+  if (!isTop || isLoading || native === isKnownDark) return;
   isKnownDark = native;
   send<'verdict.put'>({ t: 'verdict.put', v: native ? 'dark' : 'light' }).catch(() => {});
 });
 
 /** Looks again only if the page may have changed its theme. */
 const checkAgain = guard(() => {
-  if (!decision?.detect || verdict === null) return;
-  if (isNative ? look() !== 'dark' : verdict === 'mixed' || groundKey() !== ground) check();
+  if (!decision?.detect) return;
+  if (isDue || (isNative ? look() !== 'dark' : verdict === 'mixed' || groundKey() !== ground))
+    check();
 });
 
 let timer = 0;
@@ -257,7 +274,7 @@ export function run() {
   if (__PROBE__) marks.start = performance.now();
   chromeFlag = isTop && hasChromeFlag();
   onFlush(() => {
-    if (verdict === null) inFrame(check);
+    if (isDue) inFrame(check);
     report();
   });
   onFrame(startFrame);

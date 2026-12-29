@@ -101,5 +101,8 @@ function rewriteVar(inner: string, ctx: Rewrite, depth: number): string {
 }
 
 /** The value of a pure colour property. */
-export const rewriteColor = (value: string, role: Role) =>
-  KEEP.has(value.toLowerCase()) ? value : rewriteValue(value, { role, mode: 'pure' });
+export function rewriteColor(value: string, role: Role): string {
+  // most values are a literal colour and nothing else
+  if (parseColor(value)) return literalSlot(role, value);
+  return KEEP.has(value.toLowerCase()) ? value : rewriteValue(value, { role, mode: 'pure' });
+}

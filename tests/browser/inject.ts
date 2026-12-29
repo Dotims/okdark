@@ -9,10 +9,12 @@ import { newStats, type Stats } from '../../src/core/rewrite/types.ts';
 import { makeRender } from '../../src/core/template/slots.ts';
 import {
   BASE,
+  inlineDeclarations,
   inlineRule,
   isTrackedStyle,
   PRESENTED,
   presentedRules,
+  styled,
 } from '../../src/engine/attributes.ts';
 import { makeJudge } from '../../src/engine/judge.ts';
 import { type Content, mirrorText, walk, type WalkOptions } from '../../src/engine/walker.ts';
@@ -119,7 +121,8 @@ page.__dmApply = (more: Extra[] = []) => {
     for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
       const text = element.getAttribute('style')!;
       if (inline.has(text) || !isTrackedStyle(text)) continue;
-      inline.set(text, inlineRule(text, element.style, ctx));
+      const declarations = inlineDeclarations(element.style, ctx);
+      inline.set(text, declarations && inlineRule(styled(text)!, declarations, ctx));
     }
     const rules = [...inline.values()].filter(Boolean).join('\n');
     if (rules) list.push(make(render(rules)));

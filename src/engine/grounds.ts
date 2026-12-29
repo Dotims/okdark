@@ -1,7 +1,7 @@
 import { type Rgb, rgbOf } from '../core/color/contrast.ts';
 import { type Color, parseColor } from '../core/color/parse.ts';
 import { real } from './form.ts';
-import { currentRender } from './sheets.ts';
+import { currentRender, hasOwnHalves } from './sheets.ts';
 import { isVisible } from './style.ts';
 import { isLifted } from './written.ts';
 
@@ -53,12 +53,16 @@ export function endLook(): Set<Element> {
 }
 export const forgetGrounds = () => (below = new WeakMap());
 
+/** Is it from an expression of a page with light-dark()? A light page has shown the other half. */
+const isHalf = (text: string) => hasOwnHalves() && text.startsWith('oklch(');
+
 /** Was a background about as dark on the page? null: that cannot be told from the colour. */
 function wasAsDark(text: string): boolean | null {
   let answer = answers.get(text);
   if (answer !== undefined) return answer;
   const [lightness = 0] = parseColor(text) ?? [];
-  if (lightness > 0.5 || lightness < darkest[0] - 0.003) answer = true;
+  if (isHalf(text)) answer = null;
+  else if (lightness > 0.5 || lightness < darkest[0] - 0.003) answer = true;
   else {
     const sources = currentRender().sourcesOf('bg', text, []).map(parseColor);
     const same = sources.filter((source) => source![0] - lightness < 0.06).length;
@@ -73,7 +77,7 @@ export function isAsBefore(texts: string[], ink: string): boolean | null {
   const [first = null, ...others] = new Set(texts.map(wasAsDark));
   if (first !== null && !others.length) return first;
   if (isLifted(ink)) return false;
-  return (parseColor(ink)?.[0] ?? 0) >= 0.94 || null;
+  return (!isHalf(ink) && (parseColor(ink)?.[0] ?? 0) >= 0.94) || null;
 }
 
 export const COLOR = /(?:rgba?|oklch|oklab|lab|lch|color)\([^()]*\)/g;

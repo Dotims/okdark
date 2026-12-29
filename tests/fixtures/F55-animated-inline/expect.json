@@ -1,0 +1,19 @@
+{
+  "milestone": "M6",
+  "viewport": { "width": 900, "height": 320 },
+  "record": 1600,
+  "probes": [
+    { "name": "animated background, last value", "sel": "#ground", "prop": "background-color", "is": "rgb(40, 39, 45)" },
+    { "name": "animated text, last value", "sel": "#ink", "prop": "color", "is": "rgb(167, 176, 255)" },
+    { "name": "animated border, last value", "sel": "#edge", "prop": "border-top-color", "is": "rgb(53, 58, 75)" },
+    { "name": "animated gradient, first stop", "sel": "#fade", "prop": "background-image", "at": 0, "is": "rgb(55, 37, 24)" },
+    { "name": "animated gradient, last stop", "sel": "#fade", "prop": "background-image", "at": 1, "is": "rgb(18, 18, 18)" },
+    { "name": "animated variable, last value", "sel": "#level", "prop": "background-color", "is": "rgb(30, 36, 27)" },
+    { "name": "background beside an animated opacity", "sel": "#blink", "prop": "background-color", "is": "rgb(38, 31, 6)" },
+    { "name": "text beside an animated opacity", "sel": "#blink", "prop": "color", "is": "rgb(214, 186, 123)" },
+    { "name": "background beside an animated transform", "sel": "#slide", "prop": "background-color", "is": "rgb(27, 43, 41)" },
+    { "name": "text beside an animated transform", "sel": "#slide", "prop": "color", "is": "rgb(151, 209, 202)" },
+    { "name": "the rest of the page, background", "sel": "body", "prop": "background-color", "is": "rgb(28, 29, 31)" },
+    { "name": "the rest of the page, text", "sel": "h1", "prop": "color", "is": "rgb(190, 203, 220)" }
+  ]
+}

@@ -23,7 +23,13 @@ export const release = (key: unknown) => holders.delete(key);
 /** Do computed colours belong to the cover, and not to the page? */
 export const isCovering = () => isDown;
 
-const isPainted = () => performance.getEntriesByName('first-contentful-paint').length > 0;
+export const isPainted = () => performance.getEntriesByName('first-contentful-paint').length > 0;
+
+/** A page that was painted has turned light: it is covered again while something is awaited. */
+export function coverAgain() {
+  isDown = true;
+  end = performance.now() + LIMIT;
+}
 
 /** Smart mode has started. If the curtain is still down it waits for sheets, and not for long. */
 export function startCountdown(onEnd: () => void) {
