@@ -1252,9 +1252,6 @@ Changes 2 details of D57 and D62 (RUNTIME.md, section 12).
 - A template of 30 000 characters or more is kept on the first visit. Shorter ones wait until they
   come a second time, as before, because some pages write another text each time.
 
-With that the curtain no longer waits for the text of a sheet of another site when its mirror is
-known from an earlier visit. The text is still fetched and compared.
-
 Evidence: `tests/e2e/cache.spec.ts`. The gain on a real page is not measured. youtube.com, the page
 that it was made for, turned out to have another reason for its slow second visit (PITFALLS.md
 P127).
@@ -1285,6 +1282,46 @@ without the other extension cannot be seen. So no verdict is stored for the site
 that both are on, in place of "Dark by itself, left as it is" (RUNTIME.md, section 10). Before, the
 site was known as dark. The first visit after Dark Reader had been switched off began without the
 curtain then, so it could be light for a moment.
+
+## D72. A page does not wait for a style sheet whose mirror is known
+
+Extends D57 (RUNTIME.md, sections 3 and 12). The rules of a sheet of another site cannot be read. On
+the first visit the curtain waits for its text. On a later one the mirror is there, and the text
+only says whether the sheet is still the same. That can be found out when the page is on the screen.
+
+- A link whose mirror is known does not hold the curtain, not even until the browser has the file.
+- The mirror is taken when the browser has the sheet, and not only at its `load` event. When it
+  turns out that the file was stopped, the mirror goes again.
+- The text is asked for in a task with the lowest priority.
+- A short sheet that has lost a shorthand is kept too. Its text was fetched again on every visit,
+  and the curtain waited for it.
+
+Evidence, with a mark for everything that holds the curtain (29.12.2026, the build before): on 2
+later visits of aws.amazon.com the curtain was down for 0.7 and 1.1 s, for the links of 13 sheets of
+another site whose mirrors were known. On ikea.com the text of 4 short sheets was fetched again on
+every visit, which took 100 to 270 ms each. Tests: "a page is not covered until a slow sheet comes
+whose mirror is known" and "a short sheet is kept too when it has lost a shorthand" in
+`tests/e2e/cache.spec.ts`. The first paint of these pages with the change is not measured yet.
+
+Price: when such a sheet has changed since the last visit, the page is seen with the old mirror
+until the text has been compared.
+
+## D73. The cache does without the permission for unlimited storage
+
+`unlimitedStorage` was in the manifest so that Chrome never empties the cache. It is out since
+29.12.2026 (`2ee9b98`).
+
+- The cache has a limit of its own, 64 MB. Without the permission an extension has the normal limits
+  for storage, and Chrome can empty it under pressure, which
+  [its docs](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies) call
+  rare.
+- What is lost then is time and nothing else: the next visit is a first visit.
+- Every permission needs a reason in the store, and this one had the weakest.
+
+Evidence: "what Chrome has no room for is not kept, and the page does not notice" in
+`tests/e2e/cache.spec.ts`, where Chrome gives the extension 1 byte. When Chrome closes the database
+itself, the worker opens it again with the next question (`onclose` in
+`src/background/cache-db.ts`). For that there is no test.
 
 ## Later (not planned in detail)
 

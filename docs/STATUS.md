@@ -10,20 +10,20 @@ Read this first in every session. Update it last, in the same branch as the work
   package and the texts for the store.
 - **Next:** what the branches in work bring (section "Branches"), the budgets of M6, then M9.
 - **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `a60fa38`.
+  `7b8009c`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`.
-- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 101 949 bytes, the
-  budget is 30 720. The page F47 takes more engine time than its limit, and 5 of the 272 page tests
-  fail (section "Test runs" says why). And `pnpm bench` misses the budgets for the walk, a later
-  visit, large mirrors, the style and the longest task (section "Bench"). Everything else that was
-  run passes.
+- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 101 989 bytes, the
+  budget is 30 720. The page F47 takes more engine time than its limit. `pnpm bench` misses the
+  budgets for the walk, a later visit, large mirrors, the style and the longest task (section
+  "Bench"). In the last full run 5 page tests failed. They are repaired, and a full run after that
+  is not on record (section "Test runs"). Everything else that was run passes.
 - **Waits for the owner:** which size budget holds (open question 1), and if the new look shall stay
   (4). Questions 2, 3 and 5 to 9 block nothing.
 
 ### Branches
 
-State of 29.12.2026, 20:20. Each piece of work has a branch of its own. It is merged into
+State of 29.12.2026, 20:35. Each piece of work has a branch of its own. It is merged into
 `feature/next` when it is finished and tested. "In work" is what is not merged yet, and these docs
 do not describe it. Working branches are pushed as the work goes on. `main` and pull requests wait
 for the owner.
@@ -33,12 +33,12 @@ for the owner.
 | `main`                            | the plan and the experiments, nothing of the product yet                                                                                                                                                                                                                                  |
 | `feature/next`                    | the product, and the builds for the owner's Chrome come from it                                                                                                                                                                                                                           |
 | `docs/m6`                         | these docs, merged like the others                                                                                                                                                                                                                                                        |
-| `feature/m6-bench`                | merged: F54 and F55 (`cbb49ac`), the bench (`48da85c`), the proof that every bench can fail (`569bc1b`), the 2 page ratios in `pnpm sites` (`cf3268b`). In work on `feature/m6-quick-steps`: a faster walk                                                                                |
+| `feature/m6-bench`                | merged: F54 and F55 (`cbb49ac`), the bench (`48da85c`), the proof that every bench can fail (`569bc1b`), the 2 page ratios in `pnpm sites` (`cf3268b`). In work on `feature/m6-quick-steps`: a faster walk of the rules that a script adds                                                |
 | `feature/m7-robustness`           | in work: what an engine that fails leaves behind. Merged: F13, F53 and when a page is judged (`e32c013`), pages with a `light-dark()` of their own (`910a5f4`), the presets (`2ac701d`), a faster colour (`22882b8`), grey lines (`24e5c9a`), a test for an engine that fails (`477b863`) |
 | `feature/keep-lines`              | in work: lines, frames, dots, logos and badges on grounds that were dark already. Merged: 2 faults of the kept buttons (`28a9c93`)                                                                                                                                                        |
-| `fix/open-findings`               | merged: a dark page with a light edge (`55d85a5`), frames and the mark on the icon (`59dd60b`), errors in the first look at a page (`0c86af9`), paints in keyframes and a late `<base>` (`8ce05c0`)                                                                                       |
+| `fix/open-findings`               | in work: small corrections. Merged: a dark page with a light edge (`55d85a5`), frames and the mark on the icon (`59dd60b`), errors in the first look at a page (`0c86af9`), paints in keyframes and a late `<base>` (`8ce05c0`)                                                           |
 | `fix/turned-pages`                | merged: pages that turn all their colours around (`5fcc6bf`)                                                                                                                                                                                                                              |
-| `feature/new-look`                | in work: small corrections, and pictures for the README. Merged: the first of the 4 looks of open question 4, its logo and toolbar icons (`ee5ed6f`), the popup (`cd20e5d`) and the options page (`3344379`)                                                                              |
+| `feature/new-look`                | in work: what the options page says about kept data, and pictures. Merged: the first of the 4 looks of open question 4, its logo and toolbar icons (`ee5ed6f`), the popup (`cd20e5d`), the options page (`3344379`) and the ring around what has the focus (`fe93dbe`)                    |
 | the other `feature/*` and `fix/*` | earlier steps, all in `feature/next`. `feature/m0-harness`, `feature/m2-browser-checks`, `feature/m3-worker` and `feature/m5-ui` are first versions that were taken over commit by commit                                                                                                 |
 | `docs/as-built`, `docs/m8`        | earlier states of these docs                                                                                                                                                                                                                                                              |
 
@@ -87,7 +87,8 @@ check is open), done (all acceptance checks pass), blocked (say on what).
   is written for a sheet is kept for the next visit (`1e54c57` and `28dc0bf`, D57 and D62,
   RUNTIME.md section 12). `style` texts with the same colours share a rule (`97c428a`, D58), and a
   sheet that a script edits costs less (`1a8c0a3`). A long text in the page is kept on the first
-  visit, and the pages of one site share it (`aa9cc39`, D69). `pnpm bench` measures every budget
+  visit, and the pages of one site share it (`aa9cc39`, D69). A page no longer waits for a sheet of
+  another site whose mirror is known (`909504f`, D72). `pnpm bench` measures every budget
   (`48da85c`, TESTING.md section 8, D65), and `pnpm sites` the 2 page ratios of a real page
   (`cf3268b`).
 - **M7 so far.** Native dark detection, which gets most answers from the mirrors (DECISIONS.md D51),
@@ -110,7 +111,7 @@ check is open), done (all acceptance checks pass), blocked (say on what).
   of an app keep their colours (`1820579`, R64).
 - **M9 so far.** `pnpm release` makes the zip, looks at what is in it and tries it in a new browser
   (`9946f1a`, TESTING.md section 2). The texts for the store and the privacy policy are in
-  [STORE.md](STORE.md).
+  [STORE.md](STORE.md). The permission `unlimitedStorage` is out (`2ee9b98`, D73).
 
 ### What is open
 
@@ -139,8 +140,8 @@ check is open), done (all acceptance checks pass), blocked (say on what).
   solved, the others are accepted. The 3 points that were open here after the security review are
   solved in `3bcfcc7`, each with a test.
 - **M9.** The name, a full run on a clean clone, the version, the pictures for the store, and what
-  STORE.md, section 8, leaves to the owner: where the privacy text stands, a notice at the first
-  start, `unlimitedStorage`. The keys of the cache hold the address of a style sheet, and for a
+  STORE.md, section 8, leaves to the owner: where the privacy text stands, and a notice at the
+  first start. The keys of the cache hold the address of a style sheet, and for a
   `<style>` the site or a folder of it (`idOf()` in `src/engine/sheets.ts`): a hash would do as
   well, and the privacy text would be shorter. "Reset" empties neither the cache nor the list of
   dark sites. For its security part: the last review by a second reader was about the pictures and
@@ -167,7 +168,8 @@ Of 28 and 29.12.2026. The machine was busy (load up to 40), so times are upper l
 
 ### Test runs
 
-On the code of `a60fa38`, 29.12.2026, 20:07 to 20:22, where nothing else is said:
+On the code of `a60fa38`, 29.12.2026, 20:07 to 20:22, where nothing else is said. Unit tests and
+size are those of `7b8009c`.
 
 | Command                                                       | Result                                                                                                                          |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -177,23 +179,25 @@ On the code of `a60fa38`, 29.12.2026, 20:07 to 20:22, where nothing else is said
 | Playwright project `e2e`                                      | 188 of 192, see below                                                                                                           |
 | scoring of a first visit, `node harness/score.mjs`            | 55 of 56 pages pass (45 fixtures, 1032 probes). F47 fails by its engine time alone, 53 ms of 50                                 |
 | scoring of a third visit, `node harness/score.mjs --visits=3` | on `1e54c57` it was the same as the first visit, so what comes from the cache looks like what is walked                         |
-| `pnpm size`                                                   | fails: `engine.js` 101 949 of 30 720 bytes (41 324 gzipped). `hook.js` 2046 of 2048 (1075 gzipped)                              |
+| `pnpm size`                                                   | fails: `engine.js` 101 989 of 30 720 bytes (41 362 gzipped). `hook.js` 2046 of 2048 (1075 gzipped)                              |
 | `pnpm bench`                                                  | on the engine of `e71430a`: 22 of 38 rows with a budget pass, see "Bench"                                                       |
 | `pnpm test:bench`                                             | 2 of 2, on the engine of `e71430a`: every bench notices an engine that breaks its budget                                        |
 
-- 5 page tests fail. In 3 of them the test is behind the code:
-  - "hostile page text in 33 places": its list of our own names does not have `--dm--turns` yet. The
-    registration of that name is the only thing that it reports, in each of its 80 pages.
+- 5 page tests failed in that run. They are repaired in `82167b0`. In 4 of them the test was behind
+  the code, in one the harness:
+  - "hostile page text in 33 places": its list of our own names did not have `--dm--turns` yet;
   - "a page that Dark Reader has darkened does not count as dark by itself": the harness takes only
-    the fields of a report that it knows (`cleanProbe()` in `harness/probe.mjs`), and `rival` is not
-    one of them.
+    the fields of a report that it knows (`cleanProbe()` in `harness/probe.mjs`), and `rival` was
+    not one of them;
   - "a box that gets thin turns into a line and back": its colour `#dddddd` is `rgb(45, 45, 45)` as
-    a fill and as a line now.
+    a fill and as a line now;
+  - "a long text in the page is kept at once, for all pages in the same folder": the text was too
+    short for that;
+  - "writes a dragged darkness at most every 100 ms and ends on the last value": it read the stored
+    value before the last write was done.
 
-  The cause of the other 2 is not known yet. "a long text in the page is kept at once, for all pages
-  in the same folder": the text was walked on both visits. "writes a dragged darkness at most every
-  100 ms and ends on the last value": the display said `#010101` under the hand and `#000000` after
-  it.
+  A full run after that is not on record, and neither is one of the 3 tests that came with `909504f`
+  and `2ee9b98`. There are 195 tests in the project `e2e` now.
 
 - F47 was over its limit in all runs on a machine that was quiet enough to judge it: 57 to 72 ms
   with the build of `7a4170f`, 61 to 76 with that of `c886851`, 73 to 79 with that of `1e54c57`, 60
@@ -426,7 +430,7 @@ colours around for its dark mode, the photos were negatives (`5fcc6bf`, P123).
 - **Size.** 45 KB more script cost 0.02 to 0.1 ms in each frame of a page. The start of the engine
   takes about 1.2 ms. `engine.js` had 61 880 bytes before M8, 78 342 with it, 80 552 with the pale
   greys and the photos under text, 98 240 with the kept buttons, the copies and the cache, 100 378
-  at `e71430a`, and has 101 949 at `a60fa38`. The whole package has 478 KB, 249 of them React and
+  at `e71430a`, and has 101 989 at `7b8009c`. The whole package has 479 KB, 249 of them React and
   what the 2 pages share.
 
   The largest files in it, by the size that they have in the bundle of `9946f1a`: `images.ts` 9257
@@ -663,8 +667,8 @@ limit L24). The filters of 38 sites were read for R58.
 
 ## Open questions for the owner
 
-1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 101 949 bytes
-   (41 324 gzipped). The rules that the test pages and the real pages asked for take the space, and
+1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 101 989 bytes
+   (41 362 gzipped). The rules that the test pages and the real pages asked for take the space, and
    the cache. No library is in it. What it costs: 0.02 to 0.1 ms per frame of a page for 45
    KB (section "Cost"). Which budget should hold? Until there is an answer the check stays red.
 2. **Black see-through films.** A black background with an alpha of up to about 0.15 marks a row
@@ -690,8 +694,8 @@ limit L24). The filters of 38 sites were read for R58.
    the rule name them, or shall one of them go?
 9. **The store.** What only the owner can decide is in STORE.md, section 8, each with a proposal:
    the public address of the privacy text, a notice with a button at the first start (by the letter
-   the store asks for one), the permission `unlimitedStorage`, the name and the address that
-   everybody sees, and if the first version is "unlisted".
+   the store asks for one), the name and the address that everybody sees, and if the first version
+   is "unlisted".
 
 ## Plan corrections
 
@@ -1265,4 +1269,8 @@ evidence (command and output), and which doc was fixed.
   `24e5c9a`. A test for an engine that fails, `477b863`. The page ratios in `pnpm sites`, `cf3268b`.
   Even random colours in the tests, `1446f37`. Pages that turn all their colours around, `5fcc6bf`
   and `beeed9d`. Long texts in the cache, `aa9cc39`. Dark Reader in the same page, `a60fa38`. 1032
-  probes on 56 pages. All docs brought in line with the code of `a60fa38`.
+  probes on 56 pages.
+- 29.12.2026. Merged after that: the tests that were behind the code, `82167b0`. A page does not
+  wait for a sheet whose mirror is known, `909504f`. No permission for unlimited storage, `2ee9b98`.
+  The ring around what has the focus, `fe93dbe`. All docs brought in line with the code of
+  `7b8009c`.

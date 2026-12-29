@@ -91,7 +91,7 @@ open". Take the others when you need them.
 | [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                                 |
 | [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                                 |
 | [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P131)                        |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D71)                             |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D73)                             |
 | [`docs/STORE.md`](docs/STORE.md)                 | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
 | [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                          |
 | [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                      |

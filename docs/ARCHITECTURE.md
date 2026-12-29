@@ -115,15 +115,15 @@ Node.
 
 Manifest V3, Chrome only in v1.
 
-| Key                      | Value                                                            | Why                                                                                                                                                                       |
-| ------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `permissions`            | `storage`, `unlimitedStorage`, `scripting`, `declarativeContent` | settings. Chrome does not drop the cache when space gets short (if that is worth a permission: STORE.md, section 8). Runtime registration. The icon of a site that is off |
-| `host_permissions`       | `<all_urls>`                                                     | content scripts everywhere, fetching cross-origin CSS text and pictures                                                                                                   |
-| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`)   | hotkeys. They are suggestions: STATUS.md, open question 5                                                                                                                 |
-| `minimum_chrome_version` | `140`                                                            | we test only on current Chrome. What the mirrors need exists since 131                                                                                                    |
-| `action`                 | popup                                                            |                                                                                                                                                                           |
-| `options_ui`             | options page, `open_in_tab: true`                                |                                                                                                                                                                           |
-| `incognito`              | `spanning` (default)                                             |                                                                                                                                                                           |
+| Key                      | Value                                                          | Why                                                                     |
+| ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `permissions`            | `storage`, `scripting`, `declarativeContent`                   | settings. Runtime registration. The icon of a site that is off          |
+| `host_permissions`       | `<all_urls>`                                                   | content scripts everywhere, fetching cross-origin CSS text and pictures |
+| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`) | hotkeys. They are suggestions: STATUS.md, open question 5               |
+| `minimum_chrome_version` | `140`                                                          | we test only on current Chrome. What the mirrors need exists since 131  |
+| `action`                 | popup                                                          |                                                                         |
+| `options_ui`             | options page, `open_in_tab: true`                              |                                                                         |
+| `incognito`              | `spanning` (default)                                           |                                                                         |
 
 No `tabs` permission: with host permissions the popup can read the active tab URL. Pictures (M8)
 needed no new permission. No remote code, no analytics, no `web_accessible_resources`.
@@ -285,6 +285,8 @@ RUNTIME.md, section 12. Here: where it lies and who may touch it (`src/backgroun
   store. An origin over its limit loses its oldest entries first. A store over its limit loses whole
   origins, the oldest first. The worker keeps the size of each entry next to the record, so it reads
   no template to count.
+- It is ordinary storage of the extension. Chrome can refuse a write, and can empty the store when
+  space gets short. Then the pages are walked again (DECISIONS.md, D73).
 - Nothing of an incognito tab is stored. Its engine does not ask, and the worker would tell it
   nothing.
 
