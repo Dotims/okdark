@@ -27,6 +27,9 @@ const tall = (more: string) => `<!doctype html><title>t</title><style>
   html { overflow-x: hidden } body { margin: 0; background: ${NIGHT}; color: #eee }
   header, section { height: 110vh } .day { background: #fff; color: #222 }
   .card { width: 300px; height: 400px }</style><header>Title</header>${more}`;
+const LAYER = 'position: fixed; inset: 0; overflow: auto';
+const edged = (more: string) => `<!doctype html><title>t</title><style>
+  :root { color-scheme: dark } body { margin: 0; background: #fff; color: #eee }</style>${more}`;
 /** A page whose dark mode is a filter over everything, and once more over its pictures. */
 const turned = (head: string) => `<!doctype html><title>t</title>${head}<style>
   html, body { margin: 0; background: #fff; color: #222 }
@@ -49,6 +52,31 @@ const FILES = {
   'below.html': tall(
     '<div style="display: contents"><form><section class="day">Text</section></form></div>',
   ),
+  ...Object.fromEntries(
+    ['position: absolute; top: 0; left: 0; right: 0', 'float: left; width: 100%', LAYER].map(
+      (place, i) => [
+        `below-${i}.html`,
+        tall('').replace('<header>', `<div style="${place}"><header>`) +
+          '<section class="day">Text</section></div>',
+      ],
+    ),
+  ),
+  // the dark parts lie on a light edge, and nothing says so but the text and the scheme
+  'edge-layer.html': edged(`<div style="${LAYER}; z-index: -1; background: ${NIGHT}"></div>`),
+  'edge-rows.html': edged(`<div style="height: 15vh; background: ${NIGHT}">Text</div>`.repeat(20)),
+  // it changes its body, and has none for a while
+  'bodies.html': `<!doctype html><title>t</title><style>
+    body { margin: 0; background: ${NIGHT}; color: #eee }
+    .day { background: #fff; color: #222 }</style><h1>Title</h1><script>
+    addEventListener('load', () => setTimeout(() => {
+      document.body.remove();
+      const more = () => document.head.append(document.createElement('meta'));
+      for (const delay of [50, 300, 700, 1200, 1800]) setTimeout(more, delay);
+      setTimeout(() => {
+        document.documentElement.append(document.createElement('body'));
+        document.body.className = 'day';
+      }, 2400);
+    }, 300))</script>`,
   // it is there when somebody comes to it
   'scrolled.html': tall(`<section></section><script>
     addEventListener('scroll', () => (document.querySelector('section').className = 'day'), { once: true });
@@ -195,10 +223,10 @@ test('light and dark pages of one site, one after the other', async () => {
 
 test('a dark page with a light edge around it, and light pages that begin with a dark part', async () => {
   const page = await ext.context.newPage();
-  for (const name of ['framed', 'hero', 'hero-ink', 'hero-half']) {
+  for (const name of ['framed', 'edge-layer', 'edge-rows', 'hero', 'hero-ink', 'hero-half']) {
     await page.goto(`http://${name}.test:${new URL(servers.a!).port}/${name}.html`);
     await engineSettled(page);
-    const isDark = name === 'framed';
+    const isDark = !name.startsWith('hero');
     await expect.poll(known(`${name}.test`), name).toBe(isDark ? 'dark' : undefined);
     expect(await ground(page)(), name).toBe(isDark ? WHITE : DARK);
   }
@@ -209,10 +237,13 @@ test('a dark page with a light part further down, there from the start or made l
   const page = await ext.context.newPage();
   const part = () =>
     page.evaluate(() => getComputedStyle(document.querySelector('.day')!).backgroundColor);
-  await page.goto(at('below.test', 'below.html'));
-  expect((await engineSettled(page))!.status).toMatchObject({ native: false, verdict: 'mixed' });
-  expect(await part()).toBe(DARK);
-  expect(await ground(page)()).toBe(NIGHT);
+  for (const name of ['below', 'below-0', 'below-1', 'below-2']) {
+    await page.goto(at(`${name}.test`, `${name}.html`));
+    const { status } = (await engineSettled(page))!;
+    expect(status, name).toMatchObject({ native: false, verdict: 'mixed' });
+    expect(await part(), name).toBe(DARK);
+    expect(await ground(page)(), name).toBe(NIGHT);
+  }
 
   await page.goto(at('scrolled.test', 'scrolled.html'));
   expect((await engineSettled(page))!.status).toMatchObject({ native: true, verdict: 'dark' });
@@ -240,6 +271,17 @@ test('a dark page that gets a light view some time after a click, or after a spl
     expect(await ground(page)(), name).toBe(NIGHT);
     await expect.poll(ground(page), name).toBe(DARK);
   }
+  await page.close();
+});
+
+test('a dark page that has no body for a while, and then a light one', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('bodies.test', 'bodies.html'));
+  expect((await engineSettled(page))!.status).toMatchObject({ native: true, verdict: 'dark' });
+  await page.waitForSelector('.day', { state: 'attached' });
+  await expect.poll(ground(page)).toBe(DARK);
+  const { status } = (await engineSettled(page))!;
+  expect(status).toMatchObject({ gaveUp: false, counts: { errors: 0 } });
   await page.close();
 });
 
