@@ -194,11 +194,13 @@ async function visitBroken(host: string) {
     await chrome.scripting.executeScript({
       target: { tabId: found!.id! },
       func: () => {
-        const { getAttribute } = Element.prototype;
-        Element.prototype.getAttribute = function (name) {
-          if (name === 'style' && this.matches('.broken')) throw new Error('cannot be read');
-          return getAttribute.call(this, name);
-        };
+        const { get } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')!;
+        Object.defineProperty(HTMLElement.prototype, 'style', {
+          get() {
+            if (this.matches('.broken')) throw new Error('cannot be read');
+            return get!.call(this);
+          },
+        });
       },
     });
     return found!.id!;

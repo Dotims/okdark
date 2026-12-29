@@ -29,9 +29,10 @@ function solid(text: string): number | null {
 
 const background = (element: Element) => solid(getComputedStyle(element).backgroundColor);
 
-/** The first thing with a background under a point of the window. */
-function lightnessAt(x: number, y: number): number | null {
+/** The first thing with a background under a point of the window. `canvas`: it is below them all. */
+function lightnessAt(x: number, y: number, canvas: Element): number | null {
   for (const element of document.elementsFromPoint(x, y)) {
+    if (element === canvas) continue;
     const found = background(element);
     if (found !== null) return found;
   }
@@ -48,29 +49,36 @@ const MAX_BOXLESS = 3;
 /**
  * Parts in the body that fill half the width of the window or more. What lies on another one comes
  * after it. Only what is shown is asked for its style: the rest can be in a part that is skipped.
- * What is in a part can be out of the flow: the body, its children and a part without an area say
- * nothing about it.
+ * What is in a part can be out of the flow: one without an area says nothing about it, and what is
+ * in a low one is looked at last, and only a few levels down.
  */
 function* wideParts(): Generator<{ top: number; bottom: number; lightness: number }> {
-  const stack: [part: Element, boxless: number][] = [[document.body, 0]];
-  for (let i = 0; i < MAX_PARTS && stack.length; i++) {
-    const [part, above] = stack.pop()!;
+  type Part = [part: Element, boxless: number];
+  const stack: Part[] = [[document.body, 0]];
+  const low: Part[] = [];
+  for (let i = 0; i < MAX_PARTS; i++) {
+    const next = stack.pop() ?? low.shift();
+    if (!next) return;
+    const [part, above] = next;
     const isShown = isVisible(part, { opacityProperty: true, visibilityProperty: true });
-    const boxless = isShown ? 0 : above + 1;
+    let boxless = isShown ? 0 : above + 1;
+    let isLow = false;
     if (isShown) {
       const { top, bottom, left, right } = real(part).getBoundingClientRect();
       const isEmpty = top === bottom || left === right;
-      const width = Math.min(right, innerWidth) - Math.max(left, 0);
-      const isWide = width >= innerWidth / 2 && bottom - top >= innerHeight / 4;
-      const isOuter = part === document.body || part.parentElement === document.body;
-      if (!isWide && !isEmpty && !isOuter) continue;
-      const lightness = isWide && part !== document.body ? background(part) : null;
+      const isWide = Math.min(right, innerWidth) - Math.max(left, 0) >= innerWidth / 2;
+      if (!isWide && !isEmpty) continue;
+      isLow = !isEmpty && bottom - top < innerHeight / 4;
+      if (isLow) boxless = above + 1;
+      const isPart = isWide && !isEmpty && !isLow && part !== document.body;
+      const lightness = isPart ? background(part) : null;
       if (lightness !== null) yield { top, bottom, lightness };
     }
     if (boxless > MAX_BOXLESS) continue;
     const { children, shadowRoot } = real(part);
     const inner = [...(shadowRoot?.children ?? []), ...children].slice(0, MAX_PARTS);
-    for (const one of inner.reverse()) stack.push([one, boxless]);
+    if (isLow) for (const one of inner) low.push([one, boxless]);
+    else for (const one of inner.reverse()) stack.push([one, boxless]);
   }
 }
 
@@ -109,11 +117,13 @@ export function look(): Verdict | 'mixed' {
   const isEdge = ground > LIGHT && ink > LIGHT && ONLY_DARK.test(colorScheme);
   if (ground > LIGHT && !isEdge) return 'light';
   if ((ground >= DARK && !isEdge) || ink <= LIGHT) return 'mixed';
+  // the browser paints the ground of the body there, unless the root has one of its own
+  const canvas = background(documentElement) === null ? body : documentElement;
   let dark = 0;
   for (let i = 0; i < GRID * GRID; i++) {
     const x = ((i % GRID) + 0.5) / GRID;
     const y = (Math.floor(i / GRID) + 0.5) / GRID;
-    const found = lightnessAt(x * innerWidth, y * innerHeight);
+    const found = lightnessAt(x * innerWidth, y * innerHeight, canvas);
     if ((found === null ? ground : shown(found)) < 0.4) dark++;
   }
   if (dark < 0.7 * GRID * GRID) return 'mixed';

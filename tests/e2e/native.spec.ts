@@ -60,13 +60,16 @@ const FILES = {
       `<div style="${LAYER}">`,
       `<nav style="height: 60px">Menu</nav><div style="${ON_TOP}">`,
       `<div><nav style="height: 60px">Menu</nav><div style="${ON_TOP}">`,
+      `<div><div><nav style="height: 60px">Menu</nav><main style="${ON_TOP}">`,
     ].map((outer, i) => [
       `below-${i}.html`,
       tall('').replace('<header>', `${outer}<header>`) + '<section class="day">Text</section>',
     ]),
   ),
   // the dark parts lie on a light edge, and nothing says so but the text and the scheme
-  'edge-layer.html': edged(`<div style="${LAYER}; z-index: -1; background: ${NIGHT}"></div>`),
+  'edge-layer.html': edged(
+    `<div style="${LAYER}; z-index: -1; background: ${NIGHT}"></div>${'<p>Text</p>'.repeat(30)}`,
+  ),
   'edge-rows.html': edged(`<div style="height: 15vh; background: ${NIGHT}">Text</div>`.repeat(20)),
   // it changes its body, and has none for a while
   'bodies.html': `<!doctype html><title>t</title><style>
@@ -241,7 +244,7 @@ test('a dark page with a light part further down, there from the start or made l
   const page = await ext.context.newPage();
   const part = () =>
     page.evaluate(() => getComputedStyle(document.querySelector('.day')!).backgroundColor);
-  for (const name of ['below', ...Array.from({ length: 5 }, (_, i) => `below-${i}`)]) {
+  for (const name of ['below', ...Array.from({ length: 6 }, (_, i) => `below-${i}`)]) {
     await page.goto(at(`${name}.test`, `${name}.html`));
     const { status } = (await engineSettled(page))!;
     expect(status, name).toMatchObject({ native: false, verdict: 'mixed' });
