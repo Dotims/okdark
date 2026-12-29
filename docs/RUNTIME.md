@@ -63,19 +63,21 @@ Checked synchronously, first thing. If any holds, the engine changes nothing in 
   and stands down. Detection: with the flag on, an element styled
   `background-color: canvas; color-scheme: light` computes to `rgb(18, 18, 18)` instead of
   `rgb(255, 255, 255)` (**verified** on a probe element, in both versions). The engine may not add a
-  probe element, so it does the same on the root: adopt a scratch sheet for `:root:not(#a#a#a)` with
+  probe element, so it does the same on the root: adopt a scratch sheet for
+  `:root:not(#okdark#okdark#okdark)` with
   `background-color:canvas!important;color-scheme:light!important;transition:none!important`, read
   `getComputedStyle(document.documentElement).backgroundColor`, drop the sheet, all in one task
   (`hasChromeFlag()` in `src/engine/start.ts`). At `document_start` the DOM is still empty then. An
-  engine that starts late finds a page with rules for `html` of its own: the 3 ids outweigh them,
-  and the start value of a transition is not taken for the flag (test "what a page does with its
-  root is not taken for a browser that darkens pages" in `tests/e2e/edits.spec.ts`). Only the top
-  frame asks: in a frame inside, a question about style has the whole page around it laid out first
-  (PITFALLS.md P98). It writes the answer to `chrome.storage.local` (`chromeFlag`) when it is
-  another one than before, and the frames inside take the stored one from the read of section 4. So
-  on the first page after the user has switched the flag, frames inside can still go by the old
-  answer. The status says so (`chromeFlag`): the icon gets its mark (section 8), and the popup tells
-  the user to turn one of the two off (`tests/e2e/chrome-dark.spec.ts`, a browser with this flag).
+  engine that starts late finds a page with rules for `html` of its own: the 3 ids outweigh them, no
+  page has this id on its root (PITFALLS.md P150), and the start value of a transition is not taken
+  for the flag (test "what a page does with its root is not taken for a browser that darkens pages"
+  in `tests/e2e/edits.spec.ts`). Only the top frame asks: in a frame inside, a question about style
+  has the whole page around it laid out first (PITFALLS.md P98). It writes the answer to
+  `chrome.storage.local` (`chromeFlag`) when it is another one than before, and the frames inside
+  take the stored one from the read of section 4. So on the first page after the user has switched
+  the flag, frames inside can still go by the old answer. The status says so (`chromeFlag`): the
+  icon gets its mark (section 8), and the popup tells the user to turn one of the two off
+  (`tests/e2e/chrome-dark.spec.ts`, a browser with this flag).
 
 ## 3. Curtain
 
@@ -284,6 +286,11 @@ readable is mirrored before the user can see it unmirrored.
   USOSweb: 72 roots). `<style>` elements with the same text and links to the same file are walked
   once too, in one root or in many (section 6, "Copies of a sheet"). MDN has 142 roots with
   repeated styles, so this matters.
+- A page can move a component into a frame. The root is in another document then, and that one may
+  not have the sheets of ours (PITFALLS.md P149): `reconcile()` leaves it alone. When the component
+  comes back it has lost its sheets, so `addRoot()` has it looked at again
+  (`tests/e2e/edits.spec.ts`, "a component that script moves into another document, and back
+  again").
 - Page code may assign `root.adoptedStyleSheets = [a, b]` and drop ours. The hook reports the
   assignment, the engine reconciles in the same task. `adoptedStyleSheets.push(x)` calls no setter,
   but the page has to read the list first, so the hook wraps the getter as well and the engine looks
@@ -487,12 +494,39 @@ degraded (`failed` + 1).
 
 ### Late fix-up for lost shorthands
 
-If the sheet of a `<link>` reports pending longhands that no shorthand explains (R25, counter
-`lost`), its text is fetched, the source index is built, and the sheet is walked again. For a text
-of the own origin that is `fetch(href, { credentials: 'same-origin', cache: 'force-cache' })` from
-the engine. The curtain waits for it too. Only sheets with `lost > 0` are fetched. Seen in the wild:
-Wikipedia 19 rules, GitHub 111 rules. Not done for a sheet that such a sheet imports: what it lost
-stays lost (limit L4).
+Some rules lose a shorthand that only the text of the style sheet still knows (R25, counter `lost`).
+For a linked sheet the walk asks for that text at the first such rule and goes on (`sourceOf()` in
+`src/engine/sheets.ts`). For a text of the own origin that is
+`fetch(href, { credentials: 'same-origin', cache: 'force-cache' })` from the engine. A sheet that
+has lost nothing is not fetched. Seen in the wild: Wikipedia 19 rules, GitHub 111 rules. Not done
+for a sheet that such a sheet imports: what it lost stays lost (limit L4).
+
+The walk notes each rule that has lost something, and each one that declares a custom property, with
+the level of that name (R17). When the text is there a second round walks only these again
+(`recover()` and `repeat()` in `src/engine/walker.ts`), at any depth, in `@layer`, `@media` and
+`@supports` too:
+
+- the rules that have lost a shorthand;
+- the rules with a custom property whose level has gone up since.
+
+All other rules keep their text. The first round never uses a text that comes while it runs: equal
+blocks of the source are told apart by their order (R25), so the index has to be asked for all of
+them.
+
+- **The text is there when the walk ends:** the mirror is written once. While the text is on its way
+  a `setTimeout()` stands between 2 slices, so that it can arrive (PITFALLS.md P104).
+- **It comes later:** the mirror is written with what is known, and once more after the second
+  round. The curtain waits for it (section 3).
+- **Something else has happened meanwhile:** a sheet that script can have edited, or one whose
+  mirror is another one by now, is walked as a whole. When the answer of the cache has come with a
+  template for the sheet, that one is taken (section 12).
+
+On a recorded film page of YouTube the first visit walks 23 609 rules, and 46 966 when the whole
+sheet was walked twice. The text was there in time for its large sheet (19 851 style rules), and too
+late for a smaller one (3544), whose mirror is written twice (29.12.2026). How often it is in time
+on other pages is not counted. Tests: `tests/browser/recover.spec.ts` (150 random sheets give the
+same text as a new walk that knows everything), "only a rule that has lost something is walked
+again" in `tests/e2e/copies.spec.ts`.
 
 ## 7. Inline styles (R41) and attributes (R42)
 
@@ -511,7 +545,9 @@ Such a text needs no rule of its own (DECISIONS.md, D58). So a root has 2 lists:
   is not the sum of its parts always has one, with all its declarations: a property that comes
   twice, a thin box that counts as a line, a mask, a string with a `;` in it.
 - What stays as it is needs no rule: an inline declaration is stronger than our sheets. The texts
-  that need none at all are remembered (5000 at most), so none of them is looked at twice.
+  that need none at all are remembered, so none of them is looked at twice. At 5000 of them, or
+  above 2 000 000 characters in all, they are forgotten and the list begins again (PITFALLS.md
+  P152).
 
 **For both kinds:**
 
@@ -598,7 +634,8 @@ writes the status, and the answer to the popup. When only the counting fails, th
   silence, and the popup said that the page was switching over.
 - Tests in `tests/e2e/odd-pages.spec.ts`, on pages that hide what the engine reads: "what cannot be
   read is counted, and the rest of the page is dark", "an engine that fails 3 times takes everything
-  back and stays away", "a storm of events that look like ours breaks nothing".
+  back and stays away", "a storm of events that look like ours breaks nothing". What cannot be read
+  there is one thing, the `style` of some elements: its getter throws.
 - `tests/e2e/failing.spec.ts` breaks the engine itself: a copy of the extension gets a line in front
   of `engine.js`. From a certain moment on no rule can be read in our world, and 50 new rules come,
   each one a hint of the hook script: after 3 errors the page has its own colours, and a second
@@ -727,7 +764,9 @@ anyway (`inFrame()`: `requestAnimationFrame()`, in a hidden tab `setTimeout()`).
    scratch sheet has put into `caret-color`. A background counts from an alpha of 0.5 on;
 2. read `color` of `body`;
 3. sample a 5 by 5 grid of viewport points with `document.elementsFromPoint`, for each take the
-   first element whose background counts, or the ground;
+   first element whose background counts, or the ground. The element whose background the browser
+   paints on the canvas is passed over: `body`, or `html` when it has one of its own. It lies below
+   everything, also below a layer with a negative `z-index` (PITFALLS.md P151);
 4. put our sheets back;
 5. read one computed value again, then drop the scratch sheet.
 
@@ -754,14 +793,16 @@ a quarter of a window apart, from the top of the page to its end, without the wi
 place the last of these parts in the order of the tree is on top, and where there is none, the
 ground is seen. If light places (above 0.6) add up to half a window height, the verdict is `mixed`.
 What does not count: small things like a white button or a card, a light part under a dark one, one
-with no opacity, and one that lies beside the window. An element that is too small is skipped with
-all that is in it, but what is in one can also be out of its flow: an app that is absolute, floated
-or fixed leaves the `body` 0 px high, or as low as the menu above it. So the `body`, its children
-and every element without an area are gone through, whatever their size. An element that has no box
-is too, up to 3 of them in each other (`display: contents`). The `body` itself is no part: its
-colour is the ground. Only what is shown is asked for its style (PITFALLS.md P99). At most 500
-elements are looked at, those in open shadow roots too, and at most 200 places. A light page never
-gets here, so only dark ones pay for it, with every look. How much is not measured.
+with no opacity, and one that lies beside the window. The `body` itself is no part: its colour is
+the ground. What has an area and is less than half as wide as the window is skipped with all that is
+in it. What is in an element can also be out of its flow, though: an app that is absolute, floated
+or fixed leaves what is around it 0 px high, or as low as the menu above it. So 3 kinds of elements
+are no parts but are gone through: one without an area, one without a box (`display: contents`), and
+one that is wide and low. The last 2 only up to 3 of them in each other. What is in a low one is
+looked at after everything else, so that a page of many low rows does not use up the number of
+elements that are looked at. Only what is shown is asked for its style (PITFALLS.md P99). At most
+500 elements are looked at, those in open shadow roots too, and at most 200 places. A light page
+never gets here, so only dark ones pay for it, with every look. How much is not measured.
 
 One light ground does not mean `light`: one with light letters (above 0.6) in a page whose computed
 `color-scheme` is only dark. That is the edge of a dark page. There the samples and the rest of the
@@ -968,8 +1009,19 @@ it was. So the hash of the whole text is kept as well, and when the page rests i
 each sheet that came from the cache and whose file came over the network (`transferSize` above
 `encodedBodySize`), or that was used last more than 1 hour ago. And for every `<style>` that came
 from the cache: script can have changed the colours of a rule before the engine saw it, through
-`rule.style`, and neither its text nor a report says so. When the hash differs, the sheet is walked
-and the new template stored.
+`rule.style`, and neither its text nor a report says so. When the hash differs, the old entry no
+longer counts and the sheet is walked (`save()` in `src/engine/cache.ts`). What is stored then
+depends on the sheet:
+
+- a linked file, or a text in the page with a template of 30 000 characters or more: the new
+  template, at once;
+- a shorter text in the page: only its key, with an empty `tpl`, as if it had come for the first
+  time. The next visit walks it again and stores its template, and the one after that uses it.
+
+The second is on purpose. A text whose rules script changes to something else on every visit would
+show the colours of the visit before each time, until the page rests. Like this it can happen at
+every second visit at most (`tests/e2e/cache.spec.ts`, "a text in the page whose rules script
+changes to something else on each visit").
 
 **Last use.** The keys of the kept sheets that the page has used go into one last message (`used`).
 Not those that were used within the last hour too, unless they had to be compared. The worker sets
@@ -1145,20 +1197,21 @@ included, and needs no right of the page (fixture F61/strict).
 
 **Limits.** Beyond them a picture stays as it is.
 
-| What                                            | Limit                                                                      |
-| ----------------------------------------------- | -------------------------------------------------------------------------- |
-| pictures of one document that are looked at     | 500, at most 4 at the same time                                            |
-| a file                                          | 2 MB                                                                       |
-| an address                                      | 32 KB (8192 characters where it is sent to the worker)                     |
-| pixels that are decoded                         | 24 000 000, and none when the size of the picture is not found in the file |
-| pictures that are decoded at the same time      | 3, over all tabs                                                           |
-| pixels that are recoloured                      | 2 000 000. A larger picture is only looked at, in a size of 512 px         |
-| the text of an SVG                              | 256 KB                                                                     |
-| a copy under a `data:` address                  | 64 KB. A larger one gets a `blob:` address                                 |
-| `<img>`                                         | 8 px wide and high at least                                                |
-| elements of one rule that are looked at for R69 | 50                                                                         |
-| a picture that gets a shade                     | 200 x 80 px at least, with text in it or on it                             |
-| text on a picture that is looked for            | 5 elements around it, 40 pieces of text in each                            |
+| What                                               | Limit                                                                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| pictures of one document that are looked at        | 500, at most 4 at the same time                                                                                                 |
+| a file                                             | 2 MB                                                                                                                            |
+| an address                                         | 32 KB (8192 characters where it is sent to the worker)                                                                          |
+| the addresses of pictures that can get another one | 4 000 000 characters in all. After that a new address keeps the picture of the page: a page can make a new picture every second |
+| pixels that are decoded                            | 24 000 000, and none when the size of the picture is not found in the file                                                      |
+| pictures that are decoded at the same time         | 3, over all tabs                                                                                                                |
+| pixels that are recoloured                         | 2 000 000. A larger picture is only looked at, in a size of 512 px                                                              |
+| the text of an SVG                                 | 256 KB                                                                                                                          |
+| a copy under a `data:` address                     | 64 KB. A larger one gets a `blob:` address                                                                                      |
+| `<img>`                                            | 8 px wide and high at least                                                                                                     |
+| elements of one rule that are looked at for R69    | 50                                                                                                                              |
+| a picture that gets a shade                        | 200 x 80 px at least, with text in it or on it                                                                                  |
+| text on a picture that is looked for               | 5 elements around it, 40 pieces of text in each                                                                                 |
 
 **Every file once.** A document asks once for each file and use (logo or not, a ground or not).
 The worker does one job per picture at a time and keeps its answers for the browser session in
@@ -1184,7 +1237,8 @@ wait to be shown. The harness takes a page for settled only when it is 0 (TESTIN
 Product rule 3 leaves a dark part of a light page as it is. What stands on it was made for it, so it
 has to keep its colours too: a white button on a dark blue header would become as dark as the
 header. On GitLab the contrast of such a button to its ground was 17.1, and 1.0 after us. The same
-goes for what a page draws there: a white line, the dots of a slider, a label, a logo.
+goes for what a page draws there: a white line, the dots of a slider, a label, a logo, a picture
+with dark or light lines.
 
 What is written: REWRITE-RULES.md, section 19. This section says which elements are looked at, when,
 and within which limits. Tests: `tests/e2e/keep.spec.ts`, fixtures F12 and F63. Code, with
@@ -1193,7 +1247,7 @@ and within which limits. Tests: `tests/e2e/keep.spec.ts`, fixtures F12 and F63. 
 | File                    | What it does                                                              |
 | ----------------------- | ------------------------------------------------------------------------- |
 | `src/engine/keep.ts`    | when there is a look, which buttons keep their colours, and all the rules |
-| `src/engine/drawn.ts`   | which lines, rings, dots, labels and drawings do                          |
+| `src/engine/drawn.ts`   | which lines, rings, dots, labels, drawings and pictures do                |
 | `src/engine/grounds.ts` | the walk over the page, and what an element lies on                       |
 | `src/engine/places.ts`  | the selectors (R75)                                                       |
 
@@ -1218,10 +1272,21 @@ element in it, at most 2 levels down. A `::before` or `::after` that covers it c
 too. A link without a box is no button, and neither are the others of its kind.
 
 **What is drawn** (`shapesIn()`): borders of at least half a pixel, outlines, shadows and gradients
-of an element and of its `::before` and `::after`, small filled boxes, and inline drawings. One of
-each kind of the walk is looked at. What is in a button or a label that keeps its colours has them
-already. A colour counts only if it can be one of ours, because then the page had another one
-(`isOurs()`).
+of an element and of its `::before` and `::after`, small filled boxes, inline drawings, and
+pictures. One of each kind of the walk is looked at, of the `<img>` all. What is in a button or a
+label that keeps its colours has them already. A colour counts only if it can be one of ours,
+because then the page had another one (`isOurs()`).
+
+**Pictures.** A picture counts when it is not the one of the page: one that we have made, or the
+page's own that our filter has turned (`changeOf()` in `src/engine/images.ts`). It can be the
+background of an element, the one of its `::before` or `::after`, or an `<img>`. On a ground that
+stays the page's own comes back (R79). How often another picture was shown or one was turned is
+counted (`picturesShown()`), and a new number is a reason for a look at everything.
+
+**What the page turns around** with a filter is not looked at. The mirror has taken the filter away
+(R58), so a drawing that was dark and turned to white would be dark on dark in its own colours. The
+mark for it is `--dm--turns`. A picture gets its filter back together with its own colours, so only
+one that lies in an element that is turned is left out.
 
 **What it lies on** (`groundOf()`). First the nearest element around it that paints something: a
 colour with an alpha above 0.5, a gradient, a picture. Then what lies below its middle, when the
@@ -1238,11 +1303,14 @@ all around it. If it is a label, the ground is what stays on at least 3 of its 4
 
 | Answer           | When                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| yes              | its colour is one that a light ground never gets from us: darker than what white becomes, or one with an L above 0.5 that we leave as it is. Or all colours of the page that become this one were about as dark, less than 0.06 of L lighter. Or it is a photo that we have not changed                                                                                                                                                 |
+| yes              | its colour is one that a light ground never gets from us: darker than what white becomes, or one with an L above 0.5 that we leave as it is. Or all colours of the page that become this one were about as dark, less than 0.06 of L lighter. Or it is a photo that we have not changed, as an `<img>` or as a background                                                                                                               |
 | no               | the colours of the page that become this one were lighter, or it is a photo that we have made darker                                                                                                                                                                                                                                                                                                                                    |
 | the text decides | some of these colours were lighter and some were not. Or none is known, because the colour is a light one that has no mirror yet, or one of the page's own `light-dark()` (PITFALLS.md P106). A text colour of the ground that is light now and was dark says no, one with an L of 0.94 or more says yes. The text colour of the page itself says nothing: a page that has set none has the white of our dark scheme (PITFALLS.md P137) |
 | most likely no   | some were lighter and some were not, and the text does not tell: most of a page that is not left alone was light                                                                                                                                                                                                                                                                                                                        |
-| not known        | none is known and the text does not tell either, or a background picture of ours lies there. Nothing is done                                                                                                                                                                                                                                                                                                                            |
+| not known        | none is known and the text does not tell either. Or the background there is a picture of ours that has a light plate or was mixed with black for a text (R67), or a drawing whose colours were changed in the sheet itself (R45). Nothing is done                                                                                                                                                                                       |
+
+A background picture of ours with nothing behind its lines is no ground: what lies below it is asked
+(`lookAtPaint()` in `src/engine/grounds.ts`).
 
 The colours of the page that become one of ours come from `sourcesOf()` (REWRITE-RULES.md, section
 13), as in section 10.
@@ -1251,14 +1319,25 @@ The colours of the page that become one of ours come from `sourcesOf()` (REWRITE
 comes later has its colours at once. It is written only if every button that was looked at, and that
 the selector matches, wants it. A rule for what is on one ground is also tried on everything that
 the walk has met and that its selector matches: none of it may lie on a ground that we have changed.
-What is not known does not count against it. A rule that fails this is refused and not tried again.
+What is not known does not count against it. A look at new elements has met only those. So before it
+keeps a new rule it asks the root for everything that the selector matches, 60 visible ones at most
+(`isAllKept()`). When one of them is not in view and its ground is not known, the rule waits for a
+look at everything, which is asked for then. A rule that fails this is refused and not tried again.
 The rules that are there are tried again in every look: when what they are for lies on a ground that
-has changed by now, they are taken back (`review()`).
+has changed by now, they are taken back (`review()`). Which rules there are and which were refused
+is known for each root apart (`knownOf()`): components often have the same selectors on other
+grounds.
 
 **The text in it.** When a new rule is there, the first text in a button or label that it is for is
 read again. If its contrast is below 2.5, it mostly has its colour from outside of the button, where
 it is light now. Then it gets the colour that it had on the page. If that does not help, the rule is
 taken back and refused.
+
+**What would be harder to see.** A dark tick on a strong blue is not a shape that was made for a
+dark ground, and the blue is a little darker with us. So a new rule for a shape is taken back and
+refused when 3 things hold: the best contrast of its colours to the ground is below 3, it was better
+with our colours, and it is more than 0.05 below the one on the page (`isWorse`). Not asked for
+lines and rims that get a fixed colour (R78), and not for pictures.
 
 **When.** Before a paint (`requestAnimationFrame()`), where the browser needs the styles anyway, and
 never while the curtain is down.
@@ -1285,19 +1364,20 @@ P103).
 
 **Limits.**
 
-| What                                        | Limit                                                                                          |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| elements that one look walks over           | 10 000                                                                                         |
-| elements of one kind that are looked at     | 12, of buttons among the first 60                                                              |
-| hidden ones of a kind that are waited for   | 3                                                                                              |
-| what is waited for at a time                | 300 elements out of view and 100 parts that are not shown                                      |
-| the box of a button                         | 8 to 100 px high, up to 520 px wide                                                            |
-| elements in a button that keeps its colours | 30                                                                                             |
-| a label or a dot                            | up to 72 px high and 19 200 square px large, or up to 4 px thin, with at most 8 elements in it |
-| parts of a drawing that are asked           | 12 that are not written alike                                                                  |
-| names in a selector                         | 4 steps up, 8 classes for each                                                                 |
-| the class text that a selector may hold     | 2000 characters                                                                                |
-| rules in one root                           | 500. Then all of them go, and those that a look chooses come again                             |
+| What                                        | Limit                                                                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| elements that one look walks over           | 10 000                                                                                                                                                                                            |
+| elements of one kind that are looked at     | 12, of buttons among the first 60                                                                                                                                                                 |
+| elements that a new rule is tried on        | 60 that are visible, in a look at new elements                                                                                                                                                    |
+| hidden ones of a kind that are waited for   | 3                                                                                                                                                                                                 |
+| what is waited for at a time                | 300 elements out of view and 100 parts that are not shown                                                                                                                                         |
+| the box of a button                         | 8 to 100 px high, up to 520 px wide                                                                                                                                                               |
+| elements in a button that keeps its colours | 30                                                                                                                                                                                                |
+| a label or a dot                            | up to 72 px high and 19 200 square px large, or up to 4 px thin, with at most 8 elements in it                                                                                                    |
+| parts of a drawing that are asked           | 12 that are not written alike                                                                                                                                                                     |
+| names in a selector                         | 4 steps up, 8 classes for each                                                                                                                                                                    |
+| the class text that a selector may hold     | 2000 characters                                                                                                                                                                                   |
+| rules in one root                           | 500. Above that a look takes out those whose elements the page has removed (`dropOld()`), and searches for 50 at most. When that is done the limit is twice the number that is left, at least 500 |
 
 In a test build `looks` in the probe counts the looks and how long they took (TESTING.md, section
 5). What they cost on real pages: STATUS.md, "Cost".

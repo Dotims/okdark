@@ -5,14 +5,14 @@ already dark, sites it cannot process well, and the weak spots of the colour mod
 
 **Read first.** `docs/RUNTIME.md` sections 4 and 10, `docs/COLOR.md` sections 8 and 10,
 `docs/REWRITE-RULES.md` sections 14 and 16, `docs/PITFALLS.md` P12, P31, P95, P107, P114 and P123,
-`docs/DECISIONS.md` D27, D51, D59, D60, D66 to D68, D71, D74 and D75.
+`docs/DECISIONS.md` D27, D51, D59, D60, D66 to D68, D71 and D74 to D76.
 
 **Branches.** What is built came with the branches of the product line (STATUS.md, "Branches").
-Pictures on grounds that were dark already are in work on `feature/keep-lines`.
+What is in work now stands there too.
 
 ## State
 
-On 29.12.2026, in the code of `3ecef3c`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `d911eaa`. What is left to do: STATUS.md, "What is open".
 
 | Task                       | State                                                                                                                                                                                                                                                                                                                                    | Code and tests                                                                                                               |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -27,8 +27,8 @@ On 29.12.2026, in the code of `3ecef3c`. What is left to do: STATUS.md, "What is
 
 One thing was added that this plan did not have: what stands on a part that was dark already keeps
 the colours of the page. Buttons do since `4ce3293` (RUNTIME.md section 16, DECISIONS.md D55),
-lines, frames, dots, labels and logos since `974f7f0` (D75, fixture F63). Pictures there are in work
-on `feature/keep-lines`.
+lines, frames, dots, labels and logos since `974f7f0` (D75, fixture F63), and pictures since
+`106ed99` (D76).
 
 ## Tasks
 

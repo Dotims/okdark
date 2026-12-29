@@ -139,7 +139,11 @@ For each declaration `--x: V` (also `@property --x { initial-value: V }`, R36):
   colour that is walked before the first one with a colour gets no such reset. A template notes the
   lowest level that a definition of each name was written for (section 13). When the document knows
   more by then, a copy of the sheet and a template from an earlier visit are not used but walked
-  (RUNTIME.md, sections 6 and 12). A sheet without copies is not walked again for that.
+  (RUNTIME.md, sections 6 and 12). A sheet without copies is not walked again for that. When a
+  linked one is walked in part a second time, because it has lost a shorthand (R25), the rules that
+  lack a reset by then are walked too. A definition that is the first one with parts of its name
+  (`--z: 1px solid var(--l)`) gets the resets for the parts that it lacks in the same round, and
+  none in a sheet that has lost nothing.
 
 - **R18** If `V` is exactly one `var(--y)` or `var(--y, ...)` token, also emit
   `--x--dmbgc: var(--y--dmbgc)`, `--x--dmbgi: var(--y--dmbgi)`, `--x--dmbdc: var(--y--dmbdc)` so
@@ -272,10 +276,11 @@ width asked for the names.
   declaration (R55).
 
 - Source text comes from `<style>.textContent` (available at once), from the service worker fetch
-  for cross-origin sheets, and for same-origin `<link>` sheets from a fetch of their URL (late, see
-  RUNTIME.md, "Late fix-up"). Constructed sheets have no source text, and none is fetched for a
-  sheet that a readable sheet imports: there the pending longhands stay unmirrored. A rule with a
-  longhand that stays unexplained is counted as `lost` (limit L4).
+  for cross-origin sheets, and for same-origin `<link>` sheets from a fetch of their URL, which
+  begins with the first rule that has lost something (RUNTIME.md, "Late fix-up"). Constructed sheets
+  have no source text, and none is fetched for a sheet that a readable sheet imports: there the
+  pending longhands stay unmirrored. A rule with a longhand that stays unexplained is counted as
+  `lost` (limit L4).
 
 ## 7. Gradients and gradient text
 
@@ -450,8 +455,8 @@ rule later. `BASE` in `src/engine/attributes.ts`:
 - Not registered on purpose, because they have to reach every shape of a drawing: the switches
   `--dm--flip`, `--dm--mixed`, `--dm--line`, `--dm--keep` and `--dm--bar` of R44. They are set at
   the root of a drawing and inherited. The same goes for `--dm--p0`, `--dm--p1` and so on, the
-  pictures of R68: they are set at the root of the document. A kept part (R71) sets `--dm--keep` and
-  its pictures on itself and on everything in it.
+  pictures of R68: they are set at the root of the document. A kept part (R71) sets `--dm--keep` on
+  itself and on everything in it.
 
 ## 11. Inline styles and presentational attributes
 
@@ -679,9 +684,12 @@ of R45 flipped.
 
 A `P` slot is written for every `url()` token but the drawings of R45. A token that section 18 can
 have another picture for (an `http(s):` address, or a `data:` image that is no SVG, up to 32 KB) is
-rendered as `var(--dm--p<N>, <the token>)`, with one name for each token. Every other token, and all
-of them when `processImages` is off, are rendered as they are. The property has no value at first,
-so the page's own picture is seen. A new picture becomes its value, and no mirror is written again.
+rendered as `var(--dm--p<N>, <the token>)`, with one name for each token. In the page the switch of
+a kept part stands around it (R68):
+`if(style(--dm--keep):<the token>;else:var(--dm--p<N>, <the token>))`. Every other token, and all of
+them when `processImages` is off, are rendered as they are. So is a new one when those with a name
+have 4 000 000 characters in all (RUNTIME.md, section 15). The property has no value at first, so
+the page's own picture is seen. A new picture becomes its value, and no mirror is written again.
 
 `<role>` is one character: `b`, `f`, `d`. Slots never nest. Page text that holds one of the three
 control characters is refused by the output gate like open text and counted in `unclosed` (R52), so
@@ -689,11 +697,12 @@ a slot in a template is always ours.
 
 `makeRender(params, { names, keeps })` gives the function that turns template text into CSS text: it
 cuts the text at the slot marks and fills each part, with a memo of 4096 colours per role. `names`
-holds the properties of the `P` slots. With `keeps` every slot but `U` and `P` is filled with the
-pair of R70, which is what the engine does. That function has 2 more: `made()` says what a colour of
-the page becomes, and `sourcesOf()` goes the other way: which colours of the page became this one of
-ours (RUNTIME.md, sections 10 and 16). It lives in the core library and is the only place that calls
-the role transforms at run time.
+holds the properties of the `P` slots. With `keeps`, which is what the engine does, every slot but
+`U` and `P` is filled with the pair of R70, and a `P` slot gets the switch. That function has 2
+more: `made()` says what a colour of the page becomes, and `sourcesOf()` goes the other way: which
+colours of the page became this one of ours (RUNTIME.md, sections 10 and 16). It asks a map that is
+filled with the memo and forgotten with it (PITFALLS.md P154). It lives in the core library and is
+the only place that calls the role transforms at run time.
 
 A template is plain data: `{ head, parts, stats, levels }`. `parts` holds the text of each top-level
 rule, empty for a rule that needs no mirror, so that an edited sheet can replace single rules
@@ -763,7 +772,7 @@ that earlier sheets of the document gave companions to. That is what `levels` is
 | L33 | the filter that R69 makes for a background belongs to a selector, not to a picture                                                                                                                                                                                                                                                                               | where an `@media` or a state like `:hover` puts another picture there, that one is turned too until the next search. At most 50 elements of a rule are looked at, and a class that is set without new elements waits for the next search                                                                                                                                                                                                                                                                                  | accept                                                                                                                                                                                                                                                                                                                                  |
 | L34 | what the style sheet of another site imports from a third site that the page has not used                                                                                                                                                                                                                                                                        | it is not asked for (RUNTIME.md, section 6), so its rules stay light                                                                                                                                                                                                                                                                                                                                                                                                                                                      | accept                                                                                                                                                                                                                                                                                                                                  |
 | L35 | a blocker that stops single files of an origin, or one kind of request only                                                                                                                                                                                                                                                                                      | the extension can ask for such a file: an origin counts as used as soon as the browser has loaded one file from it, and the check of RUNTIME.md, section 6 is a `fetch()` and no request for a style sheet                                                                                                                                                                                                                                                                                                                | accept                                                                                                                                                                                                                                                                                                                                  |
-| L36 | gone: on a ground that stays dark only buttons kept their colours                                                                                                                                                                                                                                                                                                | R76 to R78 do the same for lines, rings, dots, labels, logos and drawings (fixture F63). Left: L37 to L39, L49 and L50, and what is larger than a label, which is ours on purpose                                                                                                                                                                                                                                                                                                                                         | closed                                                                                                                                                                                                                                                                                                                                  |
+| L36 | gone: on a ground that stays dark only buttons kept their colours                                                                                                                                                                                                                                                                                                | R76 to R79 do the same for lines, rings, dots, labels, logos, drawings and pictures (fixture F63). Left: L37 to L39, L49 and L50, and what is larger than a label, which is ours on purpose                                                                                                                                                                                                                                                                                                                               | closed                                                                                                                                                                                                                                                                                                                                  |
 | L37 | a button on such a ground that is higher than 100 px or wider than 520 px, that holds more than 30 elements, or that has a drawing of R45 in it                                                                                                                                                                                                                  | it is not kept and becomes dark                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | accept                                                                                                                                                                                                                                                                                                                                  |
 | L38 | tabs and fields on such a ground                                                                                                                                                                                                                                                                                                                                 | a tab is not kept, because it belongs to what lies above or below it. A field gets only the line of R73                                                                                                                                                                                                                                                                                                                                                                                                                   | accept                                                                                                                                                                                                                                                                                                                                  |
 | L39 | a ground that does not tell if it was as dark on the page: a background picture of ours, a light colour that has no mirror yet, a colour that the page itself has written with `light-dark()` (PITFALLS.md P106). One that comes from light and from dark colours while its text says nothing counts as one that was light                                       | what is on it gets our colours                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | accept                                                                                                                                                                                                                                                                                                                                  |
@@ -1434,7 +1443,16 @@ into its negative is a new fault.
     replaces the natural size of the picture too, so the density is the width of the new picture
     divided by the natural width of the old one, and 1 for an SVG.
 
-  - A background has the property in its `P` slot (section 13) already, in every mirror.
+  - A background has the property in its `P` slot (section 13) already, in every mirror. The
+    declaration asks for the switch of R71 itself:
+
+    ```css
+    background-image: if(style(--dm--keep): url('b.png') ; else: var(--dm--p0, url('b.png')));
+    ```
+
+    So an element of a kept part shows the picture of the page, also one that comes later, and no
+    rule has to name a picture (DECISIONS.md, D76). `if()` is in Chrome since version 137.
+
   - The `#fragment` of an address is kept, because it can choose a part of an SVG file.
 
 - **R69 a file that the page may not read.** What stands in our sheets the page can read, a copy of
@@ -1465,12 +1483,12 @@ into its negative is a new fault.
 ## 19. Parts that keep the colours of the page
 
 A dark part of a light page stays as it is (product rule 3). So what was made for it has to keep its
-colours too: a white button, a white line, a label, a logo. Which elements are looked at, when, and
-what they lie on is in RUNTIME.md, section 16. This section says what is written. Code:
-`src/core/template/slots.ts` (R70), `src/engine/keep.ts` (R71 to R74, R77 and R78),
+colours too: a white button, a white line, a label, a logo, a picture. Which elements are looked at,
+when, and what they lie on is in RUNTIME.md, section 16. This section says what is written. Code:
+`src/core/template/slots.ts` (R70), `src/engine/keep.ts` (R71 to R74, R77 to R79),
 `src/engine/places.ts` (R75) and `src/engine/drawn.ts` (R76). Tests:
 `tests/unit/template/slots.test.ts`, `tests/e2e/keep.spec.ts`, fixtures F12 and F63. Why it is like
-this: DECISIONS.md, D55 and D75.
+this: DECISIONS.md, D55, D75 and D76.
 
 - **R70 every colour that we change stands beside the one of the page:**
   `light-dark(<the one of the page>,<ours>)`. The base sheet makes every element dark (section 10),
@@ -1493,11 +1511,9 @@ this: DECISIONS.md, D55 and D75.
   section.dark > div.row > a.btn.white {
     color-scheme: light !important;
     --dm--keep: ;
-    --dm--p4: initial;
     & * {
       color-scheme: light !important;
       --dm--keep: ;
-      --dm--p4: initial;
     }
   }
   ```
@@ -1506,9 +1522,9 @@ this: DECISIONS.md, D55 and D75.
     in the part, because an element in there can have a scheme of its own.
   - `--dm--keep`, set to nothing, takes back what is no colour. What is written for a filter (R58)
     or for a picture (R67 to R69) stands in `var(--dm--keep, ...)` for this.
-  - Each background picture of ours in the part (`--dm--p<N>`, R68) is set to `initial`. Then the
-    `P` slot falls back to the address of the page. A drawing of R45 cannot be taken back, because
-    its text was changed, so a button with one is not kept.
+  - The background pictures in the part ask for the same switch in their own declarations (R68). A
+    drawing of R45 cannot be taken back, because its text was changed, so an element with one in it
+    is not kept as a whole.
 
 - **R72 which buttons.** The first row that fits:
 
@@ -1561,12 +1577,20 @@ this: DECISIONS.md, D55 and D75.
   | a border of something that is wider than half of the window. Or of something that stays, on a ground that has changed                                                                                 | itself, or the ground below                                 | R78 for its lines                                                                                                                                     |
   | a border, an outline, a ring made of a shadow, a faint gradient                                                                                                                                       | a ground that stays                                         | R71 when it is as small as a label, else R77                                                                                                          |
   | the same in a `::before` or `::after`, and a small fill there                                                                                                                                         | its element, or the ground below                            | R77 for the pseudo element alone                                                                                                                      |
+  | a picture of ours with nothing behind its lines, or one of the page that our filter turns: a background, also of a `::before` or `::after`, or an `<img>`. Of any size                                | a ground that stays, or a fill of its own that stays        | R79                                                                                                                                                   |
+  | the same with a light plate                                                                                                                                                                           | the same                                                    | R79 when the element is no larger than a label. When a larger one is among the pictures of its kind, all of them stay ours                            |
 
   What stays ours:
   - light panels, cards and menus: they are larger than a label. A menu that hangs out of a dark bar
     is not on that bar;
   - labels that make up a panel together, like the cells of a white table: 4 or more, in a common
     box of more than 19 200 square px that they cover by more than half (`isPanel()`);
+  - a drawing, a line or a label that the page turns around with a filter, and a picture in an
+    element that is turned (RUNTIME.md, section 16);
+  - a picture that was mixed with black for the text on it (R67);
+  - a shape that would be harder to see in its own colours, because its ground is not just the one
+    of the page: a dark tick on a strong blue (RUNTIME.md, section 16, "What would be harder to
+    see");
   - fields with a fill, tabs that go on in the page, and everything on a ground that has changed or
     is not known.
 
@@ -1593,3 +1617,21 @@ this: DECISIONS.md, D55 and D75.
   (`border-bottom-color: rgb(255, 255, 255) !important`). A line between a ground that stays and one
   that has turned dark must not stand out more than the one that we had drawn, else the rule is
   taken back.
+
+- **R79 only the picture.** The element gets the switch and no light scheme, and what is in it and
+  its pseudo elements have it no more:
+
+  ```css
+  :is(section.dark > div.pier) {
+    --dm--keep: ;
+    :where(&) > *,
+    :where(&)::before,
+    :where(&)::after {
+      --dm--keep: initial;
+    }
+  }
+  ```
+
+  Then its background is the one of the page (R68), and an `<img>` has its own picture and filter
+  back (R68, R69). For a pseudo element it is `:is(S)::before { --dm--keep: ; }`. The `:is()` makes
+  it another key than the rule for the lines of the same element (R77), so an element can have both.

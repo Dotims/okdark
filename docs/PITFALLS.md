@@ -956,10 +956,10 @@ is compared with the rules (RUNTIME.md, sections 6 and 12).
 
 **P133. A question that is put to `html` gets the answer of the page.**
 You see: on a page that was open before the extension came, okdark says that Chrome darkens pages by
-itself, and does nothing. Why: the probe for Chrome's flag is a rule for `:root`. A page can have
-a heavier rule for `html` with `!important`, or a transition, whose start value is read then (P31).
-Do: 3 ids in the selector, `transition: none`, and a test with pages that are open already, not only
-with new ones.
+itself, and does nothing. Why: the probe for Chrome's flag is a rule for `:root`. A page can have a
+heavier rule for `html` with `!important`, or a transition, whose start value is read then (P31).
+Do: 3 ids in the selector that no page has (P150), `transition: none`, and a test with pages that
+are open already, not only with new ones.
 
 **P134. A new field of the status does not arrive in the tests.**
 You see: a test gets `undefined` for a field that the popup shows. Why: the report of a page is not
@@ -1041,7 +1041,8 @@ change slowly is light, and turns dark in one step" in `tests/e2e/native.spec.ts
 **P146. Right after the installation the worker writes the settings once more.**
 You see: a test saves settings of its own at once, and now and then they are lost. Why: `setUp()`
 reads what is stored, checks it and writes it back. Do: wait until both content scripts are
-registered, which comes after it.
+registered, which comes after it. `launchWithExtension()` in `harness/extension.mjs` waits until
+there are settings in the store.
 
 **P147. A text of the page can be long enough to break a small piece of code.**
 You see: a page stands still, or a `RangeError` stops the walk of a sheet. Why: `/^\d*\.?\d+$/`
@@ -1056,3 +1057,56 @@ You see: a test sets the quota of an origin to 1 byte with `Storage.overrideQuot
 what the page stores is kept all the same. Why: Chrome does not count again right after a write. Do:
 let the test with the full disk be the first one of its file, before anything was stored
 (`tests/e2e/cache.spec.ts`).
+
+## Found by the second review of the engine and with the pictures on dark grounds
+
+**P149. A document refuses a constructed sheet of another one.**
+You see: a page turns white after script has moved a component into an `<iframe>`. Why: the shadow
+root goes to the other document with its host, and `adoptedStyleSheets` throws there for a sheet
+that was made here. Every change in the page tried it again, and after 3 errors the engine gives up.
+Do: compare `ownerDocument` before a sheet is adopted (`reconcile()`), and look at the root again
+when it comes back, because the move has taken its sheets. Test: "a component that script moves into
+another document, and back again" in `tests/e2e/edits.spec.ts`.
+
+**P150. An id in `:not()` that is there for its weight can be the id of a page.**
+You see: on a page with `<html id="a">` okdark says that Chrome darkens pages by itself, and does
+nothing. Why: the probe was `:root:not(#a#a#a)`. So the rule fits nothing there, and the answer is a
+colour of the page. Do: take a name that no page has (`#okdark`). Test: the page `named` in "what a
+page does with its root is not taken for a browser that darkens pages" (`tests/e2e/edits.spec.ts`).
+
+**P151. The ground of `body` is painted below everything, and `elementsFromPoint()` does not say so.**
+You see: a page with a dark layer behind its text counts as light. Why: the layer has a negative
+`z-index`, so `body` comes before it in the list. But the browser paints the ground of `body` on the
+canvas, as long as `html` has none, and the layer covers it. Do: pass over the element whose ground
+is on the canvas (`lightnessAt()` in `src/engine/native.ts`). Test: the page `edge-layer` in
+`tests/e2e/native.spec.ts`.
+
+**P152. A limit on how many texts are kept is no limit on how much.**
+You see: nothing at first, but the memory of a page grows. Why: the text of a `style` or the address
+of a picture can hold the whole picture, and a page can make a new one every second. 5000 texts of
+100 KB are 500 MB. Do: count characters as well (`MOST_IDLE_LENGTH` in `src/engine/inline.ts`,
+`MAX_TOKENS` in `src/engine/sheets.ts`). Worked out, not seen on a page.
+
+**P153. A rule that names what is shown now is another one at the next look.**
+You see: a picture in a kept button changes back and forth. Why: the rule was made from what the
+button showed, and it changed what the button shows. Do: let the declaration hold both and set a
+switch (DECISIONS.md D76).
+
+**P154. To search a whole list for one answer is cheap once, and not for each element.**
+You see: on the page F47 `sourcesOf()` takes 190 of 340 ms. Why: it went through all colours that
+the page has, for each new element. Do: fill a map from the result to its sources at the time when
+the colour is made (`makeRender()` in `src/core/template/slots.ts`).
+
+**P155. A frame of the same site paints also when it is not shown, one of another site does not.**
+You see: a test for "nothing is painted" in a frame with `display: none` finds that the frame gets
+its animation frames. Do: load the frame from another site (`localhost` against `127.0.0.1`), as
+"what the page removes while nothing is painted is let go" in `tests/e2e/keep.spec.ts` does.
+
+**P156. A white button in a test page that touches the next part is taken for a tab.**
+You see: a button does not keep its colours, and only in the test. Why: what goes on right above or
+below in the same colour is a tab (REWRITE-RULES.md R72). Do: give the parts of the page some room.
+
+**P157. 2 visits of one page with one build do not give the same bytes.**
+You see: a comparison of 2 builds shows differences everywhere. Why: the number in a name like
+`--dm--p7` follows the order in which the sheets were walked, and the rules for `style=""` follow
+the script of the page. Do: compare 2 visits with the same build first, and take the numbers out.

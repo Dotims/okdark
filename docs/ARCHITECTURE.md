@@ -115,15 +115,15 @@ Node.
 
 Manifest V3, Chrome only in v1.
 
-| Key                      | Value                                                          | Why                                                                     |
-| ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `permissions`            | `storage`, `scripting`, `declarativeContent`                   | settings. Runtime registration. The icon of a site that is off          |
-| `host_permissions`       | `<all_urls>`                                                   | content scripts everywhere, fetching cross-origin CSS text and pictures |
-| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`) | hotkeys. They are suggestions: STATUS.md, open question 5               |
-| `minimum_chrome_version` | `140`                                                          | we test only on current Chrome. What the mirrors need exists since 131  |
-| `action`                 | popup                                                          |                                                                         |
-| `options_ui`             | options page, `open_in_tab: true`                              |                                                                         |
-| `incognito`              | `spanning` (default)                                           |                                                                         |
+| Key                      | Value                                                          | Why                                                                                                  |
+| ------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `permissions`            | `storage`, `scripting`, `declarativeContent`                   | settings. Runtime registration. The icon of a site that is off                                       |
+| `host_permissions`       | `<all_urls>`                                                   | content scripts everywhere, fetching cross-origin CSS text and pictures                              |
+| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`) | hotkeys. They are suggestions: STATUS.md, open question 5                                            |
+| `minimum_chrome_version` | `140`                                                          | we test only on current Chrome. What the mirrors need exists since 137: `if()`, REWRITE-RULES.md R68 |
+| `action`                 | popup                                                          |                                                                                                      |
+| `options_ui`             | options page, `open_in_tab: true`                              |                                                                                                      |
+| `incognito`              | `spanning` (default)                                           |                                                                                                      |
 
 No `tabs` permission: with host permissions the popup can read the active tab URL. Pictures (M8)
 needed no new permission. No remote code, no analytics, no `web_accessible_resources`.

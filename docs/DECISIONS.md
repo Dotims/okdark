@@ -1363,11 +1363,33 @@ writes all rules together (RUNTIME.md, section 16; REWRITE-RULES.md, R76 to R78)
 Only what is small is kept with its fill. A light panel, a card or a menu on a dark part stays ours,
 because light areas are what the extension is there to remove.
 
-Evidence: fixture F63 with 31 probes, and `tests/e2e/keep.spec.ts`. What changed on real pages, and
-where it does not work yet: STATUS.md, "Known defects".
+Evidence: fixture F63, then with 31 probes, and `tests/e2e/keep.spec.ts`. What changed on real
+pages, and where it does not work yet: STATUS.md, "Known defects".
 
 Price: a look asks more than before, and a kind of elements that is mixed can be judged by its first
 one alone. `engine.js` has grown by about 10 KB (STATUS.md, "Cost").
+
+## D76. The mirror of a picture asks for the switch, no rule names a picture
+
+On a ground that stays a picture of ours has to give way to the one of the page (REWRITE-RULES.md,
+R79). Until `106ed99` a rule for a kept button took each picture of ours back by its name
+(`--dm--p4: initial`), and the names were those that the look had found.
+
+That had 2 faults. The next look saw the picture of the page there, so it wrote the same rule
+without the name, and the picture of ours came back: it changed with every look. And a picture that
+was ready after the look, or in a button that came later, was not named at all.
+
+Now every declaration with such a picture holds both, and the switch chooses:
+`if(style(--dm--keep):<theirs>;else:<ours>)` (R68). A rule sets the switch and knows nothing about
+pictures.
+
+Evidence: "pictures on a ground that stays are the ones of the page, also when they come later" and
+"the picture in a kept button is the one of the page at every look" in `tests/e2e/keep.spec.ts`,
+and 11 probes of fixture F63.
+
+Price: each `url()` that can get another picture stands in the mirror twice, the one of the page and
+the one that stands in for ours until it is there. The mirrors need `if()`, which Chrome has since
+version 137. The lowest version of okdark is 140.
 
 ## Later (not planned in detail)
 
