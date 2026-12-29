@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useEffectEvent, useId, useRef } from 'react';
 import type { PresetName } from '../../../core/color/roles.ts';
 import { box } from '../draw.ts';
+import { giveKeys, keepKeys } from '../hooks.ts';
 import type { Machine } from '../machine.ts';
 import { LAST, NAMES, nextName } from '../scale.ts';
 import { DIAL, HOME, LEADERS, elbow } from './shape.ts';
@@ -49,7 +50,7 @@ export function DialControl({ machine, mark, value, preset, onMark, onPreset, on
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (hand.current || event.button) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    range.current!.focus({ preventScroll: true, focusVisible: false });
+    giveKeys(range.current!);
     onOver(null);
     const x = machine.holdDial(onMark);
     const trail = [{ time: event.timeStamp, x }];
@@ -87,6 +88,9 @@ export function DialControl({ machine, mark, value, preset, onMark, onPreset, on
   }
 
   const onWheel = useEffectEvent((event: WheelEvent) => {
+    // a page that scrolls, by more than a rounded pixel, keeps the wheel until the dial was taken
+    const { scrollHeight, clientHeight } = document.documentElement;
+    if (scrollHeight - clientHeight > 1 && document.activeElement !== range.current) return;
     event.preventDefault();
     if (hand.current) return;
     const { deltaX, deltaY } = event;
@@ -110,6 +114,7 @@ export function DialControl({ machine, mark, value, preset, onMark, onPreset, on
         ref={grip}
         className="grip"
         style={box(-reach, -reach, 2 * reach, 2 * reach)}
+        {...keepKeys}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onDrop}

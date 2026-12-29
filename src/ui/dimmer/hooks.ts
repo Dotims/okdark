@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, PointerEvent, SyntheticEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, SyntheticEvent } from 'react';
 import { createMachine } from './machine.ts';
 import type { Places } from './machine.ts';
 
@@ -12,6 +12,20 @@ export function useMachine({ mark, lever, face }: Places, on: boolean) {
   }, [machine, on]);
   return machine;
 }
+
+/** A part of the drawing was taken: the keys go to its input now, and the first of them brings the ring. */
+export function giveKeys(input: HTMLInputElement) {
+  input.focus({ preventScroll: true, focusVisible: false });
+  input.addEventListener('keydown', showRing, { once: true });
+}
+
+function showRing(this: HTMLInputElement) {
+  this.blur();
+  this.focus({ preventScroll: true, focusVisible: true });
+}
+
+/** Without it the browser takes the keys away again, because the part itself cannot have them. */
+export const keepKeys = { onMouseDown: (event: MouseEvent) => event.preventDefault() };
 
 const partOf = ({ target }: SyntheticEvent) =>
   (target as Element).closest<HTMLElement>('[data-part]')?.dataset.part ?? null;

@@ -7,6 +7,7 @@ const EMPTY = {
     verdict: null,
     native: false,
     chromeFlag: false,
+    rival: false,
     degraded: false,
     gaveUp: false,
     counts: {},

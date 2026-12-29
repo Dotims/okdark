@@ -175,10 +175,12 @@ const keysOf = ({ checks, openOptions }: PopupState): Key[] => [
 ];
 
 /** What there is to decide about the page. */
-function asksOf({ line, site, reload, openFlag }: PopupState): StripKey[] {
+function asksOf({ line, site, status, reload, openFlag }: PopupState): StripKey[] {
   const asks: StripKey[] = [];
   if (line.action === 'reload') asks.push({ label: 'Reload', run: reload });
   if (line.action === 'flag') asks.push({ label: 'Open flag', run: openFlag });
+  // it is dark because of the other extension
+  if (status?.rival) return asks;
   if (site?.native === 'left') asks.push({ label: 'Darken anyway', run: site.darken });
   if (site?.native === 'darkened') asks.push({ label: 'Leave as it is', run: site.leave });
   return asks;

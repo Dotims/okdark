@@ -1,6 +1,6 @@
 import { DEFAULTS, PRESETS } from '../../core/color/roles.ts';
 import type { Params, PresetName } from '../../core/color/roles.ts';
-import { DARKNESS_MAX, PRESET_ORDER, PRESET_PARAMS, groundHex } from '../look.ts';
+import { LIGHTEST, PRESET_ORDER, PRESET_PARAMS, groundHex } from '../look.ts';
 
 /** One mark of the scale: a grey that pages can have, and the parameter A that gives it. */
 export type ScaleMark = { hex: string; A: number };
@@ -19,7 +19,7 @@ function pick(thousandths: number[]): number {
 /** Every grey that can be told from the next one, from the lightest ground to black. */
 export const MARKS: readonly ScaleMark[] = [
   ...Map.groupBy(
-    Array.from({ length: DARKNESS_MAX + 1 }, (_, i) => DARKNESS_MAX - i),
+    Array.from({ length: LIGHTEST * 1000 + 1 }, (_, i) => LIGHTEST * 1000 - i),
     (thousandths) => hexOf(thousandths / 1000),
   ),
 ].map(([hex, all]) => ({ hex, A: pick(all) }));
@@ -35,7 +35,6 @@ export const markOf = (A: number) =>
 
 /** The names on the scale. Contrast has the ground of Default, so both stand at one mark. */
 export const NAMES = PRESET_ORDER.map((name) => ({ ...name, mark: markOf(PRESETS[name.value].A) }));
-export type ScaleName = (typeof NAMES)[number];
 
 /** The preset that the look is now, whatever it was made from. */
 export const nameOf = (params: Params): PresetName | null =>

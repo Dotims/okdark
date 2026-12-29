@@ -114,15 +114,15 @@ Node.
 
 Manifest V3, Chrome only in v1.
 
-| Key                      | Value                                                            | Why                                                                        |
-| ------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `permissions`            | `storage`, `unlimitedStorage`, `scripting`, `declarativeContent` | settings, cache size, runtime registration, the icon of a site that is off |
-| `host_permissions`       | `<all_urls>`                                                     | content scripts everywhere, fetching cross-origin CSS text and pictures    |
-| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`)   | hotkeys. They are suggestions: STATUS.md, open question 5                  |
-| `minimum_chrome_version` | `140`                                                            | we test only on current Chrome. What the mirrors need exists since 131     |
-| `action`                 | popup                                                            |                                                                            |
-| `options_ui`             | options page, `open_in_tab: true`                                |                                                                            |
-| `incognito`              | `spanning` (default)                                             |                                                                            |
+| Key                      | Value                                                            | Why                                                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `permissions`            | `storage`, `unlimitedStorage`, `scripting`, `declarativeContent` | settings. Chrome does not drop the cache when space gets short (if that is worth a permission: STORE.md, section 8). Runtime registration. The icon of a site that is off |
+| `host_permissions`       | `<all_urls>`                                                     | content scripts everywhere, fetching cross-origin CSS text and pictures                                                                                                   |
+| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`)   | hotkeys. They are suggestions: STATUS.md, open question 5                                                                                                                 |
+| `minimum_chrome_version` | `140`                                                            | we test only on current Chrome. What the mirrors need exists since 131                                                                                                    |
+| `action`                 | popup                                                            |                                                                                                                                                                           |
+| `options_ui`             | options page, `open_in_tab: true`                                |                                                                                                                                                                           |
+| `incognito`              | `spanning` (default)                                             |                                                                                                                                                                           |
 
 No `tabs` permission: with host permissions the popup can read the active tab URL. Pictures (M8)
 needed no new permission. No remote code, no analytics, no `web_accessible_resources`.
@@ -335,6 +335,9 @@ Engine to hook: one event, `okdark:style` on `document`, before every question f
 Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, section 9).
 
 ## 8. Trust and privacy
+
+[STORE.md](STORE.md) says the same in plain words for the store and its privacy policy. A change
+here changes it too.
 
 - The page's own script cannot reach the isolated world or any `chrome` API.
 - The engine runs inside the page's renderer process. If that process is compromised, the attacker

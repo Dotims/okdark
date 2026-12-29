@@ -41,7 +41,7 @@ const stylesOfAll = () =>
   [document.documentElement, document.body].filter(Boolean).map((one) => getComputedStyle(one));
 
 /** Has the page a filter over everything that turns dark and light around? */
-export const isTurned = () => stylesOfAll().filter(({ filter }) => isTurning(filter)).length === 1;
+const isTurned = () => stylesOfAll().filter(({ filter }) => isTurning(filter)).length === 1;
 /** The same while our mirrors are there: they take such a filter away. */
 const mayBeTurned = () => stylesOfAll().some((style) => style.getPropertyValue(TURNS));
 
@@ -107,13 +107,16 @@ export function isSurelyLight(
   return isFrom('fg', settled(body, 'color'), (lightness) => lightness <= LIGHT);
 }
 
+/** `turns`: the page is what it is by turning all its colours around. */
+type Found = { verdict: Verdict | 'mixed'; turns: boolean };
+
 /** Looks at the page as it is without us. Nothing is painted in between. */
-export function measure(): Verdict | 'mixed' {
+export function measure(): Found {
   const now = Array.from(document.adoptedStyleSheets);
   const still = ownSheet(STILL);
   document.adoptedStyleSheets = [...now.filter((sheet) => !isOurs(sheet)), still];
   try {
-    return look();
+    return { verdict: look(), turns: isTurned() };
   } finally {
     document.adoptedStyleSheets = [...now, still];
     // applied while transitions are off, so the page does not animate back

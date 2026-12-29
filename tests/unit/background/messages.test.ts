@@ -36,6 +36,7 @@ const STATUS = {
   native: false,
   verdict: null,
   chromeFlag: false,
+  rival: false,
   degraded: true,
   gaveUp: false,
   counts: { ok: 3, failed: 1 },

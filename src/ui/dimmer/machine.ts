@@ -103,10 +103,11 @@ class Lever extends Body {
   }
 }
 
-/** The strip of the display, in faces. */
+/** The strip of the display. It does not swing: the next of its 4 faces would flash at the edge. */
 class Drum extends Body {
   step() {
-    this.push(900 * (this.aim - this.x) - 46 * this.v);
+    this.push(900 * (this.aim - this.x) - 56 * this.v);
+    this.wall(0, 3, 0);
   }
   rest() {
     return this.settle(this.aim, 0.001, 0.02);

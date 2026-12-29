@@ -17,7 +17,7 @@ Read this first in every session. Update it last, in the same branch as the work
   `pnpm bench` misses the budgets for the walk, a later visit, large mirrors, the style and the
   longest task (section "Bench"). Everything else that was run passes.
 - **Waits for the owner:** which size budget holds (open question 1), and if the look that is being
-  built shall stay (4). Questions 2, 3 and 5 to 8 block nothing.
+  built shall stay (4). Questions 2, 3 and 5 to 9 block nothing.
 
 ### Branches
 
@@ -52,7 +52,7 @@ for the owner.
 | M6  | Performance         | in progress | built: faster walk, no layouts for our own sheets, copies of a sheet, the cache, inline styles that share a rule, the bench. Open: the budgets that the bench misses                                                    |
 | M7  | Robustness          | in progress | built: native dark detection, "Check this page", giving up after 3 errors with its tests, "Copy report", buttons on dark grounds, the presets. Open: the pair rule, the tuning of lines, lines and dots on dark grounds |
 | M8  | Images              | built       | changed on 29.12.2026: after a security review, and for photos beside a text. Engine over its size budget                                                                                                               |
-| M9  | Release             | in progress | built: the check of the package (`pnpm release`)                                                                                                                                                                        |
+| M9  | Release             | in progress | built: the check of the package (`pnpm release`), the texts for the store ([STORE.md](STORE.md))                                                                                                                        |
 
 States: not started, in progress, built (every task has its code, the note says which acceptance
 check is open), done (all acceptance checks pass), blocked (say on what).
@@ -100,7 +100,8 @@ check is open), done (all acceptance checks pass), blocked (say on what).
   R30, R41, R43, R45 and R46. Text on pictures is measured from painted pixels. A flag and the sign
   of an app keep their colours (`1820579`, R64).
 - **M9 so far.** `pnpm release` makes the zip, looks at what is in it and tries it in a new browser
-  (`9946f1a`, TESTING.md section 2).
+  (`9946f1a`, TESTING.md section 2). The texts for the store and the privacy policy are in
+  [STORE.md](STORE.md).
 
 ### What is open
 
@@ -128,9 +129,12 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 - **M8.** The limit L26 (a preset does not reach pictures) of REWRITE-RULES.md is still to be
   solved, the others are accepted. The 3 points that were open here after the security review are
   solved in `3bcfcc7`, each with a test.
-- **M9.** Everything but the check of the package: the name, a full run on a clean clone, the texts
-  for the store, the version. For its security part: the last review by a second reader was about
-  the pictures and what came before them. The cache (`src/engine/cache.ts`,
+- **M9.** The name, a full run on a clean clone, the version, the pictures for the store, and what
+  STORE.md, section 8, leaves to the owner: where the privacy text stands, a notice at the first
+  start, `unlimitedStorage`. The keys of the cache hold addresses, also those of pages (`idOf()` in
+  `src/engine/sheets.ts`): a hash would do as well, and the privacy text would be shorter. "Reset"
+  empties neither the cache nor the list of dark sites. For its security part: the last review by a
+  second reader was about the pictures and what came before them. The cache (`src/engine/cache.ts`,
   `src/background/cache-db.ts`) and the rules for parts of a `style` text (`src/engine/inline.ts`)
   are newer and still need one before a release.
 - **Never tested, in any milestone:** a page that Chrome really prerenders, the look of the toolbar
@@ -578,6 +582,10 @@ limit L24). The filters of 38 sites were read for R58.
    can load a file, one request from inside the page finds it out (D49). And the worker fetches
    pictures of other hosts that the page shows, without credentials, once per browser session. Shall
    the rule name them, or shall one of them go?
+9. **The store.** What only the owner can decide is in STORE.md, section 8, each with a proposal:
+   the public address of the privacy text, a notice with a button at the first start (by the letter
+   the store asks for one), the permission `unlimitedStorage`, the name and the address that
+   everybody sees, and if the first version is "unlisted".
 
 ## Plan corrections
 
@@ -1118,3 +1126,5 @@ evidence (command and output), and which doc was fixed.
   `8ce05c0`. Flags keep their colours, `1820579`. A faster colour, `22882b8`. The bench, `1fa7f7b`,
   `48da85c` and `569bc1b`. The check of the package, `9946f1a`. All docs brought in line with the
   code of `54cba75`.
+- 29.12.2026. The texts for the store written, `docs/STORE.md`. What they say about data was looked
+  up in the code, and what the store asks for in its docs.
