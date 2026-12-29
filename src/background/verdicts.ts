@@ -31,3 +31,6 @@ export function putVerdict(host: string, verdict: Verdict): Promise<void> {
     await browser.storage.local.set({ verdicts: withVerdict(verdicts, host, verdict, Date.now()) });
   });
 }
+
+export const clearVerdicts = (): Promise<void> =>
+  next(() => browser.storage.local.remove(['verdicts']));

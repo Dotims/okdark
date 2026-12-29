@@ -116,6 +116,8 @@ export type Messages = {
   'status.get': { req: { t: 'status.get' }; res: Status };
   // extension pages to worker
   'site.set': { req: { t: 'site.set'; host: string; rule: SiteRule | null }; res: void };
+  /** Forgets what was worked out about the pages. The settings stay. */
+  'data.clear': { req: { t: 'data.clear' }; res: true };
 };
 
 export type MessageType = keyof Messages;

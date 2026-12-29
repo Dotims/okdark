@@ -495,6 +495,29 @@ test('cache and verdicts belong to the origin that sent them', async () => {
   expect(verdicts).toEqual({ 'site.test': { v: 'dark', at: expect.any(Number) } });
 });
 
+test('the options page deletes what is kept about the pages, and no setting', async () => {
+  await save({ sites: rules('off.test') }, { not: ['*://*.off.test/*'] });
+  const page = await visit(at('site.test'));
+  await sendFrom(page, { t: 'cache.put', sheets: { x: { fp: 'f', tpl: 't' } }, used: [] });
+  await sendFrom(page, { t: 'verdict.put', v: 'dark' });
+  const kept = async () => [
+    (await sendFrom(page, { t: 'cache.get' })) !== null,
+    'verdicts' in (await panel.evaluate(() => chrome.storage.local.get())),
+  ];
+  expect(await kept()).toEqual([true, true]);
+
+  // a website cannot ask for it
+  await sendFrom(page, { t: 'data.clear' }).catch(() => {});
+  expect(await kept()).toEqual([true, true]);
+
+  const options = await ext.context.newPage();
+  await options.goto(`chrome-extension://${ext.id}/options.html#general`);
+  await options.getByRole('button', { name: 'Delete what is kept' }).click();
+  await expect(options.getByRole('status')).toHaveText([/^$/, /^Deleted/]);
+  expect(await kept()).toEqual([false, false]);
+  expect(await settings()).toEqual({ ...DEFAULT_SETTINGS, sites: rules('off.test') });
+});
+
 test('the badge marks a degraded page and goes with it', async () => {
   const page = await visit(at('site.test'));
   const status = {

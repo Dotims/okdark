@@ -41,12 +41,13 @@ label.line {
   margin-top: 8px;
 }
 
-.file {
+/* The keys on the plate, and beside them what there is to read about them. */
+.beside {
   display: grid;
   grid-template-columns: var(--col) minmax(0, 1fr);
 }
 
-.file h2 {
+.beside h2 {
   grid-column: 1 / -1;
 }
 
@@ -80,6 +81,10 @@ label.line {
   min-height: 34px;
   margin-right: 8px;
   padding-block: 7px;
+}
+
+.kept {
+  max-width: 560px;
 }
 
 .answer .key {
