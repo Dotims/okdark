@@ -16,7 +16,7 @@ import { printColumns, printFailure, printLine } from './terminal.mjs';
 import { openVariant } from './variants.mjs';
 
 const OUT = path.join(import.meta.dirname, 'out/tune');
-const PARAMETERS = 'A K M BC T S FC FU B0 B1 DC BW'.split(' ');
+const PARAMETERS = 'A K M BC T S FC FU B0 B2 B3'.split(' ');
 const TALLEST = 3000;
 const LONG = 120;
 const PATIENCE = 8000;

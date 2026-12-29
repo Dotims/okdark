@@ -2,6 +2,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { launchWithExtension } from '../../harness/extension.mjs';
+import { readProbe } from '../../harness/probe.mjs';
 import { literalOut, PRESETS } from '../../src/core/color/roles.ts';
 
 // What the engine writes for a sheet is kept for the next visit (docs/RUNTIME.md section 12).
@@ -91,6 +92,10 @@ async function stay(path: string) {
 const colorOf = (page: Page, selector = '#a') =>
   page.locator(selector).evaluate((element) => getComputedStyle(element).backgroundColor);
 
+/** The cover hides the background pictures of the page by their size. */
+const isCovered = (page: Page) =>
+  page.evaluate(() => getComputedStyle(document.body).backgroundSize !== 'auto');
+
 const html = (head: string, body = '<div id="a">a</div>') => ({
   body: `<!doctype html><title>t</title>${head}${body}`,
 });
@@ -170,6 +175,28 @@ test('a hidden sheet has its mirror before its text comes', async () => {
   const { page, work } = await visit('/hidden.html');
   expect(await colorOf(page)).toBe(WHITE);
   expect(work).toMatchObject({ walks: 0, recalls: 1 });
+  expect(await isCovered(page), 'until the text comes').toBe(false);
+});
+
+test('a page is not covered until a slow sheet comes whose mirror is known', async () => {
+  foreign['/slow.css'] = { body: sheet('#fff') };
+  own['/slow.html'] = html(`<script>
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '${b}/slow.css';
+    document.head.append(link);
+  </script>`);
+  expect(await stay('/slow.html')).toMatchObject({ walks: 1, recalls: 0 });
+
+  // a link of a script does not hold the browser up either
+  foreign['/slow.css'] = { body: sheet('#fff'), delay: 1300, later: 1300 };
+  asked.length = 0;
+  const page = await ext.context.newPage();
+  await page.goto(`${a}/slow.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(600);
+  expect(await isCovered(page)).toBe(false);
+  await expect.poll(() => colorOf(page)).toBe(WHITE);
+  expect(await workOf(page)).toMatchObject({ walks: 0, recalls: 1 });
 });
 
 test('a hidden sheet that has changed is walked when its text is there', async () => {
@@ -181,7 +208,26 @@ test('a hidden sheet that has changed is walked when its text is there', async (
   await expect.poll(() => colorOf(page)).toBe(BLUE);
 });
 
-test('a text in the page is kept when it comes a second time', async () => {
+test('a long text in the page is kept at once, for all pages in the same folder', async () => {
+  const many = Array.from({ length: 40 }, (_, i) => sheet('#fff').replaceAll(' {', `.x${i} {`));
+  const text = `${many.join('\n')} #a { background: #fff url(dot.png) }`;
+  const late = '<link rel="stylesheet" href="late.css"><script>0</script>';
+  own['/late.css'] = { body: '#b { color: red }' };
+  own['/films/watch'] = html(`${late.replace('late', '/late')}<style>${text}</style>`);
+  expect(await stay('/films/watch?v=1')).toMatchObject({ walks: 2, recalls: 0 });
+  const { page, work } = await visit('/films/watch?v=2');
+  expect(work).toMatchObject({ walks: 1, recalls: 1 });
+  expect(await colorOf(page)).toBe(WHITE);
+  const picture = () =>
+    page.locator('#a').evaluate((element) => getComputedStyle(element).backgroundImage);
+  expect(await picture()).toBe(`url("${a}/films/dot.png")`);
+  // the same address is another file there
+  own['/other/watch'] = own['/films/watch']!;
+  const other = await visit('/other/watch');
+  expect(other.work).toMatchObject({ walks: 2, recalls: 0 });
+});
+
+test('a short text in the page is kept when it comes a second time', async () => {
   const late = '<link rel="stylesheet" href="late.css">';
   own['/late.css'] = { body: '#b { color: red }' };
   // the parser waits for the link before it comes to the text
@@ -244,4 +290,33 @@ test('a shorthand that the browser has lost needs no second request', async () =
   const { page } = await visit('/lost.html', 1000);
   expect(asked.filter((path) => path === '/lost.css')).toHaveLength(1);
   expect(await colorOf(page)).toBe(WHITE);
+});
+
+test('a short sheet is kept too when it has lost a shorthand', async () => {
+  const lost = '#a { --y: #fff; border: 1px solid; background: var(--y); background-size: 3px }';
+  own['/brief.css'] = { body: lost };
+  own['/brief.html'] = html('<link rel="stylesheet" href="brief.css">');
+  await stay('/brief.html');
+  asked.length = 0;
+  const { page, work } = await visit('/brief.html', 1000);
+  expect(asked.filter((path) => path === '/brief.css')).toHaveLength(1);
+  expect(work).toMatchObject({ walks: 0, recalls: 1 });
+  expect(await colorOf(page)).toBe(WHITE);
+});
+
+test('what Chrome has no room for is not kept, and the page does not notice', async () => {
+  own['/full.css'] = { body: sheet('#fff') };
+  own['/full.html'] = html('<link rel="stylesheet" href="full.css">');
+  const cdp = await ext.context.newCDPSession(await ext.context.newPage());
+  const origin = `chrome-extension://${ext.id}`;
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 1 });
+  await stay('/full.html');
+  const { page, work } = await visit('/full.html', 2000);
+  expect(work).toMatchObject({ walks: 1, recalls: 0 });
+  expect(await colorOf(page)).toBe(WHITE);
+  expect((await readProbe(page))!.status).toMatchObject({ degraded: false, gaveUp: false });
+
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin });
+  await stay('/full.html');
+  expect(await stay('/full.html')).toMatchObject({ walks: 0, recalls: 1 });
 });

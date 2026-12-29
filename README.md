@@ -21,7 +21,7 @@ is in [`docs/STATUS.md`](docs/STATUS.md).
   extension. Nothing is kept of a private window.
 - **No list of fixes for single sites.** When a page comes out wrong, a general rule is missing.
 - **In the popup:** on or off, everywhere or for one site, the modes Smart, Invert and Off, 4
-  presets, a slider for how dark it gets, and a check of how well the text of the page can be read.
+  presets, a dial for how dark it gets, and a check of how well the text of the page can be read.
   The options page has the list of sites, every colour parameter with a sample page beside it, and
   the import of a settings file, Dark Reader's too.
 
@@ -60,6 +60,8 @@ Before the first test in a browser: `pnpm exec playwright install chromium`.
 | `pnpm e2e`          | before every merge: loads the extension into a browser without a window, tests it and scores 56 test pages. About 4 minutes. The report with pictures is `harness/out/latest/report.html` |
 | `pnpm test:browser` | the parts that need real style sheets, half a minute. It needs a fresh `pnpm build`                                                                                                       |
 | `pnpm test:gate`    | the long safety test, 2 minutes: can text of a page get into our style sheets as a rule?                                                                                                  |
+| `pnpm bench`        | measures every budget of [`docs/PLAN.md`](docs/PLAN.md), section 9: 5 to 8 minutes, and nothing else should run then. It fails today: STATUS.md, "Bench"                                  |
+| `pnpm release`      | makes the package for the store, looks at what is in it and tries it in a new browser. Nothing is sent anywhere                                                                           |
 | `pnpm format`       | formats all files                                                                                                                                                                         |
 | `pnpm sites <page>` | pictures and numbers of a real page, without and with okdark. It takes the build of the last `pnpm e2e`                                                                                   |
 | `pnpm tune <page>`  | compares sets of colour parameters on one page                                                                                                                                            |
@@ -76,21 +78,22 @@ New here? Read [`docs/README.md`](docs/README.md): what happens on a page step b
 file is for, and how to change something. Then [`docs/STATUS.md`](docs/STATUS.md) up to "What is
 open". Take the others when you need them.
 
-| File                                             | What it answers                                                                                       |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| [`docs/README.md`](docs/README.md)               | what, where and how, on one page: the way of a page, a map of the files, recipes, our own words       |
-| [`docs/STATUS.md`](docs/STATUS.md)               | where the work stands: what is built, open, measured, known to be wrong, and what waits for the owner |
-| [`docs/PLAN.md`](docs/PLAN.md)                   | what is built, why, in which order and within which limits. With a glossary                           |
-| [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                 |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted              |
-| [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                         |
-| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L43)        |
-| [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                              |
-| [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                              |
-| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P112)                     |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D62)                          |
-| [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                       |
-| [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                   |
+| File                                             | What it answers                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| [`docs/README.md`](docs/README.md)               | what, where and how, on one page: the way of a page, a map of the files, recipes, our own words          |
+| [`docs/STATUS.md`](docs/STATUS.md)               | where the work stands: what is built, open, measured, known to be wrong, and what waits for the owner    |
+| [`docs/PLAN.md`](docs/PLAN.md)                   | what is built, why, in which order and within which limits. With a glossary                              |
+| [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                    |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted                 |
+| [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                            |
+| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L44)           |
+| [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                                 |
+| [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                                 |
+| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P122)                        |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D65)                             |
+| [`docs/STORE.md`](docs/STORE.md)                 | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
+| [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                          |
+| [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                      |
 
 The code: `src/` has all of it, `entrypoints/` is what the browser loads, `tests/` holds the tests
 and the test pages, `harness/` loads those pages and scores them. File by file:

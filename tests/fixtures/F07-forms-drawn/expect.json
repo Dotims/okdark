@@ -15,7 +15,7 @@
     { "name": "white popover: arrow equals bubble", "pair": ["#pop", "#pop"], "pseudo": ["::after", ""], "props": ["border-top-color", "background-color"], "max": 1.1 },
     { "name": "dark caret on the page", "pair": ["#caret", "body"], "props": ["border-top-color", "background-color"], "min": 3, "relative": true },
     { "name": "white caret on a dark bar", "pair": ["#caretw", "#nav"], "props": ["border-top-color", "background-color"], "min": 3, "relative": true },
-    { "name": "grey triangle (select2 pattern)", "pair": ["#s2", "body"], "props": ["border-top-color", "background-color"], "min": 3, "relative": true, "waive": "mid grey ink drawn with borders, tuning item of M7, COLOR.md section 10 item 4" },
+    { "name": "grey triangle (select2 pattern)", "pair": ["#s2", "body"], "props": ["border-top-color", "background-color"], "min": 3, "relative": true },
     { "name": "spinner arc on its ring", "pair": ["#spin", "#spin"], "props": ["border-top-color", "border-right-color"], "min": 1.25 },
     { "name": "select arrow (data URI SVG)", "pair": ["#sel", "#sel"], "props": ["svg:stroke", "background-color"], "min": 3, "relative": true },
     { "name": "check mark (data URI SVG) on blue", "pair": ["#chk", "#chk"], "props": ["svg:stroke", "background-color"], "min": 3, "relative": true },

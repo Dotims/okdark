@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { readShortcuts } from './api.ts';
+import type { Shortcut } from './api.ts';
 import type { Line } from './status-text.ts';
 import type { Store } from './store.ts';
 
@@ -15,17 +17,27 @@ export function useSystemDark(): boolean {
   );
 }
 
-/** Gives the interface the ground that pages get, see tokens.css. */
-export function useGround(A: number) {
-  useLayoutEffect(() => {
-    document.documentElement.style.setProperty('--a', String(A));
-  }, [A]);
+/** The part of the address after the #, which names a view of the options page. */
+export function useHash(): string {
+  return useSyncExternalStore(
+    (listener) => {
+      addEventListener('hashchange', listener);
+      return () => removeEventListener('hashchange', listener);
+    },
+    () => location.hash.slice(1),
+  );
+}
+
+export function useShortcuts(): Shortcut[] {
+  const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
   useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      document.documentElement.dataset.live = '';
-    });
-    return () => cancelAnimationFrame(frame);
+    const read = () => void readShortcuts().then(setShortcuts);
+    read();
+    // Keys are changed on a page of Chrome: read them again when this one is back in front.
+    addEventListener('focus', read);
+    return () => removeEventListener('focus', read);
   }, []);
+  return shortcuts;
 }
 
 const NOTICEABLE = 250;

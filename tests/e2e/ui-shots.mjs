@@ -22,11 +22,20 @@ const BASE = {
 const off = (...hosts) => Object.fromEntries(hosts.map((host) => [host, { mode: 'off' }]));
 const SITES = {
   ...off('app.diagrams.net', 'claude.ai', 'docs.google.com', 'figma.com', 'github.com'),
-  ...off('linear.app', 'open.spotify.com', 'usosweb.uj.edu.pl', 'www.youtube.com'),
+  ...off('linear.app', 'open.spotify.com', 'www.youtube.com'),
   'mail.google.com': { mode: 'smart', forceSmart: true },
   'www.rossmann.pl': { mode: 'invert' },
 };
 const LONG = 'release-candidate-4711.customer-portal.eu-west-1.compute.internal.example.com';
+const WORST = {
+  ...off('a.b', LONG, 'accounts.eu1.my-long-company-name.example.co.uk'),
+  ...off('[2001:db8:85a3::8a2e:370:7334]'),
+  [`mail.${LONG}`]: { mode: 'smart', leaveNative: true },
+  '192.168.100.200': { mode: 'invert' },
+  'x.y': { mode: 'smart', forceSmart: true },
+  'xn--e1afmkfd.xn--p1ai': { mode: 'invert' },
+};
+const PARENT = { 'example.com': { mode: 'smart', leaveNative: true } };
 const counts = (change) => ({ ...STATUS, degraded: true, counts: { ...COUNTS, ...change } });
 
 /** name: [url, settings, status or null, what to do before the picture, mode the page stays in] */
@@ -53,8 +62,12 @@ const POPUPS = {
   'system-light': ['https://github.com/', { onlyWhenSystemDark: true }, STATUS],
   checked: ['https://github.com/', {}, STATUS, (popup) => check(popup)],
   oled: ['https://github.com/', { preset: 'oled' }, STATUS],
+  contrast: ['https://github.com/', { preset: 'contrast' }, STATUS],
   lightest: ['https://github.com/', { params: { A: 0.25 } }, STATUS],
   'long-host': [`https://${LONG}/`, { sites: off('example.com') }, STATUS],
+  'long-host-brief': ['https://accounts.eu1.my-long-company-name.example.co.uk/', {}, STATUS],
+  worst: [`https://${LONG}/`, { sites: PARENT }, counts({ failed: 2, lost: 1200 })],
+  'worst-flag': [`https://${LONG}/`, { sites: PARENT }, { ...STATUS, chromeFlag: true }],
 };
 
 const many = Object.fromEntries(
@@ -77,8 +90,18 @@ const OPTIONS = {
     { sites: SITES },
     (page) => page.getByRole('searchbox').fill('https://calendar.google.com/week'),
   ],
+  'sites-added': [
+    '#sites',
+    { sites: SITES },
+    async (page) => {
+      await page.getByRole('searchbox').fill('calendar.google.com');
+      await page.keyboard.press('Enter');
+    },
+  ],
   'sites-none': ['#sites', {}],
-  'sites-500': ['#sites', { sites: many }],
+  'sites-on-list': ['#sites', { sites: SITES, listMode: 'on-list', preset: 'soft' }],
+  'sites-500': ['#sites', { sites: many }, (page) => page.evaluate(() => scrollTo(0, 5000))],
+  'sites-worst': ['#sites', { sites: WORST, enabled: false }],
   look: ['#look', {}],
   'look-advanced': [
     '#look',
@@ -108,14 +131,26 @@ const OPTIONS = {
     {},
     (page) => page.locator('.buttons').getByRole('button', { name: 'Reset' }).click(),
   ],
+  'wide-look': ['#look', { preset: 'contrast' }, null, { width: 1600, height: 900 }],
   'half-window-look': [
     '#look',
     {},
     (page) => page.getByRole('button', { name: 'Advanced' }).click(),
     { width: 960, height: 1000 },
   ],
-  'narrow-sites': ['#sites', { sites: SITES }, null, { width: 480, height: 860 }],
-  'narrow-look': ['#look', {}, null, { width: 480, height: 860 }],
+  'narrow-sites': ['#sites', { sites: { ...SITES, ...WORST } }, null, { width: 400, height: 860 }],
+  'narrow-look': [
+    '#look',
+    {},
+    (page) => page.getByRole('button', { name: 'Advanced' }).click(),
+    { width: 400, height: 1400 },
+  ],
+  'narrow-general': [
+    '#general',
+    {},
+    (page) => page.locator('.buttons').getByRole('button', { name: 'Reset' }).click(),
+    { width: 400, height: 860 },
+  ],
 };
 
 /** Runs in the page: keys as a user has them. Chrome gives a test profile none of these two. */
@@ -126,7 +161,7 @@ const withKeys = () => {
       description: 'Switch okdark on or off everywhere',
       shortcut: 'Alt+Shift+D',
     },
-    { name: 'toggle-site', description: 'Switch this site on or off', shortcut: 'Alt+Shift+A' },
+    { name: 'toggle-site', description: 'Switch this site on or off', shortcut: '' },
   ];
 };
 
@@ -160,7 +195,7 @@ async function shoot(folder, minimumFont) {
       await page.waitForTimeout(150);
       await act?.(page);
       await page.mouse.move(2, 2);
-      await page.waitForTimeout(1600);
+      await page.waitForTimeout(500);
       await page.screenshot({ path: path.join(folder, `options-${name}.png`) });
       await page.close();
     }

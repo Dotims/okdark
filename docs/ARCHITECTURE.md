@@ -80,11 +80,12 @@ src/
   engine/        in the page, in a world of its own
   hook/          in the world of the page
   background/    the service worker
-  ui/            React pieces of popup and options page, dimmer/ with the logo
-public/          icon/ and icon-off/
+  ui/            what popup and options page do and share, dimmer/ with the look of the popup
+public/          icon/ and icon-off/, font/ with the font of the popup and its licence
 tests/           unit/ (Node), browser/ and gate/ (Playwright pages), e2e/ (the built extension),
                  fixtures/ (test pages)
-harness/         scoring, report, baseline, real sites, tuning, size, live copy, toolbar icons
+harness/         scoring, report, baseline, real sites, tuning, size, bench/, package check, live copy,
+                 toolbar icons
 docs/  research/
 ```
 
@@ -96,6 +97,8 @@ Who may use what:
   engine, only `src/engine/messages.ts`, which holds the types of all messages. `src/hook` uses
   nothing.
 - `src/ui/api.ts` is the only file of the two pages that calls the browser.
+- What the popup knows and does is in `src/ui/popup.ts`, how it looks is in `src/ui/dimmer/`, and
+  nothing in the first knows the second (DECISIONS.md, D64).
 
 The word "gate" has two meanings. The start-up gate reads settings and verdicts
 (`src/engine/start.ts`, RUNTIME.md section 4). The output gate is `sure()` and the writers that
@@ -111,15 +114,15 @@ Node.
 
 Manifest V3, Chrome only in v1.
 
-| Key                      | Value                                                            | Why                                                                        |
-| ------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `permissions`            | `storage`, `unlimitedStorage`, `scripting`, `declarativeContent` | settings, cache size, runtime registration, the icon of a site that is off |
-| `host_permissions`       | `<all_urls>`                                                     | content scripts everywhere, fetching cross-origin CSS text and pictures    |
-| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`)   | hotkeys. They are suggestions: STATUS.md, open question 5                  |
-| `minimum_chrome_version` | `140`                                                            | we test only on current Chrome. What the mirrors need exists since 131     |
-| `action`                 | popup                                                            |                                                                            |
-| `options_ui`             | options page, `open_in_tab: true`                                |                                                                            |
-| `incognito`              | `spanning` (default)                                             |                                                                            |
+| Key                      | Value                                                            | Why                                                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `permissions`            | `storage`, `unlimitedStorage`, `scripting`, `declarativeContent` | settings. Chrome does not drop the cache when space gets short (if that is worth a permission: STORE.md, section 8). Runtime registration. The icon of a site that is off |
+| `host_permissions`       | `<all_urls>`                                                     | content scripts everywhere, fetching cross-origin CSS text and pictures                                                                                                   |
+| `commands`               | `toggle-site` (`Alt+Shift+A`), `toggle-global` (`Alt+Shift+D`)   | hotkeys. They are suggestions: STATUS.md, open question 5                                                                                                                 |
+| `minimum_chrome_version` | `140`                                                            | we test only on current Chrome. What the mirrors need exists since 131                                                                                                    |
+| `action`                 | popup                                                            |                                                                                                                                                                           |
+| `options_ui`             | options page, `open_in_tab: true`                                |                                                                                                                                                                           |
+| `incognito`              | `spanning` (default)                                             |                                                                                                                                                                           |
 
 No `tabs` permission: with host permissions the popup can read the active tab URL. Pictures (M8)
 needed no new permission. No remote code, no analytics, no `web_accessible_resources`.
@@ -166,7 +169,9 @@ scripts into its open tabs (RUNTIME.md, section 4).
 
 So a site that is switched off runs none of our code in its top frame, apart from the exception
 above. A subframe of another origin inside such a page still matches, so the engine also checks
-the top origin (RUNTIME.md, "Gate").
+the top origin (RUNTIME.md, "Gate"). A frame of a site that is off inside a page that is on matches
+nothing, so the worker injects both scripts into it when the engine around it asks (`frames.start`,
+RUNTIME.md, section 13).
 
 The toolbar icon shows where okdark is off. The worker gives Chrome the site list as rules of
 `chrome.declarativeContent` (`src/background/icon.ts`), and Chrome switches the icon by itself,
@@ -287,17 +292,18 @@ RUNTIME.md, section 12. Here: where it lies and who may touch it (`src/backgroun
 
 All messages are objects with a `t` field. Types live in `src/engine/messages.ts`.
 
-| From               | To                 | `t`           | Payload                                                                                                                                                                | Reply                                                                                                                                                  |
-| ------------------ | ------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| engine             | worker             | `cache.get`   | none                                                                                                                                                                   | record of `sender.origin` or `null`                                                                                                                    |
-| engine             | worker             | `cache.put`   | `{ sheets, used }`. `sheets`: new or changed entries `{ fp, tpl }` by their key, one in a message. `used`: keys of kept entries that the page has used                 | none                                                                                                                                                   |
-| engine (top frame) | worker             | `verdict.put` | `{ v }`                                                                                                                                                                | none (worker keys it by the hostname of `sender.origin`)                                                                                               |
-| engine             | worker             | `css.fetch`   | `{ url }`                                                                                                                                                              | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                                                                    |
-| engine             | worker             | `image.get`   | `{ url, logo, ground }`                                                                                                                                                | what to show instead: `same`, `png`, `svg`, `own`, `ask` or `source` (RUNTIME.md section 15)                                                           |
-| engine             | worker             | `image.make`  | `{ url, logo, ground, open, data, svg }`. `data` is the file in base64. For an SVG it is a small drawing of it, and `svg` its text. `open`: the page may read the file | `same`, `png`, `svg` or `own`                                                                                                                          |
-| engine (top frame) | worker             | `status`      | `{ status }` (`Status`, RUNTIME.md section 8)                                                                                                                          | none (worker keeps it per tab and sets the badge, an open popup hears it too)                                                                          |
-| popup              | engine (top frame) | `status.get`  | none                                                                                                                                                                   | same status object                                                                                                                                     |
-| popup              | worker             | `site.set`    | `{ host, rule }`, `rule: null` removes it                                                                                                                              | none, sent when the settings are written and the registration is up to date. The storage event then injects into open tabs when a site was switched on |
+| From               | To                 | `t`            | Payload                                                                                                                                                                | Reply                                                                                                                                                  |
+| ------------------ | ------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| engine             | worker             | `cache.get`    | none                                                                                                                                                                   | record of `sender.origin` or `null`                                                                                                                    |
+| engine             | worker             | `cache.put`    | `{ sheets, used }`. `sheets`: new or changed entries `{ fp, tpl }` by their key, one in a message. `used`: keys of kept entries that the page has used                 | none                                                                                                                                                   |
+| engine (top frame) | worker             | `verdict.put`  | `{ v }`                                                                                                                                                                | none (worker keys it by the hostname of `sender.origin`)                                                                                               |
+| engine             | worker             | `frames.start` | none                                                                                                                                                                   | none. The worker starts both scripts in the frames of `sender.tab` that have no engine (RUNTIME.md section 13)                                         |
+| engine             | worker             | `css.fetch`    | `{ url }`                                                                                                                                                              | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                                                                    |
+| engine             | worker             | `image.get`    | `{ url, logo, ground }`                                                                                                                                                | what to show instead: `same`, `png`, `svg`, `own`, `ask` or `source` (RUNTIME.md section 15)                                                           |
+| engine             | worker             | `image.make`   | `{ url, logo, ground, open, data, svg }`. `data` is the file in base64. For an SVG it is a small drawing of it, and `svg` its text. `open`: the page may read the file | `same`, `png`, `svg` or `own`                                                                                                                          |
+| engine (top frame) | worker             | `status`       | `{ status }` (`Status`, RUNTIME.md section 8)                                                                                                                          | none (worker keeps it per tab and sets the mark on the icon, an open popup hears it too)                                                               |
+| popup              | engine (top frame) | `status.get`   | none                                                                                                                                                                   | same status object                                                                                                                                     |
+| popup              | worker             | `site.set`     | `{ host, rule }`, `rule: null` removes it                                                                                                                              | none, sent when the settings are written and the registration is up to date. The storage event then injects into open tabs when a site was switched on |
 
 Settings reach the engine through `chrome.storage.onChanged`, so a toggle applies to open tabs
 without a reload. A tab whose site was off when it loaded has no engine in it: there the worker
@@ -329,6 +335,9 @@ Engine to hook: one event, `okdark:style` on `document`, before every question f
 Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, section 9).
 
 ## 8. Trust and privacy
+
+[STORE.md](STORE.md) says the same in plain words for the store and its privacy policy. A change
+here changes it too.
 
 - The page's own script cannot reach the isolated world or any `chrome` API.
 - The engine runs inside the page's renderer process. If that process is compromised, the attacker
@@ -379,6 +388,8 @@ Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, sectio
   - `verdict.put` uses `sender.origin` like `cache.*`: the hostname of that origin is the key, and
     `v` must be `dark` or `light`. It counts only from the top frame of a tab, and so does `status`,
     which is copied field by field and kept only below 2000 characters.
+  - `frames.start` names no tab and no frame: the tab is that of the sender. A compromised renderer
+    can only get our own 2 scripts started in frames of its own tab that have none yet.
 - `settings` and the 2 keys next to it are readable and writable by the engine (Chrome gives content
   scripts access to `chrome.storage.local`). A compromised renderer could change them, so okdark
   could be switched off or look wrong on every page. That is a nuisance, not a data leak, and it is

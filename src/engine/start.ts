@@ -29,7 +29,12 @@ let verdict: Status['verdict'] = null;
 let ground = '';
 /** The page is left as it is because it is dark by itself. */
 let isNative = false;
+/** It is dark because it turns its light colours around. */
+let isInverse = false;
 let isKnownDark = false;
+
+/** Dark Reader leaves this mark. What the page is without it can not be seen then. */
+const hasRival = () => !!document.documentElement?.hasAttribute('data-darkreader-mode');
 
 /** Chrome's own viewers of pictures, films and PDF files are left alone. */
 const isPicture = () => /^(?:image|video|audio)\/|\/pdf$/.test(document.contentType);
@@ -57,12 +62,13 @@ function topHost(): string {
   return URL.parse(top)?.hostname ?? '';
 }
 
-function apply(native: boolean) {
+function apply(native: boolean, inverse = false) {
   const { mode, params, images } = decision!;
   isNative = native;
+  isInverse = inverse;
   if (chromeFlag || mode === 'off') rest(null);
   else if (mode === 'invert') rest(ownSheet(INVERT));
-  else if (native) rest(ownSheet(NATIVE));
+  else if (native) rest(inverse ? null : ownSheet(NATIVE));
   else smart(params, images);
 }
 
@@ -147,12 +153,15 @@ const check = guard(() => {
     if (isNative && document.readyState !== 'complete' && !document.hidden) inFrame(check);
     return;
   }
-  verdict = isClear() ? 'light' : measure();
+  // with our mirrors in the page nobody sees the filter that turns it
+  const found = isClear() ? null : measure();
+  verdict = found?.verdict ?? 'light';
   const native = verdict === 'dark';
-  if (native !== isNative) apply(native);
+  const inverse = native && !!found?.turns;
+  if (native !== isNative || inverse !== isInverse) apply(native, inverse);
   isDue = isCovering();
   ground = groundKey();
-  if (!isTop || isLoading || native === isKnownDark) return;
+  if (!isTop || isLoading || native === isKnownDark || hasRival()) return;
   isKnownDark = native;
   send<'verdict.put'>({ t: 'verdict.put', v: native ? 'dark' : 'light' }).catch(() => {});
 });
@@ -210,6 +219,7 @@ const currentStatus = (): Status => {
     native: isNative,
     verdict,
     chromeFlag,
+    rival: hasRival(),
     degraded: now.failed + now.lost + now.unscoped + now.unclosed + now.errors > 0,
     gaveUp: errors.gaveUp,
     counts: now,

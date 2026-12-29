@@ -3,7 +3,7 @@
   "viewport": { "width": 900, "height": 330 },
   "probes": [
     { "name": "host, background", "sel": "#apples", "prop": "background-color", "is": "rgb(18, 18, 18)" },
-    { "name": "host, line", "sel": "#apples", "prop": "border-top-color", "is": "rgb(46, 51, 37)" },
+    { "name": "host, line", "sel": "#apples", "prop": "border-top-color", "is": "rgb(41, 46, 33)" },
     { "name": "style in a declarative root", "sel": "#name1", "prop": "color", "is": "rgb(176, 212, 163)" },
     { "name": "its light label", "sel": "#left1", "prop": "background-color", "is": "rgb(39, 31, 6)" },
     { "name": "slotted text keeps the page colour", "sel": "#price", "prop": "color", "is": "rgb(199, 205, 194)" },
@@ -13,7 +13,7 @@
     { "name": "closed declarative root, host", "sel": "#note", "prop": "background-color", "is": "rgb(32, 40, 36)" },
     { "name": "closed declarative root, text", "sel": "#strong", "prop": "color", "is": "rgb(255, 158, 124)" },
     { "name": "root in a closed root", "sel": "#tip", "prop": "background-color", "is": "rgb(18, 18, 18)" },
-    { "name": "root in a closed root, line", "sel": "#tip", "prop": "border-top-color", "is": "rgb(41, 66, 81)" },
+    { "name": "root in a closed root, line", "sel": "#tip", "prop": "border-top-color", "is": "rgb(44, 69, 84)" },
     { "name": "parsed by setHTMLUnsafe, host", "sel": "#pears", "prop": "background-color", "is": "rgb(38, 31, 32)" },
     { "name": "parsed by setHTMLUnsafe, text", "sel": "#name3", "prop": "color", "is": "rgb(255, 173, 182)" }
   ]

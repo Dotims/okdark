@@ -2,10 +2,13 @@
 // usage: node harness/sites.mjs [url ...] [--variants=none,okdark,flag,darkreader]
 //   without a url it takes the list in harness/sites.local.json: ["https://example.org/", ...]
 // It drives the built extension and nothing else: it fetches no URL itself and hands no text to page script.
+// "mirrors: text/time": their text against that of the page's own style sheets, and the time to write them against
+// the time to parse those (docs/TESTING.md section 8).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { engineSettled, screenshotWithoutText } from './capture.mjs';
+import { parseTime, ratiosOf, watchTexts } from './bench/source.mjs';
+import { engineSettled, screenshotWithoutText, watchProcessor } from './capture.mjs';
 import { VARIANTS } from './config.mjs';
 import { audit, compareAudits, countAudit } from './evaluate.mjs';
 import { measureFrame } from './page.mjs';
@@ -18,6 +21,8 @@ const OUT = path.join(import.meta.dirname, 'out/sites');
 const LIST = path.join(import.meta.dirname, 'sites.local.json');
 const VIEWPORT = { width: 1280, height: 900 };
 const AFTER_LOAD = 1500;
+/** So long the texts of the style sheets are waited for. */
+const PATIENCE = 10_000;
 
 const BOT_CHECK =
   /just a moment|verify(?:ing)? (?:that )?you are (?:a )?human|are you a robot|not a robot|unusual traffic|access denied|attention required|enable javascript and cookies to continue|pardon our interruption|request blocked/i;
@@ -28,12 +33,27 @@ const slug = (url) =>
     .replace(/[^a-z0-9]+/gi, '_')
     .slice(0, 60);
 
+/**
+ * Notes what the 2 ratios of a page need. Gives the function that works them out. The texts are parsed in a blank page:
+ * no script of a page gets one.
+ */
+async function watchCost(context, page) {
+  const features = [{ name: 'prefers-color-scheme', value: 'light' }];
+  const [texts, share] = [watchTexts(page), await watchProcessor(context, page, { features })];
+  return async (engine) => {
+    const { linked, inline } = await texts();
+    const own = [...linked, ...inline];
+    return ratiosOf({ ...engine, share: await share() }, own, await parseTime(context, own));
+  };
+}
+
 /** One page in one column: numbers and a picture, or the reason why there are none. */
 async function visit(browser, url) {
   const page = await browser.context.newPage();
   try {
     await page.setViewportSize(VIEWPORT);
     await page.emulateMedia({ colorScheme: 'light' });
+    const costOf = browser.engine ? await watchCost(browser.context, page) : null;
     const response = await page.goto(url, { waitUntil: 'load', timeout: 45000 }).catch((error) => {
       // a page that never finishes loading still has something to show
       if (error.name !== 'TimeoutError') throw error;
@@ -55,7 +75,9 @@ async function visit(browser, url) {
       samples.map((sample) => ({ ...sample, key: `${sample.key} ${sample.text}` })),
       decode(bare),
     );
-    return { png, engine, rows, light: lightShare(decode(png), masks) };
+    // a style sheet can begin and never end
+    const cost = engine && (await Promise.race([costOf(engine), page.waitForTimeout(PATIENCE)]));
+    return { png, engine, cost, rows, light: lightShare(decode(png), masks) };
   } catch (error) {
     return { blocked: error.message.split('\n')[0].slice(0, 80) };
   } finally {
@@ -84,7 +106,10 @@ function describe(url, variant, shot, original) {
   const missed = counts
     ? ['failed', 'lost', 'unscoped'].map((name) => counts[name] ?? '-').join('/')
     : '-';
-  return [url, VARIANTS[variant], percent(shot.light), contrast, missed, workOf(shot.engine)];
+  const { text, time } = shot.cost ?? {};
+  const cost = shot.cost ? [text, time].map((ratio) => ratio.toFixed(2)).join('/') : '-';
+  const cells = [percent(shot.light), contrast, missed, cost, workOf(shot.engine)];
+  return [url, VARIANTS[variant], ...cells];
 }
 
 export async function visitSites(urls, variants, log = console.log) {
@@ -116,8 +141,14 @@ export async function visitSites(urls, variants, log = console.log) {
   const rows = urls.flatMap((url) =>
     present.map((variant) => describe(url, variant, shots.get(url)[variant], shots.get(url).none)),
   );
-  const head = ['page', 'column', 'light', 'below 4.5/3/worse', 'failed/lost/unscoped', 'work'];
-  printColumns([head, ...rows], { log });
+  const columns = [
+    'light',
+    'below 4.5/3/worse',
+    'failed/lost/unscoped',
+    'mirrors: text/time',
+    'work',
+  ];
+  printColumns([['page', 'column', ...columns], ...rows], { log });
   for (const url of urls) if (shots.get(url).picture) log(shots.get(url).picture);
   return rows;
 }

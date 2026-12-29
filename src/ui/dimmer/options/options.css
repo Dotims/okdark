@@ -1,0 +1,246 @@
+/*
+ * Two surfaces side by side. The plate at the left holds everything a hand uses, the display at the
+ * right shows what there is to read, on the ground that the settings give to a white page.
+ */
+.options {
+  --side: 200px;
+  /* the plate of a view, the middle of its levers, and how many pixels they lean to a side */
+  --col: 216px;
+  --mid: 100px;
+  --throw: 57;
+
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  min-height: 100vh;
+  font-size: 15.5px;
+}
+
+.options[data-view='look'] {
+  --col: 400px;
+}
+
+.options > header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--plate);
+  box-shadow: inset -1px 0 0 var(--shade);
+}
+
+.brand {
+  display: flex;
+  align-items: flex-end;
+  gap: 11px;
+  padding: 20px 20px 22px;
+  font-size: 23px;
+  line-height: 24px;
+}
+
+.options nav {
+  display: grid;
+  grid-auto-rows: 46px;
+  gap: 2px;
+  padding-block: 2px;
+  background: var(--shade);
+}
+
+.options nav .key:not([aria-current]) {
+  color: var(--quiet);
+}
+
+/* On the plate the words of all keys start at one line. */
+.options :is(nav, .buttons) .key > span {
+  justify-content: flex-start;
+  padding-inline: 20px 8px;
+  text-align: start;
+}
+
+.buttons {
+  display: grid;
+  grid-auto-rows: 44px;
+  gap: 2px;
+  align-self: start;
+  width: calc(var(--col) - 1px);
+  padding-block: 2px;
+  background: var(--shade);
+}
+
+.power {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding: 20px 20px 10px;
+  cursor: pointer;
+}
+
+.power .hit {
+  position: relative;
+}
+
+.power svg {
+  display: block;
+}
+
+#version {
+  padding: 0 20px 18px;
+  color: var(--quiet);
+}
+
+.options main {
+  position: relative;
+  grid-area: 1 / 2;
+  padding: 20px 0 56px;
+  color: var(--page-ink);
+}
+
+/* The first view is simply there, the others come. */
+.options main[data-turned] {
+  transition: opacity 220ms ease;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* Plate and display of all views in one, because the display slides when a view needs more plate. */
+.ground {
+  grid-area: 1 / 2;
+  overflow: clip;
+  background: var(--plate);
+}
+
+.ground > div {
+  height: 100%;
+  background: var(--page);
+  box-shadow: -1px 0 var(--shade);
+  transform: translateX(var(--col));
+  transition:
+    transform 280ms var(--ease-out),
+    background-color 120ms linear;
+}
+
+.options h1,
+.options h2 {
+  margin-left: calc(var(--col) + 20px);
+}
+
+.options h1 {
+  font-size: 27px;
+  line-height: 30px;
+  letter-spacing: -0.5px;
+}
+
+.options h1 small {
+  color: var(--page-dim);
+  font-size: inherit;
+}
+
+.options h2 {
+  font-size: 19px;
+  line-height: 24px;
+}
+
+/* Every line of a view: its control on the plate, its words on the display. */
+:where(.choice label, .find, .sites li, .line) {
+  display: grid;
+  grid-template-columns: var(--col) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 20px;
+}
+
+/* A lever with 3 places, and the words above a column of them. */
+.lever,
+.head {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: calc(3px * var(--throw));
+  margin-left: calc(var(--mid) - 1.5px * var(--throw));
+}
+
+.lever {
+  position: relative;
+  height: 36px;
+}
+
+.lever:has(:focus-visible) {
+  outline-offset: -3px;
+}
+
+.lever input {
+  position: static;
+}
+
+/* It has 2 places, a click anywhere takes it to the other one. */
+.lever [type='checkbox'] {
+  grid-column: 1 / -1;
+}
+
+/* Small, so that two of them do not read as one term. */
+.head {
+  color: var(--ink);
+  font-size: 14px;
+  text-align: center;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Too narrow for two plates side by side: the first one lies on top. */
+@media (max-width: 720px) {
+  .options {
+    --col: 176px;
+    --mid: 82px;
+    --throw: 52;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    padding-bottom: 46px;
+  }
+
+  .options > header {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    height: auto;
+    box-shadow: none;
+  }
+
+  .options :is(main, .ground) {
+    grid-area: 2 / 1;
+  }
+
+  .brand {
+    padding-block: 14px;
+  }
+
+  .options nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+
+  .power {
+    margin: 0;
+    padding-block: 8px;
+  }
+
+  /* on the plate under the page */
+  #version {
+    position: absolute;
+    bottom: 12px;
+    left: 0;
+    padding-block: 0;
+  }
+}

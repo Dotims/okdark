@@ -69,7 +69,7 @@ const readout = (popup: Page) => popup.locator('.skin:last-child .value');
 const ground = (popup: Page) =>
   popup.locator('.words').evaluate((words) => getComputedStyle(words).backgroundColor);
 
-/** A point on the dial of the popup, as an angle from the top and a distance from the axis. */
+/** A point on the dial, as an angle from the top and a distance from the axis. */
 async function onDial(popup: Page, angle: number, far = 80): Promise<[x: number, y: number]> {
   const box = (await popup.locator('.grip').boundingBox())!;
   const turn = (angle * Math.PI) / 180;
@@ -78,6 +78,10 @@ async function onDial(popup: Page, angle: number, far = 80): Promise<[x: number,
     box.y + box.height / 2 - far * Math.cos(turn),
   ];
 }
+
+/** Whether what has the keys shows it, as a native control does: not after a press, but after a key. */
+const hasRing = (page: Page) =>
+  page.evaluate(() => document.activeElement!.matches('input:focus-visible'));
 
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -129,7 +133,7 @@ async function tabStops(page: Page) {
         const drawn = style?.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2;
         return drawn && style.opacity !== '0';
       };
-      let seen = ring(at) || ring(at.parentElement?.querySelector('.thumb') ?? null);
+      let seen = ring(at);
       for (let up = at.parentElement; up && !seen; up = up.parentElement) seen = ring(up);
       const text = (at.labels?.[0] ?? at).cloneNode(true) as HTMLElement;
       for (const hidden of text.querySelectorAll('[aria-hidden=true]')) hidden.remove();
@@ -220,11 +224,15 @@ test.describe('popup', () => {
     const gaps = times.slice(1).map((time, i) => time - times[i]!);
     expect(gaps.length).toBeGreaterThan(2);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(99);
-    const { A } = await stored('params');
-    expect(A).toBeLessThan(0.08);
     expect(await readout(popup).textContent()).toBe(shown);
-    const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
-    expect(shown).toBe(`#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`);
+    // the last write is on its way for as long as the disk takes
+    const storedGrey = async () => {
+      const { A } = await stored('params');
+      const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
+      return `#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`;
+    };
+    await expect.poll(storedGrey).toBe(shown);
+    expect(shown).toBe('#000000');
   });
 
   test('names the parent domain a rule belongs to and can set one host apart', async () => {
@@ -481,6 +489,11 @@ test.describe('popup', () => {
     const left = Number((await stored('params')).A);
     await popup.mouse.up();
     await expect.poll(async () => Number((await stored('params')).A)).toBeLessThan(left);
+    // the keys go on where the hand has stopped
+    expect(await hasRing(popup)).toBe(false);
+    await popup.keyboard.press('Home');
+    await willStore('params', { A: 0.25 });
+    expect(await hasRing(popup)).toBe(true);
   });
 
   test('moves the lever by hand and by a press beside it', async () => {
@@ -498,8 +511,13 @@ test.describe('popup', () => {
     await popup.mouse.up();
     await willStore('sites', off('github.com'));
     await expect(mode(popup, 'Off')).toBeChecked();
-    await popup.mouse.click(x, top + throwing);
+    // the keys go on where the hand has stopped
+    expect(await hasRing(popup)).toBe(false);
+    await popup.keyboard.press('ArrowUp');
     await willStore('sites', { 'github.com': { mode: 'invert' } });
+    expect(await hasRing(popup)).toBe(true);
+    await popup.mouse.click(x, top + 2 * throwing);
+    await willStore('sites', off('github.com'));
     await popup.mouse.click(x, top);
     await willStore('sites', {});
   });
@@ -571,35 +589,23 @@ test.describe('popup', () => {
   });
 });
 
-/** The names in the navigation that the light touches, with the share of each that it covers. */
-const litNames = (page: Page) =>
-  page.locator('nav .lit').evaluate((lit) => {
-    const box = lit.getBoundingClientRect();
-    const [top = 0, right = top, bottom = top, left = right] = getComputedStyle(lit)
-      .clipPath.match(/[\d.]+(px|%)/g)!
-      .map((edge, i) => {
-        const whole = i % 2 ? box.width : box.height;
-        return edge.endsWith('%') ? (parseFloat(edge) / 100) * whole : parseFloat(edge);
-      });
-    const x = [box.left + left, box.right - right] as const;
-    const y = [box.top + top, box.bottom - bottom] as const;
-    return [...lit.children].flatMap((name) => {
-      const b = name.getBoundingClientRect();
-      const wide = Math.min(x[1], b.right) - Math.max(x[0], b.left);
-      const tall = Math.min(y[1], b.bottom) - Math.max(y[0], b.top);
-      const share = Math.round(((wide * tall) / (b.width * b.height)) * 100);
-      return wide > 0 && tall > 0 && share > 0 ? [`${name.textContent} ${share}%`] : [];
-    });
+/** The names of the keys in the navigation that do not look like the others. */
+const pressedKeys = (page: Page) =>
+  page.locator('nav .key').evaluateAll((keys) => {
+    const grounds = keys.map((key) => getComputedStyle(key.firstElementChild!).backgroundColor);
+    return keys
+      .filter((_, i) => grounds.filter((ground) => ground === grounds[i]).length === 1)
+      .map((key) => key.textContent);
   });
 
 test.describe('options', () => {
-  test('lights the name of the open view and no other, at every width', async () => {
+  test('holds down the key of the open view and no other, at every width', async () => {
     for (const width of [1280, 900, 640, 320]) {
       const page = await kit.options('#sites', { width, height: 760 });
       for (const name of ['Look', 'General', 'Sites']) {
         await page.getByRole('link', { name }).click();
         await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
-        await expect.poll(() => litNames(page), `${name} at ${width} px`).toEqual([`${name} 100%`]);
+        await expect.poll(() => pressedKeys(page), `${name} at ${width} px`).toEqual([name]);
       }
       await page.close();
     }
@@ -689,6 +695,17 @@ test.describe('options', () => {
     await expect(row(page, 'new.example.com')).toBeInViewport();
   });
 
+  test('starts a view at its top, however far the one before was scrolled', async () => {
+    await set({ sites: off(...Array.from({ length: 60 }, (_, i) => `shop-${i}.example.com`)) });
+    const page = await kit.options('#sites', { width: 1280, height: 420 });
+    await page.mouse.move(900, 300);
+    await page.mouse.wheel(0, 1200);
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+    await page.getByRole('link', { name: 'Look' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Look' })).toBeInViewport();
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
   test('follows a change that is made elsewhere', async () => {
     await set({ sites: off('a.com') });
     const page = await kit.options('#sites');
@@ -711,16 +728,57 @@ test.describe('options', () => {
 
     await page.getByRole('button', { name: 'Advanced' }).click();
     for (const { name, step } of DIALS.flatMap(({ dials }) => dials)) {
-      const dial = page.locator('.dial').filter({ has: page.locator('small', { hasText: name }) });
-      const exact = dial.filter({ has: page.getByText(name, { exact: true }) });
+      const fader = page.locator('.fader').filter({ has: page.getByText(name, { exact: true }) });
       const value = Number((PRESETS.contrast[name] - step).toFixed(3));
-      await exact.getByRole('slider').press('ArrowLeft');
+      await fader.getByRole('slider').press('ArrowLeft');
       await willStore('params', { [name]: value });
-      await expect(exact.locator('.value')).toHaveText(String(value));
-      await exact.getByRole('button', { name: /back to/ }).click();
+      await expect(fader.locator('.value')).toHaveText(String(value));
+      await fader.getByRole('button', { name: /back to/ }).click();
       await willStore('params', {});
-      await expect(exact.getByRole('slider')).toBeFocused();
+      await expect(fader.getByRole('slider')).toBeFocused();
     }
+  });
+
+  test('leaves the wheel to a page that scrolls until the dial has been taken', async () => {
+    const page = await kit.options('#look', { width: 1280, height: 420 });
+    await page.mouse.move(...(await onDial(page, 40)));
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
+    expect(await stored('params')).toEqual({});
+    await page.mouse.click(...(await onDial(page, 40)));
+    const before = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, 100);
+    await willStore('params', { A: 0.177 });
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  });
+
+  test('catches a fader on the value of the preset while a hand moves it', async () => {
+    await set({ params: { S: 0.1 } });
+    const page = await kit.options('#look');
+    await page.getByRole('button', { name: 'Advanced' }).click();
+    const slider = page.getByRole('slider', { name: 'Grey text dimmer S' });
+    const box = (await slider.boundingBox())!;
+    const { min, max } = DIALS.flatMap(({ dials }) => dials).find(({ name }) => name === 'S')!;
+    // the middle of a thumb of 16 px goes from 8 px after the left end to 8 px before the right one
+    const at = (value: number) => ({
+      x: 8 + ((value - min) / (max - min)) * (box.width - 16),
+      y: box.height / 2,
+    });
+    const own = PRESETS.default.S;
+    const pull = ({ x, y }: { x: number; y: number }) =>
+      page.mouse.move(box.x + x, box.y + y, { steps: 8 });
+    // hover waits until the faders have come out
+    await slider.hover({ position: at(0.1) });
+    await page.mouse.down();
+    await pull(at(own + 0.03));
+    await willStore('params', { S: 0.33 });
+    await pull(at(own + 0.01));
+    await willStore('params', {});
+    await page.mouse.up();
+    await expect(slider).toHaveValue(String(own));
+    // the keys take every step, this one too
+    await slider.press('ArrowRight');
+    await expect.poll(async () => Number((await stored('params')).S)).toBeGreaterThan(own);
   });
 
   test('paints the sample page with the maths of the engine', async () => {
@@ -742,6 +800,16 @@ test.describe('options', () => {
     await expect.poll(() => paint('.sample', 'background-color')).toBe('rgb(0, 0, 0)');
     const before = page.locator('.shot:not(.after) .sample');
     await expect(before).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+
+    // the page around it is the same display: it takes the ground that the dial is turned to
+    await page.mouse.move(...(await onDial(page, 0)));
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => paint('.sample', 'background-color')).toBe('rgb(1, 1, 1)');
+    expect(
+      await page
+        .locator('.options')
+        .evaluate((e) => getComputedStyle(e).getPropertyValue('--page')),
+    ).toBe('#010101');
 
     const cut = page.getByRole('slider', { name: 'Part of the sample page shown before okdark' });
     await cut.press('Home');
@@ -856,7 +924,7 @@ test.describe('options', () => {
   test('is operable by keyboard alone, with a visible focus', async () => {
     await set({ sites: off('a.com') });
     const page = await kit.options('#sites');
-    const frame = ['okdark on every site', 'Sites', 'Look', 'General'];
+    const frame = ['Sites', 'Look', 'General', 'okdark on every site'];
     expect(await tabStops(page)).toEqual([
       ...frame,
       'Dark everywhere except the sites I turn off',
@@ -896,8 +964,10 @@ test.describe('options', () => {
       sites: { ...off('a.com', LONG), 'mail.com': { mode: 'smart', forceSmart: true } },
     });
     for (const size of [
+      { width: 1600, height: 900 },
       { width: 1280, height: 860 },
-      { width: 420, height: 800 },
+      { width: 760, height: 860 },
+      { width: 400, height: 800 },
     ]) {
       for (const view of ['#sites', '#look', '#general']) {
         const page = await kit.options(view, size);
@@ -940,7 +1010,7 @@ test('moves nothing when the user asked for less motion', async () => {
             .filter(
               (name, i) => parseFloat(durations[i % durations.length]!) > 0 && name !== 'opacity',
             )
-            .filter((name) => !name.endsWith('color') && name !== '--a')
+            .filter((name) => !name.endsWith('color'))
             .map((name) => `${element.className} ${name}`);
         }),
       ),

@@ -9,7 +9,7 @@ import { inflateRawSync } from 'node:zlib';
 import pkg from '../package.json' with { type: 'json' };
 
 const file = path.resolve(import.meta.dirname, `../.output/${pkg.name}-${pkg.version}-chrome.zip`);
-const PERMISSIONS = ['declarativeContent', 'scripting', 'storage', 'unlimitedStorage'];
+const PERMISSIONS = ['declarativeContent', 'scripting', 'storage'];
 const KINDS = /\.(?:js|css|html|json|png|woff2|txt)$/;
 
 const step = (command, args, env = {}) =>

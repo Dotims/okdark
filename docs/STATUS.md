@@ -4,53 +4,55 @@ Read this first in every session. Update it last, in the same branch as the work
 
 ## Now
 
-- **Phase:** M0 to M5 and M8 are built, and most of M6 and M7. Of M6 the bench suite and the rest of
-  the walk are open, of M7 the pair rule and the tuning of lines. M9 has not begun.
-- **Next:** what the branches in work bring (section "Branches"), then M9.
+- **Phase:** M0 to M5 and M8 are built, and most of M6 and M7. Of M6 the bench is there now, and it
+  says which budgets are missed (section "Bench"). Of M7 the pair rule and the tuning of lines are
+  open. M9 has begun with the check of the package.
+- **Next:** what the branches in work bring (section "Branches"), the budgets of M6, then M9.
 - **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `e71430a`.
+  `54cba75`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`.
-- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 100 378 bytes, the
-  budget is 30 720. And the page F47 takes more engine time than its limit (section "Test runs").
-  Everything else that was run passes.
+- **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 101 262 bytes, the
+  budget is 30 720. The page F47 takes more engine time than its limit (section "Test runs"). And
+  `pnpm bench` misses the budgets for the walk, a later visit, large mirrors, the style and the
+  longest task (section "Bench"). Everything else that was run passes.
 - **Waits for the owner:** which size budget holds (open question 1), and if the look that is being
-  built shall stay (4). Questions 2, 3 and 5 to 8 block nothing.
+  built shall stay (4). Questions 2, 3 and 5 to 9 block nothing.
 
 ### Branches
 
-State of 29.12.2026, 19:30. Each piece of work has a branch of its own. It is merged into
+State of 29.12.2026, 19:50. Each piece of work has a branch of its own. It is merged into
 `feature/next` when it is finished and tested. "In work" is what is not merged yet, and these docs
 do not describe it. Working branches are pushed as the work goes on. `main` and pull requests wait
 for the owner.
 
-| Branch                            | What it holds                                                                                                                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`                            | the plan and the experiments, nothing of the product yet                                                                                                                                  |
-| `feature/next`                    | the product, and the builds for the owner's Chrome come from it                                                                                                                           |
-| `docs/m6`                         | these docs, merged like the others                                                                                                                                                        |
-| `feature/m6-bench`                | in work: the bench suite (`48da85c`). Merged: F54 and F55 (`cbb49ac`)                                                                                                                     |
-| `feature/m7-robustness`           | in work: the pair rule and the border tuning. Merged: F13, F53 and when a page is judged (`e32c013`), pages with a `light-dark()` of their own (`910a5f4`), the presets (`2ac701d`)       |
-| `feature/keep-lines`              | in work: lines, frames, dots, logos and badges on grounds that were dark already. Merged: 2 faults of the kept buttons (`28a9c93`)                                                        |
-| `fix/open-findings`               | in work: single findings that were open (`59dd60b`, `0c86af9`, `8ce05c0`). Merged: a dark page with a light edge (`55d85a5`)                                                              |
-| `feature/new-look`                | in work: popup and options page in the first of the 4 looks of open question 4 (`cd20e5d`). Merged: its logo and toolbar icons (`ee5ed6f`)                                                |
-| the other `feature/*` and `fix/*` | earlier steps, all in `feature/next`. `feature/m0-harness`, `feature/m2-browser-checks`, `feature/m3-worker` and `feature/m5-ui` are first versions that were taken over commit by commit |
-| `docs/as-built`, `docs/m8`        | earlier states of these docs                                                                                                                                                              |
+| Branch                            | What it holds                                                                                                                                                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`                            | the plan and the experiments, nothing of the product yet                                                                                                                                                         |
+| `feature/next`                    | the product, and the builds for the owner's Chrome come from it                                                                                                                                                  |
+| `docs/m6`                         | these docs, merged like the others                                                                                                                                                                               |
+| `feature/m6-bench`                | merged: F54 and F55 (`cbb49ac`), the bench (`48da85c`), the proof that every bench can fail (`569bc1b`)                                                                                                          |
+| `feature/m7-robustness`           | in work: the pair rule and the border tuning. Merged: F13, F53 and when a page is judged (`e32c013`), pages with a `light-dark()` of their own (`910a5f4`), the presets (`2ac701d`), a faster colour (`22882b8`) |
+| `feature/keep-lines`              | in work: lines, frames, dots, logos and badges on grounds that were dark already. Merged: 2 faults of the kept buttons (`28a9c93`)                                                                               |
+| `fix/open-findings`               | merged: a dark page with a light edge (`55d85a5`), frames and the mark on the icon (`59dd60b`), errors in the first look at a page (`0c86af9`), paints in keyframes and a late `<base>` (`8ce05c0`)              |
+| `feature/new-look`                | in work: the options page in the first of the 4 looks of open question 4. Merged: its logo and toolbar icons (`ee5ed6f`), the popup (`cd20e5d`)                                                                  |
+| the other `feature/*` and `fix/*` | earlier steps, all in `feature/next`. `feature/m0-harness`, `feature/m2-browser-checks`, `feature/m3-worker` and `feature/m5-ui` are first versions that were taken over commit by commit                        |
+| `docs/as-built`, `docs/m8`        | earlier states of these docs                                                                                                                                                                                     |
 
 ## Milestones
 
-| #   | Name                | State       | Notes                                                                                                                                                                                                    |
-| --- | ------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0  | Foundation          | built       | no run from a clean clone. GitHub has not run the CI workflow once, though the branches are there                                                                                                        |
-| M1  | Colour core         | built       | its size alone is not measured                                                                                                                                                                           |
-| M2  | Rewriter and walker | built       | its size alone is not measured                                                                                                                                                                           |
-| M3  | Runtime v1          | built       | engine over its size budget                                                                                                                                                                              |
-| M4  | Full coverage       | built       | engine over its size budget, F47 over its limit of 50 ms                                                                                                                                                 |
-| M5  | Product shell       | built       | not tried with the owner's own export file, pictures not approved                                                                                                                                        |
-| M6  | Performance         | in progress | built: faster walk, no layouts for our own sheets, copies of a sheet, the cache, inline styles that share a rule. Open: the bench suite, the rest of the walk, the idle check                            |
-| M7  | Robustness          | in progress | built: native dark detection, "Check this page", giving up after 3 errors, "Copy report", buttons on dark grounds, the presets. Open: the pair rule, the tuning of lines, lines and dots on dark grounds |
-| M8  | Images              | built       | changed on 29.12.2026: after a security review, and for photos beside a text. Engine over its size budget                                                                                                |
-| M9  | Release             | not started |                                                                                                                                                                                                          |
+| #   | Name                | State       | Notes                                                                                                                                                                                                                   |
+| --- | ------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | Foundation          | built       | no run from a clean clone. GitHub has not run the CI workflow once, though the branches are there                                                                                                                       |
+| M1  | Colour core         | built       | its size alone is not measured                                                                                                                                                                                          |
+| M2  | Rewriter and walker | built       | its size alone is not measured                                                                                                                                                                                          |
+| M3  | Runtime v1          | built       | engine over its size budget                                                                                                                                                                                             |
+| M4  | Full coverage       | built       | engine over its size budget, F47 over its limit of 50 ms                                                                                                                                                                |
+| M5  | Product shell       | built       | not tried with the owner's own export file, pictures not approved. The popup is new, the options page has the old look                                                                                                  |
+| M6  | Performance         | in progress | built: faster walk, no layouts for our own sheets, copies of a sheet, the cache, inline styles that share a rule, the bench. Open: the budgets that the bench misses                                                    |
+| M7  | Robustness          | in progress | built: native dark detection, "Check this page", giving up after 3 errors with its tests, "Copy report", buttons on dark grounds, the presets. Open: the pair rule, the tuning of lines, lines and dots on dark grounds |
+| M8  | Images              | built       | changed on 29.12.2026: after a security review, and for photos beside a text. Engine over its size budget                                                                                                               |
+| M9  | Release             | in progress | built: the check of the package (`pnpm release`), the texts for the store ([STORE.md](STORE.md))                                                                                                                        |
 
 States: not started, in progress, built (every task has its code, the note says which acceptance
 check is open), done (all acceptance checks pass), blocked (say on what).
@@ -72,26 +74,34 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 - **M5.** Settings with their migration, popup, options page, invert mode, Dark Reader import,
   shortcuts, badge, toolbar icon. The start-up gate takes only numbers in their range as colour
   parameters (`2f865ad`, ARCHITECTURE.md section 5). The logo is new: a dial with its scale, which
-  falls down when okdark is off (`ee5ed6f`, `src/ui/dimmer`).
+  falls down when okdark is off (`ee5ed6f`). So is the popup, the front of a small device with that
+  dial on it (`cd20e5d`, `src/ui/dimmer`, DECISIONS.md D64). A frame has the state of the page that
+  it is in, also when its own site is off (`59dd60b`, D63).
 - **M6 so far.** A memo of declarations, slots that are filled by cutting, facts of a rule that are
   read only when a rule needs them (`9bee8b0`). Our sheets no longer have the text of a page laid
   out again (`3bcfcc7`, DECISIONS.md D54). Copies of a sheet share one mirror (`de4917d`, D56). What
   is written for a sheet is kept for the next visit (`1e54c57` and `28dc0bf`, D57 and D62,
   RUNTIME.md section 12). `style` texts with the same colours share a rule (`97c428a`, D58), and a
-  sheet that a script edits costs less (`1a8c0a3`).
+  sheet that a script edits costs less (`1a8c0a3`). `pnpm bench` measures every budget (`48da85c`,
+  TESTING.md section 8, D65).
 - **M7 so far.** Native dark detection, which gets most answers from the mirrors (DECISIONS.md D51),
   "Check this page", giving up after 3 errors, "Copy report". And one thing that no milestone had:
   buttons on a part of a page that was dark already keep the colours of the page (`4ce3293`, D55,
   RUNTIME.md section 16). When a page counts as dark, and what is seen while it changes, got new
   rules with the fixtures F13 and F53 (`55d85a5`, `e32c013`, D59 and D60). The presets keep the
-  rules of the default look (`2ac701d`, D61).
+  rules of the default look (`2ac701d`, D61). Something on a page that cannot be read is counted,
+  and the rest of the page is mirrored (`0c86af9`, RUNTIME.md section 8).
 - **M8.** Pictures: `src/core/images` says what a picture is and gives it new colours,
   `src/background/images.ts` does that in the worker, `src/engine/images.ts` finds the pictures of a
   page and shows the new ones, `src/engine/written.ts` tells on which of them dark text lies
   (REWRITE-RULES.md section 18, RUNTIME.md section 15).
   `src/engine/origins.ts` decides what may be asked for, style sheets included (RUNTIME.md section
   6). Rules for style sheets that came with it: R56 to R59, and changes in R17, R19, R21, R22, R24,
-  R30, R41, R43, R45 and R46. Text on pictures is measured from painted pixels.
+  R30, R41, R43, R45 and R46. Text on pictures is measured from painted pixels. A flag and the sign
+  of an app keep their colours (`1820579`, R64).
+- **M9 so far.** `pnpm release` makes the zip, looks at what is in it and tries it in a new browser
+  (`9946f1a`, TESTING.md section 2). The texts for the store and the privacy policy are in
+  [STORE.md](STORE.md).
 
 ### What is open
 
@@ -105,25 +115,30 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 - **M4.** F47 needs 60 ms of engine time, the limit is 50 (section "Cost").
 - **M5.** The import with a real Dark Reader file: the tests use a made-up one
   (`tests/unit/settings/dark-reader-export.json`). The owner's approval of the pictures.
-- **M6.** In work on `feature/m6-bench`: the bench suite, and with it the 2 page ratios, the check
-  that an idle page costs nothing, and a check that a change of the parameters walks nothing. Open:
-  slices tuned on F54, the memo of `sure()` with a measurement on a quiet machine, the answers for
-  pictures in the cache (the worker has them only until the browser is closed), the first paint of a
-  first visit, the time for styles on pages like the start page of GitHub (section "Cost"), the real
-  pages before and after, and the times of notion.com measured again.
+- **M6.** The budgets that the bench misses (section "Bench"): the first walk, a later visit and the
+  mirror text of large pages, the style of pages with many rules, and the tasks of F54 and of many
+  new inline colours at once. What cannot be won back is a question for the owner, because a budget
+  moves only with him. Also open: the memo of `sure()` with a measurement on a quiet machine, the
+  answers for pictures in the cache (the worker has them only until the browser is closed), the
+  first paint of a first visit, the time for styles on pages like the start page of GitHub (section
+  "Cost"), the 2 page ratios in `pnpm sites`, the real pages before and after, and the times of
+  notion.com measured again.
 - **M7.** In work on `feature/m7-robustness`: the pair rule, the border tuning and the lookup of
   COLOR.md section 10 item 6. In work on `feature/keep-lines`: what stands on dark grounds beside
-  buttons (limit L36). Open: a page that makes the engine fail 3 times, and the owner's reports for
-  the limits L12 to L14.
+  buttons (limit L36). Open: the owner's reports for the limits L12 to L14.
 - **M8.** The limit L26 (a preset does not reach pictures) of REWRITE-RULES.md is still to be
   solved, the others are accepted. The 3 points that were open here after the security review are
   solved in `3bcfcc7`, each with a test.
-- **M9.** Everything. For its security part: the last review by a second reader was about the
-  pictures and what came before them. The cache (`src/engine/cache.ts`,
+- **M9.** The name, a full run on a clean clone, the version, the pictures for the store, and what
+  STORE.md, section 8, leaves to the owner: where the privacy text stands, a notice at the first
+  start, `unlimitedStorage`. The keys of the cache hold addresses, also those of pages (`idOf()` in
+  `src/engine/sheets.ts`): a hash would do as well, and the privacy text would be shorter. "Reset"
+  empties neither the cache nor the list of dark sites. For its security part: the last review by a
+  second reader was about the pictures and what came before them. The cache (`src/engine/cache.ts`,
   `src/background/cache-db.ts`) and the rules for parts of a `style` text (`src/engine/inline.ts`)
   are newer and still need one before a release.
-- **Never tested, in any milestone:** that the extension notices Chrome's own dark flag, a page that
-  Chrome really prerenders, the look of the toolbar icon, and a real key press for the shortcuts.
+- **Never tested, in any milestone:** a page that Chrome really prerenders, the look of the toolbar
+  icon, and a real key press for the shortcuts.
   One white frame that was seen in some runs of F12 is most probably explained and gone with
   `e32c013` (DECISIONS.md D60), but that was not proven.
 
@@ -142,17 +157,19 @@ Of 28 and 29.12.2026. The machine was busy (load up to 40), so times are upper l
 
 ### Test runs
 
-On the code of `e71430a`, 29.12.2026:
+On the code of `54cba75`, 29.12.2026, where nothing else is said:
 
 | Command                                                       | Result                                                                                                                          |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`                                                   | 1186 of 1186 in 56 files                                                                                                        |
-| `pnpm test:browser`                                           | 76 of 76                                                                                                                        |
+| `pnpm test`                                                   | 1249 of 1249 in 60 files                                                                                                        |
+| `pnpm test:browser`                                           | not run to its end yet on this code: 80 tests. On `e71430a` it was 76 of 76                                                     |
 | `pnpm test:gate`                                              | 19 of 19: 750 000 texts, 0 broke a sheet, 15 of 15 mutants caught (28.12.2026, `gate.ts` and `judge.ts` have not changed since) |
-| Playwright project `e2e`                                      | not run to its end yet on this code: 167 tests in 16 files. On `1a8c0a3` it was 144 of 144                                      |
-| scoring of a first visit, `node harness/score.mjs`            | 55 of 56 pages pass (45 fixtures, 1030 probes). F47 fails by its engine time alone, 60 ms of 50                                 |
-| scoring of a third visit, `node harness/score.mjs --visits=3` | not run on this code. On `1e54c57` it was the same as the first visit, so what comes from the cache looks like what is walked   |
-| `pnpm size`                                                   | fails: `engine.js` 100 378 of 30 720 bytes (40 662 gzipped). `hook.js` 2046 of 2048 (1075 gzipped)                              |
+| Playwright project `e2e`                                      | not run to its end yet on this code: 183 tests in 18 files. On `1a8c0a3` it was 144 of 144                                      |
+| scoring of a first visit, `node harness/score.mjs`            | on `e71430a`: 55 of 56 pages pass (45 fixtures, 1030 probes). F47 fails by its engine time alone, 60 ms of 50                   |
+| scoring of a third visit, `node harness/score.mjs --visits=3` | on `1e54c57` it was the same as the first visit, so what comes from the cache looks like what is walked                         |
+| `pnpm size`                                                   | fails: `engine.js` 101 262 of 30 720 bytes (41 045 gzipped). `hook.js` 2046 of 2048 (1075 gzipped)                              |
+| `pnpm bench`                                                  | on the engine of `e71430a`: 22 of 38 rows with a budget pass, see "Bench"                                                       |
+| `pnpm test:bench`                                             | 2 of 2, on the engine of `e71430a`: every bench notices an engine that breaks its budget                                        |
 
 - F47 was over its limit in all runs on a machine that was quiet enough to judge it: 57 to 72 ms
   with the build of `7a4170f`, 61 to 76 with that of `c886851`, 73 to 79 with that of `1e54c57`.
@@ -180,6 +197,37 @@ On the code of `e71430a`, 29.12.2026:
   without the extension has 69 samples, 15 below 4.5 and 5 below 3. F01 is over 90% light without
   and below 2% with Chrome's own flag. F51 shows 3 light frames of 5 when the dark comes late, and 0
   of 5 in time.
+
+### Bench
+
+`pnpm bench` (TESTING.md, section 8), 2 complete runs on the laptop, 29.12.2026: the first with the
+engine of `1e54c57` at a load of 2.3 to 2.8 on 12 threads, the second with the engine of `e71430a`
+at 3.7. Each number is the median of 5 rounds. The rounds of one run were up to 1.7 times apart, and
+up to 2.9 times where all of it takes 1 to 5 ms. So a difference of 20% between the 2 runs says
+nothing.
+
+| Bench                                                                            | On                                                            | First run                 | Second run                | Budget             |                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------- | ------------------------- | ------------------ | ----------------------------------- |
+| first walk, for 1000 rules                                                       | F54, and the generated sheets `literal`, `variable`, `nested` | 20.9, 41.8, 48.8, 24.2 ms | 30.3, 43.2, 61.0, 23.6 ms | 15 ms              | missed                              |
+| later visit, against the parse of the page's own CSS                             | F03, F05/v3                                                   | 1.93, 1.12 times          | 1.62, 0.99 times          | 2 times            | met                                 |
+| the same                                                                         | F04, F05/v4, F54                                              | 3.81, 3.11, 3.16 times    | 3.37, 2.58, 3.13 times    | 2 times            | missed                              |
+| walks of the large sheet on a later visit                                        | F54                                                           | 1                         | 1                         | 0                  | missed: a walk is begun and dropped |
+| mirror text, against the page's own CSS                                          | F03, F05/v3, F05/v4                                           | 1.02, 1.14, 2.30 times    | the same                  | 2.5 times          | met                                 |
+| the same                                                                         | F04, F54                                                      | 3.32, 2.56 times          | the same                  | 2.5 times          | missed                              |
+| style of 5000 elements, against the page alone                                   | F54, `variable`                                               | 1.30, 1.37 times          | 1.26, 1.46 times          | 1.5 times          | met                                 |
+| the same                                                                         | `literal`, `nested`                                           | 1.43, 1.62 times          | 1.54, 1.64 times          | 1.5 times          | missed                              |
+| longest task                                                                     | F54 on a first and on a next visit                            | 191, 163 ms               | 173, 186 ms               | 50 ms              | missed. The page alone 18 and 19 ms |
+| the same                                                                         | 2600 new inline colours                                       | no number (P117)          | 717 ms, 713 of them style | 50 ms              | missed. The page alone 11 ms        |
+| the same                                                                         | F55, inline colours in every frame                            | 8.5 ms                    | 10.2 ms                   | 50 ms              | met                                 |
+| calls on an idle page, writes into the document, walks for new colour parameters | 8 pages, 4 pages, F54                                         | 0                         | 0                         | 0                  | met                                 |
+| size                                                                             | `engine.js`, `hook.js`                                        | 98 240, 2046 bytes        | 100 378, 2046 bytes       | 30 720, 2048 bytes | missed, met                         |
+
+- F54 takes 418 to 606 ms for its first walk (20 005 rules, 2.9 MB of CSS), and its one mirror has
+  7.4 MB. To put that together and to give it to the browser takes about 160 ms, in one task.
+- On a later visit the walk of F54 runs for 80 to 87 ms until the answer of the cache is there.
+- A smaller mirror would help 3 of these rows at once: its text, the later visit, and the longest
+  task of F54, which is the writing of that text. How much smaller it can get is not known.
+- Not measured: the code after `e71430a`, and a run on a quiet machine.
 
 ### Real pages
 
@@ -281,14 +329,17 @@ LinkedIn and Google.
 Solved since then: white and yellow buttons on dark or blue grounds keep their colours, and a black
 button whose ground went dark has a thin line (`4ce3293`, REWRITE-RULES.md section 19). linear.app
 is left alone as a dark page (`55d85a5`). 159 links on MDN were dark blue on nearly black, now every
-one can be read (`910a5f4`, PITFALLS.md P106).
+one can be read (`910a5f4`, PITFALLS.md P106). A frame of a site that is off, or not on the list,
+stayed white in a dark page (`59dd60b`). The flag of the EU was light blue (`1820579`). A form with
+an input named `matches` left the whole page light (`0c86af9`, P113).
 
 ### Cost
 
 - **Size.** 45 KB more script cost 0.02 to 0.1 ms in each frame of a page. The start of the engine
   takes about 1.2 ms. `engine.js` had 61 880 bytes before M8, 78 342 with it, 80 552 with the pale
-  greys and the photos under text, 98 240 with the kept buttons, the copies and the cache, and has
-  100 378 at `e71430a`.
+  greys and the photos under text, 98 240 with the kept buttons, the copies and the cache, 100 378
+  at `e71430a`, and has 101 262 at `9946f1a`. The whole package has 482 KB, 238 of them React and
+  what the 2 pages share.
 - **The cache** on the start page of GitHub, from a recording, on the laptop (29.12.2026):
 
   |               | The page alone | First visit           | Second visit                                                        |
@@ -319,21 +370,23 @@ one can be read (`910a5f4`, PITFALLS.md P106).
 - **Walk**, processor time per 1000 rules at a load of 40, in the order reference engine, product
   before `9bee8b0`, product now: Bootstrap 5 62.4, 51.9, 50.0 ms. Primer 78.3, 75.5, 71.6 ms.
   Semantic UI 40.1, 29.0, 23.7 ms. A second walk of the same rules: 46 to 14, 56 to 19 and 18 to 7
-  ms. On a quiet machine that would be 13 to 16 ms per 1000 rules: an estimate, not a measurement.
+  ms. On a quiet machine that would be 13 to 16 ms per 1000 rules, was the estimate. The bench gives
+  21 to 61 at a load of 2 to 4 (section "Bench"). One colour takes about half of the time since
+  `22882b8`: 1.0 to 0.45 microseconds in Node, with the reading of its text.
 - **Against the reference engine** on 10 CSS packages with 62 657 rules: the first walk is 1.1 to 2
   times faster, a repeated one 2 to 3 times.
 - **F47** (1000 `insertRule` calls in 10 frames): 60 ms of processor time in the last run (section
   "Test runs"). The limit is 50 ms (TESTING.md section 5). Two builds in turn on a busy machine: the
   best run took 60.9 ms before `1a8c0a3` and 47.3 after it, the median 75.8 and 62.1. By the clock
   it took 157 ms on a busy machine, 205 before `9bee8b0`.
-- **Many new inline colours at once:** 2600 of them took 0.8 to 1.3 s in one task on a busy machine.
-  It was the same with the builds before and after `3bcfcc7`. Not measured again since `97c428a`,
-  which helps only where texts have the same colours.
+- **Many new inline colours at once:** 2600 of them take 0.7 to 0.9 s in one task (section "Bench"),
+  before `97c428a` it was 0.8 to 1.3 s on a busy machine. Our script is 0.1 s of it, the rest is the
+  style that the browser works out for the new rules (PITFALLS.md P118).
 - **Hook:** 100 000 `insertRule` calls take 100.5 ms with it and 87.0 ms without it.
 - **Mirror text** (`tests/browser/output.spec.ts`), per sheet: Bootstrap 5, 2532 rules, 274 to 405
   KB (1.48 times). A Tailwind 4 build, 4299 rules, 442 to 2133 KB (4.83 times). A generated sheet
   full of shorthands, 3901 rules, 410 to 1497 KB (3.65 times). The budget of 2.5 times is for a
-  whole page: M6 measures that.
+  whole page (section "Bench").
 - **The pair of the mask rule** (REWRITE-RULES.md R46) made those mirrors 5 to 14% larger. On a
   made-up page with 8000 elements and 4 background rules each, a full style recalculation takes 19.3
   ms without a mirror, 37.7 ms with one declaration and 53.2 ms with the pair. Idea for M6: write
@@ -342,8 +395,8 @@ one can be read (`910a5f4`, PITFALLS.md P106).
   recalculation. Without them it is 36.5 ms, with plain attribute rules 34.4 ms (DECISIONS.md D34).
 - **Cache store:** an answer takes 27 to 43 ms for 1 MB, 112 to 146 ms for 5 MB and 240 to 297 ms
   for 16 MB. That is why the templates are packed.
-- **Popup and options page:** 251.5 KB and 266.7 KB of script with React. axe finds nothing serious
-  in either.
+- **Popup and options page:** 261.5 KB and 253.6 KB of script with React, and a font of 12 KB. axe
+  finds nothing serious in either.
 - **Main thread on notion.com**, without and with okdark (29.12.2026, medians of 3, a busy laptop,
   before `3bcfcc7`): style 614 and 900 ms, layout 567 and 1471 ms, first paint after 696 and 1388
   ms. A second round: 532 and 720, 494 and 1682, 584 and 1316 ms. The extra layout came from our
@@ -503,8 +556,8 @@ limit L24). The filters of 38 sites were read for R58.
 
 ## Open questions for the owner
 
-1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 100 378 bytes
-   (40 662 gzipped). The rules that the test pages and the real pages asked for take the space, and
+1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 101 262 bytes
+   (41 045 gzipped). The rules that the test pages and the real pages asked for take the space, and
    the cache. No library is in it. What it costs: 0.02 to 0.1 ms per frame of a page for 45
    KB (section "Cost"). Which budget should hold? Until there is an answer the check stays red.
 2. **Black see-through films.** A black background with an alpha of up to about 0.15 marks a row
@@ -514,8 +567,9 @@ limit L24). The filters of 38 sites were read for R58.
 3. **Name.** Is "okdark" final? (By M9 at the latest.)
 4. **Logo and look.** The first logo and the colours of the popup were too plain for the owner
    (28.12.2026). 4 finished directions for both were shown on 29.12.2026, and parts of them can be
-   mixed. The first one is being built, so that it can be tried: its logo and toolbar icons are in
-   the product (`ee5ed6f`), popup and options page are in work on `feature/new-look`. Shall it stay?
+   mixed. The first one is being built, so that it can be tried: its logo and toolbar icons
+   (`ee5ed6f`) and its popup (`cd20e5d`) are in the product, the options page is in work on
+   `feature/new-look`. Shall it stay?
 5. **Hotkeys.** The manifest suggests Dark Reader's `Alt+Shift+A` and `Alt+Shift+D`. Chromium 161 on
    Linux assigns neither of them, `Alt+Shift+K` works. The user can always set them on
    `chrome://extensions/shortcuts`. Other keys?
@@ -528,6 +582,10 @@ limit L24). The filters of 38 sites were read for R58.
    can load a file, one request from inside the page finds it out (D49). And the worker fetches
    pictures of other hosts that the page shows, without credentials, once per browser session. Shall
    the rule name them, or shall one of them go?
+9. **The store.** What only the owner can decide is in STORE.md, section 8, each with a proposal:
+   the public address of the privacy text, a notice with a button at the first start (by the letter
+   the store asks for one), the permission `unlimitedStorage`, the name and the address that
+   everybody sees, and if the first version is "unlisted".
 
 ## Plan corrections
 
@@ -971,6 +1029,37 @@ evidence (command and output), and which doc was fixed.
   PITFALLS.md P106 to P112, DECISIONS.md D58 to D62, PLAN.md (glossary), milestones M5 to M7,
   `docs/README.md`, `README.md`, `CLAUDE.md` (map).
 
+- 29.12.2026. **The single findings, the new popup and the bench showed the points below.** The
+  browser facts are from Chromium 161.
+  - _A site that is off gets no script, in no frame_ (RUNTIME.md, section 13, had this as a gap). An
+    embed of such a site stayed white in a dark page, and in list mode that was every site that is
+    not on the list. Now the page decides for its frames (DECISIONS.md D63). Evidence: "a frame has
+    the state of its page, whatever the list says about its own site" in `tests/e2e/worker.spec.ts`.
+  - _An error costs one sheet, the third one ends the engine_ (section 8). An error in the first
+    look at the page was outside of that. It ended everything at once and told nobody (PITFALLS.md
+    P114). Evidence: 2 tests in `tests/e2e/odd-pages.spec.ts`.
+  - _A keyframe writes its helpers like any other rule_ (R37). A paint then jumps in the middle of
+    its animation (P119). Now each keyframe has helpers of its own.
+  - _The mark on the icon is for a page that is degraded._ While Chrome's own dark mode is on it was
+    missing, although the engine had said so. Evidence: `tests/e2e/chrome-dark.spec.ts`.
+  - _A slider for the darkness with 251 places_ (M5, task 4). A white page has only 35 different
+    greys on that way. The dial of the new popup has one mark for each (D64).
+  - _2600 new inline colours are a matter of slices_ (M6, task 3). Most of that time is style that
+    the browser works out for our rules, and no slice of our own work makes it shorter (P118).
+    Evidence: the row in "Bench".
+  - _A second visit does no walk_ (M6, acceptance). A sheet that can be read does not wait for the
+    answer of the cache (RUNTIME.md, section 12), so for F54 a walk is begun and dropped. The two
+    texts do not fit together. Which one changes is open.
+  - _"They are limits, not hopes"_ (PLAN.md, section 9). 5 of the 9 budgets there are missed on at
+    least one of the pages that the bench measures: the size, the walk, the later visit, the style
+    and the mirror text. So is the limit of 50 ms for one task (M6, task 3). None of them was
+    changed: a budget moves only with the owner, and what the code can still win comes first.
+
+  Fixed: RUNTIME.md sections 2, 4 to 8, 13 and 14, REWRITE-RULES.md (R37, R43, R44, R64, limit L4.
+  The limit L44 is new), ARCHITECTURE.md sections 3, 4, 7 and 8, TESTING.md sections 2, 3, 5, 8 and
+  10, PITFALLS.md P113 to P122, DECISIONS.md D63 to D65, milestones M5, M6, M7 and M9,
+  `docs/README.md`, `README.md`, `CLAUDE.md` (map).
+
 ## Log
 
 - 27/28.12.2026. Spike: reference engine, mechanism checks, colour vectors, measurements,
@@ -1032,3 +1121,10 @@ evidence (command and output), and which doc was fixed.
   `910a5f4`. The presets, `2ac701d`. 2 faults of the kept buttons, `28a9c93`. The fixtures F54 and
   F55, `cbb49ac`, which makes 56 pages with 1030 probes. The new logo, `ee5ed6f`. All docs brought
   in line with the code of `e71430a`.
+- 29.12.2026. Merged into `feature/next`: the popup in its new look, `cd20e5d`. Frames of a site
+  that is off, `59dd60b`. Errors in the first look at a page, `0c86af9`. Paints in keyframes,
+  `8ce05c0`. Flags keep their colours, `1820579`. A faster colour, `22882b8`. The bench, `1fa7f7b`,
+  `48da85c` and `569bc1b`. The check of the package, `9946f1a`. All docs brought in line with the
+  code of `54cba75`.
+- 29.12.2026. The texts for the store written, `docs/STORE.md`. What they say about data was looked
+  up in the code, and what the store asks for in its docs.

@@ -7,23 +7,23 @@ options page, his site list imported, hotkeys.
 `docs/COLOR.md` section 10.
 
 **Branches.** `feature/m5-settings`, `feature/m5-invert`, `feature/m5-popup`, `feature/m5-options`,
-`feature/m5-import`.
+`feature/m5-import`. The new look comes from `feature/new-look`.
 
 ## State
 
-On 29.12.2026, in the code of `e71430a`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `54cba75`. What is left to do: STATUS.md, "What is open".
 
-| Task                   | State                                                                                                 | Code and tests                                                                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 settings             | built                                                                                                 | `src/core/settings`, `tests/unit/settings`. The gate takes only numbers in their range as parameters since `2f865ad`                                                          |
-| 2 registration         | built                                                                                                 | `src/background/registration.ts`, `sync.ts`. "500 sites register quickly" in `tests/e2e/worker.spec.ts`                                                                       |
-| 3 invert mode          | built. F02 passes in it, F12 does not: the mode itself turns dark parts light (RUNTIME.md section 11) | `src/engine/invert.ts`, `tests/e2e/whole.spec.ts`, `node harness/score.mjs --as=invert`                                                                                       |
-| 4 popup                | built                                                                                                 | `entrypoints/popup`, `src/ui`, `tests/e2e/ui.spec.ts`. The new logo is there (`ee5ed6f`), the rest of that look is in work on `feature/new-look` (STATUS.md, open question 4) |
-| 5 options page         | built                                                                                                 | `entrypoints/options`, `tests/e2e/ui.spec.ts`                                                                                                                                 |
-| 6 Dark Reader import   | built, not tried with a real file                                                                     | `src/core/settings/dark-reader.ts`, `tests/unit/settings/dark-reader.test.ts`                                                                                                 |
-| 7 hotkeys              | built, the keys are open question 5                                                                   | `src/background/commands.ts`                                                                                                                                                  |
-| 8 badge                | built                                                                                                 | `src/background/status.ts`                                                                                                                                                    |
-| 9 `onlyWhenSystemDark` | built                                                                                                 | `src/core/settings/decide.ts`                                                                                                                                                 |
+| Task                   | State                                                                                                              | Code and tests                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1 settings             | built                                                                                                              | `src/core/settings`, `tests/unit/settings`. The gate takes only numbers in their range as parameters since `2f865ad` |
+| 2 registration         | built. A frame of a site that is off, in a page that is on, gets the scripts too (`59dd60b`, DECISIONS.md D63)     | `src/background/registration.ts`, `sync.ts`, `inject.ts`. "500 sites register quickly" in `tests/e2e/worker.spec.ts` |
+| 3 invert mode          | built. F02 passes in it, F12 does not: the mode itself turns dark parts light (RUNTIME.md section 11)              | `src/engine/invert.ts`, `tests/e2e/whole.spec.ts`, `node harness/score.mjs --as=invert`                              |
+| 4 popup                | built anew in the first of the 4 looks of open question 4 (`cd20e5d`, DECISIONS.md D64), see the note under task 4 | `src/ui/popup.ts`, `src/ui/dimmer`, `entrypoints/popup/main.tsx`, `tests/e2e/ui.spec.ts`, `tests/unit/ui`            |
+| 5 options page         | built. The same look for it is in work on `feature/new-look`                                                       | `entrypoints/options`, `tests/e2e/ui.spec.ts`                                                                        |
+| 6 Dark Reader import   | built, not tried with a real file                                                                                  | `src/core/settings/dark-reader.ts`, `tests/unit/settings/dark-reader.test.ts`                                        |
+| 7 hotkeys              | built, the keys are open question 5                                                                                | `src/background/commands.ts`                                                                                         |
+| 8 badge                | built. It is also shown while Chrome's own dark mode is on, and never where okdark is off (`59dd60b`)              | `isMarked()` in `src/engine/messages.ts`, `src/background/status.ts`, `tests/e2e/chrome-dark.spec.ts`                |
+| 9 `onlyWhenSystemDark` | built                                                                                                              | `src/core/settings/decide.ts`                                                                                        |
 
 ## UI rules (from the owner)
 
@@ -57,6 +57,11 @@ On 29.12.2026, in the code of `e71430a`. What is left to do: STATUS.md, "What is
 
    Changes apply to the open tab immediately. That includes Off to Smart or Invert on a tab that
    was loaded while the site was off: the worker injects the scripts (RUNTIME.md section 4).
+
+   **Since `cd20e5d` it has another form**, 360 by 557 px: a dial for the darkness in place of the
+   slider, a lever for the mode in place of the segmented control, one key that shows the other
+   choice in place of "leave it" and "darken anyway" side by side, and a display with the name, the
+   state and the ground of the page. It does the same things as before.
 
    The popup works on the active tab of the last focused window, or on the tab named by
    `?tab=<id>` in its URL. The e2e tests use that: they open the popup as a normal tab

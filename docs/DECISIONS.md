@@ -1118,6 +1118,64 @@ Tried on the same page and dropped again, because no time was won:
 Price: an edit that the print does not see is found a little more often only when the page rests
 (limit L40).
 
+## D63. A frame has the state of the page that it is in
+
+The site list is about the pages that somebody opens. A page and everything embedded in it are dark
+together or light together (RUNTIME.md, section 13).
+
+- An embed of a site that is on, in a page that is off, was right before: its engine asks for the
+  host of the page and stops.
+- An embed of a site that is off, or not on the list, in a page that is on got no script, because
+  Chrome picks the frames by their own address. It stayed white. Now the engine around it asks, and
+  the worker starts the scripts in the frames of the tab that have none. That took one message
+  without a payload (`frames.start`) and no new permission.
+- Scripts that are registered for every address, with the gate as the only judge, would do it
+  without a message. But then every page that is off would run our code, and in list mode that is
+  nearly every page (ARCHITECTURE.md, section 4).
+
+Evidence: "a frame has the state of its page, whatever the list says about its own site" in
+`tests/e2e/worker.spec.ts`.
+
+Price: such a frame gets dark only after it has loaded, so it can be light for a moment. A frame
+whose address is on, and that is sent on to a host that is off, is not noticed.
+
+## D64. What the popup does is one thing, how it looks is another
+
+`usePopup()` in `src/ui/popup.ts` knows the page, the state, the words for it and everything that
+can be done. It names no colour and no element. `src/ui/dimmer/` is the look, and `main.tsx` puts
+the two together. Why: the owner chooses between 4 looks by trying them (STATUS.md, open question
+4), and another one takes its place with another folder.
+
+Three things about this look are decided by numbers:
+
+- **The dial has one mark for each grey that a white page can get:** 35, from `#222222` to
+  `#000000`. The slider before had 251 places for the same greys, and the last 54 of them were all
+  black. At the mark of a preset lies the exact value of the preset, so a preset stays one
+  (`src/ui/dimmer/scale.ts`, `tests/unit/ui/scale.test.ts`).
+- **The lever is stored when it is let go**, not on its way. Otherwise the page would flash through
+  the mode in the middle.
+- **Dial, lever and display share one loop of frames, and it ends when all of them rest.** Test: no
+  frame in 400 ms at rest, also while a hand holds the dial still, and none at all for somebody who
+  asked for less motion ("asks for no frame once everything rests" in `tests/e2e/ui.spec.ts`).
+
+Price: 262 KB of script for the popup, of which React is most, and 12 KB for a font of its own.
+
+## D65. The bench measures the page alone in the same browser
+
+`pnpm bench` compares a page with okdark and without it. Both run in one browser with the extension
+in it, on 2 kinds of hosts: on one of them okdark is switched off in its settings, so none of its
+scripts is there (TESTING.md, section 8). Why: what is measured at another moment meets another
+noise (PITFALLS.md P53).
+
+- The longest task counts style and layout too, and not only our script. For 2600 new inline colours
+  the script was 0.1 s and the style after it 0.7 s (P118). A number for the script alone would have
+  hidden most of it.
+- What was not measured is a miss. A bench that passes because it saw nothing says nothing.
+- Each bench is shown to fail on an engine that breaks its budget (`tests/bench/controls.spec.mjs`).
+
+Price: 5 to 8 minutes for all of it on the laptop. The page alone still has the extension's worker
+in its browser.
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray
