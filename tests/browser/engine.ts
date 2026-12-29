@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { build, type Plugin } from 'esbuild';
+import { referenceEngine } from '../../harness/reference.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PRODUCT = 'tests/browser/inject.ts';
@@ -18,8 +19,16 @@ export type Mutant = { name: string; file: string; from: string; to: string };
 
 const read = (file: string) => fs.readFileSync(path.resolve(ROOT, file), 'utf8');
 
-/** Replaces one text while the file is loaded. The build fails unless the text is there exactly once. */
-function replaceText({ name, file, from, to }: Mutant): Plugin {
+/** A text with the change of a mutant. Throws unless what it changes is there exactly once. */
+function changed(text: string, { name, file, from, to }: Mutant): string {
+  const parts = text.split(from);
+  if (parts.length === 2) return parts.join(to);
+  throw new Error(`mutant "${name}": its text is ${parts.length - 1} times in ${file}, not once`);
+}
+
+/** Replaces one text while the file is loaded. */
+function replaceText(mutant: Mutant): Plugin {
+  const { name, file } = mutant;
   return {
     name: 'mutant',
     setup(pluginBuild) {
@@ -27,12 +36,8 @@ function replaceText({ name, file, from, to }: Mutant): Plugin {
       pluginBuild.onLoad({ filter: /\.[jt]s$/ }, (args) => {
         if (args.path !== path.resolve(ROOT, file)) return undefined;
         loaded = true;
-        const parts = read(file).split(from);
-        if (parts.length !== 2) {
-          const text = `mutant "${name}": its text is ${parts.length - 1} times in ${file}, not once`;
-          return { errors: [{ text }] };
-        }
-        return { contents: parts.join(to), loader: file.endsWith('.ts') ? 'ts' : 'js' };
+        const contents = changed(read(file), mutant);
+        return { contents, loader: file.endsWith('.ts') ? 'ts' : 'js' };
       });
       pluginBuild.onEnd((result) => {
         if (loaded || result.errors.length) return undefined;
@@ -62,7 +67,8 @@ export async function bundle(entry: string, mutant?: Mutant): Promise<string> {
   return result.outputFiles[0]!.text;
 }
 
-export const referenceSource = () => read(REFERENCE);
+export const referenceSource = (mutant?: Mutant) =>
+  referenceEngine((text: string) => (mutant ? changed(text, mutant) : text));
 
 let source: Promise<string> | undefined;
 /** The engine under test, as one script for the page. */
@@ -74,8 +80,8 @@ export const engineSource = () =>
   }[ENGINE]());
 
 /** The engine that holds the file of the mutant, with that one text replaced. */
-export const mutantSource = (mutant: Mutant) =>
-  bundle(mutant.file === REFERENCE ? REFERENCE : PRODUCT, mutant);
+export const mutantSource = async (mutant: Mutant) =>
+  mutant.file === REFERENCE ? referenceSource(mutant) : bundle(PRODUCT, mutant);
 
 export const pageUrl = (name: string) =>
   pathToFileURL(path.join(ROOT, 'tests/browser/pages', name)).href;
