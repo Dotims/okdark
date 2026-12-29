@@ -159,6 +159,11 @@ other `bench-*.mjs`.
 7. **Real pages.** Run `pnpm sites` (it exists since M3) on the owner's list before and after,
    record walk time and cached time per page. Its report gains the 2 page ratios of TESTING.md
    section 8 here.
+8. **Layout and first paint.** This is the next item. On notion.com the browser needs more layout
+   with okdark, and the first paint comes later: layout 567 ms without and 1471 ms with it, style
+   614 and 900 ms, first paint after 696 and 1388 ms (29.12.2026, medians of 3, a busy laptop,
+   STATUS.md, "Cost"). More work with styles is expected. More layout is not, because a mirror
+   changes no size. The cause is not known yet: find it in a trace before anything is changed.
 
 ## Acceptance
 

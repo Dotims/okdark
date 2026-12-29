@@ -6,31 +6,32 @@ Read this first in every session. Update it last, in the same branch as the work
 
 - **Phase:** M0 to M5 are built, most of M7, and M8. M6 has a faster walk and the worker side of the
   cache, the rest is open. M9 has not begun.
-- **Next:** two parts of M8 are being changed after a security review: how a new picture gets into
-  our sheets, and which files are asked for. They are marked TODO-M8 in the docs. Then the rest of
-  M6 (its cache is what heavy pages need most) and of M7, then M9.
-- **Branch state:** the product is one line of commits on feature branches, up to `bd56090` on
-  `feature/m8-images`. `main` holds the plan and the spike. Nothing of the product is pushed or
+- **Next:** M6. First the extra layout and the later first paint with okdark (task 8 of the
+  milestone, section "Cost"): the cause is not known yet. Then its cache, which is what heavy pages
+  need most, and the rest of it. After that the rest of M7, then M9.
+- **Branch state:** the product is one line of commits on feature branches, up to `7a4170f` on
+  `fix/m8-requests`. `main` holds the plan and the spike. Nothing of the product is pushed or
   merged: that waits for the owner (open question 8).
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2).
-- **Not green:** `pnpm check` fails in its last step, `size`. `engine.js` has 72 088 bytes, the
-  budget is 30 720 (open question 1). Every other step passes.
+- **Not green:** `pnpm check` fails in its last step, `size`. `engine.js` has 78 342 bytes, the
+  budget is 30 720. Which budget should hold is a decision of the owner (open question 1). Every
+  other step passes.
 
 ## Milestones
 
-| #   | Name                | State       | Notes                                                                                      |
-| --- | ------------------- | ----------- | ------------------------------------------------------------------------------------------ |
-| M0  | Foundation          | built       | no run from a clean clone and none of the CI workflow: nothing is pushed                   |
-| M1  | Colour core         | built       | its size alone is not measured                                                             |
-| M2  | Rewriter and walker | built       | its size alone is not measured                                                             |
-| M3  | Runtime v1          | built       | engine over its size budget                                                                |
-| M4  | Full coverage       | built       | engine over its size budget, the 50 ms of F47 not judged on a quiet machine yet            |
-| M5  | Product shell       | built       | not tried with the owner's own export file, pictures not approved, invert mode not scored  |
-| M6  | Performance         | in progress | faster walk, cache store in the worker                                                     |
-| M7  | Robustness          | in progress | native dark detection, "Check this page", giving up after 3 errors, "Copy report"          |
-| M8  | Images              | built       | two parts are being changed after a security review (TODO-M8), engine over its size budget |
-| M9  | Release             | not started |                                                                                            |
+| #   | Name                | State       | Notes                                                                                     |
+| --- | ------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| M0  | Foundation          | built       | no run from a clean clone and none of the CI workflow: nothing is pushed                  |
+| M1  | Colour core         | built       | its size alone is not measured                                                            |
+| M2  | Rewriter and walker | built       | its size alone is not measured                                                            |
+| M3  | Runtime v1          | built       | engine over its size budget                                                               |
+| M4  | Full coverage       | built       | engine over its size budget, the 50 ms of F47 not judged on a quiet machine yet           |
+| M5  | Product shell       | built       | not tried with the owner's own export file, pictures not approved, invert mode not scored |
+| M6  | Performance         | in progress | faster walk, cache store in the worker. Next: the extra layout                            |
+| M7  | Robustness          | in progress | native dark detection, "Check this page", giving up after 3 errors, "Copy report"         |
+| M8  | Images              | built       | changed after a security review (29.12.2026), engine over its size budget                 |
+| M9  | Release             | not started |                                                                                           |
 
 States: not started, in progress, built (every task has its code, the note says which acceptance
 check is open), done (all acceptance checks pass), blocked (say on what).
@@ -53,12 +54,14 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 - **M6 so far.** A memo of declarations, slots that are filled by cutting, facts of a rule that are
   read only when a rule needs them. The cache store in the worker (`src/background/cache-db.ts`): no
   engine code asks for it yet.
-- **M7 so far.** Native dark detection, "Check this page", giving up after 3 errors, "Copy report".
+- **M7 so far.** Native dark detection, which gets most answers from the mirrors (DECISIONS.md D51),
+  "Check this page", giving up after 3 errors, "Copy report".
 - **M8.** Pictures: `src/core/images` says what a picture is and gives it new colours,
   `src/background/images.ts` does that in the worker, `src/engine/images.ts` finds the pictures of a
-  page and shows the new ones (REWRITE-RULES.md section 18, RUNTIME.md section 15). Rules for style
-  sheets that came with it: R56 to R59, and changes in R17, R19, R21, R22, R24, R30, R41, R43, R45
-  and R46. Text on pictures is measured from painted pixels.
+  page and shows the new ones (REWRITE-RULES.md section 18, RUNTIME.md section 15).
+  `src/engine/origins.ts` decides what may be asked for, style sheets included (RUNTIME.md section
+  6). Rules for style sheets that came with it: R56 to R59, and changes in R17, R19, R21, R22, R24,
+  R30, R41, R43, R45 and R46. Text on pictures is measured from painted pixels.
 
 ### What is open
 
@@ -71,15 +74,23 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 - **M6.** The bench suite with F54 and F55, the memo of `sure()` with a measurement on a quiet
   machine, the engine side of the cache with an answer that is split (see "Plan corrections"), with
   the answers for pictures in the record of an origin, slices on F54, the check that an idle page
-  costs nothing, the 2 page ratios, and the real pages before and after.
+  costs nothing, the 2 page ratios, the real pages before and after, and the extra layout on
+  notion.com.
 - **M7.** F13 and F53, the pair rule, the border tuning and the lookup of COLOR.md section 10 item
   6, a page that makes the engine fail 3 times, the presets on F10 and on the form pages, and the
   owner's reports for the limits L12 to L14. "Check this page" (`src/engine/audit.ts`) and the audit
   of the harness are two pieces of code where the plan wanted one: a test that they give the same
   numbers is missing.
-- **M8.** The two parts marked TODO-M8. The limits L26 (a preset does not reach pictures) and L29 (a
-  page that forbids our pictures) of REWRITE-RULES.md are still to be solved, the others are
-  accepted.
+- **M8.** The limit L26 (a preset does not reach pictures) of REWRITE-RULES.md is still to be
+  solved, the others are accepted. Read in the code, and still to be proven in a browser:
+  - The `load` event of a readable style sheet of another host (`crossorigin`) does not count for
+    its origin (`heard()` in `src/engine/engine.ts`). So a background from there waits until
+    something else is loaded from that host, and so does the text that the late fix-up of lost
+    shorthands needs.
+  - With 100 reports of the policy (PITFALLS.md P93) a sheet that nobody has said anything about
+    stays `pending`, and the curtain waits until its cap.
+  - The look at the elements of a rule for R69 (`filtersOf()` in `src/engine/images.ts`) asks for
+    the style of content that `content-visibility` skips. RUNTIME.md section 9 rules that out.
 - **M9.** Everything.
 - **Never tested, in any milestone:** that the extension notices Chrome's own dark flag, a page that
   Chrome really prerenders, the look of the toolbar icon, and a real key press for the shortcuts.
@@ -97,20 +108,20 @@ pngjs 7.0.0, jpeg-js 0.4.4, `@axe-core/playwright` 4.14.1. Test sheets: Bootstra
 
 ## Numbers
 
-All of 28.12.2026. The machine was busy (load up to 40), so times are upper limits.
+Of 28 and 29.12.2026. The machine was busy (load up to 40), so times are upper limits.
 
 ### Test runs
 
-On the code of `bd56090`:
+On the code of `7a4170f`, 29.12.2026:
 
-| Command                                                  | Result                                                                                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm test`                                              | 1120 of 1120 in 49 files                                                                                                                               |
-| `pnpm test:browser`                                      | 67 of 67                                                                                                                                               |
-| `pnpm test:gate`                                         | not run again: `bd56090` changes neither `gate.ts` nor `judge.ts`. Before `4799825`: 19 of 19, 750 000 texts, 0 broke a sheet, 15 of 15 mutants caught |
-| Playwright project `e2e`                                 | 85 of 85 in 2.9 minutes                                                                                                                                |
-| scoring, `node harness/score.mjs --variants=none,okdark` | 50 of 50 pages pass (41 fixtures, 927 probes), equal to `harness/baseline.json`                                                                        |
-| `pnpm size`                                              | fails: `engine.js` 72 088 of 30 720 bytes (29 482 gzipped). `hook.js` 1984 of 2048 (1011 gzipped)                                                      |
+| Command                                                  | Result                                                                                                                                                                                                      |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`                                              | 1164 of 1164 in 51 files                                                                                                                                                                                    |
+| `pnpm test:browser`                                      | 72 of 72                                                                                                                                                                                                    |
+| `pnpm test:gate`                                         | 19 of 19: 750 000 texts, 0 broke a sheet, 15 of 15 mutants caught (28.12.2026, `gate.ts` and `judge.ts` have not changed since)                                                                             |
+| Playwright project `e2e`                                 | 98 of 99 in 3.9 minutes. "inline colours that are gone leave no rules behind" runs out of time in minutes 50 to 59, when the laptop slows its processor (PITFALLS.md P28): 0 of 4 there, 3 of 3 in minute 0 |
+| scoring, `node harness/score.mjs --variants=none,okdark` | 50 of 50 pages pass (41 fixtures, 929 probes), equal to `harness/baseline.json` but for 1 more light frame on F60 and on F62                                                                                |
+| `pnpm size`                                              | fails: `engine.js` 78 342 of 30 720 bytes (31 991 gzipped). `hook.js` 2046 of 2048 (1075 gzipped)                                                                                                           |
 
 - Mechanism checks (`tests/browser/mechanisms.spec.ts`): 118 of 118, with the counts of the
   reference (`unclosed` 4, `asked` 4).
@@ -123,12 +134,12 @@ On the code of `bd56090`:
 - With okdark, over the 50 pages: `below3` 0 everywhere, `below45` 3 and `worse` 4 on F10 and 0
   elsewhere, the DOM identical, no console errors. 4 probes fail, and each has a waiver: F07 (grey
   triangle), F24 (a layer without a name, a scope without a prelude) and F40 (inline `!important`).
-- The largest light shares with okdark are F26/drawings 3.23%, F26/chart 1.85%, F41 1.37% and F29
+- The largest light shares with okdark are F26/drawings 3.38%, F26/chart 1.85%, F41 1.37% and F29
   1.27%. All others are below 0.7%. (F30 is the print view and stays light, as it should.)
 - The pages of M8, light share before and with okdark: F60 89.07% and 0%, F61/page 88.06% and 0.08%,
-  F61/strict 99.82% and 0.10%, F62 99.02% and 0.06%.
+  F61/strict 99.82% and 0.10%, F62 99.02% and 0.11%.
 - Light frames while a page loads: 0 on every page where they are judged. Only recorded: F30 1
-  (print view), F60 2 and F62 7 (a picture can only be looked at after it was shown, DECISIONS.md
+  (print view), F60 2 and F62 5 (a picture can only be looked at after it was shown, DECISIONS.md
   D47), F56/late 0 (a cross-origin sheet that is found after the first paint).
 - Text on pictures and gradients is measured now, 24 texts on F22 alone. 11 of 1355 texts cannot be
   measured (TESTING.md section 5).
@@ -139,13 +150,26 @@ On the code of `bd56090`:
 
 ### Real pages
 
-`pnpm sites` on 28.12.2026, a window of 1280 by 900. "Light" is the light share before and with
-okdark, letters included and pictures, films and frames left out. "With pictures" is the same for
-everything on the saved side by side picture: what stays light there are mostly photos. "Engine" is
-the time inside the engine by the clock, on a busy machine.
+`pnpm sites`, a window of 1280 by 900. "Light" is the light share before and with okdark, letters
+included and pictures, films and frames left out. "With pictures" is the same for everything on the
+saved side by side picture: what stays light there are mostly photos. "Engine" is the time inside
+the engine by the clock, on a busy machine.
 
-With builds of M8, made between 20:06 and 22:36. The first three rows are from the last one, just
-before the commit `bd56090`:
+With the build of `e22b84d`, 29.12.2026:
+
+| Page                  | Light        | Texts below 4.5 / below 3 before | With okdark, and worse | Rules  | Engine  | Note                                                                                   |
+| --------------------- | ------------ | -------------------------------- | ---------------------- | ------ | ------- | -------------------------------------------------------------------------------------- |
+| onet.pl               | 41.7 to 4.4% | 30 / 21 of 359                   | 0 / 0 / 0 of 358       | 4874   | 562 ms  |                                                                                        |
+| aws.amazon.com        | 38.7 to 2.8% | 4 / 4 of 168                     | 2 / 2 / 0 of 168       | 17 940 | 1775 ms |                                                                                        |
+| notion.com            | 93.5 to 4.7% | 20 / 16 of 166                   | 0 / 0 / 0 of 189       | 10 064 | 661 ms  |                                                                                        |
+| atlassian.com         | 94.9 to 2.4% | 3 / 3 of 226                     | 0 / 0 / 0 of 226       | 12 676 | 656 ms  |                                                                                        |
+| theguardian.com       | 99.8 to 0.0% | 27 / 27 of 536                   | 0 / 0 / 0 of 538       | 2556   | 438 ms  | its consent dialog is a frame over the whole page: "light" is the scroll bar only      |
+| aboutyou.pl           | 65.4 to 1.7% | 12 / 12 of 257                   | 0 / 0 / 0 of 257       | 16 012 | 444 ms  | 2 lost shorthands. White icons in its black bar were gone, `7a4170f` brought them back |
+| developer.mozilla.org | 22.4 to 1.9% | 109 / 109 of 221                 | 0 / 0 / 0 of 221       | 620    | 181 ms  |                                                                                        |
+| Hacker News           | 93.8 to 1.4% | 240 / 0 of 291                   | 0 / 0 / 0 of 291       | 98     | 23 ms   |                                                                                        |
+
+With earlier builds of M8, made on 28.12.2026 between 20:06 and 22:36. The first three rows are from
+the last one, just before the commit `bd56090`:
 
 | Page                          | Light        | With pictures | Texts below 4.5 / below 3 before | With okdark, and worse | Rules  | Engine  | Note                                                                                      |
 | ----------------------------- | ------------ | ------------- | -------------------------------- | ---------------------- | ------ | ------- | ----------------------------------------------------------------------------------------- |
@@ -189,8 +213,9 @@ With builds from before M8:
 
 Seen on the real pages and in the owner's Chrome. None of them has a rule yet.
 
-- **Time.** On pages with more than 5000 rules the engine works for 1 to 3 s, on every visit:
-  nothing is kept yet (M6). (Measured on a busy machine.)
+- **Time.** On pages with more than 5000 rules the engine works for 0.4 to 1.8 s, on every visit:
+  nothing is kept yet (M6). And the browser itself works longer (section "Cost"). (Measured on a
+  busy machine.)
 - **Black buttons** keep their colour, as product rule 3 asks, and on a dark ground their shape can
   hardly be seen (AWS, BBC). White buttons in a dark bar become dark grey ones, and yellow and
   orange buttons brown ones.
@@ -212,7 +237,8 @@ Seen on the real pages and in the owner's Chrome. None of them has a rule yet.
 ### Cost
 
 - **Size.** 45 KB more script cost 0.02 to 0.1 ms in each frame of a page. The start of the engine
-  takes about 1.2 ms. M8 made `engine.js` larger by 10 208 bytes (61 880 to 72 088).
+  takes about 1.2 ms. M8 made `engine.js` larger by 16 462 bytes (61 880 to 78 342), 6254 of them
+  after the security review.
 - **Walk**, processor time per 1000 rules at a load of 40, in the order reference engine, product
   before `9bee8b0`, product now: Bootstrap 5 62.4, 51.9, 50.0 ms. Primer 78.3, 75.5, 71.6 ms.
   Semantic UI 40.1, 29.0, 23.7 ms. A second walk of the same rules: 46 to 14, 56 to 19 and 18 to 7
@@ -237,8 +263,14 @@ Seen on the real pages and in the owner's Chrome. None of them has a rule yet.
   297 ms for 16 MB. The plan allows 10 ms (see "Plan corrections").
 - **Popup and options page:** 251.5 KB and 266.7 KB of script with React. axe finds nothing serious
   in either.
-- **Pictures** are looked at in the service worker. What one picture costs there, and what finding
-  them costs in the page, was not measured by itself.
+- **Main thread on notion.com**, without and with okdark (29.12.2026, medians of 3, a busy laptop):
+  style 614 and 900 ms, layout 567 and 1471 ms, first paint after 696 and 1388 ms. A second round:
+  532 and 720, 494 and 1682, 584 and 1316 ms. The cause of the extra layout is not known yet (M6,
+  task 8).
+- **Pictures** are looked at in the service worker. What one picture costs there was not measured by
+  itself. Finding the backgrounds that are in use costs the most on a page that never rests: with
+  2500 icons and a new element every 50 ms the main thread is busy for 200 ms of every second, 123
+  without okdark (RUNTIME.md section 15).
 - **Registration** with 500 sites takes 7 to 48 ms. Chrome accepted 20 000 patterns.
 
 ### Reference numbers of the spike
@@ -355,7 +387,8 @@ these numbers.
 **What was built.** (a) and (b) as decided. (c) with the black inside the layer of the photo and not
 in front of it (DECISIONS.md D46), and a light texture takes the colours of a surface. No node and
 no attribute of the page changes. What a picture becomes and how it is shown: REWRITE-RULES.md
-section 18. TODO-M8: how a new picture gets into our sheets is being changed.
+section 18. Since 29.12.2026 the page gets no copy of a file that it may not read: such a picture is
+turned by a filter, mixed with black, or left alone (R69, DECISIONS.md D50).
 
 **Does a page's policy allow it? (verified, Chromium 161)** Measured on a page without a policy and
 on one with `img-src 'self'`:
@@ -364,17 +397,19 @@ on one with `img-src 'self'`:
   event each. `content` on an `<img>` falls back to the original picture, `background-image` goes
   blank. `blob:` URLs and `filter: url(data:...)` are blocked too;
 - it is not blocked when the engine reads the style of the element with `getComputedStyle()` from
-  the isolated world right after it has adopted the sheet. Then it loads and nothing is reported;
-- an element that comes later gets a picture that another element has loaded already. When a rule
-  had no element at the time of the question, the picture is blocked and reported (`blockedURI` is
-  `blob`). Then it helps to write the sheet again and to ask again, and that is what the engine does
-  today. TODO-M8;
+  the isolated world right after it has adopted the sheet. Then it loads and nothing is reported.
+  This is no way to show a picture: in the same way the browser loads what the page's own sheets
+  name and its policy has stopped (PITFALLS.md P68). So the engine asks for no style before the
+  page's own world has brought all of them up to date, and uses only an address that the policy
+  allows;
 - the rest of the work needs no right of the page, under a strict policy and in a sandboxed frame
   alike: `new Image()` outside of a document, `decode()`, `drawImage()`, `getImageData()`,
   `convertToBlob()`, `Uint8Array.fromBase64()` and `toBase64()`. A `blob:` address works in a
   document with an opaque origin too.
 
-3 of 38 sites have an `img-src` that does not allow `data:`.
+Of 70 pages 42 have a policy for pictures: 15 of them refuse `blob:`, 5 refuse both (read with
+`curl`, 28.12.2026). Of 66 new pictures on 16 real pages 28 came from a file that the page may not
+read (DECISIONS.md D50).
 
 **Counted before the rules for blend modes and filters were written** (28.12.2026, scripts that are
 not part of the repository): on 36 shops `multiply` and `darken` stand on `<img>` elements only,
@@ -383,8 +418,8 @@ limit L24). The filters of 38 sites were read for R58.
 
 ## Open questions for the owner
 
-1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 72 088 bytes
-   (29 482 gzipped), 10 208 of them for M8. The rules that the test pages and the real pages asked
+1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 78 342 bytes
+   (31 991 gzipped), 16 462 of them for M8. The rules that the test pages and the real pages asked
    for take the space, no library is in it. What it costs: 0.02 to 0.1 ms per frame of a page for 45
    KB (section "Cost"). Which budget should hold? Until there is an answer the check stays red.
 2. **Black see-through films.** A black background with an alpha of up to about 0.15 marks a row
@@ -402,13 +437,13 @@ limit L24). The filters of 38 sites were read for R58.
 7. **The list of real sites** to check (`harness/sites.local.json`).
 8. **Push.** May the branches be pushed, so that the CI workflow runs? Merging into `main` waits for
    the owner too.
-9. **Product rule 6** (`CLAUDE.md`) names the requests of the worker and the second read of a
-   same-origin sheet. The engine makes one more: when a cross-origin sheet answers the worker with a
-   redirect, it asks for that sheet once from inside the page, without credentials (DECISIONS.md
-   D33). Shall the rule name it, or shall the request go? About pictures the rule says "From M8 also
-   the page's own images". As built that means: the worker loads a picture of another host once per
-   browser session, without credentials, and the engine reads one of the page's own host out of the
-   HTTP cache. TODO-M8: which requests are made is being changed. Is the wording enough for that?
+9. **Product rule 6** (`CLAUDE.md`) names the requests of the worker for style sheets, the second
+   read of a same-origin sheet, and "From M8 also the page's own images". Three things are not named
+   there. When a style sheet answers the worker with a redirect, the engine asks for it once from
+   inside the page, without credentials (DECISIONS.md D33). When nothing tells whether the browser
+   can load a file, one request from inside the page finds it out (D49). And the worker fetches
+   pictures of other hosts that the page shows, without credentials, once per browser session. Shall
+   the rule name them, or shall one of them go?
 
 ## Plan corrections
 
@@ -679,14 +714,12 @@ evidence (command and output), and which doc was fixed.
     answers `ask`, and the engine reads the file out of the HTTP cache. Evidence: "asks the page for
     a file of its own origin, and fetches nothing" in `tests/unit/background/images.test.ts`, "a
     file of the page is not loaded again, one of another host once" in `tests/e2e/images.spec.ts`.
-    TODO-M8.
   - _SVG files_ (task 2). `createImageBitmap` decodes no SVG in a worker, so the engine draws it.
     Evidence: "gives the text of an SVG back: only a document can draw it" in
     `tests/unit/background/images.test.ts`, the SVG files of F61.
-  - _The address of a copy_ (D43). A page with an `img-src` of its own blocks `data:` and `blob:`
-    alike, so `data:` won nothing. Today the copies have `blob:` addresses. Evidence: section
-    "Images", "a page that names the hosts of its pictures: later elements get them as well" in
-    `tests/e2e/images.spec.ts` (1 report). TODO-M8.
+  - _The address of a copy_ (D43). A page with an `img-src` of its own can block `data:`, `blob:` or
+    both. Now both kinds are tried, and where none is allowed there is no copy (R68). Evidence:
+    section "Images", "a page that allows ..." in `tests/e2e/images.spec.ts`.
   - _A dark layer in front of a photo_ (task 4) moves the positions and sizes that other rules give
     to the layers. The black goes into the layer itself (D46). Evidence: F60, 89.07% light before
     and 0% after, `-webkit-cross-fade()` tried in Chromium 161 and Chrome 156.
@@ -725,6 +758,28 @@ evidence (command and output), and which doc was fixed.
   PITFALLS.md P30, P68 and P79 to P92, DECISIONS.md D44 to D48, `docs/milestones/M8-images.md`,
   `CLAUDE.md` (map, commands), `README.md`.
 
+- 29.12.2026. **A security review of M8 showed the points below.** The browser facts are from
+  Chromium 161.
+  - _What is asked for_ (D26, task 2 of M8). The text of a closed style sheet was asked for as soon
+    as its element was seen, and pictures alike. The worker loads past the policy of the page and
+    past every blocker, so it loaded what they had stopped. Now the engine asks only for what the
+    browser loads for the page itself (DECISIONS.md D49). Evidence: `tests/e2e/requests.spec.ts`.
+  - _What the page can read_ (D43). Everything that stands in our sheets, so also the copy of a
+    picture that it may not read. Now there is no copy of such a file (D50). Evidence: "the page
+    gets no copy of a file that it may not read" in `tests/e2e/images.spec.ts`.
+  - _A question for a style._ `getComputedStyle()` from the isolated world carried our pictures past
+    the policy, and those of the page that it had stopped as well (PITFALLS.md P68). Now the policy
+    is asked which address it allows. Evidence: "what the policy of a page stops is not asked for by
+    the extension" in `tests/e2e/requests.spec.ts`.
+  - _The size of a picture_ was known only after it had been decoded, so a small file could take a
+    lot of memory. Now it is read from the file first (limit L19). Evidence:
+    `tests/unit/images/size.test.ts`.
+
+  Fixed: REWRITE-RULES.md (sections 10, 11, 13 and 18, limits L19, L21 and L29. R69 and the limits
+  L32 to L35 are new), RUNTIME.md sections 1, 5, 6, 9, 10, 14 and 15, ARCHITECTURE.md sections 3, 7
+  and 8, TESTING.md, PITFALLS.md P68 and P93 to P96, DECISIONS.md D44, D45 and D49 to D51,
+  `docs/milestones/M8-images.md`.
+
 ## Log
 
 - 27/28.12.2026. Spike: reference engine, mechanism checks, colour vectors, measurements,
@@ -756,4 +811,10 @@ evidence (command and output), and which doc was fixed.
   build goes there.
 - 28.12.2026. M8 built, `bd56090`: pictures, and the rules for style sheets that real pages asked
   for. 41 fixtures (50 pages, 927 probes), 20 real pages looked at with it. All docs brought in line
-  with the code. After a security review two parts of it are being changed (TODO-M8).
+  with the code. A security review then asked for changes in two parts of it.
+- 29.12.2026. M8 changed after the security review, `22503e8`, `e22b84d` and `7a4170f`: what is
+  asked for, and what the page gets to see. The light or dark check at the start gets most answers
+  from the mirrors now. Two faults of the first commits are fixed: a light page of a site known as
+  dark stayed light (PITFALLS.md P95, found by the scoring of all fixtures), and white icons in the
+  black bar of a shop were gone (found on the real page). 8 real pages looked at again. All docs
+  brought in line with the code.

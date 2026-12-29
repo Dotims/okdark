@@ -10,14 +10,14 @@ Seen in the spike:
 3. Images with a white background stay white (charts, product shots).
 
 **Read first.** `docs/REWRITE-RULES.md` section 18, `docs/RUNTIME.md` section 15,
-`docs/DECISIONS.md` D21 and D43 to D48, `docs/ARCHITECTURE.md` section 8.
+`docs/DECISIONS.md` D21 and D43 to D50, `docs/ARCHITECTURE.md` section 8.
 
-**Branch.** `feature/m8-images`.
+**Branches.** `feature/m8-images`, then `fix/m8-requests`.
 
-**State.** Built on 28.12.2026, commit `bd56090`. The tasks below are written as they were done.
+**State.** Built on 28.12.2026, commit `bd56090`, and changed on 29.12.2026 after a security review,
+commits `22503e8`, `e22b84d` and `7a4170f` (task 9). The tasks below are written as they were done.
 Where the first text of this milestone was wrong, the line begins with "Plan correction", and the
-evidence is in `docs/STATUS.md`, "Plan corrections". Two parts are being changed after a security
-review and are marked TODO-M8: how a picture gets into our sheets, and which files are asked for.
+evidence is in `docs/STATUS.md`, "Plan corrections".
 
 ## Tasks
 
@@ -33,18 +33,19 @@ review and are marked TODO-M8: how a picture gets into our sheets, and which fil
      from a photo. The pixels are looked at one beside the other, there are 5 answers (ink, plate,
      surface, light, picture), and the new colours are made in the same step (DECISIONS.md D45).
    - Plan correction: the worker cannot read a file of the page's own host with the rights of the
-     user. It answers `ask`, and the engine reads the file out of the HTTP cache. TODO-M8.
+     user. It answers `ask`, and the engine reads the file out of the HTTP cache.
    - Plan correction: `createImageBitmap` decodes no SVG in a worker. The engine draws it
      (PITFALLS.md P82).
 3. **Dark ink on a clear ground, and drawings on a light plate** (problems 2 and 3). Done:
-   `src/core/images/recolour.ts` and `regions.ts` for pixels, `svg.ts` for SVG files. An `<img>`
-   gets its new picture through `content` in a rule for its `src` and `srcset`, a background through
-   its `url()` in the mirror. A photo stays as it is, and so does every picture that is not surely a
-   drawing.
+   `src/core/images/recolour.ts` and `regions.ts` for pixels, `svg.ts` for SVG files. The new
+   picture is the value of a custom property. An `<img>` shows it through `content` in a rule for
+   its `src` and `srcset`, a background through its `url()` in the mirror (R68). A photo stays as it
+   is, and so does every picture that is not surely a drawing.
    - Plan correction: `filter: invert(1) hue-rotate(180deg)` turns the coloured parts as well. A
      recoloured copy is shown in its place (DECISIONS.md D43 and D44).
-   - Plan correction: the copy is no `data:` URL. A page with an `img-src` of its own blocks both
-     kinds of address. Today it is a `blob:` address that the engine asks for itself. TODO-M8.
+   - Plan correction: the copy is not always a `data:` URL. A page with an `img-src` of its own can
+     block it, and `blob:` too. So the kinds of address are tried first, and where none is allowed
+     there is no copy (RUNTIME.md section 15).
 4. **Light pictures under text** (problem 1). Done for CSS backgrounds: a texture without a drawing
    in it takes the colours of a surface (R66), a light photo is mixed with black, as much as its
    text needs (R67). An icon or a sprite gets no dark box: its ground is clear, so it is never taken
@@ -64,20 +65,27 @@ review and are marked TODO-M8: how a picture gets into our sheets, and which fil
    - `all: initial` in widgets (R59), the colour of a shorthand with several variables (R21, R24),
      very long `style` attributes (R41), masks that are stretched to a box (R46), masks inside
      drawings (R43), grounds inside icons (R45).
+9. **What is asked for, and what the page may learn.** Not in the first plan. The worker loads past
+   the policy of the page and past every blocker, and it did so for files that they had stopped. And
+   the copy of a picture that the page may not read stood where the page can read it. Now the engine
+   asks only for what the browser loads for the page itself (DECISIONS.md D49), the page gets no
+   copy of such a file (D50, R69), and the size of a picture is read before it is decoded (limit
+   L19). Evidence: `tests/e2e/requests.spec.ts`, `tests/unit/images/size.test.ts`.
 
 ## Acceptance
 
-| Check                                                                                                                                                    | Result on 28.12.2026                                                                                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The prevalence table and the decision exist                                                                                                              | yes, STATUS.md, section "Images"                                                                                                                                                                                                          |
-| Each problem that was built has a fixture that passes: `below3` 0 on F60, the logo of F61 visible in painted pixels, `lightShare` of F62 under its limit | yes. F60 89.07% light before, 0% after, `below3` 0. F61/page 88.06% and 0.08%, F61/strict 99.82% and 0.10%, F62 99.02% and 0.06%. All 62 probes pass                                                                                      |
-| No earlier fixture regresses                                                                                                                             | yes: all 50 pages pass (STATUS.md, "Test runs")                                                                                                                                                                                           |
-| At most one request for each address and session, none when `processImages` is off                                                                       | yes: "a file of the page is not loaded again, one of another host once" and "with the switch off nothing is asked for and nothing is changed" in `tests/e2e/images.spec.ts`. The browser's own request for the page comes on top. TODO-M8 |
-| What could not be proven is left out and listed as a limit                                                                                               | yes: limits L16, L17 and L19 to L31 in REWRITE-RULES.md                                                                                                                                                                                   |
+| Check                                                                                                                                                    | Result on 29.12.2026                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The prevalence table and the decision exist                                                                                                              | yes, STATUS.md, section "Images"                                                                                                                                                                                                 |
+| Each problem that was built has a fixture that passes: `below3` 0 on F60, the logo of F61 visible in painted pixels, `lightShare` of F62 under its limit | yes. F60 89.07% light before, 0% after, `below3` 0. F61/page 88.06% and 0.08%, F61/strict 99.82% and 0.10%, F62 99.02% and 0.11%. All 62 probes pass                                                                             |
+| No earlier fixture regresses                                                                                                                             | yes: all 50 pages pass (STATUS.md, "Test runs")                                                                                                                                                                                  |
+| At most one request for each address and session, none when `processImages` is off                                                                       | yes: "a file of the page is not loaded again, one of another host once" and "with the switch off nothing is asked for and nothing is changed" in `tests/e2e/images.spec.ts`. The browser's own request for the page comes on top |
+| What could not be proven is left out and listed as a limit                                                                                               | yes: limits L16, L17 and L19 to L35 in REWRITE-RULES.md                                                                                                                                                                          |
 
 Open: the engine is further over its size budget than before (STATUS.md, open question 1), and on
-real pages with more than 5000 rules it worked for 1 to 3 s on a busy machine, on every visit,
-because nothing is kept yet (M6).
+real pages with more than 5000 rules it works for 0.4 to 1.8 s on a busy machine, on every visit,
+because nothing is kept yet (M6). What is not right yet at the edges of task 9 is in STATUS.md,
+"What is open".
 
 ## Report to the owner
 
