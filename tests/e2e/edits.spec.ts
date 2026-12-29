@@ -56,6 +56,10 @@ const FILES = {
   'moving.html': page(`${LIGHT}<style>html { transition: background-color .3s }</style>`),
   'heavy.html': `<!doctype html><html class="day"><title>t</title>${LIGHT}
     <style>html.day { background: #fafafa !important; color-scheme: dark !important }</style>`,
+  'address.html': page(
+    `${LIGHT}<link rel="stylesheet" href="https://">`,
+    '<p style="background: #ffdde8">Text</p>',
+  ),
   'stopped-1.html': page(LIGHT + stopped(1)),
   'stopped-3.html': page(LIGHT + stopped(3)),
 };
@@ -122,6 +126,12 @@ test('links whose files could not be loaded are no failure of ours', async () =>
     expect(await groundOf(page, 'body')).toBe(WHITE);
     expect(await statusOf(page)).toMatchObject({ gaveUp: false, counts: { failed: 0, errors: 0 } });
   }
+});
+
+test('a link with an address that is none does not hide what comes after it', async () => {
+  const page = await open('address.html');
+  await expect.poll(() => groundOf(page, 'p')).toBe(PINK);
+  expect(await statusOf(page)).toMatchObject({ counts: { errors: 0 } });
 });
 
 test('every style that script has filled has a mirror of its own', async () => {

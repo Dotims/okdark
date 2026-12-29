@@ -42,24 +42,30 @@ function lightnessAt(x: number, y: number): number | null {
 const MAX_PARTS = 500;
 const MAX_PLACES = 200;
 
-/** Parts that fill half the width of the window or more. What lies on another one comes after it. */
+/** What has no box can hold something that has one, as far down as this. */
+const MAX_BOXLESS = 3;
+
+/**
+ * Parts that fill half the width of the window or more. What lies on another one comes after it.
+ * Only what is shown is asked for its style: the rest can be in a part that is skipped.
+ */
 function* wideParts(): Generator<{ top: number; bottom: number; lightness: number }> {
-  const stack: Element[] = [document.body];
+  const stack: [part: Element, boxless: number][] = [[document.body, 0]];
   for (let i = 0; i < MAX_PARTS && stack.length; i++) {
-    const part = real(stack.pop()!);
-    const { contentVisibility, display } = getComputedStyle(part);
-    if (display !== 'contents') {
-      if (!isVisible(part, { opacityProperty: true, visibilityProperty: true })) continue;
-      const { top, bottom, left, right } = part.getBoundingClientRect();
+    const [part, above] = stack.pop()!;
+    const isShown = isVisible(part, { opacityProperty: true, visibilityProperty: true });
+    const boxless = isShown ? 0 : above + 1;
+    if (isShown) {
+      const { top, bottom, left, right } = real(part).getBoundingClientRect();
       const width = Math.min(right, innerWidth) - Math.max(left, 0);
       if (width < innerWidth / 2 || bottom - top < innerHeight / 4) continue;
       const lightness = background(part);
       if (lightness !== null) yield { top, bottom, lightness };
     }
-    // what it skips may not be asked
-    if (contentVisibility !== 'visible') continue;
-    const inner = [...part.children, ...(part.shadowRoot?.children ?? [])];
-    stack.push(...inner.slice(0, MAX_PARTS).reverse());
+    if (boxless > MAX_BOXLESS) continue;
+    const { children, shadowRoot } = real(part);
+    const inner = [...(shadowRoot?.children ?? []), ...children].slice(0, MAX_PARTS);
+    for (const one of inner.reverse()) stack.push([one, boxless]);
   }
 }
 

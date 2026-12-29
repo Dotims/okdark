@@ -456,9 +456,10 @@ function watch(owner: Owner) {
  * there is a mirror from an earlier visit.
  */
 function fetchForeign(link: HTMLLinkElement) {
-  const url = new URL(link.href);
-  if (!/^http/.test(url.protocol) || url.origin === self.origin || link.crossOrigin !== null)
-    return;
+  // what is no address stays as it is in `href`
+  const url = URL.parse(link.href);
+  if (!url || !/^http/.test(url.protocol)) return;
+  if (url.origin === self.origin || link.crossOrigin !== null) return;
   // one for other media gets its text too: many pages switch it on when it is there
   if (isInUse(link)) hold(link);
   const wait = async () => {
