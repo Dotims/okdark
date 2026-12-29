@@ -27,11 +27,11 @@ export function maskOf(style: StyleBlock): { isInk: boolean; text: string } {
   return { isInk, text: `${SWITCH}:${state}${important}` };
 }
 
-/** Declarations, as name and value, for a background that is ink where the switch is set. */
-export const maskPair = (ink: string, surface: string): [property: string, value: string][] =>
+/** Declarations for a background that is ink where the switch is set. */
+export const maskPair = (ink: string, surface: string, important: string): string[] =>
   ink === surface
-    ? [['background-color', surface]]
+    ? [`background-color:${surface}${important}`]
     : [
-        [HELPER, `var(${SWITCH}) ${ink}`],
-        ['background-color', `var(${HELPER}, ${surface})`],
+        `${HELPER}:var(${SWITCH}) ${ink}${important}`,
+        `background-color:var(${HELPER}, ${surface})${important}`,
       ];

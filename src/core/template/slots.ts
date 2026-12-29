@@ -1,6 +1,8 @@
+import type { Rgb } from '../color/contrast.ts';
 import { cssTail } from '../color/css-form.ts';
+import { oklchToBytes } from '../color/oklch.ts';
 import { type Color, parseColor } from '../color/parse.ts';
-import { literalOut, type Params, printColor, type Role } from '../color/roles.ts';
+import { type Params, printBytes, printColor, type Role, transform } from '../color/roles.ts';
 
 // A slot is a colour left open in mirror text: \x01 kind role \x02 source [\x02 alpha] \x03
 // (docs/REWRITE-RULES.md section 13).
@@ -45,16 +47,12 @@ export type RenderOptions = {
   keeps?: boolean;
 };
 
-const print = ([l, c, h, alpha]: Color) => printColor([l, c, h], alpha);
+const print = (color: Color) => printColor(color, color[3]);
 /** The way that the browser and print() write a colour without an alpha. */
-const PRINTED = /^rgb\((\d+), (\d+), (\d+)\)$/;
+const PRINTED = /^rgb\(\d+, \d+, \d+\)$/;
 /** The shortest way to write it. */
-function hex(rgb: string): string {
-  const m = PRINTED.exec(rgb);
-  if (!m) return rgb;
-  const bytes = (1 << 24) | (+m[1]! << 16) | (+m[2]! << 8) | +m[3]!;
-  return `#${bytes.toString(16).slice(1)}`;
-}
+const hex = (rgb: Rgb) =>
+  `#${((1 << 24) | (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]).toString(16).slice(1)}`;
 
 /** Turns template text into CSS text for one set of parameters. */
 export function makeRender(params: Params, { names, keeps }: RenderOptions = {}): Render {
@@ -64,16 +62,22 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
     type Made = { made: string; isSame: boolean; text: string };
     const colors = new Map<string, Made>();
     const stops = new Map<string, Made>();
+    const make = (color: string, isStop: boolean): Made => {
+      const own = parseColor(color);
+      if (!own) return { made: color, isSame: true, text: color };
+      const alpha = own[3];
+      const rgb = oklchToBytes(transform(role, own, params, isStop ? 1 : alpha));
+      const made = printBytes(rgb, alpha);
+      const isSame = made === (PRINTED.test(color) ? color : print(own));
+      if (!keeps) return { made, isSame, text: made };
+      return { made, isSame, text: isSame ? color : either(color, alpha < 1 ? made : hex(rgb)) };
+    };
     const literal = (color: string, isStop = false): Made => {
       const memo = isStop ? stops : colors;
       let out = memo.get(color);
       if (!out) {
         if (memo.size >= MEMO_LIMIT) memo.clear();
-        const own = parseColor(color);
-        const made = literalOut(color, role, params, isStop) ?? color;
-        const isSame = !own || made === (PRINTED.test(color) ? color : print(own));
-        const text = keeps ? (isSame ? color : either(color, hex(made))) : made;
-        memo.set(color, (out = { made, isSame, text }));
+        memo.set(color, (out = make(color, isStop)));
       }
       return out;
     };

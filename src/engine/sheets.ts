@@ -15,7 +15,14 @@ import { ownSheet } from './own.ts';
 import { patch } from './patch.ts';
 import { isPrintOnly } from './surface-index.ts';
 import { parseText, type SheetText, textOf } from './texts.ts';
-import { type Content, mirrorText, startWalk, type Template, type WalkOptions } from './walker.ts';
+import {
+  type Content,
+  listOf,
+  mirrorText,
+  startWalk,
+  type Template,
+  type WalkOptions,
+} from './walker.ts';
 
 // From a style sheet of the page to its mirror (docs/RUNTIME.md section 6).
 
@@ -640,7 +647,7 @@ export function edited(sheet: CSSStyleSheet, groups: boolean) {
     return;
   }
   work.edits++;
-  live.update(Array.from(sheet.cssRules), groups);
+  live.update(listOf(sheet.cssRules), groups);
   entry.isPartial ||= isImporting(sheet);
   const list = mirror && entry.media ? (mirror.cssRules[0] as CSSMediaRule) : mirror;
   if (!list || entry.version !== version || !live.replay(list, render)) draw(entry);
