@@ -4,7 +4,15 @@ import { makeGate } from '../core/rewrite/gate.ts';
 import { newStats } from '../core/rewrite/types.ts';
 import { ATTRIBUTES, BASE, PRESENTED, presentedRules } from './attributes.ts';
 import { awaited } from './cache.ts';
-import { coverAgain, CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
+import {
+  coverAgain,
+  CURTAIN,
+  hold,
+  isOverdue,
+  needsCurtain,
+  release,
+  startCountdown,
+} from './curtain.ts';
 import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
@@ -448,11 +456,12 @@ function watch(owner: Owner) {
  * there is a mirror from an earlier visit.
  */
 function fetchForeign(link: HTMLLinkElement) {
-  const url = new URL(link.href);
-  if (!/^http/.test(url.protocol) || url.origin === self.origin || link.crossOrigin !== null)
-    return;
-  if (!isInUse(link)) return;
-  hold(link);
+  // what is no address stays as it is in `href`
+  const url = URL.parse(link.href);
+  if (!url || !/^http/.test(url.protocol)) return;
+  if (url.origin === self.origin || link.crossOrigin !== null) return;
+  // one for other media gets its text too: many pages switch it on when it is there
+  if (isInUse(link)) hold(link);
   const wait = async () => {
     await awaited();
     if (!isKept(url.href)) await textOf(url.href).ready;
@@ -511,7 +520,7 @@ export const onFrame = (listener: typeof frameLoaded) => (frameLoaded = listener
 const onLoad = guard(({ target, type, isTrusted }: Event) => {
   const isLoaded = type === 'load';
   if (isTrusted) heard(target, isLoaded);
-  if (target instanceof HTMLIFrameElement) frameLoaded(target);
+  if (isTrusted && target instanceof HTMLIFrameElement) frameLoaded(target);
   if (target instanceof HTMLImageElement && isLoaded) imageLoaded(target);
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
   loading.delete(target as Owner);
@@ -587,7 +596,12 @@ export function smart(params: Params, images: boolean) {
   startKeeping({ roots: allRoots, adopt: reconcile, done: afterFlush, gate: context.gate });
   flush();
   isTurning = false;
-  startCountdown(() => touch(main));
+  startCountdown(() => {
+    dirty.add(main);
+    flush();
+    // it goes with a flush, so when that has failed nothing would take it away
+    if (isOverdue()) fail(new Error('the cover stays'), true);
+  });
   if (document.readyState !== 'loading') afterParsing();
   else document.addEventListener('DOMContentLoaded', guard(afterParsing), { once: true });
 }

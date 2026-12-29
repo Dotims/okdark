@@ -1,0 +1,283 @@
+import { contrast, over, type Rgb, rgbOf } from '../core/color/contrast.ts';
+import { type Color, parseColor } from '../core/color/parse.ts';
+import { printColor, type Role } from '../core/color/roles.ts';
+import { real } from './form.ts';
+import {
+  boxOf,
+  COLOR,
+  type Ground,
+  groundBeside,
+  groundOf,
+  isAround,
+  isDarker,
+  isJoined,
+  isOverKept,
+  type Kind,
+  paintOf,
+} from './grounds.ts';
+import { currentRender } from './sheets.ts';
+
+// What a page draws on a ground that stays (docs/RUNTIME.md section 16): lines, dots, labels and
+// logos. It has the right colours for that ground, and a light line would go dark on it.
+
+export type Form =
+  /** It keeps the colours of the page, and so does everything in it. */
+  | 'whole'
+  /** Only the element itself keeps them. */
+  | 'box'
+  | '::before'
+  | '::after'
+  /** Its lines keep the colours that they have now, whatever becomes of its ground. */
+  | 'edge'
+  /** The same for its fill, of which only a rim is seen. */
+  | 'rim'
+  /** A drawing that was hardly seen on a light ground. */
+  | 'faint';
+export type Shape = { form: Form; element: Element; ground: Ground };
+
+/** A label is not larger than this, and has few elements in it. A light panel is not kept. */
+const MAX_TALL = 72;
+export const MAX_AREA = 19200;
+const MAX_INSIDE = 8;
+/** So many of a kind are waited for that are not in view. */
+const MAX_WAITING = 3;
+/** So thin a box is a line, however long. */
+const THIN = 4;
+/** Chroma of a colour that says something, also after the background role has taken a part of it. */
+export const STRONG = 0.07;
+
+const isSmall = ({ width, height }: DOMRect) =>
+  Math.min(width, height) <= THIN || (height <= MAX_TALL && width * height <= MAX_AREA);
+
+// ---- colours ----
+
+const ROLES: Role[] = ['bg', 'bd', 'fg'];
+const print = ([l, c, h, alpha]: Color) => printColor([l, c, h], alpha);
+/** Answers of one look: the engine meets more colours all the time. */
+let answers = new Map<string, boolean>();
+
+/** Can a computed colour be one of ours? Then the page had another one. */
+function isOurs(text: string): boolean {
+  let answer = answers.get(text);
+  if (answer !== undefined) return answer;
+  const [lightness, , , alpha] = parseColor(text) ?? [0.5, 0, 0, 1];
+  if (alpha < 0.04 || isDarker(lightness)) answer = false;
+  // the browser has made it from an expression, or it is a stop: those are not remembered
+  else if (!text.startsWith('rgb') || (alpha <= 0.5 && lightness < 0.5)) answer = true;
+  else {
+    const isOther = (source: string) => print(parseColor(source)!) !== text;
+    const render = currentRender();
+    answer = ROLES.some((role) => render.sourcesOf(role, text, []).some(isOther));
+  }
+  answers.set(text, answer);
+  return answer;
+}
+
+const SIDES = ['top', 'right', 'bottom', 'left'];
+
+/** The sides of a box that have a line, and the colour of each. */
+export const linesOf = (style: CSSStyleDeclaration): [name: string, color: string][] =>
+  SIDES.filter((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) >= 0.5)
+    .map((side) => `border-${side}-color`)
+    .map((name) => [name, style.getPropertyValue(name)]);
+
+/** The colours of the rings around a box, and of what is drawn in its background. */
+function colorsOf({ outlineStyle, outlineColor, boxShadow, backgroundImage }: CSSStyleDeclaration) {
+  const drawn = [boxShadow, backgroundImage.includes('url(') ? '' : backgroundImage];
+  if (outlineStyle !== 'none') drawn.push(outlineColor);
+  return drawn.join(' ').match(COLOR) ?? [];
+}
+
+/** Did a fill that is seen change? */
+function isTurned({ backgroundColor }: CSSStyleDeclaration, paint: Ground | null): boolean {
+  if (paint) return paint.isKept === false;
+  return (parseColor(backgroundColor)?.[3] ?? 0) > 0.1 && isOurs(backgroundColor);
+}
+
+// ---- drawings ----
+
+const PARTS = 'path,rect,circle,ellipse,polygon,polyline,line,text,use,stop';
+const MAX_PARTS = 12;
+
+/** The colours in a drawing, of the parts that are not written alike. */
+function* paintsOf(drawing: Element): Generator<string> {
+  const met = new Set<string>();
+  for (const part of drawing.querySelectorAll(PARTS)) {
+    const names = [part, part.parentElement!].map((one) =>
+      ['fill', 'stroke', 'class', 'style'].map((name) => one.getAttribute(name)).join('|'),
+    );
+    if (met.has(names.join())) continue;
+    if (met.size === MAX_PARTS) return;
+    met.add(names.join());
+    const { fill, stroke, stopColor } = getComputedStyle(part);
+    for (const text of part.localName === 'stop' ? [stopColor] : [fill, stroke]) {
+      if (/^[a-z]+\([^#"]*\)$/.test(text)) yield text;
+    }
+  }
+}
+
+/**
+ * Were all paints of a drawing nearly the colour of the light ground it was on? One in just that
+ * colour is on something else, that nobody has found.
+ */
+function isFaint(drawing: Element, { rgb }: Ground): boolean {
+  const [r, g, b] = rgb;
+  const sources = currentRender().sourcesOf('bg', `rgb(${r}, ${g}, ${b})`, []);
+  const grounds = sources.map((source) => rgbOf(parseColor(source)!));
+  let count = 0;
+  for (const text of paintsOf(drawing)) {
+    const color = parseColor(text);
+    if (!color || color[0] < 0.8) return false;
+    const step = Math.min(...grounds.map((ground) => contrast(over(color, ground), ground)));
+    if (step < 1.004 || step > 1.2) return false;
+    count++;
+  }
+  return count > 0;
+}
+
+// ---- one kind ----
+
+/** Is only a rim of a box seen, because of what is in it? */
+function isRim(element: Element, { width, height }: DOMRect): boolean {
+  const covers: Element[] = [];
+  let open = width * height;
+  for (const one of [...real(element).querySelectorAll('*')].slice(0, 60)) {
+    if (covers.some((cover) => cover.contains(one)) || !paintOf(one)) continue;
+    covers.push(one);
+    const box = boxOf(one);
+    open -= box.width * box.height;
+  }
+  return covers.length > 0 && open < 0.4 * width * height && open <= MAX_AREA;
+}
+
+const isStrong = ([r, g, b]: Rgb) => {
+  const color = parseColor(`rgb(${r}, ${g}, ${b})`);
+  return !!color && color[1] >= STRONG;
+};
+
+/** Is a ::before or ::after about as large as its element? */
+export function isCover({ content, width, height }: CSSStyleDeclaration, element: Element) {
+  if (content === 'none') return false;
+  const box = boxOf(element);
+  return parseFloat(width) > 0.8 * box.width && parseFloat(height) > 0.8 * box.height;
+}
+
+const FIELDS = 'input,select,textarea';
+function isPlain(element: Element): boolean {
+  const plain = real(element);
+  if (plain.matches(FIELDS) || plain.querySelector(FIELDS)) return false;
+  return plain.querySelectorAll('*').length <= MAX_INSIDE;
+}
+
+type Page = {
+  /** Is an element in the care of the rules for buttons? `isKept`: with everything in it. */
+  isButton(element: Element, isKept: boolean): boolean;
+  /** Has an element looked at when it is in view. */
+  wait(element: Element): void;
+};
+
+/** What is drawn on grounds that stay, one of each kind. */
+export function shapesIn(kinds: Kind[], { isButton, wait }: Page): Shape[] {
+  const shapes: Shape[] = [];
+  /** Kinds that are taken care of with everything in them. */
+  const closed = new Set<Kind>();
+  answers = new Map();
+  for (const kind of kinds) {
+    const { name, alike, parent, paint, outer } = kind;
+    const [element] = alike as [Element];
+    if ((parent && closed.has(parent)) || isButton(element, true)) {
+      closed.add(kind);
+      continue;
+    }
+    const isOver = !outer.isKept && isOverKept(element);
+    const isOn = !!outer.isKept || isOver;
+    let place: Omit<Shape, 'form'> | null | undefined;
+    /** One of them that is seen, and what is below it, when that stays and goes all around it. */
+    const below = () => {
+      if (place !== undefined) return place;
+      place = null;
+      let unseen = 0;
+      for (const one of alike) {
+        const { ground, isSeen } = groundOf(one);
+        if (!isSeen) {
+          if (unseen++ < MAX_WAITING) wait(one);
+          continue;
+        }
+        const around = ground.element;
+        const isIn = !around || around === document.body || isAround(around, boxOf(one));
+        if (ground.isKept && isIn) place = { element: one, ground };
+        break;
+      }
+      return place;
+    };
+    const add = (form: Form, at: Omit<Shape, 'form'> | null) => at && shapes.push({ form, ...at });
+
+    if (name === 'svg') {
+      if (isOn) {
+        if (below() && [...paintsOf(element)].some(isOurs)) add('whole', below());
+      } else if (outer.isKept === false && isFaint(element, outer)) {
+        add('faint', { element, ground: outer });
+      }
+      continue;
+    }
+    // of what turned dark on a dark page only a rim counts
+    if (!isOn && !(paint && (paint.isKept || isStrong(paint.rgb)))) continue;
+    const style = getComputedStyle(element);
+    if (style.colorScheme === 'light') continue;
+    const box = boxOf(element);
+    const parts = (['::before', '::after'] as const).map((name) => {
+      const part = getComputedStyle(element, name);
+      return part.content === 'none' || part.colorScheme === 'light'
+        ? null
+        : ([name, part] as const);
+    });
+    const plate = isTurned(style, paint)
+      ? style
+      : paint
+        ? null
+        : parts.find((part) => part && isTurned(part[1], null) && isCover(part[1], element))?.[1];
+    if (plate) {
+      const isLabel = isOn && isSmall(box) && isPlain(element) && !isButton(element, false);
+      const at = isLabel ? (below() ?? (isOver && besideOf(alike))) : null;
+      if (at && !isJoined(at.element, paint?.rgb ?? [0, 0, 0])) {
+        add('whole', at);
+        closed.add(kind);
+      } else if (paint && isStrong(paint.rgb) && isRim(element, box)) {
+        add('rim', { element, ground: outer });
+      }
+      continue;
+    }
+    if (paint?.isKept === null) continue;
+    const isPicture = /^(?:img|video|canvas)$/.test(name);
+    const hasLine = linesOf(style).some(([, color]) => isOurs(color));
+    if (hasLine && !isPicture && (box.width > innerWidth / 2 || !isOn)) {
+      // a bar can get another ground while the page is scrolled
+      add('edge', paint ? { element, ground: paint } : below());
+    } else if (isOn && (hasLine || colorsOf(style).some(isOurs)) && below()) {
+      const isLabel = isSmall(box) && isPlain(element) && !isPicture;
+      add(isLabel ? 'whole' : 'box', below());
+      if (isLabel) {
+        closed.add(kind);
+        continue;
+      }
+    }
+    for (const part of parts) {
+      if (!part || isPicture) continue;
+      const [form, look] = part;
+      const size = { width: parseFloat(look.width), height: parseFloat(look.height) } as DOMRect;
+      const colors = [...linesOf(look).map(([, color]) => color), ...colorsOf(look)];
+      const isDrawn = isTurned(look, null) ? isSmall(size) : colors.some(isOurs);
+      if (isDrawn) add(form, paint ? { element, ground: paint } : isOn ? below() : null);
+    }
+  }
+  return shapes;
+}
+
+/** One of them that hangs over the edge of something that stays. */
+function besideOf(alike: Element[]): Omit<Shape, 'form'> | null {
+  for (const element of alike) {
+    const ground = groundBeside(element);
+    if (ground) return { element, ground };
+  }
+  return null;
+}

@@ -88,8 +88,9 @@ export function expandShorthand(
   const targets = all.filter((longhand) => pending.delete(longhand));
   if (!targets.length) return [];
   const out: string[] = [];
+  const end = important ? '!important' : '';
   const add = (longhand: string, text: string | null | undefined) => {
-    if (text) out.push(`${longhand}:${text}${important ? '!important' : ''}`);
+    if (text) out.push(`${longhand}:${text}${end}`);
   };
 
   if (property === 'background') {
@@ -99,7 +100,7 @@ export function expandShorthand(
       const tokens = layers.at(-1)!.toReversed();
       const surface = lastColor(tokens, 'bg', 'bgc', ctx);
       const ink = lastColor(tokens, 'fg', null, ctx);
-      if (surface && ink) for (const [name, text] of maskPair(ink, surface)) add(name, text);
+      if (surface && ink) out.push(...maskPair(ink, surface, end));
     }
     if (targets.includes('background-image')) add('background-image', images(layers, ctx));
     return out;

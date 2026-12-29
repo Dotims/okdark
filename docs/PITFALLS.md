@@ -785,8 +785,9 @@ written for a sheet comes after the first look" and "a sheet that takes long to 
 the first look" in `tests/e2e/keep.spec.ts`.
 
 **P109. A computed style lists custom properties too, in an order that is another one on each
-page.** You see: 2 pages with the same styles differ when all their properties are compared one by
-one. Do: compare sets of `name: value` (`everything()` in `tests/e2e/native.spec.ts`).
+page.**
+You see: 2 pages with the same styles differ when all their properties are compared one by one. Do:
+compare sets of `name: value` (`everything()` in `tests/e2e/native.spec.ts`).
 
 **P110. For Playwright every page can be seen.**
 You see: `document.hidden` is `false` in a tab behind another one, also when it was opened with
@@ -801,9 +802,9 @@ has no rectangle. Do: take the box of the element (`harness/page.mjs`).
 You see: a test on 20 000 random colours holds, and an even generator finds exceptions. Why: the
 product is larger than 2^53, so its lowest bits are lost, and `& 0x7fffffff` keeps just those. The
 row then repeats itself after 10 466 numbers. Do: `Math.imul(seed, 1103515245)`, as in
-`tests/browser/gate-fuzz.ts`. The old form is still in `tests/unit/color/invariants.test.ts`,
-`tests/browser/colour.spec.ts`, `tests/browser/attributes.spec.ts` and in several scripts of
-`research/spike` (COLOR.md, sections 7 and 8 say what that means for their numbers).
+`tests/browser/gate-fuzz.ts`, or `seed * 48271 % 2147483647`, which fits. Every test has one of the
+two since 29.12.2026. The old form is left in scripts of `research/spike`, which are history
+(COLOR.md, section 8 says what that means for their numbers).
 
 ## Found with odd pages, the bench and the new popup
 
@@ -882,3 +883,60 @@ over the old one the drawing is there twice: a test looks at `.skin:last-child`.
 You see: `pnpm exec` or `pnpm run` in a copy of the repository replaces the packages of the worktree
 that the link leads to (pnpm 12). Do: call the program with node there,
 `node node_modules/wxt/bin/wxt.mjs build`.
+
+## Found with turned pages, grey lines and the options page
+
+29.12.2026, Chromium 161.
+
+**P123. A mirror can hide what the engine looks for.**
+You see: on a page whose dark mode is one filter over everything the photos are negatives. Later the
+page is right, but its fields are light. Why: our mirror takes that filter away, so with our sheets
+in the page `getComputedStyle()` says `none`. The first time nobody knew that there was a filter.
+The second time it was asked for after our sheets were back. Do: what tells how the page is without
+us is asked for in one go, while our sheets are away (`measure()` in `src/engine/native.ts`). What
+has to be known while they are there gets a mark of its own in the mirror (`--dm--turns`).
+
+**P124. An init script of Playwright runs before `<html>` exists.**
+You see: a test sets a class on `document.documentElement` in `addInitScript()`, and the page does
+not have it. Why: on a real navigation the script runs before the parser has made the element. Do:
+the test page does it with a script of its own in `<head>`, as real pages do
+(`tests/e2e/native.spec.ts`).
+
+**P125. One picture before and one after prove nothing on a page that changes by itself.**
+You see: a tab in a dark bar is light with the new build and dark with the old one. Why: neither
+build did it. 3 loads each gave light, dark, dark and dark, dark, dark: the page is another one from
+load to load. Do: 3 loads with each build before a difference is called one. The test pages are for
+the proof, real pages are for finding things.
+
+**P126. A number that gets another meaning gets another name.**
+You see: nothing in a test, but every line would be dim for a user who had moved the old dial. Why:
+settings are kept over an update, and a stored `B1` of about 0.34 would be read as the new slope,
+which is 0.9. Do: a new name, and `migrate()` drops the old one (`Params` in
+`src/core/color/roles.ts`).
+
+**P127. The same file can have another address at the next visit.**
+You see: the second visit of youtube.com walks 39 763 rules again although everything was kept. The
+first explanation was that its `<style>` texts are different each time. They are not. The address of
+its main style sheet is another one, because it names the experiment that the visitor is in. Do:
+compare the keys that were stored with those that were asked for, before a reason is written down.
+
+**P128. `matrix()` with a zero in it cannot be mixed.**
+You see: the stem of a small lever jumps on its way to the middle. Why: at the middle its length is
+0, such a matrix has no inverse, and the browser gives up the transition. Do: a list of the same
+functions on both sides, `rotate() scaleX()`. That goes through 0 (`toggle.css` in
+`src/ui/dimmer/options`).
+
+**P129. A press takes the focus away again.**
+You see: a hand turns the dial, and the arrow keys do nothing afterwards. Why: `pointerdown` gave
+the focus to the input, and then `mousedown` on a part that cannot have it took it from everything.
+Do: the parts of the drawing cancel `mousedown` (`keepKeys` in `src/ui/dimmer/hooks.ts`).
+
+**P130. The accessibility check does not see the ground that a pseudo element paints.**
+You see: axe reports words that are easy to read. Why: it looks for the ground of a text with
+`elementsFromPoint()`, which knows no pseudo elements, so it took the plate below. Do: a ground that
+carries words is an element of its own.
+
+**P131. What comes out from under a `clip-path` cannot be pressed at once.**
+You see: a test presses a control that is just appearing, and nothing happens. Why: until the edge
+has passed it, the point belongs to what lies below. Do: `hover()` first, which waits until the
+element is the one under the point.

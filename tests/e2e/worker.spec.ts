@@ -245,15 +245,11 @@ test('the global switch takes the registration away and brings every open tab ba
 });
 
 test('a frame has the state of its page, whatever the list says about its own site', async () => {
-  const grounds = async (page: Page) =>
-    Promise.all(
-      page.frames().map((frame) =>
-        frame.evaluate(() => {
-          const isLight = getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)';
-          return isLight ? 'light' : 'dark';
-        }),
-      ),
-    );
+  const ground = () =>
+    getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)' ? 'light' : 'dark';
+  // a frame that goes to another page has nothing to ask for a moment
+  const grounds = (page: Page) =>
+    Promise.all(page.frames().map((frame) => frame.evaluate(ground).catch(() => 'moving')));
   const on = { [`site.test`]: { mode: 'smart' as const } };
   const inner = `<style>body { background: #fff }</style><iframe srcdoc="<style>body { background: #fff }</style>"></iframe>`;
   fs.writeFileSync(path.join(root, 'page/inner.html'), `<!doctype html>${inner}`);
@@ -294,6 +290,39 @@ test('a frame has the state of its page, whatever the list says about its own si
     await page.close();
     await light.close();
   }
+});
+
+test('an event that a page makes up does not ask for the scripts of its frames', async () => {
+  await save({ sites: rules('off.test') }, { not: ['*://*.off.test/*'] });
+  await ext.worker.evaluate(() => {
+    const own = chrome.scripting.executeScript;
+    const count = { injected: 0 };
+    Object.assign(globalThis, { count });
+    chrome.scripting.executeScript = ((how: never) => {
+      count.injected++;
+      return own(how);
+    }) as typeof own;
+  });
+  const injected = () =>
+    ext.worker.evaluate(
+      () => (globalThis as unknown as { count: { injected: number } }).count.injected,
+    );
+
+  const page = await visit(at('site.test'));
+  await page.evaluate((src) => {
+    document.body.append(Object.assign(document.createElement('iframe'), { src }));
+  }, at('off.test'));
+  await expect.poll(() => page.frames().length).toBe(2);
+  await runsIn(page.frames()[1]!);
+  const before = await injected();
+  expect(before).toBeGreaterThan(0);
+
+  await page.evaluate(() => {
+    const frame = document.querySelector('iframe')!;
+    for (let i = 0; i < 100; i++) frame.dispatchEvent(new Event('load'));
+  });
+  await page.waitForTimeout(300);
+  expect(await injected()).toBe(before);
 });
 
 test('site.set: from a page of the extension, and registered when the answer comes', async () => {

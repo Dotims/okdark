@@ -11,6 +11,13 @@ import { isPrintOnly, surfaceIndex } from './surface-index.ts';
 
 type Rules = CSSRuleList | CSSRule[];
 
+/** The rules as an array. Array.from() asks the browser for the length again before each one. */
+export function listOf(rules: Rules): CSSRule[] {
+  const list: CSSRule[] = [];
+  for (let i = 0, n = rules.length; i < n; i++) list.push(rules[i]!);
+  return list;
+}
+
 /** The readable content of one style sheet. */
 export type Content = {
   rules: Rules;
@@ -162,7 +169,7 @@ export function startWalk(content: Content, options: WalkOptions, track?: Track)
   const levels = new Map<string, Level>();
   const shared = { gate, stats, options, head, levels, chain: [] };
   const env = environment(content, shared, track && recorder(track));
-  const stack = [frame(Array.from(content.rules), env)];
+  const stack = [frame(listOf(content.rules), env)];
   const count = () => {
     stats.unclosed = gate.unclosed;
     stats.asked = gate.asked;
@@ -220,7 +227,20 @@ function noteMoves(rule: CSSStyleRule, stats: Stats) {
   (stats.movesAll ??= []).push(around ? around.media.mediaText : '');
 }
 
+function styleRule(rule: CSSStyleRule, env: Env): string {
+  const { gate, stats } = env;
+  const { cssRules, selectorText } = rule;
+  stats.rules++;
+  if (selectorText.startsWith('*')) noteMoves(rule, stats);
+  const own = mirrorBlock(rule.style, env, rule);
+  const nested = cssRules.length ? walkRules(cssRules, env).join('') : '';
+  if (!own.length && !nested) return '';
+  const separator = own.length && nested ? ';' : '';
+  return gate.wrap('', selectorText, own.join(';') + separator + nested);
+}
+
 function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
+  if (rule instanceof CSSStyleRule) return styleRule(rule, env);
   const { gate, stats } = env;
   const { layer } = stack.at(-1)!;
   const block = (head: string, prelude: string, inLayer: Frame['layer'] = null) => {
@@ -229,16 +249,6 @@ function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
     stack.push(frame(cssRules, env, close, inLayer));
     return null;
   };
-  if (rule instanceof CSSStyleRule) {
-    const { cssRules, selectorText } = rule;
-    stats.rules++;
-    if (selectorText.startsWith('*')) noteMoves(rule, stats);
-    const own = mirrorBlock(rule.style, env, rule);
-    const nested = cssRules.length ? walkRules(cssRules, env).join('') : '';
-    if (!own.length && !nested) return '';
-    const separator = own.length && nested ? ';' : '';
-    return gate.wrap('', selectorText, own.join(';') + separator + nested);
-  }
   switch (rule.constructor.name) {
     case 'CSSNestedDeclarations': {
       const own = mirrorBlock((rule as CSSNestedDeclarations).style, env);
@@ -306,7 +316,8 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
     const suffix = `-${i}`;
     const all = mirrorBlock(style, { ...env, isFrame: true, suffix });
     if (all.length) hasColor = true;
-    const isHelper = (text: string) => text.startsWith('--dm--') && text.includes(`${suffix}:`);
+    const isHelper = (text: string) =>
+      text.startsWith('--dm--') && text.slice(0, text.indexOf(':')).endsWith(suffix);
     helpers.push(...all.filter(isHelper));
     const mirrored = all.filter((text) => !isHelper(text));
     const own = declList(style.cssText).filter((text) => {
@@ -317,7 +328,7 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
     inner += gate.wrap('', keyText, [...own, ...mirrored].join(';'));
   });
   // one value all the time: a helper with two of them jumps in the middle
-  if (helpers.length) inner += `from,to{${helpers.join(';')}}`;
+  if (helpers.length) inner += gate.wrap('', 'from,to', helpers.join(';'));
   return hasColor ? gate.wrap('@keyframes ', escapeIdent(rule.name), inner) : '';
 }
 
