@@ -1,4 +1,4 @@
-import { FAINT, type Params, type Role, short } from './roles.ts';
+import { FAINT, glow, greysOf, type Params, type Role, short } from './roles.ts';
 
 /**
  * What follows the colour in the relative colour form of a role (docs/COLOR.md section 5).
@@ -8,13 +8,16 @@ export function cssTail(role: Role, P: Params, sheer = false): string {
   if (role === 'fg') {
     return `max(l, ${P.T} - ${P.S} * l) min(c, ${P.FC} + ${P.FU} * max(0, ${short(1 + P.S)} * l - ${P.T})) h / alpha)`;
   }
-  const faint = `max(0, ${1000 * FAINT} - 1000 * alpha)`;
-  const more = sheer ? ` + ${faint}` : '';
-  const less = sheer ? ` - ${faint}` : '';
-  const top = `min(l, ${short(P.A + P.K)} - ${P.K} * l + ${P.M} * c${more})`;
-  const cut = `clamp(0, ${short(1 + P.K)} * l - ${P.M} * c - ${short(P.A + P.K)}${less}, ${short(1 - P.BC)})`;
+  const above = glow(P) ? `${short(glow(P))} * min(1, 10 * c + 5 - 5 * l)` : '';
+  const faint = sheer ? `max(0, ${1000 * FAINT} - 1000 * alpha)` : '';
+  const and = (sign: '+' | '-', ...terms: string[]) =>
+    terms.map((term) => term && ` ${sign} ${term}`).join('');
+  const line = `${short(P.A + P.K)} - ${P.K} * l + ${P.M} * c${and('+', above, faint)}`;
+  const greys = greysOf(P).map(({ white, rise }) => `${short(white + rise)} - ${short(rise)} * l`);
+  const top = `min(l, max(${line}, min(${greys.join(', ')})))`;
+  const cut = `clamp(0, ${short(1 + P.K)} * l - ${P.M} * c - ${short(P.A + P.K)}${and('-', above, faint)}, ${short(1 - P.BC)})`;
   if (role === 'bg') return `${top} calc(c * (1 - ${cut})) h / alpha)`;
-  const vivid = `min(1, c * ${P.BW}${more})`;
+  const vivid = `min(1, c * ${P.BW}${and('+', faint)})`;
   const lightness = `calc(${P.B0} - ${P.B1} * l + ${vivid} * max(0, ${top} - ${P.B0} + ${P.B1} * l))`;
   return `${lightness} calc(c * (${P.DC} + ${vivid} * (${short(1 - P.DC)} - ${cut}))) h / alpha)`;
 }

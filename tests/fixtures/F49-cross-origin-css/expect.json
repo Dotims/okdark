@@ -3,12 +3,12 @@
   "viewport": { "width": 900, "height": 380 },
   "thresholds": { "flashFrames": 0 },
   "probes": [
-    { "name": "sheet of another origin, page", "sel": "body", "prop": "background-color", "is": "rgb(25, 22, 18)" },
+    { "name": "sheet of another origin, page", "sel": "body", "prop": "background-color", "is": "rgb(29, 27, 23)" },
     { "name": "white bar", "sel": "#top", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "name": "variable as a line", "sel": "#top", "prop": "border-bottom-color", "is": "rgb(66, 53, 36)" },
     { "name": "variable as text", "sel": "#brand", "prop": "color", "is": "rgb(251, 152, 119)" },
-    { "name": "variable as a background", "sel": "#hero", "prop": "background-color", "is": "rgb(35, 29, 20)" },
-    { "name": "colour beside an image of that origin", "sel": "#tile", "prop": "background-color", "is": "rgb(33, 26, 14)" },
+    { "name": "variable as a background", "sel": "#hero", "prop": "background-color", "is": "rgb(46, 39, 30)" },
+    { "name": "colour beside an image of that origin", "sel": "#tile", "prop": "background-color", "is": "rgb(39, 31, 20)" },
     { "name": "address of that image", "sel": "#tile", "prop": "background-image", "is": "same" },
     { "name": "first import of the chain", "sel": "#card", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "name": "first import of the chain, heading", "sel": "#h2", "prop": "color", "is": "rgb(254, 167, 139)" },
@@ -17,7 +17,7 @@
     { "name": "second import where nothing is later", "sel": "#quotetext", "prop": "color", "is": "rgb(165, 209, 186)" },
     { "name": "sheet with CORS, line", "sel": "#price", "prop": "border-top-color", "is": "rgb(81, 57, 32)" },
     { "name": "sheet with CORS, text", "sel": "#price", "prop": "color", "is": "rgb(248, 181, 157)" },
-    { "name": "imported by a sheet of the page, background", "sel": "#ship", "prop": "background-color", "is": "rgb(33, 29, 39)" },
+    { "name": "imported by a sheet of the page, background", "sel": "#ship", "prop": "background-color", "is": "rgb(43, 39, 50)" },
     { "name": "imported by a sheet of the page, text", "sel": "#ship", "prop": "color", "is": "rgb(204, 185, 255)" }
   ]
 }

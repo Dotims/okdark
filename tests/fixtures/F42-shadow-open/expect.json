@@ -2,26 +2,26 @@
   "milestone": "M4",
   "viewport": { "width": 900, "height": 420 },
   "probes": [
-    { "name": "page around the components", "sel": "body", "prop": "background-color", "is": "rgb(22, 24, 26)" },
+    { "name": "page around the components", "sel": "body", "prop": "background-color", "is": "rgb(30, 33, 34)" },
     { "name": "host with a variable of the page", "sel": "#wind", "prop": "background-color", "is": "rgb(18, 18, 18)" },
-    { "name": "variable set on one host, background", "sel": "#gust", "prop": "background-color", "is": "rgb(36, 25, 23)" },
+    { "name": "variable set on one host, background", "sel": "#gust", "prop": "background-color", "is": "rgb(47, 35, 32)" },
     { "name": "variable set on one host, line", "sel": "#gust", "prop": "border-top-color", "is": "rgb(80, 44, 38)" },
     { "name": "dark host stays", "sel": "#tide", "prop": "background-color", "is": "same" },
     { "name": "text on it stays", "sel": "#tide", "prop": "color", "is": "same" },
     { "name": "slotted text", "sel": "#slotted", "prop": "color", "is": "rgb(252, 162, 123)" },
     { "name": "part styled by the page", "sel": ".unit", "all": true, "prop": "color", "is": "rgb(214, 179, 106)" },
     { "name": "variable of the page used inside", "sel": ".low", "all": true, "prop": "color", "is": "rgb(119, 200, 208)" },
-    { "name": "literal inside", "sel": ".low", "all": true, "prop": "background-color", "is": "rgb(20, 29, 30)" },
-    { "name": "root on a plain div, background", "sel": "#plain", "prop": "background-color", "is": "rgb(29, 25, 10)" },
+    { "name": "literal inside", "sel": ".low", "all": true, "prop": "background-color", "is": "rgb(30, 39, 41)" },
+    { "name": "root on a plain div, background", "sel": "#plain", "prop": "background-color", "is": "rgb(31, 26, 12)" },
     { "name": "root on a plain div, link", "sel": "#plainlink", "prop": "color", "is": "rgb(121, 190, 255)" },
     { "name": "widget with all: initial, text", "sel": "#alone", "prop": "color", "is": "light" },
     { "name": "widget with all: initial, form control", "sel": "#field", "prop": "background-color", "is": "dark" },
-    { "name": "defined after load", "sel": "#inner", "prop": "background-color", "is": "rgb(23, 25, 18)" },
+    { "name": "defined after load", "sel": "#inner", "prop": "background-color", "is": "rgb(28, 30, 22)" },
     { "name": "root inside of a root", "sel": "#r1-b", "prop": "color", "is": "rgb(254, 162, 213)" },
     { "name": "root inside of a root, line of the host", "sel": "#r2", "prop": "border-bottom-color", "is": "rgb(49, 62, 68)" },
-    { "name": "filled while detached", "sel": "#detached", "prop": "background-color", "is": "rgb(30, 28, 40)" },
+    { "name": "filled while detached", "sel": "#detached", "prop": "background-color", "is": "rgb(41, 39, 51)" },
     { "name": "pseudo element inside", "sel": "#detached", "pseudo": "::after", "prop": "color", "is": "rgb(225, 153, 255)" },
     { "name": "style added to an old root, text", "sel": ".value", "prop": "color", "is": "rgb(255, 163, 133)" },
-    { "name": "style added to an old root, background", "sel": ".value", "prop": "background-color", "is": "rgb(36, 25, 19)" }
+    { "name": "style added to an old root, background", "sel": ".value", "prop": "background-color", "is": "rgb(45, 33, 27)" }
   ]
 }

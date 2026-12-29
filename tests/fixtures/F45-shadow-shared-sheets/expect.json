@@ -3,20 +3,20 @@
   "viewport": { "width": 900, "height": 440 },
   "thresholds": { "walks": 6 },
   "probes": [
-    { "name": "sheet adopted by the document, background", "sel": "#legend", "prop": "background-color", "is": "rgb(32, 27, 36)" },
+    { "name": "sheet adopted by the document, background", "sel": "#legend", "prop": "background-color", "is": "rgb(43, 38, 47)" },
     { "name": "sheet adopted by the document, line", "sel": "#total", "prop": "border-top-color", "is": "rgb(58, 49, 63)" },
     { "name": "every seat is dark", "sel": "button", "all": true, "prop": "background-color", "is": "dark" },
     { "name": "sheets assigned, background", "sel": "#b1", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "name": "sheets assigned, line", "sel": "#b1", "prop": "border-top-color", "is": "rgb(60, 53, 66)" },
     { "name": "sheets assigned, text", "sel": "#b1", "prop": "color", "is": "rgb(206, 186, 221)" },
     { "name": "sheets pushed, text", "sel": "#b0", "prop": "color", "is": "rgb(206, 186, 221)" },
-    { "name": "second shared sheet, background", "sel": "#b3", "prop": "background-color", "is": "rgb(32, 28, 34)" },
+    { "name": "second shared sheet, background", "sel": "#b3", "prop": "background-color", "is": "rgb(44, 39, 46)" },
     { "name": "second shared sheet, text", "sel": "#b3", "prop": "color", "is": "rgb(189, 173, 200)" },
     { "name": "dark seat stays", "sel": "#b88", "prop": "background-color", "is": "same" },
     { "name": "its text stays", "sel": "#b88", "prop": "color", "is": "same" },
-    { "name": "third sheet, array assigned again", "sel": "#b181", "prop": "background-color", "is": "rgb(38, 29, 3)" },
-    { "name": "third sheet after a push", "sel": "#b184", "prop": "background-color", "is": "rgb(38, 29, 3)" },
+    { "name": "third sheet, array assigned again", "sel": "#b181", "prop": "background-color", "is": "rgb(42, 33, 7)" },
+    { "name": "third sheet after a push", "sel": "#b184", "prop": "background-color", "is": "rgb(42, 33, 7)" },
     { "name": "seat of the late batch", "sel": "#b121", "prop": "color", "is": "rgb(206, 186, 221)" },
-    { "name": "sheet pushed into an old root", "sel": "#b5", "prop": "background-color", "is": "rgb(19, 31, 26)" }
+    { "name": "sheet pushed into an old root", "sel": "#b5", "prop": "background-color", "is": "rgb(29, 41, 36)" }
   ]
 }
