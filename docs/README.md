@@ -163,8 +163,8 @@ the options page all 11 parameters. For everybody: compare candidates with
 `pnpm tune F10 'dim={"A":0.15}'`, then change `DEFAULTS` or `PRESETS` in `src/core/color/roles.ts`.
 The invariants have to pass, the test vectors are written again ([COLOR.md](COLOR.md), sections 3, 7
 and 9), and `node harness/score.mjs F10 --as=soft` scores a test page with a preset. What a
-parameter may be is in `PARAM_RANGES` (`migrate.ts`) and `DIALS` (`src/ui/look.ts`). Pictures always
-take the defaults (limit L26).
+parameter may be is in `PARAM_RANGES` (`migrate.ts`) and `DIALS` (`src/ui/look.ts`). Pictures follow
+the parameters too (`SHADE` in `slots.ts`, `flip()` in `src/core/images/recolour.ts`).
 
 **I add a setting.** In `src/core/settings`: its type and default in `schema.ts`, how it is read in
 `migrate.ts`, what it does in `decide.ts`. A switch in `SWITCHES` of

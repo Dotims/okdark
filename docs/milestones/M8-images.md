@@ -15,10 +15,10 @@ Seen in the spike:
 **Branches.** `feature/m8-images`, then `fix/m8-requests` and `fix/text-on-pictures`.
 
 **State.** Built on 28.12.2026, commit `bd56090`. Changed on 29.12.2026: after a security review,
-commits `22503e8`, `e22b84d` and `7a4170f` (task 9), with its edges in `3bcfcc7`, and for photos
-beside a text, `c886851` (task 5). The tasks below are written as they were done.
-Where the first text of this milestone was wrong, the line begins with "Plan correction", and the
-evidence is in `docs/STATUS.md`, "Plan corrections".
+commits `22503e8`, `e22b84d` and `7a4170f` (task 9), with its edges in `3bcfcc7`, for photos beside
+a text, `c886851` (task 5), and for the presets, which pictures follow since `1624413` (limit L26).
+The tasks below are written as they were done. Where the first text of this milestone was wrong, the
+line begins with "Plan correction", and the evidence is in `docs/STATUS.md`, "Plan corrections".
 
 ## Tasks
 

@@ -1110,3 +1110,17 @@ below in the same colour is a tab (REWRITE-RULES.md R72). Do: give the parts of 
 You see: a comparison of 2 builds shows differences everywhere. Why: the number in a name like
 `--dm--p7` follows the order in which the sheets were walked, and the rules for `style=""` follow
 the script of the page. Do: compare 2 visits with the same build first, and take the numbers out.
+
+**P158. The height of its light parts does not say how light a page is.**
+You see: a dark site gets mirrors because of one light card far down (linear.app, 480 px of 8731).
+Why: the heights of light parts were added up over the whole page, so a long page always had enough,
+and a card counted as if it were as wide as the window. Do: ask how much of the area of one window
+can be light (`isLightElsewhere()` in `src/engine/native.ts`). Test: the pages `cards` and `sidebar`
+in "a dark page whose light parts are small, covered or not to be seen stays as it is"
+(`tests/e2e/native.spec.ts`).
+
+**P159. The number of things is no sign that one of them has changed.**
+You see: a kept button is not looked at again after its picture was exchanged. Why: the sign for a
+new look was how many pictures of ours there are, and one that takes the place of another does not
+change that. Do: count the changes (`picturesShown()` in `src/engine/images.ts`). Worked out, not
+seen on a page.

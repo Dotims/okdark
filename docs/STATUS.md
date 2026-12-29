@@ -10,7 +10,7 @@ Read this first in every session. Update it last, in the same branch as the work
   and the texts for the store.
 - **Next:** what the branches in work bring (section "Branches"), the budgets of M6, then M9.
 - **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `d911eaa`.
+  `72b2875`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`.
 - **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` had 116 282 bytes at
@@ -36,9 +36,9 @@ for the owner.
 | `docs/m6`                                    | these docs, merged like the others                                                                                                                                                                                                                                                                                                                                                                |
 | `feature/m6-bench`, `feature/m6-quick-steps` | merged: F54 and F55 (`cbb49ac`), the bench (`48da85c`), the proof that every bench can fail (`569bc1b`), the 2 page ratios in `pnpm sites` (`cf3268b`), a style time that does not follow the load of the machine (`0d0aed3`), a faster walk of the rules that a script adds (`8f85e0b`, `6aa820f`, `7b09e46`), and of a sheet that has lost shorthands (`2dc5c21`)                               |
 | `feature/m7-robustness`                      | merged: F13, F53 and when a page is judged (`e32c013`), pages with a `light-dark()` of their own (`910a5f4`), the presets (`2ac701d`), a faster colour (`22882b8`), grey lines (`24e5c9a`), an engine that fails (`477b863`, `fedf545`), one whose extension is gone (`31c9a17`), and one that comes into a page that is open already (`8a283a1`)                                                 |
-| `feature/m7-pictures-presets`                | in work: pictures in the colours of the chosen preset (limit L26)                                                                                                                                                                                                                                                                                                                                 |
+| `feature/m7-pictures-presets`                | merged: pictures follow the preset and the darkness (`1624413`)                                                                                                                                                                                                                                                                                                                                   |
 | `feature/keep-lines`                         | in work: a kept element that gets other classes, and a ground that turns light. Merged: 2 faults of the kept buttons (`28a9c93`), lines, dots, labels and logos on grounds that were dark already (`974f7f0`), pictures there (`106ed99`), the whole root is asked before a rule is kept (`39dec70`), what the page turns with a filter and what would be harder to see is left alone (`323d423`) |
-| `fix/open-findings`                          | merged: a dark page with a light edge (`55d85a5`), frames and the mark on the icon (`59dd60b`), errors in the first look at a page (`0c86af9`), paints in keyframes and a late `<base>` (`8ce05c0`), parts that the browser skips (`aa80bad`), who may ask for the scripts of a frame (`c2850d9`)                                                                                                 |
+| `fix/open-findings`                          | merged: a dark page with a light edge (`55d85a5`), frames and the mark on the icon (`59dd60b`), errors in the first look at a page (`0c86af9`), paints in keyframes and a late `<base>` (`8ce05c0`), parts that the browser skips (`aa80bad`), who may ask for the scripts of a frame (`c2850d9`), light cards on a dark page (`56a80b3`)                                                         |
 | `fix/turned-pages`                           | merged: pages that turn all their colours around (`5fcc6bf`)                                                                                                                                                                                                                                                                                                                                      |
 | `feature/new-look`                           | in work: pictures for the store. Merged: the first of the 4 looks of open question 4, its logo and toolbar icons (`ee5ed6f`), the popup (`cd20e5d`), the options page (`3344379`), the ring around what has the focus (`fe93dbe`), what is kept, with a button that deletes it (`ae6e14f`), the picture of the README (`d7b7d8e`)                                                                 |
 | the other `feature/*` and `fix/*`            | earlier steps, all in `feature/next`. `feature/m0-harness`, `feature/m2-browser-checks`, `feature/m3-worker` and `feature/m5-ui` are first versions that were taken over commit by commit                                                                                                                                                                                                         |
@@ -56,7 +56,7 @@ for the owner.
 | M5  | Product shell       | built       | not tried with the owner's own export file, pictures not approved                                                                                                                                                                                                                                                                                             |
 | M6  | Performance         | in progress | built: faster walk, also of rules that a script adds and of sheets that have lost shorthands, no layouts for our own sheets, copies of a sheet, the cache, inline styles that share a rule, the bench, the page ratios in `pnpm sites`. Open: the budgets that the bench misses                                                                               |
 | M7  | Robustness          | in progress | built: native dark detection, also for what lies outside of the window, "Check this page", giving up when the engine fails, "Copy report", buttons, lines, labels, logos and pictures on dark grounds, the presets, grey lines, also those that are drawn with a shadow. Measured and not built: the pair rule. Open: the owner's reports, limits L46 and L49 |
-| M8  | Images              | built       | changed on 29.12.2026: after a security review, and for photos beside a text. Engine over its size budget                                                                                                                                                                                                                                                     |
+| M8  | Images              | built       | changed on 29.12.2026: after a security review, for photos beside a text, and for the presets. Engine over its size budget                                                                                                                                                                                                                                    |
 | M9  | Release             | in progress | built: the check of the package (`pnpm release`), the texts for the store ([STORE.md](STORE.md))                                                                                                                                                                                                                                                              |
 
 States: not started, in progress, built (every task has its code, the note says which acceptance
@@ -113,7 +113,9 @@ check is open), done (all acceptance checks pass), blocked (say on what).
   (`fedf545`, RUNTIME.md section 3). One that comes into an open page turns it dark in one step
   (`8a283a1`, section 4). A review of the engine found 12 bugs. They are repaired, with tests for
   them (`bac8345`): RUNTIME.md sections 2, 6, 9, 10 and 12, PITFALLS.md P132 and P133. A second
-  review found 5 more, repaired in `7efd19a`: PITFALLS.md P149 to P152.
+  review found 5 more, repaired in `7efd19a`: PITFALLS.md P149 to P152. A light card on a dark page
+  no longer makes it a light one (`56a80b3`, RUNTIME.md section 10).
+
 - **M8.** Pictures: `src/core/images` says what a picture is and gives it new colours,
   `src/background/images.ts` does that in the worker, `src/engine/images.ts` finds the pictures of a
   page and shows the new ones, `src/engine/written.ts` tells on which of them dark text lies
@@ -146,9 +148,9 @@ check is open), done (all acceptance checks pass), blocked (say on what).
   pictures and the repairs of `323d423` are in (section "Known defects"). A cheaper look. Open too:
   the owner's reports for the limits L12 to L14, pages that turn their colours around on an element
   inside of `body` (L46), and grounds that a pseudo element paints (L49).
-- **M8.** The limit L26 (a preset does not reach pictures) of REWRITE-RULES.md is still to be
-  solved, the others are accepted. The 3 points that were open here after the security review are
-  solved in `3bcfcc7`, each with a test.
+- **M8.** All limits of REWRITE-RULES.md for pictures are accepted. L26 is small since `1624413`:
+  pictures follow the preset. The 3 points that were open here after the security review are solved
+  in `3bcfcc7`, each with a test.
 - **M9.** The name, a full run on a clean clone, the version, the pictures for the store, and what
   STORE.md, section 8, leaves to the owner: where the privacy text stands, and a notice at the
   first start. The keys of the cache hold the address of a style sheet, and for a
@@ -426,6 +428,10 @@ LinkedIn and Google.
 - **Text on a faint grey plate:** inline code on w3schools.com goes from 4.94 to 3.35 (11 texts). A
   pale ground with an alpha of up to 30.5% stays as it is, because on dark parts it is a highlight
   (COLOR.md, section 4).
+- **Grey lines in an SVG file with a plate** lose contrast: `#333` goes from 12.6 to 6.7, `#555`
+  from 7.5 to 4.6, `#777` from 4.5 to 3.2, `#999` from 2.9 to 2.2. Text of the page gains (`#777`:
+  8.7), and the same line in a PNG has 5.0. Worked out with the functions of the core, not seen on a
+  page.
 - **Drawn by script or a film:** a bell on a `<canvas>` on About You, the logo in the header of
   Onet, which is a `<video>` on white.
 - **Single things:** the badge of the university site lost its plate, the line under the selected
@@ -1308,13 +1314,20 @@ evidence (command and output), and which doc was fixed.
   - _What was made for a dark ground keeps its colours there_ (R76). Not what the page turns around
     with a filter, and not a dark mark on a strong colour. Evidence: F07 and F61, seen red in the
     full run of `b57a8e6`.
+  - _Light places above and below the window add up_ (section 10, D74). Over a long page they always
+    came to enough: 1 light card made 2 dark sites light. Now the area of one window counts.
+    Evidence: `tests/e2e/native.spec.ts`.
+  - _Pictures are recoloured with the defaults_ (limit L26). With "oled" the white of a picture
+    became a grey box on black, 1.12 to 1, and 1.65 to 1 at the end of the slider. Now it is 1.00 to
+    1.02. Evidence: "the white of a picture becomes the ground of the page" in
+    `tests/e2e/images.spec.ts`.
   - _Above 500 rules all rules for kept parts go_ (section 16). Then only new elements got theirs
     again. Now those go whose elements are gone.
 
-  Fixed: RUNTIME.md sections 2, 5 to 8, 10, 12, 15 and 16, REWRITE-RULES.md (R17, R25, R68, R71,
-  R76, sections 10 and 13, limit L36. The rule R79 is new), ARCHITECTURE.md section 3, TESTING.md
-  section 4, PITFALLS.md P133, P146 and P149 to P157, DECISIONS.md D75 and D76, STORE.md, milestones
-  M5 to M7 and M9, `docs/README.md`, `README.md`.
+  Fixed: RUNTIME.md sections 2, 5 to 8, 10, 12, 15 and 16, REWRITE-RULES.md (R17, R25, R62, R67 to
+  R69, R71, R76, sections 10 and 13, limits L26 and L36. The rule R79 is new), ARCHITECTURE.md
+  sections 3, 7 and 8, TESTING.md section 4, PITFALLS.md P133, P146 and P149 to P159, DECISIONS.md
+  D74 to D76, STORE.md, milestones M5 to M7 and M9, `docs/README.md`, `README.md`.
 
 ## Log
 
@@ -1414,5 +1427,8 @@ evidence (command and output), and which doc was fixed.
   One question instead of a search for the colours behind one of ours, `5c6060b`. Pictures on dark
   grounds, `106ed99`, `39dec70` and `323d423`, with 13 new probes in F42 and F63: 1083. The picture
   of the README, `d7b7d8e`. Sheets that have lost shorthands, `2dc5c21`. On `7efd19a` the tests of
-  its parts were green at 21:34: 2 in `edits`, 2 in `odd-pages`, 15 in `native`. All docs brought in
-  line with the code of `d911eaa`.
+  its parts were green at 21:34: 2 in `edits`, 2 in `odd-pages`, 15 in `native`. The rest of a dark
+  page is judged by the area that is light, `56a80b3`, which no browser had run when it was written.
+  Pictures follow the presets, `1624413`: on it `images.spec.ts` and `keep.spec.ts` were green, 53
+  of 53. A full run of the merged state is not on record yet. All docs brought in line with the code
+  of `72b2875`.

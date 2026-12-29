@@ -60,7 +60,7 @@ Before the first test in a browser: `pnpm exec playwright install chromium`.
 | `pnpm live`         | builds it and puts it into the Chrome that is open, see below                                                                                                                             |
 | `pnpm test`         | the unit tests, about 10 seconds                                                                                                                                                          |
 | `pnpm check`        | before every commit: types, linter, formatting, unit tests, build, size. The size fails today: the engine is larger than planned ([`docs/STATUS.md`](docs/STATUS.md), open question 1)    |
-| `pnpm e2e`          | before every merge: loads the extension into a browser without a window, tests it and scores 56 test pages. About 4 minutes. The report with pictures is `harness/out/latest/report.html` |
+| `pnpm e2e`          | before every merge: loads the extension into a browser without a window, tests it and scores 57 test pages. About 4 minutes. The report with pictures is `harness/out/latest/report.html` |
 | `pnpm test:browser` | the parts that need real style sheets, half a minute. It needs a fresh `pnpm build`                                                                                                       |
 | `pnpm test:gate`    | the long safety test, 2 minutes: can text of a page get into our style sheets as a rule?                                                                                                  |
 | `pnpm bench`        | measures every budget of [`docs/PLAN.md`](docs/PLAN.md), section 9: 5 to 8 minutes, and nothing else should run then. It fails today: STATUS.md, "Bench"                                  |
@@ -92,7 +92,7 @@ open". Take the others when you need them.
 | [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R79), and what is not covered (limits L1 to L50)           |
 | [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                                 |
 | [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                                 |
-| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P157)                        |
+| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P159)                        |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D76)                             |
 | [`docs/STORE.md`](docs/STORE.md)                 | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
 | [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                          |

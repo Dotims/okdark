@@ -1335,8 +1335,13 @@ of light parts stayed light:
 
 Now the wide parts above and below the window have a say, and in native state an observer tells that
 something has come. The parts are asked for their boxes, because `elementsFromPoint()` knows no
-point outside of the window. Half the width, a quarter of the height and half a window height of
-light are set by hand: that they were tried on real pages is not on record.
+point outside of the window. Half the width and a quarter of the height are set by hand: that they
+were tried on real pages is not on record.
+
+Changed the same day (`56a80b3`). At first the light heights of the whole page were added up, and
+half a window height was enough. So one light card far down made 2 dark sites light: 480 px on a
+page of 8731 px, and 530 px on one of 13 377. The longer a page, the sooner it had enough. What
+counts for the eye is one window: now half of the area of some window has to be light.
 
 Evidence: 3 tests in `tests/e2e/native.spec.ts`. "a dark page with a light part further down, there
 from the start or made later" and "a dark page that gets a light view some time after a click, or

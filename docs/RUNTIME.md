@@ -788,26 +788,37 @@ light.
 sees only what is in the window. By that alone a page with a dark first screen and white sections
 below it would be left alone, and the sections would stay white. So a page that is dark so far is
 asked for its wide parts: every element that is shown, fills at least half the width and a quarter
-of the height of the window, and has a background that counts. Their boxes are compared with places
-a quarter of a window apart, from the top of the page to its end, without the window itself. At each
-place the last of these parts in the order of the tree is on top, and where there is none, the
-ground is seen. If light places (above 0.6) add up to half a window height, the verdict is `mixed`.
-What does not count: small things like a white button or a card, a light part under a dark one, one
-with no opacity, and one that lies beside the window. The `body` itself is no part: its colour is
-the ground. What has an area and is less than half as wide as the window is skipped with all that is
-in it. What is in an element can also be out of its flow, though: an app that is absolute, floated
-or fixed leaves what is around it 0 px high, or as low as the menu above it. So 3 kinds of elements
-are no parts but are gone through: one without an area, one without a box (`display: contents`), and
-one that is wide and low. The last 2 only up to 3 of them in each other. What is in a low one is
-looked at after everything else, so that a page of many low rows does not use up the number of
-elements that are looked at. Only what is shown is asked for its style (PITFALLS.md P99). At most
-500 elements are looked at, those in open shadow roots too, and at most 200 places. A light page
-never gets here, so only dark ones pay for it, with every look. How much is not measured.
+of the height of the window, and has a background that counts. The page counts as light there when
+it can be scrolled to where half of the window is light. Then the verdict is `mixed`.
+
+- The page is looked at in places an eighth of a window apart, from its top to its end (further
+  apart when that would be more than 200).
+- At each place the parts lie on each other in the order of the tree. A light one (above 0.6) makes
+  as much of the width light as it is wide itself, a dark one takes as much away again. A place
+  without a part counts as dark, and so does what is in the window now.
+- The places of one window height are added up, wherever that window begins. Half of its area is the
+  limit.
+
+What does not count: small things like a white button, a light card with enough dark around it, also
+when there are many on a long page, a light sidebar from the top to the end, a light part under a
+dark one, one with no opacity, and one that lies beside the window. Until `56a80b3` the heights of
+all light parts were added up over the whole page (PITFALLS.md P158).
+
+**Which parts there are** (`wideParts()`). The `body` itself is no part: its colour is the ground.
+What has an area and is less than half as wide as the window is skipped with all that is in it. What
+is in an element can also be out of its flow, though: an app that is absolute, floated or fixed
+leaves what is around it 0 px high, or as low as the menu above it. So 3 kinds of elements are no
+parts but are gone through: one without an area, one without a box (`display: contents`), and one
+that is wide and low. The last 2 only up to 3 of them in each other. What is in a low one is looked
+at after everything else, so that a page of many low rows does not use up the number of elements
+that are looked at. Only what is shown is asked for its style (PITFALLS.md P99). At most 500
+elements are looked at, those in open shadow roots too. A light page never gets here, so only dark
+ones pay for it, with every look. How much is not measured.
 
 One light ground does not mean `light`: one with light letters (above 0.6) in a page whose computed
 `color-scheme` is only dark. That is the edge of a dark page. There the samples and the rest of the
-page decide: `dark` or `mixed`. In such a page a place without a wide part shows that edge, and does
-not count as light. The samples alone would not do, because many light pages begin with a dark part
+page decide: `dark` or `mixed`. A place without a wide part, which shows that edge, does not count
+as light. The samples alone would not do, because many light pages begin with a dark part
 (DECISIONS.md, D59). What this does not find: limits L42 and L43.
 
 **Pages that turn their colours around.** Some pages make their dark mode with one filter over
@@ -1130,9 +1141,9 @@ mode only, and only with the setting `processImages` on ("Images" on the options
    that may not be asked for (section 6) waits until something was loaded from its origin.
 4. **It is asked for.** The file of a background, and of an `<img>` that the page has written on, is
    loaded in the tab first (`new Image()`), because a style sheet names files that are not there,
-   and files that a blocker stops. Then the engine sends the address and two facts, is it called a
-   logo and is it the ground of something (`image.get`), and the service worker answers with one of
-   these:
+   and files that a blocker stops. Then the engine sends the address, two facts, is it called a logo
+   and is it the ground of something, and the colour parameters of the page (`image.get`), and the
+   service worker answers with one of these:
 
    | Answer   | Meaning                                                                                    | What the engine does                                                       |
    | -------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
@@ -1213,14 +1224,21 @@ included, and needs no right of the page (fixture F61/strict).
 | a picture that gets a shade                        | 200 x 80 px at least, with text in it or on it                                                                                  |
 | text on a picture that is looked for               | 5 elements around it, 40 pieces of text in each                                                                                 |
 
-**Every file once.** A document asks once for each file and use (logo or not, a ground or not).
-The worker does one job per picture at a time and keeps its answers for the browser session in
-`chrome.storage.session`, so in memory and never on the disk. The key holds the use, the origin of
-the document and the address: one origin never gets what was answered to another one. Not kept: an
-answer of more than 512 K characters, a failed connection and a timeout (they are tried again),
-anything from an incognito window or for a document without an origin of its own. When the store is
-full the answers for all pictures go. The answers belong into the cache record of M6 later
-(**designed**).
+**Other colours in an open page.** A preset or the darkness can change while a page is open. The
+filters (R67, R69) stand in the sheet `images` of each root and follow at once, without a question
+to the worker. The sheet with the pictures waits until the settings have been at rest for 300 ms,
+because the darkness can be dragged (`renew()`). Then every picture that we have made is asked for
+again. The old one is shown until the new one is there, so no frame shows the light one of the page.
+A `blob:` address is given back when the sheet no longer names it.
+
+**Every file once.** A document asks once for each file, use (logo or not, a ground or not) and set
+of colour parameters. The worker does one job per picture at a time and keeps its answers for the
+browser session in `chrome.storage.session`, so in memory and never on the disk. The key holds the
+use, the parameters, the origin of the document and the address: one origin never gets what was
+answered to another one. Not kept: an answer of more than 512 K characters, a failed connection and
+a timeout (they are tried again), anything from an incognito window or for a document without an
+origin of its own. When the store is full the answers for all pictures go. The answers belong into
+the cache record of M6 later (**designed**).
 
 **Off.** With the setting switched off on an open page, in invert mode, in native state, when the
 site is switched off and when the engine gives up, the observers and listeners go, the rules and the
@@ -1281,7 +1299,8 @@ because then the page had another one (`isOurs()`).
 page's own that our filter has turned (`changeOf()` in `src/engine/images.ts`). It can be the
 background of an element, the one of its `::before` or `::after`, or an `<img>`. On a ground that
 stays the page's own comes back (R79). How often another picture was shown or one was turned is
-counted (`picturesShown()`), and a new number is a reason for a look at everything.
+counted (`picturesShown()`, PITFALLS.md P159), and a new number is a reason for a look at
+everything.
 
 **What the page turns around** with a filter is not looked at. The mirror has taken the filter away
 (R58), so a drawing that was dark and turned to white would be dark on dark in its own colours. The

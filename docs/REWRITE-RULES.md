@@ -658,7 +658,7 @@ A walk gives a **template**: mirror text with colour slots left open, so that a 
 needs no CSSOM walk. (The reference engine emits final CSS text.) Code: `src/core/template/slots.ts`
 and `src/engine/walker.ts`. Templates are kept for the next visit (RUNTIME.md, section 12).
 
-Seven slot kinds, written with control characters that page text cannot bring in:
+Eight slot kinds, written with control characters that page text cannot bring in:
 
 ```
 \x01 L <role> \x02 <colour source text> \x03                      literal        (R7)
@@ -668,6 +668,7 @@ Seven slot kinds, written with control characters that page text cannot bring in
 \x01 T <role> \x02 <expression text> \x03                         dynamic, its text names an alpha
 \x01 U <role> \x02 <colour source text> \x03                      literal inside a data URL (R45)
 \x01 P b \x02 <the whole url() token, absolute> \x03             picture (R68)
+\x01 N b \x02 \x03                                              the share of black for white (R69)
 ```
 
 `S` and `T` exist because of faint colours (COLOR.md section 4). An `L` slot with a low alpha keeps
@@ -690,6 +691,11 @@ a kept part stands around it (R68):
 them when `processImages` is off, are rendered as they are. So is a new one when those with a name
 have 4 000 000 characters in all (RUNTIME.md, section 15). The property has no value at first, so
 the page's own picture is seen. A new picture becomes its value, and no mirror is written again.
+
+An `N` slot (`SHADE`) holds nothing and becomes a number: the share of black with which white
+becomes the ground of the page, `1 - <grey byte of the ground> / 255` with 2 decimals. It is 0.93
+with the defaults, 1 for "oled" and 0.89 for "soft". It stands in the filters and mixtures of R67
+and R69.
 
 `<role>` is one character: `b`, `f`, `d`. Slots never nest. Page text that holds one of the three
 control characters is refused by the output gate like open text and counted in `unclosed` (R52), so
@@ -762,7 +768,7 @@ that earlier sheets of the document gave companions to. That is what `levels` is
 | L23 | a code to scan on a clear ground                                                                                                                                                                                                                                                                                                                                 | it is ink (R62) and comes out light on dark. On a white plate it is left alone                                                                                                                                                                                                                                                                                                                                                                                                                                            | accept                                                                                                                                                                                                                                                                                                                                  |
 | L24 | `background-blend-mode`, and a blend mode on an element around a picture                                                                                                                                                                                                                                                                                         | the picture goes dark together with the ground it is blended with                                                                                                                                                                                                                                                                                                                                                                                                                                                         | accept, 0 of 36 shops do it                                                                                                                                                                                                                                                                                                             |
 | L25 | a filter that is put together from several variables (Tailwind), and a filter in a keyframe that turns colours                                                                                                                                                                                                                                                   | it is not read (R58): what the mirror has turned already is turned back                                                                                                                                                                                                                                                                                                                                                                                                                                                   | accept                                                                                                                                                                                                                                                                                                                                  |
-| L26 | the parameters of pictures                                                                                                                                                                                                                                                                                                                                       | pictures are recoloured with the default parameters, whatever preset is chosen                                                                                                                                                                                                                                                                                                                                                                                                                                            | open                                                                                                                                                                                                                                                                                                                                    |
+| L26 | the colour parameters and pictures                                                                                                                                                                                                                                                                                                                               | pictures follow the preset and the darkness since `1624413`. Left: in an open page plates and textures have the old colours for about half a second after a change. And what counts as dark ink (R61) is told on the default ground: a line that just counts as visible there has 1.8 to 1 on the lightest ground (`A` at 0.35, `#3a3a3a`), and a file with nothing darker in it stays as it is                                                                                                                           | accept                                                                                                                                                                                                                                                                                                                                  |
 | L27 | a `<picture>` with several `<source>` elements                                                                                                                                                                                                                                                                                                                   | the rule of R68 names the first one only. Two pictures that differ in a later one alone share a rule                                                                                                                                                                                                                                                                                                                                                                                                                      | accept                                                                                                                                                                                                                                                                                                                                  |
 | L28 | one light file that is used with and without text, as a background or in `<img>` elements with the same address                                                                                                                                                                                                                                                  | it gets the shade of R67 in both places                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | accept                                                                                                                                                                                                                                                                                                                                  |
 | L29 | a page whose own policy allows no address for a copy (`img-src`)                                                                                                                                                                                                                                                                                                 | its pictures are changed in place as in R69. 5 of 70 pages (28.12.2026)                                                                                                                                                                                                                                                                                                                                                                                                                                                   | accept                                                                                                                                                                                                                                                                                                                                  |
@@ -1355,8 +1361,11 @@ into its negative is a new fault.
   - a colour (C above 0.11) is lifted only as far as it needs, `max(L, 0.74 - S * L)`, so that a
     dark blue stays a blue. In between the two are mixed;
   - when dark lines lie on light fills (along the rows dark grey meets light grey about as often as
-    it meets nothing, or more often), light greys go dark as well: `T - (T - A) * L`. An icon with
-    an outline and a white inside keeps its inner contrast.
+    it meets nothing, or more often), light greys go dark as well: `T - (T - A) * L` with the
+    default parameters. An icon with an outline and a white inside keeps its inner contrast. With
+    other parameters white becomes their ground, and every grey keeps the contrast to it that it has
+    with the defaults, at most as light as text (`flip()`). With `A` at 0 the plain formula would
+    leave a line in `#777` with 2.30 to 1 instead of 3.17.
 
 - **R63 plate.** The plate is taken out, as if the drawing had been made on nothing (`liftOff()`),
   and the dark ground of the page is seen in its place. Every pixel becomes the colour and the alpha
@@ -1410,9 +1419,9 @@ into its negative is a new fault.
     `-webkit-cross-fade(<the image of the page>, linear-gradient(#000, #000), <share>)`. It is one
     layer as before, so the positions and sizes that the page gives to its layers in other rules
     still fit (DECISIONS.md, D46).
-  - An `<img>` gets `filter: var(--dm--keep, brightness(<1 - share>))`, which is the same mixing. It
-    is a rule like those of R68, so a `filter` of the page wins. A new picture (R62 to R66) comes
-    before the shade: with one there is no shade.
+  - An `<img>` gets `filter: var(--dm--keep, brightness(calc(1 - <share>)))`, which is the same
+    mixing. It is a rule like those of R68, so a `filter` of the page wins. A new picture (R62 to
+    R66) comes before the shade: with one there is no shade.
   - Where: on 200 x 80 px or more. A background counts when it has text in it. A background without
     text and an `<img>` count when dark text of the page lies on them with nothing in between
     (RUNTIME.md, section 15, "Text on a picture"; DECISIONS.md, D53). White text on a photo, text on
@@ -1460,10 +1469,11 @@ into its negative is a new fault.
   that its server opens to everybody (`access-control-allow-origin: *`). Of any other file, a
   _closed_ one, it never gets one. The worker looks at it (R61) and says no more than what can be
   done to the page's own picture: ink and a plate can be _turned_, a plate and a surface _dimmed_.
-  - An `<img>` is turned with `filter: invert(.93) hue-rotate(180deg)`. White becomes the ground of
-    the default preset, and every colour keeps about its hue. A surface cannot be turned: when dark
-    text of the page lies on it (R67) it gets `filter: brightness(0.07)`, else it stays. All filters
-    of this rule stand in `var(--dm--keep, ...)` (R71).
+  - An `<img>` is turned with `filter: invert(<share>) hue-rotate(180deg)`. The share is the one of
+    the `N` slot (section 13), 0.93 with the defaults. White becomes the ground of the page, and
+    every colour keeps about its hue. A surface cannot be turned: when dark text of the page lies on
+    it (R67) it gets `filter: brightness(calc(1 - <share>))`, else it stays. All filters of this
+    rule stand in `var(--dm--keep, ...)` (R71).
   - A background is turned with the same filter when the elements of its rule show nothing else: it
     is their only layer, they have no background colour, no filter with `url()`, no text that is
     seen and nothing in them that is larger than 1 px. Where the text is hidden (`text-indent`,
@@ -1473,7 +1483,7 @@ into its negative is a new fault.
     stays in front of ours, and when it makes dark light already (R58) nothing is turned.
     `--dm--own` is set as well, so a stronger rule of the page that turns the picture gets its
     filter back.
-  - A plate that is not alone, and a surface, are mixed with black as in R67, with a share of 0.93:
+  - A plate that is not alone, and a surface, are mixed with black as in R67, with the same share:
     white becomes the ground.
   - Everything else stays as the page has it (limit L32).
 
