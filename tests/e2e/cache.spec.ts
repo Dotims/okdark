@@ -2,6 +2,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { launchWithExtension } from '../../harness/extension.mjs';
+import { readProbe } from '../../harness/probe.mjs';
 import { literalOut, PRESETS } from '../../src/core/color/roles.ts';
 
 // What the engine writes for a sheet is kept for the next visit (docs/RUNTIME.md section 12).
@@ -301,4 +302,21 @@ test('a short sheet is kept too when it has lost a shorthand', async () => {
   expect(asked.filter((path) => path === '/brief.css')).toHaveLength(1);
   expect(work).toMatchObject({ walks: 0, recalls: 1 });
   expect(await colorOf(page)).toBe(WHITE);
+});
+
+test('what Chrome has no room for is not kept, and the page does not notice', async () => {
+  own['/full.css'] = { body: sheet('#fff') };
+  own['/full.html'] = html('<link rel="stylesheet" href="full.css">');
+  const cdp = await ext.context.newCDPSession(await ext.context.newPage());
+  const origin = `chrome-extension://${ext.id}`;
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: 1 });
+  await stay('/full.html');
+  const { page, work } = await visit('/full.html', 2000);
+  expect(work).toMatchObject({ walks: 1, recalls: 0 });
+  expect(await colorOf(page)).toBe(WHITE);
+  expect((await readProbe(page))!.status).toMatchObject({ degraded: false, gaveUp: false });
+
+  await cdp.send('Storage.overrideQuotaForOrigin', { origin });
+  await stay('/full.html');
+  expect(await stay('/full.html')).toMatchObject({ walks: 0, recalls: 1 });
 });
