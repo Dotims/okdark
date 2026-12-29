@@ -46,8 +46,8 @@ its default settings. okdark is the code of `7dca00c`, Dark Reader is version 4.
 is the forced dark mode of the browser itself, a flag.
 
 - **The pages are ours.** They were written to find faults in okdark, so the set leans towards it.
-  The table says nothing about the web as a whole. Dark Reader has about 10 years of real sites
-  behind it, and fixes for single sites, which okdark does not have.
+  The table says nothing about the web as a whole. Dark Reader has been worked on since 2014, and
+  it has fixes for single sites, which okdark does not have.
 - The test set has 57 pages. The one that shows the print view is left out: it has to stay white in
   all 3.
 - 151 of the 204 texts are on one page, F45, where components share their style sheets in shadow
@@ -56,6 +56,9 @@ is the forced dark mode of the browser itself, a flag.
   text cannot see what it does. Its light frames were recorded on 9 pages only.
 - The 2 pages on which okdark shows light frames, F60 and F62, have pictures that it has to look at
   first.
+- Light frames are counted for okdark from the start of its script on, and for Dark Reader from the
+  first frame on. On all 40 pages of Dark Reader it is the page itself that is light, not the empty
+  page of the browser.
 - Dark Reader does not load style sheets from local addresses, and it is right not to. Our test
   pages are local. So the 9 pages that need a second server were measured with a copy of it without
   that check. With the check 4 of them come out much worse, for a reason that no real site has.
