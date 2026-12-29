@@ -173,8 +173,8 @@ function lookAtPaint(element: Element): Ground | null {
   const { position } = style;
   if (position === 'fixed' || position === 'sticky') memo.floating.add(element);
   if (PICTURE.test(element.localName)) {
-    const isDimmed = /brightness|invert/.test(style.filter);
-    return { element, rgb: isDimmed ? DIMMED : PHOTO, isKept: !isDimmed };
+    const isDark = /brightness|invert/.test(style.filter);
+    return { element, rgb: isDark ? DIMMED : PHOTO, isKept: !isDark };
   }
   const { backgroundColor, backgroundImage: image } = style;
   const fill = backgroundColor === CLEAR ? null : solid(backgroundColor);
@@ -192,6 +192,9 @@ function lookAtPaint(element: Element): Ground | null {
   }
   return fill && { element, rgb: rgbOf(fill), isKept: isAsBefore([backgroundColor], style.color) };
 }
+
+/** Does a ground show a picture that is not the one of the page, or that may have changed? */
+export const isDimmed = (ground: Ground | null) => ground?.rgb === DIMMED;
 
 /** What an element paints behind what is in it, or null. */
 export function paintOf(element: Element): Ground | null {
