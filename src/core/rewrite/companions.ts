@@ -68,7 +68,7 @@ export function companions(
     /\)\s+[a-z-]+\(/i.test(value) &&
     darkFilter(value, (rest) => rewriteValue(rest, { role: 'bg', mode: 'struct', absolutize }));
   if (filter) {
-    if (filter.helper) declarations.push(filter.helper + important);
+    declarations.push(...filter.helpers.map((one) => one + important));
     add('bg', filter.text);
     return result(1, false);
   }
