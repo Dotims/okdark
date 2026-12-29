@@ -81,7 +81,8 @@ on `feature/keep-lines`.
   second visit does no walk (probe counter).
 - F13 with OS light: darkened by smart mode. F53: toggling the page theme switches state within
   one second, in both directions, without a light frame when going to dark.
-- F25, a light page with colour transitions: the verdict is `light`. (No test of its own yet.)
+- F25, a light page with colour transitions: the verdict is `light`. (Built: "a light page whose
+  colours change slowly is light, and turns dark in one step" in `tests/e2e/native.spec.ts`.)
 - A fixture that makes the engine throw (a deliberately broken hook event storm) ends detached with
   0 uncaught errors in the page console. (Built: "an engine that fails 3 times gives the page its
   own colours back, and stays away" in `tests/e2e/failing.spec.ts`, where the engine is broken and

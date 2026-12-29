@@ -1011,3 +1011,34 @@ You see: with `<link rel="stylesheet" href="https://">` in a page, what comes af
 Why: `new URL()` throws for it, and the rest of the batch was never reached. Do:
 `URL.parse()`, which gives null. Test: "a link with an address that is none does not hide what comes
 after it" in `tests/e2e/edits.spec.ts`.
+
+**P142. A timer can come before the clock says that its time is over.**
+You see: nothing, until it happens. On a page with a style sheet that never comes the curtain would
+stay for good, about once in 200 loads (worked out, not seen on a page). Why: of 6000 timers of 1500
+ms, 31 came 0.1 ms before `performance.now()` had moved by 1500. The end of the curtain asked that
+clock, heard "not yet", and there was no second question. Do: give the timer 1 ms more, or do not
+ask the clock at its end (`startCountdown()` in `src/engine/curtain.ts`,
+`tests/unit/engine/curtain.test.ts`).
+
+**P143. When the extension is gone, a message throws before there is a promise.**
+You see: "Extension context invalidated." as an uncaught error of the page, although every
+`sendMessage()` has a `.catch()`. Why: after the extension was removed or updated,
+`chrome.runtime.sendMessage()` throws at once, and a `.catch()` behind it is never reached. Do: send
+from an `async` function, which makes a rejected promise of it (`send()` in `src/engine/texts.ts`).
+
+**P144. "After 3 errors" needs 3 occasions.**
+You see: a page stays covered for good, and the status does not say that the engine has given up.
+Why: every flush fails, but in a page where nothing happens there are only 2 of them. Do: ask of
+each rule that counts what happens in a page where nothing moves, and give what must not stay an end
+of its own (RUNTIME.md, section 3).
+
+**P145. Before the first paint no transition starts.**
+You see: a test for a page with slow colours passes, also with the protection taken out. Why: after
+a normal load our mirrors are there before the first paint, and nothing fades. Do: let the page be
+painted first and start the engine then, as when a site is switched on ("a light page whose colours
+change slowly is light, and turns dark in one step" in `tests/e2e/native.spec.ts`).
+
+**P146. Right after the installation the worker writes the settings once more.**
+You see: a test saves settings of its own at once, and now and then they are lost. Why: `setUp()`
+reads what is stored, checks it and writes it back. Do: wait until both content scripts are
+registered, which comes after it.

@@ -1211,7 +1211,7 @@ examples on MDN went from a dark grey of their own to `rgb(134, 134, 134)`.
 
 Price: a dark line in a dark part that R48 does not find is lighter than before,
 `rgb(134, 134, 134)` in place of `rgb(102, 102, 102)` for `#333`. A line that is drawn with a shadow
-is not reached (limit L45).
+was not reached at first. Since `09b92f9` it counts as a line (REWRITE-RULES.md R28).
 
 ## D67. The pair rule and a fallback to the ground of the page are not built
 

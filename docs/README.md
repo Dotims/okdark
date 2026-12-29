@@ -51,21 +51,21 @@ In detail: [RUNTIME.md](RUNTIME.md). The parts, their rights and their messages:
 
 Files that belong together share a line, and what is said about them has the same order.
 
-| `src/core/`: pure, no DOM, no `chrome`                               | What is in it                                                                                                                         |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `color/parse.ts`, `named.ts`, `oklch.ts`                             | A colour text to OKLCH and alpha. The colour names of CSS. OKLCH to bytes and back                                                    |
-| `color/roles.ts`, `css-form.ts`                                      | The formulas of the 3 roles, the 11 parameters, the 4 presets. The same formulas as CSS, for colours that only the browser knows      |
-| `color/legacy.ts`, `contrast.ts`                                     | How old HTML attributes spell a colour. The contrast of 2 colours                                                                     |
-| `rewrite/declarations.ts`, `types.ts`                                | One block of declarations to its mirror, with the table of properties and their roles. Shared types                                   |
-| `rewrite/value.ts`, `companions.ts`, `shorthands.ts`                 | One value: each colour in it becomes a slot. The companions of a custom property, and their levels. Shorthands with a `var()` in them |
-| `rewrite/lines.ts`, `masks.ts`, `paints.ts`, `shapes.ts`             | Which role a colour has in a line, behind a mask, and in a drawing. What the shapes of a drawing say about it                         |
-| `rewrite/filters.ts`, `svg-data.ts`                                  | Filters that turn or darken. Drawings written into a style sheet                                                                      |
-| `rewrite/gate.ts`, `tokens.ts`                                       | The output gate. Helpers for CSS text                                                                                                 |
-| `images/look.ts`, `regions.ts`, `size.ts`, `animated.ts`             | What a picture is. Which of its parts keep their colours. How large it is. If it moves                                                |
-| `images/recolour.ts`, `svg.ts`                                       | New colours for a bitmap. The same for an SVG file                                                                                    |
-| `settings/schema.ts`, `migrate.ts`, `decide.ts`                      | The settings and their defaults. Stored data to valid settings, and the range of each parameter. What to do on a host                 |
-| `settings/site-match.ts`, `patterns.ts`, `host.ts`, `dark-reader.ts` | The rule for a host. The match patterns for Chrome. What is a hostname. The import from Dark Reader                                   |
-| `hash.ts`, `template/slots.ts`                                       | A short print of a text, for the cache. From a template to CSS text                                                                   |
+| `src/core/`: pure, no DOM, no `chrome`                                 | What is in it                                                                                                                             |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `color/parse.ts`, `named.ts`, `oklch.ts`                               | A colour text to OKLCH and alpha. The colour names of CSS. OKLCH to bytes and back                                                        |
+| `color/roles.ts`, `css-form.ts`                                        | The formulas of the 3 roles, the 11 parameters, the 4 presets. The same formulas as CSS, for colours that only the browser knows          |
+| `color/legacy.ts`, `contrast.ts`                                       | How old HTML attributes spell a colour. The contrast of 2 colours                                                                         |
+| `rewrite/declarations.ts`, `types.ts`                                  | One block of declarations to its mirror, with the table of properties and their roles. Shared types                                       |
+| `rewrite/value.ts`, `companions.ts`, `shorthands.ts`                   | One value: each colour in it becomes a slot. The companions of a custom property, and their levels. Shorthands with a `var()` in them     |
+| `rewrite/lines.ts`, `shadows.ts`, `masks.ts`, `paints.ts`, `shapes.ts` | Which role a colour has in a line, in a shadow that is a line, behind a mask, and in a drawing. What the shapes of a drawing say about it |
+| `rewrite/filters.ts`, `svg-data.ts`                                    | Filters that turn or darken. Drawings written into a style sheet                                                                          |
+| `rewrite/gate.ts`, `tokens.ts`                                         | The output gate. Helpers for CSS text                                                                                                     |
+| `images/look.ts`, `regions.ts`, `size.ts`, `animated.ts`               | What a picture is. Which of its parts keep their colours. How large it is. If it moves                                                    |
+| `images/recolour.ts`, `svg.ts`                                         | New colours for a bitmap. The same for an SVG file                                                                                        |
+| `settings/schema.ts`, `migrate.ts`, `decide.ts`                        | The settings and their defaults. Stored data to valid settings, and the range of each parameter. What to do on a host                     |
+| `settings/site-match.ts`, `patterns.ts`, `host.ts`, `dark-reader.ts`   | The rule for a host. The match patterns for Chrome. What is a hostname. The import from Dark Reader                                       |
+| `hash.ts`, `template/slots.ts`                                         | A short print of a text, for the cache. From a template to CSS text                                                                       |
 
 | `src/engine/`: in the page, in a world of its own | What is in it                                                                                                                                       |
 | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |

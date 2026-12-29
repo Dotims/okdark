@@ -122,18 +122,20 @@ Rules:
 - Removed as soon as neither holds. Removing means dropping it from `adoptedStyleSheets`.
 - Hard cap: 1500 ms after the gate opened it is removed no matter what. It goes with a flush, so the
   end of that time makes one at once. If the curtain is still there after it, the flush has failed
-  and no mirror of this page can be made: the engine gives up (section 8), which takes it away.
+  and no mirror of this page can be made: the engine gives up (section 8), which takes it away. The
+  timer gets 1 ms more than that, because it can come before the clock says so (PITFALLS.md P142).
 - In a page that is mirrored it may come back only while the document has had no first contentful
   paint (`performance.getEntriesByName('first-contentful-paint')` is empty) and the hard cap has not
   passed. After first contentful paint, or after the cap, it never comes back. Why: before anything
   was painted a curtain cannot be seen as a blink, and a sheet that is found a moment after the gate
   opened is the normal order of a slow page.
 - A page that was shown in its own colours and gets ours now is covered again, painted or not
-  (`coverAgain()`): a page that was dark by itself has turned light (section 10), or its site was
-  switched to smart from off or from invert. It is down only while something of condition 2 is
-  awaited, and for at most 1500 ms. Without it a page was white for 266 ms when it turned light with
-  a style sheet of another origin that takes 250 ms (`tests/e2e/native.spec.ts`, "a page that turns
-  light is covered until the text of its style sheet is there").
+  (`coverAgain()`): a page that was dark by itself has turned light (section 10), its site was
+  switched to smart from off or from invert, or the engine has come into a page that is open already
+  (section 4). It is down only while something of condition 2 is awaited, and for at most 1500 ms.
+  Without it a page was white for 266 ms when it turned light with a style sheet of another origin
+  that takes 250 ms (`tests/e2e/native.spec.ts`, "a page that turns light is covered until the text
+  of its style sheet is there").
 - It covers the document only. A shadow root inherits the dark scheme and the text colour and shows
   its own backgrounds until its mirrors are there, which is before the next paint for every readable
   sheet.
@@ -188,16 +190,23 @@ both with `allFrames: true` and `injectImmediately: true` (`src/background/injec
 all tabs that are not discarded and picks them by the host of their URL. After an install and an
 update it does the same for every open tab whose site is on.
 
-The engine then starts late: no curtain (the page is already painted), a full sweep and reconcile,
-everything else the same. Both scripts are idempotent. A second injection into the same document
-only re-runs the gate: the engine keeps its instance on `globalThis` of the isolated world, and the
-hook marks the prototypes it wrapped with a `Symbol.for('okdark.hook')` property and skips each one
-that has the mark. Switching a site off needs none of this: the running engine sees
-`storage.onChanged` and detaches.
+The engine then starts late: a full sweep and reconcile, everything else the same. The page is
+painted already, so its own transitions would run from its colours to ours: F25 went from light to
+dark in 19 steps over 0.35 s. For the first mirrors they are switched off (section 5), and while
+the text of a sheet is awaited the page is covered (section 3). Test: "a light page whose colours
+change slowly is light, and turns dark in one step" in `tests/e2e/native.spec.ts` (`8a283a1`). Both
+scripts are idempotent. A second injection into the same document only re-runs the gate: the engine
+keeps its instance on `globalThis` of the isolated world, and the hook marks the prototypes it
+wrapped with a `Symbol.for('okdark.hook')` property and skips each one that has the mark. Switching
+a site off needs none of this: the running engine sees `storage.onChanged` and detaches.
 
 A reloaded or updated extension leaves an engine in the page that has lost its connection
 (`chrome.runtime.id` is gone). The new engine fires `okdark:start` on the document. The old one
 hears it, takes its sheets away and stops. Its sheets are known by their media text (section 5).
+When no new engine comes, because the extension was removed or its update has not reached the tab,
+the old one keeps the page dark. Chrome does not answer its messages any more, it throws
+(PITFALLS.md P143), so `send()` in `texts.ts` turns that into an answer that has failed, and the
+page hears nothing of it (`tests/e2e/failing.spec.ts`).
 
 ## 5. Roots and reconcile
 
@@ -577,7 +586,8 @@ everything back, reports `gaveUp` and stays away until the next load. A read of 
 fails ends it at once, because nothing works without them. So does a curtain that is still there
 when its time is over (section 3): with fewer than 3 errors in a page where nothing happens any more
 it would stay for good. The start of the engine (`run()` in `start.ts`) and its answer to a newer
-version of itself are guarded like the rest.
+version of itself are guarded like the rest. Two places have no guard on purpose: the timer that
+writes the status, and the answer to the popup. When only the counting fails, the page stays dark.
 
 - The first look at a root (`follow()` in `engine.ts`) and the look at the page (`check()` in
   `start.ts`) are entry points of their own. A root is on the list for `reconcile()` before it is
@@ -591,7 +601,9 @@ version of itself are guarded like the rest.
   of `engine.js`. From a certain moment on no rule can be read in our world, and 50 new rules come,
   each one a hint of the hook script: after 3 errors the page has its own colours, and a second
   storm adds no error. No mirror can be made from the first moment on: the curtain goes when its
-  time is over. The engine cannot even start: the page is as it was.
+  time is over. The engine cannot even start: the page is as it was. The extension is taken away
+  from an open page (section 4): the page stays dark. The text of a sheet of another origin that
+  comes after that cannot be fetched any more, and the page gets no error of ours.
 
 ## 9. Hook script (MAIN world)
 
@@ -740,15 +752,18 @@ place the last of these parts in the order of the tree is on top, and where ther
 ground is seen. If light places (above 0.6) add up to half a window height, the verdict is `mixed`.
 What does not count: small things like a white button or a card, a light part under a dark one, one
 with no opacity, and one that lies beside the window. An element that is too small is skipped with
-all that is in it. One that has no box is gone through, up to 3 of them in each other, because what
-is in it can have one (`display: contents`). Only what is shown is asked for its style (PITFALLS.md
-P99). At most 500 elements are looked at, those in open shadow roots too, and at most 200 places. A
-light page never gets here, so only dark ones pay for it, with every look. How much is not measured.
+all that is in it. One without an area is gone through, because what is in it can be out of the
+flow: an app that is absolute, floated or fixed leaves the `body` 0 px high. So is one that has no
+box, up to 3 of them in each other (`display: contents`). Only what is shown is asked for its style
+(PITFALLS.md P99). At most 500 elements are looked at, those in open shadow roots too, and at most
+200 places. A light page never gets here, so only dark ones pay for it, with every look. How much is
+not measured.
 
 One light ground does not mean `light`: one with light letters (above 0.6) in a page whose computed
 `color-scheme` is only dark. That is the edge of a dark page. There the samples and the rest of the
-page decide: `dark` or `mixed`. The samples alone would not do, because many light pages begin with
-a dark part (DECISIONS.md, D59). What this does not find: limits L42 and L43.
+page decide: `dark` or `mixed`. In such a page a place without a wide part shows that edge, and does
+not count as light. The samples alone would not do, because many light pages begin with a dark part
+(DECISIONS.md, D59). What this does not find: limits L42 and L43.
 
 **Pages that turn their colours around.** Some pages make their dark mode with one filter over
 everything, `html.night { filter: invert(1) hue-rotate(180deg) }`, and turn their pictures back with
