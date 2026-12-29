@@ -315,6 +315,80 @@ test('buttons that script adds, also in a shadow root', async () => {
   await page.close();
 });
 
+for (const gap of [0, 3000]) {
+  test(`a button that comes into a dark part leaves the one in a light part ${gap}px below alone`, async () => {
+    const cta = '<a href="#" class="btn white cta">x</a>';
+    const page = await open(`<section class="band" style="background: #0b1f3a"></section>
+      <div style="height: ${gap}px"></div>
+      <section class="band light" style="background: #f4f6fa">${cta}</section>`);
+    const light = () => look(page, '.light .cta');
+    const ours = [SURFACE, out('fg', '#111111')];
+    await expect.poll(light).toEqual(ours);
+    await page.evaluate((html) => (document.querySelector('.band')!.innerHTML = html), cta);
+    await page.waitForTimeout(400);
+    expect(await light()).toEqual(ours);
+    await page.close();
+  });
+}
+
+test('components with the same selectors, when the ground in all of them changes', async () => {
+  const page = await open(
+    '<x-card></x-card><x-card></x-card><x-card></x-card>',
+    ':root { --hero: #0b1f3a } [data-theme=day] { --hero: #f4f6fa }',
+    () => {
+      const css = `.hero { background: var(--hero); padding: 12px } .cta { background: #fff; color: #111 }`;
+      const html = `<style>${css}</style><div class="hero"><a href="#" class="cta">x</a></div>`;
+      class Card extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: 'open' }).innerHTML = html;
+        }
+      }
+      customElements.define('x-card', Card);
+    },
+  );
+  const fills = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('x-card')].map(
+        (card) => getComputedStyle(card.shadowRoot!.querySelector('.cta')!).backgroundColor,
+      ),
+    );
+  await expect.poll(fills).toEqual([WHITE, WHITE, WHITE]);
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'day'));
+  await expect.poll(fills).toEqual([SURFACE, SURFACE, SURFACE]);
+  await page.close();
+});
+
+for (const name of ['grows', 'is cut'] as const) {
+  test(`an endless list that ${name}, where every row has a class of its own`, async () => {
+    const page = await open('<section class="dark"></section>');
+    await page.evaluate(async (isCut) => {
+      const list = document.querySelector('section')!;
+      for (let i = 0; i < 900; i += 20) {
+        const rows = Array.from(
+          { length: 20 },
+          (_, n) => `<article class="post-${i + n}"><a href="#" class="btn white">x</a></article>`,
+        );
+        if (isCut) for (const row of [...list.children].slice(20)) row.remove();
+        list.insertAdjacentHTML('beforeend', rows.join(''));
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+      }
+    }, name === 'is cut');
+    for (const row of ['.post-0', '.post-899']) {
+      await expect.poll(() => look(page, `${row} .btn`)).toEqual([WHITE, INK]);
+    }
+    const rules = await page.evaluate(
+      () =>
+        document.adoptedStyleSheets.flatMap((sheet) =>
+          [...sheet.cssRules].filter((rule) => /post-\d+.*light/s.test(rule.cssText)),
+        ).length,
+    );
+    if (name === 'is cut') expect(rules).toBeLessThan(600);
+    else expect(rules).toBeGreaterThanOrEqual(900);
+    await page.close();
+  });
+}
+
 test('the choice stays the same however often the page changes', async () => {
   const page = await open(`${row('it')}<section class="dark">${row('there')}</section>`);
   await expect.poll(() => look(page, '#there .white')).toEqual([WHITE, INK]);

@@ -39,7 +39,7 @@ import { guard } from './guard.ts';
 import { picturesShown, shownIn } from './images.ts';
 import { ownSheet } from './own.ts';
 import { exactly, onGround, pathTo } from './places.ts';
-import { addRule, clearRules, dropRule, sheetOf } from './rule-list.ts';
+import { addRule, dropRule, sheetOf } from './rule-list.ts';
 import { currentRender, currentVersion, work } from './sheets.ts';
 import { freshStyle, isSkipped, isVisible, parentOf } from './style.ts';
 import { isLifted } from './written.ts';
@@ -81,8 +81,10 @@ const MAX_PARTS = 100;
 const MAX_HEIGHT = 100;
 const MAX_WIDTH = 520;
 const MAX_INSIDE = 30;
-/** More rules than that come from classes that change all the time. */
+/** Above this many rules a look finds out which ones are for something that is gone. */
 const MAX_RULES = 500;
+/** So many of them are asked for in one look. */
+const MAX_SOUGHT = 50;
 
 /** Below this contrast an edge cannot be seen, and a text cannot be read. */
 const FAINT_EDGE = 1.35;
@@ -159,19 +161,44 @@ type Choice = {
 type Look = {
   root: Root;
   kinds: Kind[];
+  /** Are these all that the root has? */
+  isAll: boolean;
+  known: Known;
   /** Selectors that could be for a button, and whether each such button wants its rule. */
   votes: Map<string, boolean>;
   chosen: Map<string, Choice>;
   /** Selectors of rules for a ground that is no longer as on the page. */
   wrong: Set<string>;
 };
-/** The colour of the page for a text that has it from outside of its button, by selector. */
-const inks = new Map<string, string>();
-/** Selectors of rules that made a text hard to read all the same. */
-const refused = new Set<string>();
-/** Rules for what is on one ground. `isInside`: it is in the element that paints this. */
-type Here = { root: Root; name: string; selector: string; isPart: boolean; isInside: boolean };
-const here = new Map<string, Here>();
+/** A rule for what is on one ground. `isInside`: it is in the element that paints this. */
+type Here = { name: string; selector: string; isPart: boolean; isInside: boolean };
+/** What is known about the rules of a root, by selector. Components like each other have the same. */
+type Known = {
+  /** The element that a rule was made for. */
+  made: Map<string, WeakRef<Element>>;
+  here: Map<string, Here>;
+  /** The colour of the page for a text that has it from outside of its button. */
+  inks: Map<string, string>;
+  /** Rules that made a text hard to read all the same, or are for something else too. */
+  refused: Set<string>;
+  /** Above this many rules it is time to look which ones are still needed. */
+  limit: number;
+};
+let known = new WeakMap<Root, Known>();
+function knownOf(root: Root): Known {
+  let one = known.get(root);
+  if (!one) {
+    one = {
+      made: new Map(),
+      here: new Map(),
+      inks: new Map(),
+      refused: new Set(),
+      limit: MAX_RULES,
+    };
+    known.set(root, one);
+  }
+  return one;
+}
 
 /** Everything that keeps an element with what is in it as on the page, or null when that is a lot. */
 function keepsOf(element: Element, most: number): string | null {
@@ -180,7 +207,7 @@ function keepsOf(element: Element, most: number): string | null {
 }
 
 /** Looks at one button, and chooses a rule for it and the ones like it. */
-function lookAtButton(button: Element, shape: Shape, { root, votes, chosen }: Look) {
+function lookAtButton(button: Element, shape: Shape, { root, known, votes, chosen }: Look) {
   const [box, boxes, exact] = [shape.path.at(-1)!, shape.path.map(exactly), exactly(button)];
   const { width, height } = boxOf(box);
   if (!exact || boxes.includes(null)) return;
@@ -192,7 +219,7 @@ function lookAtButton(button: Element, shape: Shape, { root, votes, chosen }: Lo
   const same = pathTo(button, exact);
   const ring = `${pathTo(button, boxes.join('>'))}:where(:not(:focus-visible))`;
   const choose = (selector: string | null, text: string | null, form: Choice['form'] = 'whole') => {
-    if (!selector || text === null || refused.has(selector)) return;
+    if (!selector || text === null || known.refused.has(selector)) return;
     chosen.set(selector, { form, text, element: button, ground: selector === own ? ground : null });
   };
 
@@ -239,7 +266,8 @@ function* buttonsIn(elements: Iterable<Element>): Generator<Element[]> {
 }
 
 /** Chooses the rule that gives a picture of the page back. */
-function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, { chosen }: Look) {
+function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, look: Look) {
+  const { chosen, known } = look;
   const exact = exactly(element);
   const isPart = ground.element === element;
   if (isPart) watch(element);
@@ -251,7 +279,7 @@ function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, {
   if (!selector) return;
   // it is not the rule for the lines of this element
   const key = `:is(${selector})${part}`;
-  if (refused.has(key) || chosen.has(key)) return;
+  if (known.refused.has(key) || chosen.has(key)) return;
   chosen.set(key, { form: 'picture', text: KEPT_ON, element, ground, isPart, isLabel: isPlate });
 }
 
@@ -259,7 +287,7 @@ function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, {
 function chooseShape(shape: Drawn, look: Look) {
   const { form, element, ground, picture } = shape;
   if (picture) return choosePicture(shape, picture, look);
-  const { chosen } = look;
+  const { chosen, known } = look;
   const isPseudo = form === '::before' || form === '::after';
   const exact = exactly(element);
   if (!exact) return;
@@ -275,7 +303,7 @@ function chooseShape(shape: Drawn, look: Look) {
     : onGround(element, ground, watch, is === 'box' || is === 'edge' ? exact : undefined);
   if (!selector) return;
   const key = isPseudo ? selector + form : selector;
-  if (refused.has(key) || chosen.has(key)) return;
+  if (known.refused.has(key) || chosen.has(key)) return;
   const text = is === 'faint' ? FLIP : is === 'whole' ? all || '' : LIGHT;
   const isPart = isPseudo || is === 'edge';
   const isLabel = is === 'whole';
@@ -309,23 +337,57 @@ const fixed = (element: Element, name: string) =>
 const isStaying = (element: Element, isPart = false) =>
   (isPart ? paintOf(element)?.isKept : null) ?? isOnKept(element);
 
-/** What a rule for elements with this name is for. */
+/** What a rule for elements with this name is for, as far as a look has met it. */
 const metBy = ({ kinds }: Look, name: string, selector: string): Element[] =>
   kinds
     .filter((kind) => kind.name === name && real(kind.alike[0]!).matches(selector))
     .flatMap(({ alike }) => alike);
 
 /** Takes a rule back. */
-function drop({ kept }: Root, key: string) {
-  dropRule(kept, key);
+function drop(root: Root, key: string) {
+  const { made, here } = knownOf(root);
+  dropRule(root.kept, key);
   here.delete(key);
+  made.delete(key);
 }
 
-/** Is everything that a rule for a kept ground is for on one, as far as that is known? */
-function isAllKept(look: Look, selector: string, { element, isPart, isLabel }: Choice): boolean {
-  const all = metBy(look, real(element).localName, selector);
-  if (all.some((one) => isStaying(one, isPart) === false)) return false;
-  return !isLabel || !isPanel(all.map(boxOf));
+/** The selector of a rule without the part of an element that it is for. */
+const elementsOf = (key: string) => key.replace(/::(?:before|after)$/, '');
+
+/** Takes back rules for what the page has removed, when there are many. */
+function dropOld(root: Root) {
+  const { kept, node } = root;
+  const own = knownOf(root);
+  if (kept.rules.size <= own.limit) return;
+  let sought = 0;
+  for (const key of [...kept.rules.keys()]) {
+    const element = own.made.get(key)?.deref();
+    if (element && real(element).isConnected) continue;
+    if (++sought > MAX_SOUGHT) return;
+    const found = node.querySelector(elementsOf(key));
+    if (found) own.made.set(key, new WeakRef(found));
+    else drop(root, key);
+  }
+  own.limit = Math.max(MAX_RULES, 2 * kept.rules.size);
+}
+
+/** Is everything that a rule for a kept ground is for on one? null: a look at everything can tell. */
+function isAllKept(look: Look, selector: string, choice: Choice): boolean | null {
+  const { root, isAll } = look;
+  const { element, isPart, isLabel } = choice;
+  const all = isAll
+    ? metBy(look, real(element).localName, selector)
+    : [...root.node.querySelectorAll(selector)].filter((one) => isVisible(one)).slice(0, MAX_ASKED);
+  let isSure = true;
+  for (const one of all) {
+    let isOn = isStaying(one, isPart);
+    // what is in view tells where it is
+    if (isOn === null && !isAll) isOn = groundOf(one).isSeen ? isStaying(one, isPart) : null;
+    if (isOn === false) return false;
+    if (isOn === null) isSure = isAll;
+  }
+  if (isLabel && isPanel(all.map(boxOf))) return false;
+  return isSure || null;
 }
 
 /** Are these boxes so close to each other that they make up a large one? */
@@ -341,8 +403,7 @@ function isPanel(boxes: DOMRect[]): boolean {
 
 /** Finds the rules whose elements lie on a ground now that has changed. */
 function review(look: Look) {
-  for (const [key, { root, name, selector, isPart, isInside }] of here) {
-    if (root !== look.root) continue;
+  for (const [key, { name, selector, isPart, isInside }] of look.known.here) {
     const isOff = (element: Element) =>
       (isPart ? paintOf(element)?.isKept : null) ??
       (isInside ? above(element).isKept : isOnKept(element));
@@ -353,7 +414,9 @@ function review(look: Look) {
 
 /** Looks at buttons and shapes. Gives back the rules that are new. `isAll`: there are no others. */
 function lookAt(root: Root, targets: Iterable<Element>, kinds: Kind[], isAll: boolean) {
-  const all: Look = { root, kinds, votes: new Map(), chosen: new Map(), wrong: new Set() };
+  const known = knownOf(root);
+  const news = { votes: new Map(), chosen: new Map(), wrong: new Set<string>() };
+  const all: Look = { root, kinds, isAll, known, ...news };
   const { votes, chosen, wrong } = all;
   for (const alike of buttonsIn(targets)) {
     for (const button of alike) {
@@ -364,10 +427,7 @@ function lookAt(root: Root, targets: Iterable<Element>, kinds: Kind[], isAll: bo
     }
   }
   review(all);
-  if (root.kept.rules.size > MAX_RULES) {
-    for (const key of root.kept.rules.keys()) here.delete(key);
-    clearRules(root.kept);
-  }
+  dropOld(root);
   for (const [selector, isWanted] of votes) {
     if (!isWanted) chosen.delete(selector);
     if (isAll && !chosen.has(selector)) drop(root, selector);
@@ -382,22 +442,24 @@ function lookAt(root: Root, targets: Iterable<Element>, kinds: Kind[], isAll: bo
     (isKept ? kept.some((selector) => element.matches(selector)) : boxOf(element).height >= 8);
   for (const shape of shapesIn(kinds, { isButton, wait })) chooseShape(shape, all);
   for (const [key, choice] of chosen) {
-    const selector = key.replace(/::(?:before|after)$/, '');
+    const selector = elementsOf(key);
     const isNew = !root.kept.rules.has(key);
     const { ground, element, isPart = false } = choice;
-    const isWrong = isNew && ground && !isAllKept(all, selector, choice);
-    if (isWrong) refused.add(key);
-    if (isWrong || !write(root, key, choice, inks.get(key))) chosen.delete(key);
+    const isRight = !isNew || !ground || isAllKept(all, selector, choice);
+    if (isRight === false) known.refused.add(key);
+    if (isRight === null) keepAgain();
+    if (!isRight || !write(root, key, choice, known.inks.get(key))) chosen.delete(key);
     else if (ground) {
       const isInside = isIn(element, ground.element ?? element);
-      here.set(key, { root, name: real(element).localName, selector, isPart, isInside });
+      known.here.set(key, { name: real(element).localName, selector, isPart, isInside });
     }
   }
   return chosen;
 }
 
 /** Adds the rule for a selector, or changes it. False when it is there already. */
-function write(root: Root, selector: string, { form, text }: Choice, ink = ''): boolean {
+function write(root: Root, selector: string, choice: Choice, ink = ''): boolean {
+  const { form, text, element } = choice;
   const { gate } = host!;
   const parts = ink ? [text, ink] : [text];
   // an element in a button can have a scheme of its own
@@ -408,6 +470,7 @@ function write(root: Root, selector: string, { form, text }: Choice, ink = ''): 
   }
   // one rule: the sheet takes them one by one
   const rule = gate.wrap('', selector, parts.join(';'));
+  knownOf(root).made.set(selector, new WeakRef(element));
   if (root.kept.rules.get(selector) === rule) return false;
   dropRule(root.kept, selector);
   addRule(root.kept, selector, rule);
@@ -453,6 +516,7 @@ function check(added: Map<Root, Map<string, Choice>>, isLast: boolean): boolean 
   let isAgain = false;
   freshStyle();
   for (const [root, choices] of added) {
+    const { refused, inks } = knownOf(root);
     for (const [selector, choice] of choices) {
       const { form, element, finish } = choice;
       if (finish) {
@@ -750,6 +814,7 @@ export function stopKeeping() {
   restUntil = 0;
   [awaited, parts, watched] = [new WeakMap(), new WeakSet(), new WeakMap()];
   for (const { refs } of Object.values(queues)) refs.clear();
-  for (const all of [fresh, changed, refused, inks, here, still]) all.clear();
+  known = new WeakMap();
+  for (const all of [fresh, changed, still]) all.clear();
   forgetGrounds();
 }
