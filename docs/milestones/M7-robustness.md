@@ -7,8 +7,27 @@ already dark, sites it cannot process well, and the weak spots of the colour mod
 `docs/REWRITE-RULES.md` sections 14 and 16, `docs/PITFALLS.md` P12 and P31, `docs/DECISIONS.md`
 D27.
 
-**Branches.** `feature/m7-native-dark`, `feature/m7-audit`, `feature/m7-pair-rule`,
-`feature/m7-border-tuning`.
+**Branches.** What is built came with the branches of the product line (STATUS.md, "Branches"). The
+rest is in work on `feature/m7-robustness`.
+
+## State
+
+On 29.12.2026, in the code of `1e54c57`. What is left to do: STATUS.md, "What is open".
+
+| Task                       | State                                                          | Code and tests                                                                                    |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1 native dark detection    | built. F13 and F53 are missing                                 | `src/engine/native.ts`, `src/background/verdicts.ts`, `tests/e2e/native.spec.ts`, F11             |
+| 2 audit in the product     | built, as a second piece of code beside the one of the harness | `src/engine/audit.ts`, "the check of a page counts what can be read" in `tests/e2e/whole.spec.ts` |
+| 3 pair rule                | open                                                           |                                                                                                   |
+| 4 border tuning            | open                                                           |                                                                                                   |
+| 5 failure containment      | built. No fixture makes the engine fail                        | `src/engine/guard.ts`                                                                             |
+| 6 diagnostics              | built                                                          | `src/ui/report.ts`                                                                                |
+| 7 presets on the fixtures  | open. The formulas are tested for every preset                 | `tests/browser/colour.spec.ts`                                                                    |
+| 8 limits of drawn controls | waits for the reports of the owner                             |                                                                                                   |
+
+One thing was added that this plan did not have: buttons on a part that was dark already keep the
+colours of the page (`4ce3293`, RUNTIME.md section 16, DECISIONS.md D55). Lines, frames, dots, logos
+and badges there are in work on `feature/keep-lines` (limit L36).
 
 ## Tasks
 
@@ -33,7 +52,8 @@ D27.
    (dark sections), F02, F03 (forms, tables) and F07 (controls drawn with CSS). Only the grey part
    of the role is open: `B0` and `B1`. Aims: the grey triangle of F07 reaches a contrast of 3, so
    that its waiver can go; grid and table lines do not start to glare; the knob of a switch that
-   is off (limit L13) is looked at in the picture. Regenerate vectors if parameters change.
+   is off (limit L13) is looked at in the picture. It went from 1.27 to 1.48 with the lines for pale
+   greys (DECISIONS.md D52). Write the vectors again if parameters change (COLOR.md, section 9).
    Also measure the candidate of item 6 of that list (R48 falls back to the page background when
    its lookup finds nothing) on F11, F12 and the owner's sites. Adopt it only if the numbers
    improve and no fixture gets worse. It would be a new general rule with its own check.

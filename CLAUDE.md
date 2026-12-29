@@ -15,19 +15,20 @@ redesign it. If something in the plan is wrong, follow "When the plan is wrong" 
 
 ## Map
 
-| Path                    | What                                                                  |
-| ----------------------- | --------------------------------------------------------------------- |
-| `docs/PLAN.md`          | goals, principles, milestones, budgets, glossary                      |
-| `docs/STATUS.md`        | current state, numbers, open questions, plan corrections              |
-| `docs/ARCHITECTURE.md`  | parts, manifest, settings, messages, trust model                      |
-| `docs/COLOR.md`         | colour maths, parameters, invariants, vectors                         |
-| `docs/REWRITE-RULES.md` | rule by rule: how CSS is mirrored (ids R1 to R55, limits L1 to L17)   |
-| `docs/RUNTIME.md`       | what the engine does in a page, in time order                         |
-| `docs/TESTING.md`       | test layers, fixtures, metrics, thresholds, machine rules             |
-| `docs/PITFALLS.md`      | traps already hit, with the fix (ids P1 to P78)                       |
-| `docs/DECISIONS.md`     | why things are the way they are, with measurements                    |
-| `docs/milestones/`      | M0 to M9: tasks and acceptance checks                                 |
-| `research/`             | the spike: reference engine, experiments, evidence. Read-only history |
+| Path                    | What                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `docs/README.md`        | the first page for people: a page step by step, every file of `src/`, recipes |
+| `docs/PLAN.md`          | goals, principles, milestones, budgets, glossary                              |
+| `docs/STATUS.md`        | current state, numbers, open questions, plan corrections                      |
+| `docs/ARCHITECTURE.md`  | parts, manifest, settings, messages, trust model                              |
+| `docs/COLOR.md`         | colour maths, parameters, invariants, vectors                                 |
+| `docs/REWRITE-RULES.md` | rule by rule: how CSS is mirrored (ids R1 to R75, limits L1 to L40)           |
+| `docs/RUNTIME.md`       | what the engine does in a page, in time order                                 |
+| `docs/TESTING.md`       | test layers, fixtures, metrics, thresholds, machine rules                     |
+| `docs/PITFALLS.md`      | traps already hit, with the fix (ids P1 to P105)                              |
+| `docs/DECISIONS.md`     | why things are the way they are, with measurements (ids D1 to D57)            |
+| `docs/milestones/`      | M0 to M9: tasks and acceptance checks                                         |
+| `research/`             | the spike: reference engine, experiments, evidence. Read-only history         |
 
 ## Product rules that are never traded away
 
@@ -118,3 +119,4 @@ scripts are described in `research/README.md`.
 | `pnpm tune <page>`       | compare colour parameter sets                                                 |
 | `pnpm sites`             | the owner's real sites without and with the extension, report only            |
 | `pnpm build`, `pnpm zip` | the unpacked extension in `.output/chrome-mv3`, the package                   |
+| `pnpm live`              | the release build into the folder that the owner's open Chrome has loaded     |

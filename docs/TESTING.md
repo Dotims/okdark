@@ -21,15 +21,16 @@ milestone ends with those numbers.
 
 ## 2. Layers
 
-| Layer   | Tool                                       | What it covers                                                                                                                                                                                                                                                                                                                       | Command                              |
-| ------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| unit    | Vitest, Node                               | core library: colour, value rewriter, shorthand logic, companions, template render, settings, the output gate with `() => false` as the judge. The parts of the worker, of the popup and of the harness that need no browser                                                                                                         | `pnpm test`                          |
-| browser | Playwright, injected engine bundle         | walker and mirrors against real CSSOM: the 118 mechanism checks, the judge, the hostile fuzz (8000 cases, seed 1), the gate fuzz (60 000 texts, seed 1), JS versus browser colour equality, the same values as the reference engine on 3 pages, 3600 random edits of live sheets, the hook script, old HTML colours, the cache store | `pnpm test:browser`                  |
-| gate    | Playwright, the engine and its mutants     | the output gate against the browser's parser: the gate fuzz with seeds 1, 2 and 3 and 250 000 texts each, then the mutants                                                                                                                                                                                                           | `pnpm test:gate`                     |
-| e2e     | Playwright with the built extension loaded | the real thing: start-up gate, worker, `css.fetch`, open tabs, back/forward cache, first frames, popup and options page (with an accessibility check), and controls of the harness itself                                                                                                                                            | `pnpm e2e`                           |
-| score   | `harness/`                                 | metrics per fixture, thresholds, report with pictures                                                                                                                                                                                                                                                                                | part of `pnpm e2e`                   |
-| bench   | not built (M6)                             | walk time, recalc time                                                                                                                                                                                                                                                                                                               | `pnpm bench` prints "bench: not yet" |
-| size    | `harness/size.mjs`                         | bytes of `engine.js` and `hook.js` against the budget                                                                                                                                                                                                                                                                                | `pnpm size`                          |
+| Layer     | Tool                                          | What it covers                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Command                              |
+| --------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| unit      | Vitest, Node                                  | core library: colour, value rewriter, shorthand logic, companions, template render, settings, the output gate with `() => false` as the judge, pictures (what a picture is, its new colours, SVG files), the hash and the packing of the cache. The parts of the worker, of the popup and of the harness that need no browser                                                                                                                                                | `pnpm test`                          |
+| browser   | Playwright, injected engine bundle            | walker and mirrors against real CSSOM: the 118 mechanism checks, the judge, the hostile fuzz (8000 cases, seed 1), the gate fuzz (60 000 texts, seed 1), JS versus browser colour equality for every preset, the same values as the reference engine on 3 pages (with the colour formulas of the product, see section 9), 3600 random edits of live sheets, the hook script, old HTML colours, the cache store                                                               | `pnpm test:browser`                  |
+| gate      | Playwright, the engine and its mutants        | the output gate against the browser's parser: the gate fuzz with seeds 1, 2 and 3 and 250 000 texts each, then the mutants                                                                                                                                                                                                                                                                                                                                                   | `pnpm test:gate`                     |
+| e2e       | Playwright with the built extension loaded    | the real thing: start-up gate, worker, `css.fetch`, open tabs, back/forward cache, first frames, how often our sheets have the text of a page laid out again, buttons that keep their colours, copies of a sheet, a second visit with the cache, pictures, light and dark pages of one site, what is asked for and what is not (also beside a second extension that blocks a host), popup and options page (with an accessibility check), and controls of the harness itself | `pnpm e2e`                           |
+| score     | `harness/`                                    | metrics per fixture, thresholds, report with pictures                                                                                                                                                                                                                                                                                                                                                                                                                        | part of `pnpm e2e`                   |
+| bench     | not built (M6, in work on `feature/m6-bench`) | walk time, recalc time                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `pnpm bench` prints "bench: not yet" |
+| size      | `harness/size.mjs`                            | bytes of `engine.js` and `hook.js` against the budget                                                                                                                                                                                                                                                                                                                                                                                                                        | `pnpm size`                          |
+| live copy | `harness/live.mjs`                            | no test: puts the release build into a browser that is open, see below                                                                                                                                                                                                                                                                                                                                                                                                       | `pnpm live`                          |
 
 `pnpm check` runs typecheck, lint, format check, unit tests, build and size check. Run it before
 every commit. `pnpm e2e` runs before every merge of a feature branch: it makes the test build
@@ -37,6 +38,14 @@ every commit. `pnpm e2e` runs before every merge of a feature branch: it makes t
 fixtures. With names it does less: `pnpm e2e F20 F21` scores these fixtures, `pnpm e2e smoke` runs
 these specs. `pnpm test:gate` runs whenever `src/core/rewrite/gate.ts` or `src/engine/judge.ts`
 changes, at the acceptance of M2 and before a release.
+
+`pnpm live` is for looking at real pages by hand. It makes the release build (with `--no-build` it
+takes the one that is there) and copies it into one folder, `~/.local/share/okdark` or the one in
+`OKDARK_LIVE`. A browser loads the extension from that folder once, by hand, as an unpacked
+extension. The copy has a version of its own and a few more lines in its service worker: when the
+version in the folder is another one than the running one, it reloads itself, at the next change of
+a tab. The script opens no browser and no window, and the lines are in no other build. The browser
+has to stay in developer mode (PITFALLS.md P91, P92).
 
 ### Output safety tests
 
@@ -164,8 +173,8 @@ Fixtures are hand written and small. No copied third party CSS beyond what a lic
 
 - `waive` needs a reason and is listed in the report. A waiver is removed when the cause is fixed.
 
-Fixture list. 38 of them exist: 46 pages with their cases, 852 probes. **Not built yet:** F13, F53,
-F54, F55, F60, F61 and F62.
+Fixture list. 41 of them exist: 50 pages with their cases, 932 probes. **Not built yet:** F13, F53,
+F54 and F55.
 
 | Id  | Name                   | Tests                                                                                                                                                                                                                                                                                                                     | From                                  |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
@@ -178,22 +187,22 @@ F54, F55, F60, F61 and F62.
 | F07 | forms-drawn            | controls drawn with CSS (from `research/spike/controls.html`): ticks and chevrons made of rotated borders, switches, radio dots, tooltip and popover arrows, carets, a spinner, icons in `data:` URLs, mask icons, styled fields. 26 probes, see below                                                                    | M3                                    |
 | F10 | palettes               | unusual palettes (copy of `research/spike/palettes.html`)                                                                                                                                                                                                                                                                 | M3                                    |
 | F11 | native-dark            | a dark site: must stay pixel identical. From M3 its probes (`same` for every background and text colour) are enforced and `identity` is only reported: until detection exists, a grey border without a known surface still changes on a dark page (COLOR.md section 4). From M7 (key `later`) `identity` is at most 0.001 | M3 (probes), M7 (identity, detection) |
-| F12 | mixed                  | light page with dark header, footer and hero                                                                                                                                                                                                                                                                              | M3                                    |
+| F12 | mixed                  | light page with dark header, footer and hero. The white button in the hero stays white (REWRITE-RULES.md R72)                                                                                                                                                                                                             | M3                                    |
 | F13 | own-dark-theme         | page with `prefers-color-scheme: dark` rules, run with OS light and OS dark                                                                                                                                                                                                                                               | M7                                    |
 | F20 | variables              | scoped overrides, alias chains, fallbacks, `@property`, variables holding shorthands and triplets                                                                                                                                                                                                                         | M3                                    |
-| F21 | shorthands-var         | pending and lost shorthands, sprite positions                                                                                                                                                                                                                                                                             | M3                                    |
+| F21 | shorthands-var         | pending and lost shorthands, an outline whose variable for the colour comes first (REWRITE-RULES.md R21), sprite positions                                                                                                                                                                                                | M3                                    |
 | F22 | gradients              | linear, radial, conic, with `url()` layers, variable stops, gradient text                                                                                                                                                                                                                                                 | M3                                    |
-| F23 | shadows                | box and text shadows, inset highlights, glows                                                                                                                                                                                                                                                                             | M3                                    |
+| F23 | shadows                | box and text shadows, inset highlights, glows, `drop-shadow()` in a `filter` (R57)                                                                                                                                                                                                                                        | M3                                    |
 | F24 | at-rules               | media, supports, container, named and anonymous layers, scope, starting-style, nesting, same-origin import, an alternate sheet that is off                                                                                                                                                                                | M3                                    |
 | F25 | keyframes              | colour animations and transitions (measure after they end)                                                                                                                                                                                                                                                                | M3                                    |
-| F26 | svg                    | four cases. `icons`: `currentColor`, default fill, attributes, `<use>`. `chart`: a white plot area and bars. `picture`: a multi-colour illustration. `drawings`: flags, codes, cards, patterns, masks and stretched edges (R43, R44)                                                                                      | M4                                    |
-| F27 | specificity            | ids, `:where`, `:is`, `!important` both ways, layers with `!important`                                                                                                                                                                                                                                                    | M3                                    |
+| F26 | svg                    | four cases. `icons`: `currentColor`, default fill, attributes, `<use>`. `chart`: a white plot area and bars. `picture`: a multi-colour illustration. `drawings`: flags, codes, cards, patterns, masks with a fill of their own, with one from outside and without, stretched edges, also as a mask in CSS (R43, R44, R46) | M4                                    |
+| F27 | specificity            | ids, `:where`, `:is`, `!important` both ways, layers with `!important`, `all: unset` and `all: initial` (R59)                                                                                                                                                                                                             | M3                                    |
 | F28 | pseudo                 | `::before`, `::placeholder`, `::selection`, `::marker`, `::backdrop`, focus outlines, custom scrollbars, `::file-selector-button`                                                                                                                                                                                         | M3                                    |
 | F29 | color-syntax           | every colour syntax of COLOR.md section 6, system colours, `currentcolor`, `light-dark()`                                                                                                                                                                                                                                 | M3                                    |
 | F30 | print                  | print emulation shows original colours                                                                                                                                                                                                                                                                                    | M3                                    |
-| F40 | inline-styles          | static, changed by script, with `!important`, long, and a page rule with `!important` that must still beat an inline style (check T14c as a probe)                                                                                                                                                                        | M4                                    |
+| F40 | inline-styles          | static, changed by script, with `!important`, long (one of 9000 characters, R41), and a page rule with `!important` that must still beat an inline style (check T14c as a probe)                                                                                                                                          | M4                                    |
 | F41 | attributes             | `bgcolor`, `text`, `link`, `font color`, SVG attributes, and an attribute against a page rule inside a cascade layer (REWRITE-RULES.md R42)                                                                                                                                                                               | M4                                    |
-| F42 | shadow-open            | open roots with `<style>`                                                                                                                                                                                                                                                                                                 | M4                                    |
+| F42 | shadow-open            | open roots with `<style>`, and a widget that begins with `:host { all: initial }` (R59)                                                                                                                                                                                                                                   | M4                                    |
 | F43 | shadow-closed          | closed roots, nested closed in closed                                                                                                                                                                                                                                                                                     | M4                                    |
 | F44 | shadow-declarative     | `<template shadowrootmode>`                                                                                                                                                                                                                                                                                               | M4                                    |
 | F45 | shadow-shared-sheets   | 200 components sharing constructed sheets, array assignment and `push`                                                                                                                                                                                                                                                    | M4                                    |
@@ -210,9 +219,9 @@ F54, F55, F60, F61 and F62.
 | F57 | base-and-write         | two cases. `base`: `<base href>` and `document.write`. `open`: `document.open` after load                                                                                                                                                                                                                                 | M4                                    |
 | F58 | async-css              | `media="print" onload="this.media='all'"` and `rel=preload` switched to `stylesheet`                                                                                                                                                                                                                                      | M3                                    |
 | F59 | hostile-text           | page text that tries to end a string or a block inside our sheets (REWRITE-RULES.md section 17): the block of checks T46 to T56 of `research/spike/mechanisms.html` as a page. Exact colour probes, listed below                                                                                                          | M4                                    |
-| F60 | text-over-image        | dark text on a light photo                                                                                                                                                                                                                                                                                                | M8                                    |
-| F61 | dark-logo              | dark transparent logo as `<img>` and as SVG                                                                                                                                                                                                                                                                               | M8                                    |
-| F62 | light-bg-image         | light textures and tiles as CSS backgrounds                                                                                                                                                                                                                                                                               | M8                                    |
+| F60 | text-over-image        | text on a light photo: `background-image`, a shorthand, under a white film of the page, in `::before`, in a `style` attribute, from a variable, in an `<img>` beside the text, in an empty element behind it (R67). A dark photo, light text on it and a photo without text stay                                          | M8                                    |
+| F61 | dark-ink               | two cases. `page`: dark logos, icons and drawings, see below. `strict`: some of them under a policy that allows pictures of the own host and `data:` only, with elements that come later                                                                                                                                  | M8                                    |
+| F62 | light-bg-image         | light pictures as CSS backgrounds: a texture, tiles (PNG, SVG file, in a `data:` URL), a wide picture, a badge on a gradient, one of another host. 5 icons of a sprite, which have to be seen. A dark bar stays                                                                                                           | M8                                    |
 | F70 | special-documents      | three cases: `text` (`text/plain`), `json`, `image` (a bare image, the engine stays out)                                                                                                                                                                                                                                  | M3                                    |
 
 **F07 in detail.** 23 of its probes are the `PROBES` list of `research/spike/controls.mjs`, in three
@@ -227,7 +236,7 @@ One probe has a waiver: the grey triangle of a select (`#888` borders on white),
 4). The mask icon whose colour comes from another class (15.43 before, 1.21 after in the reference
 engine) is solved by R46.
 
-"Switch off: knob on track" passes with 1.27 against a bound of 1.25 (limit L13). Do not lower
+"Switch off: knob on track" passes with 1.48 against a bound of 1.25 (limit L13). Do not lower
 that bound to make room. The page also shows native controls and a multi-colour flag in a `data:`
 URL: they carry no probe and are judged in the side by side picture.
 
@@ -255,25 +264,50 @@ The fixture sets its `unclosed` threshold to 4: the open texts of T51, T54, T55 
 and counted, and that is the wanted result. Its `asked` is 4 in the reference engine and is only
 reported. Check T47b has no colour to probe: it is in the browser layer.
 
+**F60, F61 and F62 in detail.** A picture has no computed colour, so most of their probes read
+painted pixels: `pixel` says that a plate or a photo has become dark, `pixels` with a minimum of 7
+that the ink on it can be seen. What must stay is asked with `same` for `content` or
+`background-image`: then there is no rule of ours.
+
+- F61/page: dark ink as PNG, as SVG with and without a `fill`, from another host, with `srcset`, in
+  a `<picture>`, in a `data:` URL, in a shadow root, and with an address that a script changes
+  later. Letters on a white plate and a logo saved as JPEG, whose plates have to go. A chart. What
+  stays: a white logo on a dark bar, a bright logo, a logo that the page inverts, a photo, a code to
+  scan. Filters of the page that make an icon white, dark grey or black, on an `<img>`, on a
+  background, on a drawing in the style sheet, on an inline SVG and on a wrapper (R58). A photo that
+  is multiplied with its light tile (R56).
+- F61/strict has `default-src 'self'; img-src 'self' data:` and
+  `require-trusted-types-for 'script'`. An element that comes after our sheets were written has to
+  get its picture too, and the page may not see an error (`consoleErrors`). Policies that allow only
+  one kind of address for a copy, or none, are in `tests/e2e/images.spec.ts`: a refused kind is an
+  error in the console.
+- F60: the `<img>` and the empty element are tied to the text by their position and by nothing in
+  the document or in the style sheet. That is the case of D53 (DECISIONS.md).
+- `flashFrames` is `null` on F60 and F62: reported and not judged. A picture can only be looked at
+  when it is there, and then the browser has already shown it (DECISIONS.md D47). In the runs so far
+  1 or 2 light frames on F60, 3 to 5 on F62, 0 on both cases of F61.
+- How often a file is asked for, and by whom, is no metric. `tests/e2e/images.spec.ts` and
+  `tests/e2e/requests.spec.ts` count the requests at the server.
+
 ## 5. Metrics
 
 Each is computed per fixture, for the page without the extension (`none`) and with it (`okdark`).
-Thresholds and tolerances are in `harness/config.mjs`, next to the current milestone (`M7`).
+Thresholds and tolerances are in `harness/config.mjs`, next to the current milestone (`M8`).
 
-| Metric                                   | Definition                                                                                                                                                          | Default threshold           |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `lightShare`                             | share of viewport pixels with OKLCH L above 0.75, on a screenshot without letters, after masking `img`, `video`, `canvas`, `iframe` and elements marked `data-keep` | at most 0.02                |
-| `below3`                                 | text samples with contrast below 3 (audit, see below) that were at or above 3 without the extension                                                                 | 0                           |
-| `below45`                                | text samples below 4.5 that were at or above 4.5 without the extension                                                                                              | reported, limit per fixture |
-| `worse`                                  | text samples whose contrast is below `min(original, 4.5)` by more than 0.05                                                                                         | 0                           |
-| `probes`                                 | probe expectations that fail                                                                                                                                        | 0                           |
-| `identity`                               | share of pixels differing by more than 8/255 from `none`. Only on a fixture that names it: native dark, print, a bare image                                         | at most 0.001               |
-| `walks`, `engineMs`                      | work of the engine: sheets walked, time on the processor. Only on a fixture that names them (F45: 6 walks, F47: 50 ms)                                              | per fixture                 |
-| `domDiff`                                | the markup of every document and every shadow root of the page (`outerHTML`, `innerHTML`), with the extension versus without                                        | identical                   |
-| `failed`, `lost`, `unscoped`, `unclosed` | coverage counters from the engine status                                                                                                                            | 0                           |
-| `asked`                                  | questions that the output gate put to the parser (REWRITE-RULES.md R52)                                                                                             | reported, warning below     |
-| `flashFrames`                            | painted frames with `lightShare` above 0.2 during load, from the start of the engine on                                                                             | 0                           |
-| `consoleErrors`                          | errors logged by the page or the extension                                                                                                                          | 0                           |
+| Metric                                   | Definition                                                                                                                                                          | Default threshold                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `lightShare`                             | share of viewport pixels with OKLCH L above 0.75, on a screenshot without letters, after masking `img`, `video`, `canvas`, `iframe` and elements marked `data-keep` | at most 0.02                              |
+| `below3`                                 | text samples with contrast below 3 (audit, see below) that were at or above 3 without the extension                                                                 | 0                                         |
+| `below45`                                | text samples below 4.5 that were at or above 4.5 without the extension                                                                                              | reported, limit per fixture               |
+| `worse`                                  | text samples whose contrast is below `min(original, 4.5)` by more than 0.05                                                                                         | 0                                         |
+| `probes`                                 | probe expectations that fail                                                                                                                                        | 0                                         |
+| `identity`                               | share of pixels differing by more than 8/255 from `none`. Only on a fixture that names it: native dark, print, a bare image                                         | at most 0.001                             |
+| `walks`, `engineMs`                      | work of the engine: sheets walked, time on the processor. Only on a fixture that names them (F45: 6 walks, F47: 50 ms)                                              | per fixture                               |
+| `domDiff`                                | the markup of every document and every shadow root of the page (`outerHTML`, `innerHTML`), with the extension versus without                                        | identical                                 |
+| `failed`, `lost`, `unscoped`, `unclosed` | coverage counters from the engine status                                                                                                                            | 0                                         |
+| `asked`                                  | questions that the output gate put to the parser (REWRITE-RULES.md R52)                                                                                             | reported, warning below                   |
+| `flashFrames`                            | painted frames with `lightShare` above 0.2 during load, from the start of the engine on                                                                             | 0, reported on F30, F56/late, F60 and F62 |
+| `consoleErrors`                          | errors logged by the page or the extension                                                                                                                          | 0                                         |
 
 **`lightShare` without letters.** Light text is what a dark page should have, and on a page that is
 right it alone is 1 to 3% of the pixels (2.53% on F51). So the letters are made transparent for this
@@ -289,11 +323,22 @@ times.
 **Contrast audit.** For every element that directly owns non empty text: the text colour is its
 computed `-webkit-text-fill-color` (the `color`, unless the page sets it) or, in an SVG, its `fill`.
 The background is the composite of the `background-color` of the element and its ancestors up to the
-first opaque one (over the canvas colour). Elements with a `background-image` on the way are
-reported separately. Colours are resolved through a 1 pixel canvas so that any syntax works.
-Contrast is the WCAG ratio. A sample is one element: elements with equal text are separate samples.
-An audit keyed by text merges them (PITFALLS.md P37). For F10 without the extension that is 69
-samples, 15 below 4.5 and 5 below 3 (**verified**). Working code: `research/spike/palette-tune.mjs`.
+first opaque one (over the canvas colour). Colours are resolved through a 1 pixel canvas so that any
+syntax works. Contrast is the WCAG ratio. A sample is one element: elements with equal text are
+separate samples. An audit keyed by text merges them (PITFALLS.md P37). For F10 without the
+extension that is 69 samples, 15 below 4.5 and 5 below 3 (**verified**). Working code:
+`research/spike/palette-tune.mjs`.
+
+**Text on a picture.** With a `background-image` on the way (a picture or a gradient) no style says
+what the text lies on. It is measured on the screenshot without letters: the contrast of the ink on
+every pixel in the box of the text. The sample gets the value that a tenth of these pixels is worse
+than, so a small light spot does not count and a light edge does (`contrastOn()` in
+`harness/pixels.mjs`). It is a sample like any other for `below3`, `below45` and `worse`. What
+cannot be measured in that way is no sample: it is counted as `apart`, and the report says "not
+measured". In the last run these were 11 of 1359 texts: 7 options of closed selects, which have no
+box, and 4 headings that a gradient gives their colour, which have no ink. A text outside of the
+screenshot and one in a frame inside the page belong here too. "Check this page" in the popup has no
+screenshot and leaves such text out.
 
 **Flash metric.** Open a CDP session (`context.newCDPSession(page)`), call `Page.startScreencast`
 with PNG frames, acknowledge every frame, navigate, stop at `load` plus 500 ms. Decode frames with a
@@ -320,20 +365,35 @@ Otherwise it is reported.
 
 **Engine probe.** Test builds (`OKDARK_PROBE=1`) write a report to
 `sessionStorage['okdark:probe:<performance.timeOrigin>']`, where the harness reads it: `t0` (the
-same time), `status` (RUNTIME.md section 8), `marks` (`start`, `gate`, `flushed`, in ms) and `work`
-(`walks`, `rules`, `renders`, `edits`, `ms`). `sessionStorage` survives a reload, and frames of one
-origin share it, so the key and `t0` say which document wrote it. "The probe is absent" means: there
-is none whose `t0` equals the `performance.timeOrigin` of the current document. The page can write
-there as well, so the harness takes only known names and finite numbers (`harness/probe.mjs`).
-Release builds contain no probe code. (`sessionStorage` is shared between the page and the isolated
-world. Verified in the spike.)
+same time), `status` (RUNTIME.md section 8), `marks` (`start`, `gate`, `flushed`, `images`, in ms),
+`work` (`walks`, `rules`, `renders`, `edits`, `recalls`, `ms`, `open`) and `looks` (`all`, `some`,
+`ms`, `longest`). `images` is the moment in which the work with pictures began. `recalls` counts the
+sheets that came from the cache. `open` counts what is left: pictures, and a look at the buttons
+that is still to come. `looks` is about those looks (RUNTIME.md, section 16): how many of all
+buttons and of some, their time in all and the longest one. The harness does not read it.
+`sessionStorage` survives a reload, and frames of one origin share it, so the key and `t0` say which
+document wrote it. "The probe is absent" means: there is none whose `t0` equals the
+`performance.timeOrigin` of the current document. The page can write there as well, so the harness
+takes only known names and finite numbers (`harness/probe.mjs`). Release builds contain no probe
+code. (`sessionStorage` is shared between the page and the isolated world. Verified in the spike.)
+
+**When a page is measured.** The harness waits for the engine: no sheet is pending, the work with
+pictures has begun and nothing is open, and the report has not changed for 300 ms. After 8 s it
+measures what is there. In a mode without pictures (invert, off, a page that is dark by itself) only
+the sheets count.
+
+**A later visit.** `node harness/score.mjs --visits=3` opens every fixture 2 times before it scores
+it, so that the engine finds what it has stored (RUNTIME.md, section 12). It takes 3 visits because
+a text in the page is stored when it comes a second time. For the visits before 8 pages are open at
+a time, 2.5 s each. The option belongs to `harness/score.mjs`: `pnpm e2e` makes the build that it
+needs, but does not hand it on.
 
 ## 6. Baselines and comparisons
 
 - `none`: always.
 - `okdark`: the test build. This column is judged.
-- `reference`: optional, the engine of the spike. It runs once, after the page has loaded.
-  `--judge=reference` judges it in place of okdark.
+- `reference`: optional, the engine of the spike with the colours of the product (section 9). It runs
+  once, after the page has loaded. `--judge=reference` judges it in place of okdark.
 - `flag`: Chrome's own force dark (`--enable-features=WebContentsForceDark`), optional column.
 - `darkreader`: optional column, used when `DR_EXT` points to an unpacked copy of Dark Reader.
   Never commit that copy.
@@ -393,16 +453,16 @@ size and parse cost").
   it (**designed**) by the summed length of the texts it recorded for the page. Reference: 0.32 to
   2.12 times the source, above 1 on 6 of the 9 pages. The size comes from the companions and the
   fallbacks, which are decided (DECISIONS.md D6). A mirror is not made smaller by leaving them out.
-- Cached (**designed**). The bench measures render + adopt inside the engine, with
-  `performance.now()` around them, and reads the time from the engine probe (section 5). In the
-  same run it measures the parse of the page's own text: every recorded text goes through
-  `replaceSync` on a scratch constructed sheet. That parse runs in a blank page of the same
-  browser, not in the page the texts came from, because the harness never hands text to page
-  script (section 10). Both times come from one run, so the ratio does not depend on how busy
-  the machine is. Reference: adopt alone, which is the parse of the finished mirrors, takes 0.46
-  to 1.31 times the parse of the page's own text. Render is not built yet, so its share is not
-  measured. If render + adopt cannot meet 2 times on a real page, that is a plan correction for
-  the owner. It is not tuned away by weakening the check.
+- Cached (**designed**: the cache is built, this check is not). The bench measures render + adopt of
+  the templates that came from the cache inside the engine, with `performance.now()` around them,
+  and reads the time from the engine probe (section 5). In the same run it measures the parse of the
+  page's own text: every recorded text goes through `replaceSync` on a scratch constructed sheet.
+  That parse runs in a blank page of the same browser, not in the page the texts came from, because
+  the harness never hands text to page script (section 10). Both times come from one run, so the
+  ratio does not depend on how busy the machine is. Reference: adopt alone, which is the parse of
+  the finished mirrors, takes 0.46 to 1.31 times the parse of the page's own text. The share of
+  render is not measured yet. If render + adopt cannot meet 2 times on a real page, that is a plan
+  correction for the owner. It is not tuned away by weakening the check.
 
 The spike measured its walks in the page's main world. The engine runs in an isolated world, and
 the same walk costs about 7% more there (**verified** with `research/spike/bench-world.mjs` on a
@@ -420,8 +480,12 @@ machine before a decision rests on the number.
 ## 9. Tuning tool
 
 `pnpm tune <fixture or URL>` (`harness/tune.mjs`, port of `research/spike/palette-tune.mjs`)
-compares colour parameter sets on one page. It paints with the reference engine, which knows neither
-faint colours (COLOR.md section 4) nor the rules for drawings (REWRITE-RULES.md R43, R44).
+compares colour parameter sets on one page. It takes the rules from the reference engine and the
+colours from the product. `referenceEngine()` in `harness/reference.mjs` puts the formulas of
+`src/core/color` in the place of the old ones, for this tool, for the column `reference` and for the
+test that compares both engines. The rules are older than those of the product: faint colours
+(COLOR.md section 4), drawings (REWRITE-RULES.md R43, R44) and pictures (section 18 there) are
+missing in them. Text on a picture is left out of the table.
 
 - Reads: the page (a fixture id or a URL) and a list of named parameter sets. The defaults of
   COLOR.md are always one of them. The others are given on the command line as JSON, with a name in
@@ -443,8 +507,9 @@ with a bot check (seen: matemaks.pl, pracuj.pl, lingscars.com), which makes a ru
 - `pnpm sites` (`harness/sites.mjs`, port of `research/spike/run-pages.mjs`) runs each URL, or the
   ones on its command line, through the variants `none` and `okdark`, with the built extension
   loaded. `flag` and `darkreader` are optional columns (section 6). It waits 1.5 s after `load`
-  before the screenshot, so that page transitions have ended (PITFALLS.md P12). The window is 1280
-  by 900, the OS scheme light, and service workers of pages are blocked.
+  before the screenshot, so that page transitions have ended (PITFALLS.md P12), and takes a second
+  one without letters for the text on pictures (section 5). The window is 1280 by 900, the OS scheme
+  light, and service workers of pages are blocked.
 - It drives the built extension and nothing else. It never fetches a URL itself and it never hands
   text to page script: the extension gets every style sheet text the way it does for a user. The
   reference runner once asked the page for its style sheet URLs, fetched them from Node and gave
@@ -456,13 +521,18 @@ with a bot check (seen: matemaks.pl, pracuj.pl, lingscars.com), which makes a ru
   CSS, and cached render + adopt against the parse of the page's own CSS text. It reports only.
   There are no thresholds.
 - A page that shows a bot check is reported as "blocked", not as a result.
-- The real judge of real sites is dogfooding: the owner loads `.output/chrome-mv3` as an unpacked
-  extension in his own browser. A site that looks wrong becomes a new fixture that reproduces the
-  cause, then a fix. Never a per-site rule.
+- The real judge of real sites is dogfooding: the owner has the extension in his own browser as an
+  unpacked copy, and `pnpm live` puts every new build there (section 2). A site that looks wrong
+  becomes a new fixture that reproduces the cause, then a fix. Never a per-site rule.
 
 ## 11. Rules
 
 - A failing threshold is fixed at the cause. Thresholds are not raised to get a green run.
 - A new mechanism comes with a fixture that fails without it.
 - A bug found on a real site is first reproduced in a fixture.
+- An exact colour in an `expect.json` is worked out from the colour on the light page and the
+  formulas of COLOR.md, never copied from what the engine painted. When a formula changes, the old
+  one has to give the old values first. Then the new one gives the new values.
+- `tests/unit/color/vectors.json` is a snapshot of the formulas (COLOR.md, section 9). It is written
+  again only with a change of a formula or a parameter, in the same commit, and its diff is read.
 - Numbers quoted in docs, commits or progress reports come from a run, with the command named.
