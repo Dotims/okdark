@@ -9,6 +9,22 @@ options page, his site list imported, hotkeys.
 **Branches.** `feature/m5-settings`, `feature/m5-invert`, `feature/m5-popup`, `feature/m5-options`,
 `feature/m5-import`.
 
+## State
+
+On 29.12.2026, in the code of `1e54c57`. What is left to do: STATUS.md, "What is open".
+
+| Task                   | State                               | Code and tests                                                                                                                                    |
+| ---------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 settings             | built                               | `src/core/settings`, `tests/unit/settings`. The gate takes only numbers in their range as parameters since `2f865ad`                              |
+| 2 registration         | built                               | `src/background/registration.ts`, `sync.ts`. "500 sites register quickly" in `tests/e2e/worker.spec.ts`                                           |
+| 3 invert mode          | built, not scored on F02 and F12    | `src/engine/invert.ts`, `tests/e2e/whole.spec.ts`                                                                                                 |
+| 4 popup                | built                               | `entrypoints/popup`, `src/ui`, `tests/e2e/ui.spec.ts`. The first of the 4 new looks is in work on `feature/new-look` (STATUS.md, open question 4) |
+| 5 options page         | built                               | `entrypoints/options`, `tests/e2e/ui.spec.ts`                                                                                                     |
+| 6 Dark Reader import   | built, not tried with a real file   | `src/core/settings/dark-reader.ts`, `tests/unit/settings/dark-reader.test.ts`                                                                     |
+| 7 hotkeys              | built, the keys are open question 5 | `src/background/commands.ts`                                                                                                                      |
+| 8 badge                | built                               | `src/background/status.ts`                                                                                                                        |
+| 9 `onlyWhenSystemDark` | built                               | `src/core/settings/decide.ts`                                                                                                                     |
+
 ## UI rules (from the owner)
 
 - English interface. Functional: no slogans, no decorative text, no illustrations.

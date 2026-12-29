@@ -1,0 +1,13 @@
+/* the dark theme that is loaded beside the rest, for a dark system only */
+.btn.main { color: #ffffff; background: #1d7a52; border-color: #2b8f63; }
+blockquote { color: #c3ccd7; border-left-color: #566273; }
+th { background: #20252d; }
+.now { background: rgba(88, 192, 143, 0.12); }
+.sure { color: #8fdcb7; background: #17392b; }
+.guess { color: #efcb7d; background: #3c3013; }
+.log { color: #cdd6e0; background: #0e1115; border-color: #2a313c; }
+.log i { color: #dda0d8; }
+.flat { background: #1c2027; }
+.axis { stroke: #6b7787; }
+.bars { fill: #5b9be3; }
+.foot { color: #9aa6b4; background: linear-gradient(#1c2027, #14171c); border-top-color: #333a45; }

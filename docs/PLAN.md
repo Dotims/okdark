@@ -54,7 +54,9 @@ at-rule context, holding only colour declarations, with each colour transformed 
 `document.adoptedStyleSheets` (and to every shadow root), so they come after the page's own rules and
 win the cascade exactly where the original declaration won.
 
-- Literal colours are transformed in JavaScript (OKLCH maths) and written as `rgb()`.
+- Literal colours are transformed in JavaScript (OKLCH maths) and written as sRGB colours, each
+  beside the one of the page: `light-dark(#fff,#121212)`. So a part of the page can be given its own
+  colours back.
 - Colours that depend on variables are transformed by the browser itself through CSS relative colour
   syntax, so we never have to track variable values.
 - For each custom property that holds a colour we define **companion** properties next to it
@@ -84,19 +86,20 @@ edge cases (we answer with the fixture corpus, TESTING.md).
 
 ## 6. Document map
 
-| File                     | What it holds                                                            |
-| ------------------------ | ------------------------------------------------------------------------ |
-| `docs/PLAN.md`           | this file                                                                |
-| `docs/STATUS.md`         | where the work stands right now. Read first, update last                 |
-| `docs/ARCHITECTURE.md`   | parts of the extension, data flow, manifest, settings, directory layout  |
-| `docs/COLOR.md`          | colour maths, role formulas in JS and CSS form, invariants, test vectors |
-| `docs/REWRITE-RULES.md`  | how every kind of declaration and at-rule is mirrored                    |
-| `docs/RUNTIME.md`        | page lifecycle: start, gate, sheets, shadow roots, hooks, modes, cache   |
-| `docs/TESTING.md`        | harness, fixtures, metrics, thresholds, commands, machine rules          |
-| `docs/PITFALLS.md`       | traps found in the spike, each with symptom, cause, rule                 |
-| `docs/DECISIONS.md`      | decisions with the evidence and the rejected alternatives                |
-| `docs/milestones/M0..M9` | the steps, each with tasks and acceptance checks                         |
-| `research/`              | the spike: reference engine, experiments, measurements, screenshots      |
+| File                     | What it holds                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `docs/README.md`         | what, where and how on one page: every file of `src/`, recipes, a short glossary |
+| `docs/PLAN.md`           | this file                                                                        |
+| `docs/STATUS.md`         | where the work stands right now. Read first, update last                         |
+| `docs/ARCHITECTURE.md`   | parts of the extension, data flow, manifest, settings, directory layout          |
+| `docs/COLOR.md`          | colour maths, role formulas in JS and CSS form, invariants, test vectors         |
+| `docs/REWRITE-RULES.md`  | how every kind of declaration and at-rule is mirrored                            |
+| `docs/RUNTIME.md`        | page lifecycle: start, gate, sheets, shadow roots, hooks, modes, cache           |
+| `docs/TESTING.md`        | harness, fixtures, metrics, thresholds, commands, machine rules                  |
+| `docs/PITFALLS.md`       | traps found in the spike and later, each with symptom, cause, rule               |
+| `docs/DECISIONS.md`      | decisions with the evidence and the rejected alternatives                        |
+| `docs/milestones/M0..M9` | the steps, each with tasks and acceptance checks                                 |
+| `research/`              | the spike: reference engine, experiments, measurements, screenshots              |
 
 ## 7. Milestones
 
@@ -140,7 +143,7 @@ Numbers come from the spike (see `research/README.md`). They are limits, not hop
 | MAIN world hook script, minified                  | 2 KB                                                    | spike: about 0.6 KB                                                                                  |
 | Script run on a site that is switched off         | 0                                                       | script not registered                                                                                |
 | First walk of a sheet (no cache)                  | 15 ms per 1000 style rules                              | unoptimised reference: 15 to 60 ms. One page, cold: 12.6 ms without the output gate, 18.6 ms with it |
-| Cached page (render + adopt of its templates)     | 2 times the parse of the page's own CSS text, same run  | adopt alone: 0.46 to 1.31 times on the 9 real pages. Render is designed, not measured                |
+| Cached page (render + adopt of its templates)     | 2 times the parse of the page's own CSS text, same run  | adopt alone: 0.46 to 1.31 times on the 9 real pages. The render is not measured yet                  |
 | Full style recalc with mirrors, vs the page alone | 1.5x                                                    | measured 1.0x with literal mirrors, 1.34x with a relative colour at every use                        |
 | Mirror text of a page                             | 2.5 times its source CSS, summed over the page's sheets | 0.32 to 2.12 times on the 9 real pages                                                               |
 | Work on an idle page                              | none                                                    | no timers, no frame loop                                                                             |
@@ -155,6 +158,9 @@ sheets are about twice the size of the page's own CSS. That is accepted, and why
 DECISIONS.md D6.
 
 ## 10. Glossary
+
+The words that everybody needs first (mirror, role, companion, level, kept part, curtain, print,
+look, walk) are in [README.md](README.md) in plain words. Here are the exact ones.
 
 - **Mirror sheet**: constructed style sheet holding the transformed colour declarations of one page
   sheet.
@@ -172,8 +178,9 @@ DECISIONS.md D6.
   follows it in the same block. Its text comes from the sheet's source.
 - **IACVT**: "invalid at computed-value time". What a declaration becomes when a `var()` turns out to
   hold something that does not fit. It then behaves like `unset`.
-- **Gate**: the one asynchronous read of settings and stored verdicts at document start. Nothing is
-  decided before it resolves. The cache answer is not waited for.
+- **Gate**: the one asynchronous read of settings, stored verdicts and the state of Chrome's own dark
+  mode at document start. Nothing is decided before it resolves. The cache is asked right after it,
+  and only a sheet whose rules the page may not read waits for that answer.
 - **Closed text**: page text that a CSS parser, meeting it between two tokens, reads to its end
   and is left where it began: nothing open, nothing closed, no `;` at the top level. Only closed
   text is written into a mirror (REWRITE-RULES.md, section 17).

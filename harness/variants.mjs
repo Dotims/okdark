@@ -31,8 +31,15 @@ async function waitForRegistration(worker) {
   throw new Error('the worker registered no content script');
 }
 
-/** computed: the variant changes computed colours. The Chrome flag does not, it repaints. */
-export async function openVariant(variant, { extension = EXTENSION, ...options } = {}) {
+/** What okdark is scored as: with another preset, or in invert mode on the host of the fixtures. */
+const settingsFor = (as) =>
+  as === 'invert' ? { sites: { '127.0.0.1': { mode: as } } } : { preset: as };
+
+/**
+ * computed: the variant changes computed colours. The Chrome flag does not, it repaints.
+ * as: a preset of okdark, or 'invert'.
+ */
+export async function openVariant(variant, { extension = EXTENSION, as, ...options } = {}) {
   if (variant === 'flag') {
     return { ...(await launchBrowser({ args: [FORCE_DARK], ...options })), variant };
   }
@@ -58,11 +65,15 @@ export async function openVariant(variant, { extension = EXTENSION, ...options }
   const browser = await launchWithExtension({ extension, ...options });
   try {
     await waitForRegistration(browser.worker);
+    if (as) {
+      const settings = JSON.stringify(settingsFor(as));
+      await browser.worker.evaluate(`chrome.storage.local.set({ settings: ${settings} })`);
+    }
   } catch (error) {
     await browser.close();
     throw error;
   }
-  return { ...browser, variant, computed: true, engine: true };
+  return { ...browser, variant, computed: true, engine: true, as };
 }
 
 export const chromiumVersion = (browser) => browser.context.browser()?.version() ?? 'unknown';

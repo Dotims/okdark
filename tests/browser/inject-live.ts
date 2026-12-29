@@ -67,7 +67,7 @@ window.__dmLive = (seed: number, sheets: number, steps: number, isBroken = false
           groups = true;
           if (random(2) && group.cssRules.length) group.deleteRule(random(group.cssRules.length));
           else group.insertRule(style(), random(group.cssRules.length + 1));
-        } else sheet.insertRule(rule(), random(length + 1));
+        } else sheet.insertRule(rule(), random(2) ? length : random(length + 1));
       }
       live.update(Array.from(sheet.cssRules), isBroken ? false : groups);
       if (!live.replay(mirror, render)) {

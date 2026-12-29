@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { contrast, lightness, over } from '../../../harness/colour.mjs';
+import { contrast, inverted, lightness, over } from '../../../harness/colour.mjs';
 import {
   audit,
   compareAudits,
@@ -41,6 +41,12 @@ describe('colours', () => {
     expect(contrast(BLACK, WHITE)).toBe(21);
     expect(contrast([118, 118, 118], WHITE)).toBe(4.54);
     expect(over([0, 0, 0, 0.5], WHITE)).toEqual([127.5, 127.5, 127.5, 1]);
+  });
+
+  it('gives what the filter of invert mode paints', () => {
+    expect(inverted(WHITE)).toEqual(BLACK);
+    expect(inverted(BLACK)).toEqual(WHITE);
+    expect(inverted([255, 0, 0]).map(Math.round)).toEqual([255, 146, 146, 1]);
   });
 });
 
@@ -162,6 +168,32 @@ describe('probes', () => {
     expect(one({ is: 'same', at: 1 }, side('x', DARK, WHITE), side('y', BLACK, WHITE))).toBe(true);
     expect(one({ is: 'same', at: 0 }, side('x', DARK, WHITE), side('y', BLACK, WHITE))).toBe(false);
     expect(one({ is: 'same', at: 2 }, side('x', DARK), side('x', DARK))).toBe(false);
+  });
+
+  it('works out what is wanted of another preset, from the role that gives the named colour', () => {
+    const as = (preset, now, want, was = WHITE, probe = {}) =>
+      judgeProbes(
+        [{ sel: 'a', prop: 'color', is: 'named', ...probe }],
+        [{ want, sides: [side('x', now)] }],
+        [{ want, sides: [side('x', was)] }],
+        preset,
+      )[0];
+    // white is #121212 as a background, and black with "oled"
+    expect(as('oled', BLACK, DARK)).toMatchObject({ ok: true });
+    expect(as('oled', DARK, DARK)).toMatchObject({ ok: false, note: 'wanted rgb(0, 0, 0)' });
+    expect(as('soft', [27, 27, 27, 1], DARK)).toMatchObject({ ok: true });
+    // a vivid button can keep the colour of the page
+    const [blue, kept] = [
+      [0, 100, 219, 1],
+      [0, 123, 255, 1],
+    ];
+    expect(as('contrast', kept, blue, kept)).toMatchObject({ ok: true });
+    expect(as('contrast', blue, blue, kept)).toMatchObject({ ok: false });
+    // no role makes red out of white
+    const red = [255, 0, 0, 1];
+    expect(as('oled', DARK, red)).toMatchObject({ ok: true, isSilent: true });
+    expect(as('invert', WHITE, DARK)).toMatchObject({ ok: true, isSilent: true });
+    expect(as('invert', WHITE, null, WHITE, { is: 'dark', prop: 'pixel' }).ok).toBe(false);
   });
 
   it('fails when the element is missing', () => {

@@ -2,11 +2,12 @@
 //   ?delay=300                 the response waits that many milliseconds
 //   headers.json next to a file adds response headers: { "index.html": { "Content-Security-Policy": "..." } }
 //   /__slow-html/<fixture>     streams index.html in chunks with pauses (?chunks=6&pause=120)
+//   big.css.mjs                makes big.css, which is not there itself: its default export is the text
 // usage: node harness/server.mjs   (stays up until it is stopped)
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const FIXTURES = path.resolve(import.meta.dirname, '../tests/fixtures');
 export const PORT_A = 4173;
@@ -42,12 +43,19 @@ function extraHeaders(file) {
   }
 }
 
-/** The file behind a URL path, or null when it is outside the root or missing. */
+/** The file behind a URL path, or null when it is outside the root. */
 function resolveFile(root, pathname) {
-  let file = path.join(root, decodeURIComponent(pathname));
+  const file = path.join(root, decodeURIComponent(pathname));
   if (file !== root && !file.startsWith(root + path.sep)) return null;
-  if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
-  return fs.existsSync(file) ? file : null;
+  const isFolder = fs.existsSync(file) && fs.statSync(file).isDirectory();
+  return isFolder ? path.join(file, 'index.html') : file;
+}
+
+/** What is in a file, or what its script writes, or null when there is neither. */
+async function contentOf(file) {
+  if (fs.existsSync(file)) return fs.readFileSync(file);
+  const script = `${file}.mjs`;
+  return fs.existsSync(script) ? (await import(pathToFileURL(script).href)).default : null;
 }
 
 async function streamSlowly(res, file, query) {
@@ -78,14 +86,17 @@ function handler(root) {
         root,
         slow ? url.pathname.slice('/__slow-html'.length) : url.pathname,
       );
-      if (!file) return void res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found');
+      const content = file && (await contentOf(file));
+      if (content === null) {
+        return void res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found');
+      }
       if (slow) return void (await streamSlowly(res, file, url.searchParams));
       res.writeHead(200, {
         'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream',
         'Cache-Control': 'no-store',
         ...extraHeaders(file),
       });
-      res.end(fs.readFileSync(file));
+      res.end(content);
     } catch (error) {
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end(String(error));

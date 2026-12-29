@@ -95,7 +95,15 @@ function parseFunction(name: string, body: string): Color | null {
   return [...rgbToOklch(clamp01(rgb[0]), clamp01(rgb[1]), clamp01(rgb[2])), alpha];
 }
 
+/** What the browser writes for most colours. */
+const PLAIN_RGB = /^rgb\((\d+), (\d+), (\d+)\)$/;
+
 function parse(source: string): Color | null {
+  const plain = PLAIN_RGB.exec(source);
+  if (plain) {
+    const at = (i: number) => clamp01(+plain[i]! / 255);
+    return [...rgbToOklch(at(1), at(2), at(3)), 1];
+  }
   const text = source.trim().toLowerCase();
   if (text[0] === '#') return parseHex(text);
   const call = FUNCTION.exec(text);
