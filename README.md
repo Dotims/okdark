@@ -106,6 +106,7 @@ Before the first test in a browser: `pnpm exec playwright install chromium`.
 | `pnpm build`        | builds the extension into `.output/chrome-mv3`                                                                                                                                            |
 | `pnpm live`         | builds it and puts it into the Chrome that is open, see below                                                                                                                             |
 | `pnpm test`         | the unit tests, about 10 seconds                                                                                                                                                          |
+| `pnpm quick`        | after a small change, about a minute: types, unit tests and one short test in a browser                                                                                                   |
 | `pnpm check`        | before every commit: types, linter, formatting, unit tests, build, size. The size fails today: the engine is larger than planned ([`docs/STATUS.md`](docs/STATUS.md), open question 1)    |
 | `pnpm e2e`          | before every merge: loads the extension into a browser without a window, tests it and scores 57 test pages. About 4 minutes. The report with pictures is `harness/out/latest/report.html` |
 | `pnpm test:browser` | the parts that need real style sheets, half a minute. It needs a fresh `pnpm build`                                                                                                       |

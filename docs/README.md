@@ -135,6 +135,7 @@ Files that belong together share a line, and what is said about them has the sam
 | `pnpm e2e F20 F21`  | These test pages are dark, can be read, are not changed, and show no light frame                                                                                                              |
 | `pnpm bench`        | Every budget is kept: time, size, work at rest. It fails today (STATUS.md, "Bench"). 5 to 8 minutes, and nothing else should run then. `pnpm test:bench` shows that each of its rows can fail |
 | `pnpm release`      | The package for the store has only what belongs in it, and works when it is installed                                                                                                         |
+| `pnpm quick`        | After a small change, about a minute: types, unit tests, a test build and the smoke test of it                                                                                                |
 | `pnpm check`        | What every commit needs. Its last step, the size, fails today ([STATUS.md](STATUS.md), open question 1)                                                                                       |
 
 **Read the report:** `harness/out/latest/report.html` has a picture and a table for each test page,
