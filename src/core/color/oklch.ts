@@ -20,6 +20,9 @@ export function rgbToOklch(red: number, green: number, blue: number): Lch {
   return [L, Math.hypot(A, B), Math.atan2(B, A)];
 }
 
+/** The lightness of a grey after invert(1). */
+export const inverted = (lightness: number) => Math.cbrt(toLinear(1 - toGamma(lightness ** 3)));
+
 /** OKLCH to sRGB bytes. Clamped per channel on linear values, the way the browser does it. */
 export function oklchToBytes(lch: Lch): [r: number, g: number, b: number] {
   const [L, C, h] = lch;

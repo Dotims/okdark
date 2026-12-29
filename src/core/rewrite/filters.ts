@@ -6,7 +6,9 @@ import { splitTop } from './tokens.ts';
 /** The switch is set on pictures: they are left alone, so what the page turns stays turned. */
 export const OWN_FILTER = '--dm--own';
 const HELPER = '--dm--i';
-export const FILTER_HELPERS = [OWN_FILTER, HELPER];
+/** Tells that the page has turned an element. On html and body that can be its dark mode. */
+export const TURNS = '--dm--turns';
+export const FILTER_HELPERS = [OWN_FILTER, HELPER, TURNS];
 
 /** Set, to nothing, in a part of the page that keeps the colours of the page. */
 export const KEPT = '--dm--keep';
@@ -50,24 +52,30 @@ export function effectOf(filter: string): Effect | null {
   return turns ? { rest: rest.join(' ') } : null;
 }
 
+/** Does it turn dark and light around? */
+export function isTurning(filter: string): boolean {
+  const effect = effectOf(filter);
+  return !!effect && 'rest' in effect;
+}
+
 /** Does what is dark come out light? */
 export function isLightened(filter: string): boolean {
   const effect = effectOf(filter);
   return !!effect && (!('grey' in effect) || effect.grey >= 0.5);
 }
 
-/** A filter as text for a dark page, or null when it stays. `helper`: a declaration it needs. */
+/** A filter as text for a dark page, or null when it stays. `helpers`: declarations it needs. */
 export function darkFilter(
   value: string,
   rewrite: (rest: string) => string,
-): { helper: string; text: string } | null {
+): { helpers: string[]; text: string } | null {
   if (!/invert|brightness|contrast/i.test(value)) return null;
   const effect = effectOf(value);
   if (!effect) return null;
   if ('grey' in effect)
-    return effect.grey < 0.5 ? { helper: '', text: `${value} ${unlessKept(LIGHTER)}` } : null;
+    return effect.grey < 0.5 ? { helpers: [], text: `${value} ${unlessKept(LIGHTER)}` } : null;
   return {
-    helper: `${HELPER}:var(${OWN_FILTER}, var(${KEPT})) ${value}`,
+    helpers: [`${TURNS}:1`, `${HELPER}:var(${OWN_FILTER}, var(${KEPT})) ${value}`],
     text: `var(${HELPER}, ${rewrite(effect.rest)})`,
   };
 }

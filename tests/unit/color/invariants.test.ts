@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Lch, oklchToBytes, rgbToOklch } from '../../../src/core/color/oklch.ts';
+import { inverted, type Lch, oklchToBytes, rgbToOklch } from '../../../src/core/color/oklch.ts';
 import {
   DEFAULTS as P,
   FAINT,
@@ -260,4 +260,11 @@ describe('stays', () => {
     expect(stays).toHaveLength(1);
     expect(Object.keys(PRESETS)).toEqual(['default', 'oled', 'soft', 'contrast']);
   });
+});
+
+it('the lightness of a grey after invert(1)', () => {
+  for (const value of [0, 1, 26, 128, 200, 255]) {
+    const [before, after] = [value, 255 - value].map((v) => lch([v, v, v])[0]);
+    expect(inverted(before!)).toBeCloseTo(after!, 2);
+  }
 });
