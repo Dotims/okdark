@@ -98,6 +98,10 @@ describe('makeRender', () => {
     ]);
     expect(from('bg', 'rgba(18, 18, 18, 0.9)', 'rgb(255 255 255 / .9)')).toHaveLength(1);
     expect(from('bg', 'none')).toEqual([]);
+    // the first ones are forgotten when there are too many
+    for (let i = 0; i < 5000; i++) draw.made('bg', `rgb(${i >> 8} ${i & 255} 255)`);
+    expect(from('bg', 'rgb(18, 18, 18)')).toEqual([]);
+    expect(from('bg', 'rgb(18, 18, 18)', '#fff')).toEqual(['#fff']);
   });
 
   it('gives other text for other parameters, from the same template', () => {

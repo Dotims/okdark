@@ -62,6 +62,8 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
     type Made = { made: string; isSame: boolean; text: string };
     const colors = new Map<string, Made>();
     const stops = new Map<string, Made>();
+    /** The colours that are remembered, by what they become. */
+    const origins = new Map<string, string[]>();
     const make = (color: string, isStop: boolean): Made => {
       const own = parseColor(color);
       if (!own) return { made: color, isSame: true, text: color };
@@ -76,13 +78,21 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
       const memo = isStop ? stops : colors;
       let out = memo.get(color);
       if (!out) {
-        if (memo.size >= MEMO_LIMIT) memo.clear();
+        if (memo.size >= MEMO_LIMIT) {
+          memo.clear();
+          if (!isStop) origins.clear();
+        }
         memo.set(color, (out = make(color, isStop)));
+        if (!isStop) {
+          const alike = origins.get(out.made);
+          if (alike) alike.push(color);
+          else origins.set(out.made, [color]);
+        }
       }
       return out;
     };
     return {
-      colors,
+      origins,
       literal,
       tail: cssTail(role, params),
       sheerTail: cssTail(role, params, true),
@@ -130,11 +140,13 @@ export function makeRender(params: Params, { names, keeps }: RenderOptions = {})
     return parts.join('');
   };
   const sourcesOf = (role: Role, made: string, more: Iterable<string>) => {
-    const { colors, literal } = makers[CODE[role]];
+    const { origins, literal } = makers[CODE[role]];
     const color = parseColor(made);
-    const text = color && print(color);
-    const sources = [...new Set([...colors.keys(), ...more])];
-    return sources.filter((source) => literal(source).made === text);
+    if (!color) return [];
+    const text = print(color);
+    const sources = new Set(origins.get(text));
+    for (const source of more) if (literal(source).made === text) sources.add(source);
+    return [...sources];
   };
   const made = (role: Role, color: string) => makers[CODE[role]].literal(color).made;
   return Object.assign(render, { made, sourcesOf });
