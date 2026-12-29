@@ -4,9 +4,9 @@ import { splitTop } from './tokens.ts';
 // chose it for its own colours: a black icon that is turned on a dark bar is light here already.
 
 /** The switch is set on pictures: they are left alone, so what the page turns stays turned. */
-const SWITCH = '--dm--own';
+export const OWN_FILTER = '--dm--own';
 const HELPER = '--dm--i';
-export const FILTER_HELPERS = [SWITCH, HELPER];
+export const FILTER_HELPERS = [OWN_FILTER, HELPER];
 
 const FUNCTION = /^(brightness|contrast|invert|grayscale|sepia|saturate|hue-rotate)\(([^()]*)\)$/i;
 const LIGHTER = 'invert(1) hue-rotate(180deg)';
@@ -45,6 +45,12 @@ export function effectOf(filter: string): Effect | null {
   return turns ? { rest: rest.join(' ') } : null;
 }
 
+/** Does what is dark come out light? */
+export function isLightened(filter: string): boolean {
+  const effect = effectOf(filter);
+  return !!effect && (!('grey' in effect) || effect.grey >= 0.5);
+}
+
 /** A filter as text for a dark page, or null when it stays. `helper`: a declaration it needs. */
 export function darkFilter(
   value: string,
@@ -56,7 +62,7 @@ export function darkFilter(
   if ('grey' in effect)
     return effect.grey < 0.5 ? { helper: '', text: `${value} ${LIGHTER}` } : null;
   return {
-    helper: `${HELPER}:var(${SWITCH}) ${value}`,
+    helper: `${HELPER}:var(${OWN_FILTER}) ${value}`,
     text: `var(${HELPER}, ${rewrite(effect.rest)})`,
   };
 }

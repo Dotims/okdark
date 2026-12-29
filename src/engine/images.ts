@@ -1,5 +1,5 @@
 import { parseColor } from '../core/color/parse.ts';
-import { effectOf } from '../core/rewrite/filters.ts';
+import { effectOf, isLightened, OWN_FILTER } from '../core/rewrite/filters.ts';
 import type { Gate } from '../core/rewrite/gate.ts';
 import { cssString, urlArgument } from '../core/rewrite/tokens.ts';
 import { pictureSlot } from '../core/template/slots.ts';
@@ -404,8 +404,7 @@ const isClear = (color: string) => parseColor(color)?.[3] === 0;
 function isBare(element: Element, part: string | null, address: string): boolean {
   const style = getComputedStyle(element, part);
   const isAlone = style.backgroundImage.replace(address, '') === 'url("")';
-  const isPlain = isClear(style.backgroundColor) && /^none$|^invert\(0\.93\)/.test(style.filter);
-  if (!isAlone || !isPlain) return false;
+  if (!isAlone || !isClear(style.backgroundColor) || style.filter.includes('url(')) return false;
   if (part) return style.content === '""' && !showsPicture(element, null, address);
   if (element.matches(TYPED)) return false;
   const isTextHidden =
@@ -423,17 +422,38 @@ function isBare(element: Element, part: string | null, address: string): boolean
   );
 }
 
-/** Do the elements of a rule show nothing but its picture? null: there are none. */
-function isBareRule(rule: Rule): boolean | null {
+const TURNED_NOW = / ?invert\(0\.93\) hue-rotate\(180deg\)$/;
+
+/**
+ * The filters that the elements of a rule have without ours. null: there are no elements. false:
+ * they show more than its picture.
+ */
+function filtersOf(rule: Rule): Set<string> | false | null {
   const elements = elementsOf(rule).slice(0, 50);
+  if (!elements.length) return null;
   const parts = new Set(rule.selector.match(PSEUDO));
   const [part = null] = parts;
   const address = urlArgument(rule.token) ?? '';
-  if (!elements.length) return null;
-  return parts.size < 2 && elements.every((element) => isBare(element, part, address));
+  if (parts.size > 1 || !elements.every((one) => isBare(one, part, address))) return false;
+  const filters = elements.map((one) => getComputedStyle(one, part).filter);
+  return new Set(filters.map((filter) => filter.replace(TURNED_NOW, '') || 'none'));
 }
 
 const GROUND = 'ground ';
+
+/** Turns the picture of a rule. False when that is not needed. */
+function turn({ selector }: Rule, root: Root, filters: Set<string>): boolean {
+  const { rules } = root.images;
+  if (rules.has(GROUND + selector)) return true;
+  if ([...filters].every(isLightened)) return false;
+  const [first] = filters;
+  const own = filters.size > 1 || first === 'none' ? '' : `${first} `;
+  // where a stronger rule of the page turns it, that one gets its filter back
+  const text = `${OWN_FILTER}:;filter:${own}${TURNED}`;
+  addRule(root.images, GROUND + selector, host!.gate.wrap('', selector, text));
+  host!.touch(root);
+  return true;
+}
 
 /**
  * One step for each rule: a token that an element shows, or null. On the way it turns own pictures,
@@ -445,17 +465,10 @@ function* tokensInUse(): Generator<string | null> {
   isShort = false;
   for (const rule of rulesWith()) {
     const { token, selector, node } = rule;
-    const isRight = turned.has(token) && isBareRule(rule);
-    isShort ||= isRight === null;
-    const root = isRight && host!.rootOf(node);
-    if (root) {
-      const key = GROUND + selector;
-      right.get(root)?.add(key);
-      if (!root.images.rules.has(key)) {
-        addRule(root.images, key, host!.gate.wrap('', selector, `filter:${TURNED}`));
-        host!.touch(root);
-      }
-    }
+    const filters = turned.has(token) && filtersOf(rule);
+    isShort ||= filters === null;
+    const root = filters && host!.rootOf(node);
+    if (root && turn(rule, root, filters)) right.get(root)?.add(GROUND + selector);
     const isOpen = tokens.has(token) && !known.has(token) && !held.has(token);
     yield isOpen && isShown(rule) ? token : null;
   }
@@ -557,7 +570,7 @@ async function remakeBackground(token: string, address: string) {
 
 function isBareEverywhere(token: string): boolean {
   freshStyle();
-  return !rulesWith(token).some((rule) => isBareRule(rule) === false);
+  return !rulesWith(token).some((rule) => filtersOf(rule) === false);
 }
 
 /** Grey byte of a lightness. */

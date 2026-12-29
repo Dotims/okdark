@@ -37,6 +37,8 @@ const page = (host: string) => {
   .mark::before { ${icon}; content: ""; display: inline-block; width: 40px; height: 40px }
   .word { ${icon}; padding-left: 40px }
   .away { ${icon}; width: 40px; overflow: hidden; text-indent: -999px }
+  .bar .icon { filter: invert(1) opacity(0.9) }
+  .bar .grey { ${icon}; width: 40px; filter: brightness(0) invert(1) }
 </style>
 <img id="own" width="200" src="/${INK}/wordmark.png">
 <img id="other" width="200" src="${cdn}${INK}/partner-plate.png">
@@ -45,7 +47,8 @@ const page = (host: string) => {
 <img id="gone" width="80" height="20" src="${cdn}logo-that-is-gone.png">
 <img id="moved" width="80" height="20" src="${cdn}moved.png">
 <p>Text on a tile</p><h2>Text on a plate</h2>
-<i class="icon"></i><i class="mark">Text</i><i class="word">Text</i><i class="away">Text</i>`;
+<i class="icon"></i><i class="mark">Text</i><i class="word">Text</i><i class="away">Text</i>
+<div class="bar"><i class="icon"></i><i class="grey"></i></div>`;
 };
 
 /** A light plate as a background, and in an <img>. */
@@ -273,6 +276,17 @@ test('the page gets no copy of a file that it may not read', async () => {
   });
   // a logo and the texture of its own server, and a file for everybody
   expect(copies).toBe(3);
+});
+
+test('an icon that the page itself has turned for a dark bar stays light', async () => {
+  const page = await visit('ten.test');
+  const filters = await page.evaluate(() =>
+    ['.bar .icon', '.bar .grey', ':not(.bar) > .icon'].map(
+      (name) => getComputedStyle(document.querySelector(name)!).filter,
+    ),
+  );
+  const ours = 'invert(0.93) hue-rotate(180deg)';
+  expect(filters).toEqual(['invert(1) opacity(0.9)', 'brightness(0) invert(1)', ours]);
 });
 
 test('a filter for a background comes with its elements and goes with its rule', async () => {

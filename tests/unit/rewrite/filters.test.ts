@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { companions } from '../../../src/core/rewrite/companions.ts';
-import { effectOf } from '../../../src/core/rewrite/filters.ts';
+import { effectOf, isLightened } from '../../../src/core/rewrite/filters.ts';
 import { context, literal, mirror, render } from './helpers.ts';
 
 const LIGHTER = 'invert(1) hue-rotate(180deg)';
@@ -44,6 +44,18 @@ describe('effectOf', () => {
   ])('says nothing about %s', (filter) => {
     expect(effectOf(filter)).toBeNull();
   });
+});
+
+describe('isLightened', () => {
+  it.each(['invert(1)', 'invert(1) opacity(0.9)', 'brightness(0) invert(1)', 'invert(0.5)'])(
+    'a dark icon is light with %s',
+    (filter) => expect(isLightened(filter)).toBe(true),
+  );
+
+  it.each(['none', 'brightness(0)', 'brightness(0) invert(20%)', 'opacity(0.5)', 'grayscale(1)'])(
+    'a dark icon stays dark with %s',
+    (filter) => expect(isLightened(filter)).toBe(false),
+  );
 });
 
 describe('a filter on a dark page (R58)', () => {
