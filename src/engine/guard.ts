@@ -13,8 +13,8 @@ export function fail(error: unknown) {
   giveUp();
 }
 
-/** Time spent in the engine, in test builds. */
-export const spent = { ms: 0 };
+/** Time spent in the engine, in test builds: all of it, in walks, and in writing mirrors. */
+export const spent = { ms: 0, walk: 0, draw: 0 };
 let depth = 0;
 
 /** An entry point of the engine: no error of ours gets out into the page. */
