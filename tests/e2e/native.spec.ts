@@ -134,7 +134,7 @@ const FILES = {
     }).map(([name, turn]) => [
       `alone-${name}.html`,
       `<!doctype html><title>t</title><style>
-      body { margin: 0; background: ${NIGHT} } #app { min-height: 100vh; background: ${NIGHT}; color: #eee }
+      body { margin: 0; background: ${NIGHT}; color: #eee } #app { min-height: 100vh; background: ${NIGHT} }
       [data-theme=light]#app, [data-theme=light] #app { background: #fff; color: #222 }
       #view { display: none; position: absolute; inset: 0; background: #fff; color: #222 }
       #view[data-state=open] { display: block }</style>
