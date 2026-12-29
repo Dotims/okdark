@@ -76,10 +76,15 @@ describe('makeRender', () => {
   });
 
   it('a url() token can give way to a custom property', () => {
-    const draw = makeRender(DEFAULTS, { names: new Map([['url("b.png")', '--dm--p0']]) });
+    const names = new Map([['url("b.png")', '--dm--p0']]);
+    const draw = makeRender(DEFAULTS, { names });
     const template = `a:${pictureSlot('url("a.png")')}, ${pictureSlot('url("b.png")')};`;
     expect(draw(template)).toBe('a:url("a.png"), var(--dm--p0,url("b.png"));');
     expect(render(template)).toBe('a:url("a.png"), url("b.png");');
+    // a kept element shows the one of the page
+    expect(makeRender(DEFAULTS, { names, keeps: true })(template)).toBe(
+      'a:url("a.png"), if(style(--dm--keep):url("b.png");else:var(--dm--p0,url("b.png")));',
+    );
   });
 
   it('names the colours that a made one can come from', () => {

@@ -42,7 +42,9 @@ let ext: Awaited<ReturnType<typeof launchWithExtension>>;
 
 test.beforeAll(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'okdark-keep-'));
-  fs.copyFileSync('tests/fixtures/F63-drawn/cliff.png', path.join(root, 'cliff.png'));
+  for (const name of ['cliff.png', 'anchor.png']) {
+    fs.copyFileSync(path.join('tests/fixtures/F63-drawn', name), path.join(root, name));
+  }
   servers = await startServers({ root, ports: [0, 0] });
   ext = await launchWithExtension({});
 });
@@ -257,6 +259,37 @@ test('a menu that is opened after many buttons that the page has removed again',
   await page.close();
 });
 
+test('what the page removes while nothing is painted is let go', async () => {
+  const name = 'hidden-frame.html';
+  fs.writeFileSync(path.join(root, name), `<!doctype html><style>${CSS}</style><ul></ul>`);
+  // a frame of another site gets no animation frames while it is not shown
+  const source = new URL(name, servers.a!);
+  source.hostname = 'localhost';
+  const page = await open(`<iframe src="${source.href}" style="display: none"></iframe>`);
+  const frame = page.frames()[1]!;
+  await expect
+    .poll(() => frame.evaluate(() => document.adoptedStyleSheets.length))
+    .toBeGreaterThan(0);
+  type Rows = { rows: WeakRef<Element>[] };
+  await frame.evaluate(async () => {
+    const rows = ((window as unknown as Rows).rows = [] as WeakRef<Element>[]);
+    for (let i = 0; i < 600; i++) {
+      const row = document.createElement('li');
+      document.querySelector('ul')!.replaceChildren(row);
+      rows.push(new WeakRef(row));
+      // every one is reported alone
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+    }
+  });
+  const client = await ext.context.newCDPSession(frame);
+  await client.send('HeapProfiler.collectGarbage');
+  const left = await frame.evaluate(
+    () => (window as unknown as Rows).rows.filter((row) => row.deref()).length,
+  );
+  expect(left).toBeLessThan(300);
+  await page.close();
+});
+
 test('a button that comes into view over something that it is not in', async () => {
   const page = await open(`<div style="height:2000px"></div>${GROUNDS['a picture beside it']}`);
   await page.waitForTimeout(300);
@@ -281,6 +314,85 @@ test('buttons that script adds, also in a shadow root', async () => {
   }
   await page.close();
 });
+
+for (const gap of [0, 3000]) {
+  test(`a button that comes into a dark part leaves the one in a light part ${gap}px below alone`, async () => {
+    const cta = '<a href="#" class="btn white cta">x</a>';
+    const page = await open(
+      `<section class="band" style="background: #0b1f3a"></section>
+      <div style="height: ${gap}px"></div>
+      <section class="band light" style="background: #f4f6fa">${cta}</section>`,
+      '.band { padding: 12px }',
+    );
+    const light = () => look(page, '.light .cta');
+    const ours = [SURFACE, out('fg', '#111111')];
+    await expect.poll(light).toEqual(ours);
+    // after the look at everything
+    await page.waitForTimeout(400);
+    await page.evaluate((html) => (document.querySelector('.band')!.innerHTML = html), cta);
+    await page.waitForTimeout(400);
+    expect(await light()).toEqual(ours);
+    await page.close();
+  });
+}
+
+test('components with the same selectors, when the ground in all of them changes', async () => {
+  const page = await open(
+    '<x-card></x-card><x-card></x-card><x-card></x-card>',
+    ':root { --hero: #0b1f3a } [data-theme=day] { --hero: #f4f6fa }',
+    () => {
+      const css = `.hero { background: var(--hero); padding: 12px } .cta { background: #fff; color: #111 }`;
+      const html = `<style>${css}</style><div class="hero"><a href="#" class="cta">x</a></div>`;
+      class Card extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: 'open' }).innerHTML = html;
+        }
+      }
+      customElements.define('x-card', Card);
+    },
+  );
+  const fills = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('x-card')].map(
+        (card) => getComputedStyle(card.shadowRoot!.querySelector('.cta')!).backgroundColor,
+      ),
+    );
+  await expect.poll(fills).toEqual([WHITE, WHITE, WHITE]);
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'day'));
+  await expect.poll(fills).toEqual([SURFACE, SURFACE, SURFACE]);
+  await page.close();
+});
+
+for (const name of ['grows', 'is cut'] as const) {
+  test(`an endless list that ${name}, where every row has a class of its own`, async () => {
+    const page = await open('<section class="dark"></section>', 'article { padding: 6px }');
+    await page.evaluate(async (isCut) => {
+      const list = document.querySelector('section')!;
+      for (let i = 0; i < 900; i += 20) {
+        const rows = Array.from(
+          { length: 20 },
+          (_, n) => `<article class="post-${i + n}"><a href="#" class="btn white">x</a></article>`,
+        );
+        if (isCut) for (const row of [...list.children].slice(20)) row.remove();
+        list.insertAdjacentHTML('beforeend', rows.join(''));
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+      }
+    }, name === 'is cut');
+    for (const row of ['.post-0', '.post-899']) {
+      await expect.poll(() => look(page, `${row} .btn`)).toEqual([WHITE, INK]);
+    }
+    const rules = await page.evaluate(
+      () =>
+        document.adoptedStyleSheets.flatMap((sheet) =>
+          [...sheet.cssRules].filter((rule) => /post-\d+.*light/s.test(rule.cssText)),
+        ).length,
+    );
+    if (name === 'is cut') expect(rules).toBeLessThan(600);
+    else expect(rules).toBeGreaterThanOrEqual(900);
+    await page.close();
+  });
+}
 
 test('the choice stays the same however often the page changes', async () => {
   const page = await open(`${row('it')}<section class="dark">${row('there')}</section>`);
@@ -496,6 +608,46 @@ test('a slider that goes on', async () => {
   await page.close();
 });
 
+test('a drawing that the page turns around with a filter', async () => {
+  const drawing = '<svg class="turn" width="24" height="24"><path d="M2 2h20v20H2z"/></svg>';
+  const page = await open(
+    `<section class="dark row" id="it">${drawing}<b class="turn">${drawing.replace('turn', '')}</b>
+      <b class="tag white">x</b></section>`,
+    `${DRAWN} .turn { filter: invert(100%) }`,
+  );
+  await expect.poll(() => look(page, '#it .tag')).toEqual([WHITE, INK]);
+  // light, and not turned
+  for (const path of ['#it > svg path', '#it b path']) {
+    expect(await styleOf(page, path, 'fill')).toBe(WHITE);
+  }
+  for (const part of ['#it > svg', '#it b'])
+    expect(await styleOf(page, part, 'filter')).toBe('none');
+  await page.close();
+});
+
+test('a dark mark on a strong colour that is a little darker with us', async () => {
+  const page = await open(
+    `<i class="box"></i><i class="box light"></i>`,
+    `.box { display: block; position: relative; width: 30px; height: 30px; background: #0d6efd }
+     .box { border: 2px solid #333 }
+     .box::after { content: ''; position: absolute; inset: 8px; border-bottom: 2px solid #333;
+       transform: rotate(45deg) }
+     .light::after { border-color: #fff }`,
+  );
+  const mark = (selector: string) =>
+    page.evaluate(
+      (selector) =>
+        getComputedStyle(document.querySelector(selector)!, '::after').borderBottomColor,
+      selector,
+    );
+  const marks = async () => [await mark('.box'), await mark('.light')];
+  const right = [out('fg', '#333333'), WHITE];
+  await expect.poll(marks).toEqual(right);
+  await page.waitForTimeout(300);
+  expect(await marks()).toEqual(right);
+  await page.close();
+});
+
 test('shapes in a part that is shown later', async () => {
   const page = await open(
     `<p>text</p><nav class="dark menu">${SHAPES}${'<p>text</p>'.repeat(60)}</nav>`,
@@ -557,5 +709,84 @@ test('on a page that was light a shape gets the colours of ours', async () => {
 test('labels on more pictures than are looked at', async () => {
   const page = await open(cards(100, '<b class="tag on">New</b>'), PHOTOS + DRAWN);
   await expect.poll(() => fillsOf(page, '.card .tag')).toEqual([WHITE]);
+  await page.close();
+});
+
+// ---- pictures ----
+
+const SIGNS = `.sign, .seal { display: inline-block; width: 48px; height: 48px }
+.sign { background: url(anchor.png?sign) center / contain }`;
+const signs = (name: string) => `<i class="sign"></i><img class="seal" src="anchor.png?${name}">`;
+const picturesOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((all) =>
+    all.map((one) => {
+      const { backgroundImage, content, filter } = getComputedStyle(one);
+      return /data:|blob:|invert/.test(backgroundImage + content + filter) ? 'ours' : 'own';
+    }),
+  );
+/** Waits until everything was looked at once more. */
+async function lookAgain(page: Page) {
+  const looks = () =>
+    page.evaluate(() => {
+      const text = sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`);
+      return text ? (JSON.parse(text) as { looks: { all: number } }).looks.all : 0;
+    });
+  await expect.poll(looks).toBeGreaterThan(0);
+  const before = await looks();
+  await page.evaluate((count) => {
+    const style = document.createElement('style');
+    style.textContent = `.y${count} { color: red }`;
+    document.head.append(style);
+  }, before);
+  await expect.poll(looks).toBeGreaterThan(before);
+}
+
+test('pictures on a ground that stays are the ones of the page, also when they come later', async () => {
+  const page = await open(
+    `<section class="vivid" id="it">${signs('a')}</section><p id="there">${signs('b')}</p>`,
+    SIGNS,
+  );
+  await expect.poll(() => picturesOf(page, '#there > *')).toEqual(['ours', 'ours']);
+  await expect.poll(() => picturesOf(page, '#it > *')).toEqual(['own', 'own']);
+  await page.evaluate((html) => {
+    document.querySelector('#it')!.insertAdjacentHTML('beforeend', html);
+    document.querySelector('#there')!.insertAdjacentHTML('beforeend', html);
+  }, signs('c'));
+  await expect.poll(() => picturesOf(page, '#there > *')).toEqual(Array(4).fill('ours'));
+  await lookAgain(page);
+  expect(await picturesOf(page, '#it > *')).toEqual(Array(4).fill('own'));
+  expect(await picturesOf(page, '#there > *')).toEqual(Array(4).fill('ours'));
+  await page.close();
+});
+
+test('pictures in a shadow root, and one from outside of it', async () => {
+  const page = await open(
+    '<div id="host"><img slot="logo" class="seal" src="anchor.png?slot"></div><img class="seal" src="anchor.png">',
+    SIGNS,
+  );
+  await page.evaluate(() => {
+    const inside = document.getElementById('host')!.attachShadow({ mode: 'open' });
+    inside.innerHTML = `<style>div { background: #e4002b }
+      a { display: block; height: 60px; background: no-repeat right / contain }</style>
+      <div><a style="background-image: url(anchor.png?wide)"><slot name="logo"></slot></a></div>`;
+  });
+  await expect.poll(() => picturesOf(page, 'body > img')).toEqual(['ours']);
+  await expect.poll(() => picturesOf(page, '#host a, #host img')).toEqual(['own', 'own']);
+  await lookAgain(page);
+  expect(await picturesOf(page, '#host a, #host img')).toEqual(['own', 'own']);
+  await page.close();
+});
+
+test('the picture in a kept button is the one of the page at every look', async () => {
+  const page = await open(
+    `<section class="dark"><a href="#" class="btn white" id="it"><i class="sign"></i></a></section>${signs('b')}`,
+    SIGNS,
+  );
+  await expect.poll(() => picturesOf(page, 'body > *:is(i, img)')).toEqual(['ours', 'ours']);
+  await expect.poll(() => picturesOf(page, '#it i')).toEqual(['own']);
+  for (let i = 0; i < 3; i++) {
+    await lookAgain(page);
+    expect(await picturesOf(page, '#it i')).toEqual(['own']);
+  }
   await page.close();
 });
