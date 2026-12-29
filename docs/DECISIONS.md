@@ -5,8 +5,8 @@ Each entry: what was decided, the evidence, what was rejected. Evidence scripts 
 old one: supersede it with a new entry that names it.
 
 "Designed, not run" and "Open" in an entry are the state of the day it was written. What is built is
-in STATUS.md. D33 and later were made while building M0 to M8: their evidence is the code, the named
-tests and the section "Numbers" of STATUS.md.
+in STATUS.md. D33 and later were made while building M0 to M8 and after it: their evidence is the
+code, the named tests and the section "Numbers" of STATUS.md.
 
 ## D1. Write a new engine, do not fork Dark Reader
 
@@ -836,6 +836,109 @@ enough, and nothing has to be switched off. Only what stays open is measured.
 Evidence: on 30 real pages, with 94 looks in frames and 43 in the page itself, 133 of 137 were
 answered from the mirrors, and none of them wrong (28.12.2026). `tests/e2e/native.spec.ts`; "names
 the colours that a made one can come from" in `tests/unit/template/slots.test.ts`.
+
+## D52. Pale greys keep their step in contrast, a black ground is for white only
+
+Changes D4 for greys and pale tints, and D14 for the preset "oled". One straight line for every
+colour cost a light page its structure. Lightness is even to the eye, but next to a dark ground the
+same step in it gives less contrast than next to white, so panels, menus, chips, grey buttons and
+alert boxes sank into the page. With a black ground it was worse: white and everything down to
+`#ddd` came out black, and every fill 0.182 darker than on the default ground.
+
+Now two more lines hold up what is pale. Right below white a surface keeps the step in contrast that
+it had to white, and from there on it goes to the grey that stays. A ground that is darker than the
+default one reaches only what is about white (COLOR.md, section 4).
+
+Evidence, contrast of a surface to the ground:
+
+| Surface   | on the light page | before | now  | black ground before | now  |
+| --------- | ----------------- | ------ | ---- | ------------------- | ---- |
+| `#f5f5f5` | 1.09              | 1.04   | 1.11 | 1.00                | 1.21 |
+| `#eeeeee` | 1.16              | 1.07   | 1.22 | 1.00                | 1.25 |
+| `#dddddd` | 1.36              | 1.15   | 1.36 | 1.01                | 1.35 |
+| `#cccccc` | 1.61              | 1.27   | 1.48 | 1.02                | 1.48 |
+| `#0d6efd` | 4.50              | 3.67   | 3.67 | 1.92                | 4.11 |
+
+- What designers do: Bootstrap, Primer, Codex, Infima and Pico bring a dark theme of their own. It
+  keeps 1.2 to 2.9 times the step that a surface has in their light theme (medians, read from their
+  published style sheets). So to keep the step is the careful end of what is usual.
+- On github.com, gov.pl, notion.com and ikea.com panels, menus and grey buttons can be told from the
+  page again (pictures before and after, 29.12.2026).
+- `tests/unit/color/invariants.test.ts` ("pale greys", "a black ground") and one test for each
+  preset in `tests/browser/colour.spec.ts`. That one found a term that was missing in the CSS form
+  of the black preset.
+- 27 fixtures name exact colours, and 186 of them changed. The new ones were worked out from the
+  colour on the light page and the formula, after the old formula had given all the old ones. None
+  was copied from what the engine painted.
+
+Rejected: the same for vivid colours. It was the first form, and dark text on them got harder to
+read: in a sample of random pairs 48% fell below 4.5, 39% in a second try, 17% with the old line.
+They stay on it.
+
+Price:
+
+- Dark text on a pale panel has a little less contrast: Bootstrap's on `#f8f9fa` 11.21, 11.64
+  before.
+- The vivid fills of the preset "oled" are no longer nearly black. White text on them reads as on
+  the default ground, dark text too: 10.6% of the random pairs of COLOR.md, section 8 are below 4.5,
+  where it was none.
+- `research/spike/ref-engine.js` stays as it was, as history. Tests and tools that run it give it
+  the formulas of the product first (`referenceEngine()` in `harness/reference.mjs`). So what is
+  compared with it are the rules, and the colours have tests of their own.
+
+## D53. Dark text shows where a picture is light, and an `<img>` is dimmed too
+
+Changes the last point of D46, which left out the `<img>` because none of 28 pages had text on one.
+apple.com has: a photo with a `#f5f5f7` ground, and dark text that stands beside the `<img>` in the
+document and lies on it by its position. The text became light, on a light photo.
+
+No style sheet says that a text lies on a picture. The boxes say it, but not whether the picture is
+light there, and white text on a dark photo is fine as it is. The colour of the text says that:
+whoever writes in a dark colour on a picture does it where the picture is light. So for a large
+picture the engine looks for text that lies on it and was dark on the page, with nothing in between
+(`src/engine/written.ts`, RUNTIME.md, section 15). Then the worker says how light the photo is, as
+for a background, and the `<img>` gets `filter: brightness()` with the share of R67. The same look
+finds the empty element behind a text, which is where many pages paint their photo.
+
+Evidence: F60 has an `<img>` and an empty backdrop under dark text now, light share 90.47% before
+and 0.00% with okdark; "a light photo gets darker where the page has dark text on it" in
+`tests/e2e/images.spec.ts`. On apple.com the title and the line below it can be read again (picture
+before and after, 29.12.2026).
+
+Rejected:
+
+- A shade for every light picture. It was the first form, and a light PNG that nobody writes on
+  would have gone dark.
+- To cut the white ground out of product photos (limit L17). A black product is gone on a dark
+  ground, a white one cannot be cut out, and in a grid of products some would be cut and some not.
+
+Price: the whole photo gets darker, on apple.com the phones in it too. Up to 5 times 40 pieces of
+text are asked for their box for each large picture, once. The rule serves every `<img>` with the
+same address (limit L28), and what the look does not find stays as it was (limit L16).
+
+## D54. No sheet of ours that comes and goes has a cascade layer
+
+Supersedes D39 on the layer of the curtain. With okdark layout took 2.6 to 3.4 times as long on
+notion.com. A trace showed why: Chrome lays out all text again when a sheet with a layer leaves the
+list, comes in between or gets a new text (PITFALLS.md P97). We did all three, with the curtain,
+with the sheet for attributes and with the mirrors of sheets that have layers.
+
+- The curtain has no layer. Its selector counts as 3 ids instead (RUNTIME.md, section 3).
+- A mirror with layers is changed rule by rule (`src/engine/patch.ts`).
+- The sheet for attributes, which needs its layer (D37), is there from the moment the layer is
+  known, also without a rule.
+- Only the top frame asks for Chrome's own dark mode. In a frame inside that question had the page
+  around it laid out (P98).
+
+Evidence: `tests/e2e/layout.spec.ts`, on a page with layers and a font of its own: at most 2 layouts
+of the whole text, one while the font is missing and one with it. On notion.com 2 are left, and both
+come from sheets with layers that the page itself adds late. No fixture has more light frames than
+before.
+
+D39 had rejected a higher specificity, because there is always a page with more. That is still true:
+a page rule with `!important` and more than 3 ids shows its colour through the curtain. It is the
+smaller price: one element for a moment on such a page, against a layout of the whole text on every
+load (measured on pages with a font file of their own).
 
 ## Later (not planned in detail)
 

@@ -11,6 +11,9 @@ key), `research/spike/mechanisms.html` and `mechanisms.mjs`, `research/spike/con
 
 **Branches.** `feature/m2-value-rewriter`, then `feature/m2-walker`.
 
+**State.** Built. What the tasks below call designed is built as well and has its tests (TESTING.md,
+section 2, "Output safety tests").
+
 ## Tasks
 
 1. `src/core/rewrite/tokens.ts`: `matchParen`, `splitTop(value, ',' | ' ')`, `isColorToken`,
@@ -52,8 +55,8 @@ key), `research/spike/mechanisms.html` and `mechanisms.mjs`, `research/spike/con
    a dark badge with a white glyph, a translucent dark paint (no flip), a white plate with a glyph
    that names no paint, and a `<g fill>` and a `<style>` element that each switch the detection
    of default black off. From checks T36 to T36l. The rendered URL must decode to well-formed SVG.
-4. `src/core/template/render.ts`: slots to final text, with a memo per slot. Unit tests: all four
-   slot kinds, parameter change gives different text without a new rewrite.
+4. `makeRender()` in `src/core/template/slots.ts`: slots to final text, with a memo per slot. Unit
+   tests: all slot kinds, parameter change gives different text without a new rewrite.
 5. `src/core/rewrite/companions.ts`: R17 to R19. Unit tests from checks T2, T4, T5, T22, T25, T36c.
 6. `src/core/rewrite/lines.ts`: R47 to R49 as pure functions over strings: `cutLastCompound`,
    `surfaceOf(selectorText, index, own)`, `blockFacts(declarations)` (own background, own `color`,
@@ -108,11 +111,10 @@ key), `research/spike/mechanisms.html` and `mechanisms.mjs`, `research/spike/con
     `crypto.getRandomValues` and one scratch `CSSStyleSheet` that is adopted nowhere, once per
     engine start, and returns the judge. Port it test by test from the reference: every part of
     it has a mutant in task 18. It runs only in the isolated world (ARCHITECTURE.md section 8).
-12. `src/engine/one-shot.ts` (the name is a suggestion): the base sheet text (REWRITE-RULES.md
-    section 10), the inline rules (R41, with the `:where()` of pitfall P36) and the attribute
-    rules (R42), each as a function from a root to CSS text. Both write the attribute text with
-    `cssString` (R51, pitfall P38), skip a value with U+0000 or half a surrogate pair (R51), and
-    write their rule through `gate.wrap`. `applyAll()` of task 13 calls them.
+12. `src/engine/attributes.ts`: the base sheet text (REWRITE-RULES.md section 10), the inline rules
+    (R41, with the `:where()` of pitfall P36) and the attribute rules (R42). Both write the
+    attribute text with `cssString` (R51, pitfall P38), skip a value with U+0000 or half a surrogate
+    pair (R51), and write their rule through `gate.wrap`. `applyAll()` of task 13 calls them.
     Without them checks T14, T14c, T15 and the five T16 cannot pass in M2. M3 and M4 make them
     incremental (observers, the caps of RUNTIME.md section 7).
 13. `tests/browser/inject.ts`: a small bundle that exposes `walk(sheet)` and a one-shot

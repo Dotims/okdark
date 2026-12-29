@@ -33,7 +33,8 @@ D27.
    (dark sections), F02, F03 (forms, tables) and F07 (controls drawn with CSS). Only the grey part
    of the role is open: `B0` and `B1`. Aims: the grey triangle of F07 reaches a contrast of 3, so
    that its waiver can go; grid and table lines do not start to glare; the knob of a switch that
-   is off (limit L13) is looked at in the picture. Regenerate vectors if parameters change.
+   is off (limit L13) is looked at in the picture. It went from 1.27 to 1.48 with the lines for pale
+   greys (DECISIONS.md D52). Write the vectors again if parameters change (COLOR.md, section 9).
    Also measure the candidate of item 6 of that list (R48 falls back to the page background when
    its lookup finds nothing) on F11, F12 and the owner's sites. Adopt it only if the numbers
    improve and no fixture gets worse. It would be a new general rule with its own check.

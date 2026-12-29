@@ -90,13 +90,15 @@ src/
     start                  start-up gate, native detection, status report
     engine                 roots, observers, hints, what is adopted
     sheets, walker, live   from a sheet of the page to its mirror, and the edits after it
+    patch                  a mirror with cascade layers is changed rule by rule
     texts, source-index    texts of sheets, and the shorthands found in them (R25)
     origins                what may be asked for behind the page
     style                  the questions that the world of the page has to answer first
     judge, surface-index   the parser as judge (R52), backgrounds of a sheet (R48)
     attributes, rule-list, drawings, form
                            rules for inline styles, attributes and inline SVG
-    images                 the pictures of a page: which ones, and how they are shown
+    images, written        the pictures of a page: which ones, and how they are shown. And if
+                           dark text of the page lies on one of them
     curtain, native, invert, own, guard, status, messages
     audit                  bundled into its own script, not into the engine
   hook/                    hook
@@ -198,8 +200,8 @@ script, and the hook only matters once page scripts run.
 ## 5. Settings
 
 Stored in `chrome.storage.local` under the key `settings`. Read by the engine at the gate, written
-by popup, options and service worker. A second key, `verdicts`, is described at the end of this
-section.
+by popup, options and service worker. Two more keys, `verdicts` and `chromeFlag`, are described at
+the end of this section. The gate reads all three with one call.
 
 ```ts
 type Mode = 'smart' | 'invert' | 'off';
@@ -272,6 +274,10 @@ type Verdicts = Record<string, { v: 'dark' | 'light'; at: number }>;
 
 At most 500 hosts, the oldest `at` is dropped first. Only the service worker writes this key
 (`verdict.put`, section 7). A first `light` is not stored: a missing entry means the same.
+
+`chromeFlag` is `true` while Chrome's own dark mode for web contents is on (RUNTIME.md, section 2).
+The engine of the top frame finds it out and writes the key when it has changed, and the engines of
+the frames inside read it. It is the only key that the engine writes.
 
 ## 6. Cache (M6)
 
@@ -393,9 +399,12 @@ Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, sectio
   - `verdict.put` uses `sender.origin` like `cache.*`: the hostname of that origin is the key, and
     `v` must be `dark` or `light`. It counts only from the top frame of a tab, and so does `status`,
     which is copied field by field and kept only below 2000 characters.
-- `settings` is readable and writable by the engine (Chrome gives content scripts access to
-  `chrome.storage.local`). A compromised renderer could change settings. That is a nuisance, not a
-  data leak, and it is the price of keeping the service worker off the page-start path.
+- `settings` and the 2 keys next to it are readable and writable by the engine (Chrome gives content
+  scripts access to `chrome.storage.local`). A compromised renderer could change them, so okdark
+  could be switched off or look wrong on every page. That is a nuisance, not a data leak, and it is
+  the price of keeping the service worker off the page-start path. One gap in this is open: the gate
+  does not check that the stored parameters are numbers, and a text there reaches the mirrors of all
+  pages (STATUS.md, "What is open", M3).
 - **Page text in our sheets.** Every sheet we adopt covers a whole document or shadow root. If page
   text could end a string or a block inside it, that text would become rules of ours: CSS injection.
   The author of a style sheet gains nothing by it, but the author of one attribute or one string

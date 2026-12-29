@@ -21,16 +21,16 @@ milestone ends with those numbers.
 
 ## 2. Layers
 
-| Layer     | Tool                                       | What it covers                                                                                                                                                                                                                                                                                                                       | Command                              |
-| --------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| unit      | Vitest, Node                               | core library: colour, value rewriter, shorthand logic, companions, template render, settings, the output gate with `() => false` as the judge, pictures (what a picture is, its new colours, SVG files). The parts of the worker, of the popup and of the harness that need no browser                                               | `pnpm test`                          |
-| browser   | Playwright, injected engine bundle         | walker and mirrors against real CSSOM: the 118 mechanism checks, the judge, the hostile fuzz (8000 cases, seed 1), the gate fuzz (60 000 texts, seed 1), JS versus browser colour equality, the same values as the reference engine on 3 pages, 3600 random edits of live sheets, the hook script, old HTML colours, the cache store | `pnpm test:browser`                  |
-| gate      | Playwright, the engine and its mutants     | the output gate against the browser's parser: the gate fuzz with seeds 1, 2 and 3 and 250 000 texts each, then the mutants                                                                                                                                                                                                           | `pnpm test:gate`                     |
-| e2e       | Playwright with the built extension loaded | the real thing: start-up gate, worker, `css.fetch`, open tabs, back/forward cache, first frames, pictures, light and dark pages of one site, what is asked for and what is not (also beside a second extension that blocks a host), popup and options page (with an accessibility check), and controls of the harness itself         | `pnpm e2e`                           |
-| score     | `harness/`                                 | metrics per fixture, thresholds, report with pictures                                                                                                                                                                                                                                                                                | part of `pnpm e2e`                   |
-| bench     | not built (M6)                             | walk time, recalc time                                                                                                                                                                                                                                                                                                               | `pnpm bench` prints "bench: not yet" |
-| size      | `harness/size.mjs`                         | bytes of `engine.js` and `hook.js` against the budget                                                                                                                                                                                                                                                                                | `pnpm size`                          |
-| live copy | `harness/live.mjs`                         | no test: puts the release build into a browser that is open, see below                                                                                                                                                                                                                                                               | `pnpm live`                          |
+| Layer     | Tool                                       | What it covers                                                                                                                                                                                                                                                                                                                                                                                                 | Command                              |
+| --------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| unit      | Vitest, Node                               | core library: colour, value rewriter, shorthand logic, companions, template render, settings, the output gate with `() => false` as the judge, pictures (what a picture is, its new colours, SVG files). The parts of the worker, of the popup and of the harness that need no browser                                                                                                                         | `pnpm test`                          |
+| browser   | Playwright, injected engine bundle         | walker and mirrors against real CSSOM: the 118 mechanism checks, the judge, the hostile fuzz (8000 cases, seed 1), the gate fuzz (60 000 texts, seed 1), JS versus browser colour equality for every preset, the same values as the reference engine on 3 pages (with the colour formulas of the product, see section 9), 3600 random edits of live sheets, the hook script, old HTML colours, the cache store | `pnpm test:browser`                  |
+| gate      | Playwright, the engine and its mutants     | the output gate against the browser's parser: the gate fuzz with seeds 1, 2 and 3 and 250 000 texts each, then the mutants                                                                                                                                                                                                                                                                                     | `pnpm test:gate`                     |
+| e2e       | Playwright with the built extension loaded | the real thing: start-up gate, worker, `css.fetch`, open tabs, back/forward cache, first frames, how often our sheets have the text of a page laid out again, pictures, light and dark pages of one site, what is asked for and what is not (also beside a second extension that blocks a host), popup and options page (with an accessibility check), and controls of the harness itself                      | `pnpm e2e`                           |
+| score     | `harness/`                                 | metrics per fixture, thresholds, report with pictures                                                                                                                                                                                                                                                                                                                                                          | part of `pnpm e2e`                   |
+| bench     | not built (M6)                             | walk time, recalc time                                                                                                                                                                                                                                                                                                                                                                                         | `pnpm bench` prints "bench: not yet" |
+| size      | `harness/size.mjs`                         | bytes of `engine.js` and `hook.js` against the budget                                                                                                                                                                                                                                                                                                                                                          | `pnpm size`                          |
+| live copy | `harness/live.mjs`                         | no test: puts the release build into a browser that is open, see below                                                                                                                                                                                                                                                                                                                                         | `pnpm live`                          |
 
 `pnpm check` runs typecheck, lint, format check, unit tests, build and size check. Run it before
 every commit. `pnpm e2e` runs before every merge of a feature branch: it makes the test build
@@ -173,7 +173,7 @@ Fixtures are hand written and small. No copied third party CSS beyond what a lic
 
 - `waive` needs a reason and is listed in the report. A waiver is removed when the cause is fixed.
 
-Fixture list. 41 of them exist: 50 pages with their cases, 929 probes. **Not built yet:** F13, F53,
+Fixture list. 41 of them exist: 50 pages with their cases, 931 probes. **Not built yet:** F13, F53,
 F54 and F55.
 
 | Id  | Name                   | Tests                                                                                                                                                                                                                                                                                                                     | From                                  |
@@ -219,7 +219,7 @@ F54 and F55.
 | F57 | base-and-write         | two cases. `base`: `<base href>` and `document.write`. `open`: `document.open` after load                                                                                                                                                                                                                                 | M4                                    |
 | F58 | async-css              | `media="print" onload="this.media='all'"` and `rel=preload` switched to `stylesheet`                                                                                                                                                                                                                                      | M3                                    |
 | F59 | hostile-text           | page text that tries to end a string or a block inside our sheets (REWRITE-RULES.md section 17): the block of checks T46 to T56 of `research/spike/mechanisms.html` as a page. Exact colour probes, listed below                                                                                                          | M4                                    |
-| F60 | text-over-image        | text on a light photo: `background-image`, a shorthand, under a white film of the page, in `::before`, in a `style` attribute, from a variable (R67). A dark photo and photos without text stay                                                                                                                           | M8                                    |
+| F60 | text-over-image        | text on a light photo: `background-image`, a shorthand, under a white film of the page, in `::before`, in a `style` attribute, from a variable, in an `<img>` beside the text, in an empty element behind it (R67). A dark photo, light text on it and a photo without text stay                                          | M8                                    |
 | F61 | dark-ink               | two cases. `page`: dark logos, icons and drawings, see below. `strict`: some of them under a policy that allows pictures of the own host and `data:` only, with elements that come later                                                                                                                                  | M8                                    |
 | F62 | light-bg-image         | light pictures as CSS backgrounds: a texture, tiles (PNG, SVG file, in a `data:` URL), a wide picture, a badge on a gradient, one of another host. 5 icons of a sprite, which have to be seen. A dark bar stays                                                                                                           | M8                                    |
 | F70 | special-documents      | three cases: `text` (`text/plain`), `json`, `image` (a bare image, the engine stays out)                                                                                                                                                                                                                                  | M3                                    |
@@ -236,7 +236,7 @@ One probe has a waiver: the grey triangle of a select (`#888` borders on white),
 4). The mask icon whose colour comes from another class (15.43 before, 1.21 after in the reference
 engine) is solved by R46.
 
-"Switch off: knob on track" passes with 1.27 against a bound of 1.25 (limit L13). Do not lower
+"Switch off: knob on track" passes with 1.48 against a bound of 1.25 (limit L13). Do not lower
 that bound to make room. The page also shows native controls and a multi-colour flag in a `data:`
 URL: they carry no probe and are judged in the side by side picture.
 
@@ -281,9 +281,11 @@ that the ink on it can be seen. What must stay is asked with `same` for `content
   get its picture too, and the page may not see an error (`consoleErrors`). Policies that allow only
   one kind of address for a copy, or none, are in `tests/e2e/images.spec.ts`: a refused kind is an
   error in the console.
+- F60: the `<img>` and the empty element are tied to the text by their position and by nothing in
+  the document or in the style sheet. That is the case of D53 (DECISIONS.md).
 - `flashFrames` is `null` on F60 and F62: reported and not judged. A picture can only be looked at
-  when it is there, and then the browser has already shown it (DECISIONS.md D47). The last run: 2
-  light frames on F60, 5 on F62, 0 on both cases of F61. Other runs had 1 and 4.
+  when it is there, and then the browser has already shown it (DECISIONS.md D47). In the runs so far
+  1 or 2 light frames on F60, 3 to 5 on F62, 0 on both cases of F61.
 - How often a file is asked for, and by whom, is no metric. `tests/e2e/images.spec.ts` and
   `tests/e2e/requests.spec.ts` count the requests at the server.
 
@@ -333,7 +335,7 @@ every pixel in the box of the text. The sample gets the value that a tenth of th
 than, so a small light spot does not count and a light edge does (`contrastOn()` in
 `harness/pixels.mjs`). It is a sample like any other for `below3`, `below45` and `worse`. What
 cannot be measured in that way is no sample: it is counted as `apart`, and the report says "not
-measured". In the last run these were 11 of 1355 texts: 7 options of closed selects, which have no
+measured". In the last run these were 11 of 1359 texts: 7 options of closed selects, which have no
 box, and 4 headings that a gradient gives their colour, which have no ink. A text outside of the
 screenshot and one in a frame inside the page belong here too. "Check this page" in the popup has no
 screenshot and leaves such text out.
@@ -381,8 +383,8 @@ the sheets count.
 
 - `none`: always.
 - `okdark`: the test build. This column is judged.
-- `reference`: optional, the engine of the spike. It runs once, after the page has loaded.
-  `--judge=reference` judges it in place of okdark.
+- `reference`: optional, the engine of the spike with the colours of the product (section 9). It runs
+  once, after the page has loaded. `--judge=reference` judges it in place of okdark.
 - `flag`: Chrome's own force dark (`--enable-features=WebContentsForceDark`), optional column.
 - `darkreader`: optional column, used when `DR_EXT` points to an unpacked copy of Dark Reader.
   Never commit that copy.
@@ -469,9 +471,12 @@ machine before a decision rests on the number.
 ## 9. Tuning tool
 
 `pnpm tune <fixture or URL>` (`harness/tune.mjs`, port of `research/spike/palette-tune.mjs`)
-compares colour parameter sets on one page. It paints with the reference engine, which knows neither
-faint colours (COLOR.md section 4) nor the rules for drawings (REWRITE-RULES.md R43, R44) nor
-pictures (section 18 there). Text on a picture is left out of its table.
+compares colour parameter sets on one page. It takes the rules from the reference engine and the
+colours from the product. `referenceEngine()` in `harness/reference.mjs` puts the formulas of
+`src/core/color` in the place of the old ones, for this tool, for the column `reference` and for the
+test that compares both engines. The rules are older than those of the product: faint colours
+(COLOR.md section 4), drawings (REWRITE-RULES.md R43, R44) and pictures (section 18 there) are
+missing in them. Text on a picture is left out of the table.
 
 - Reads: the page (a fixture id or a URL) and a list of named parameter sets. The defaults of
   COLOR.md are always one of them. The others are given on the command line as JSON, with a name in
@@ -516,4 +521,9 @@ with a bot check (seen: matemaks.pl, pracuj.pl, lingscars.com), which makes a ru
 - A failing threshold is fixed at the cause. Thresholds are not raised to get a green run.
 - A new mechanism comes with a fixture that fails without it.
 - A bug found on a real site is first reproduced in a fixture.
+- An exact colour in an `expect.json` is worked out from the colour on the light page and the
+  formulas of COLOR.md, never copied from what the engine painted. When a formula changes, the old
+  one has to give the old values first. Then the new one gives the new values.
+- `tests/unit/color/vectors.json` is a snapshot of the formulas (COLOR.md, section 9). It is written
+  again only with a change of a formula or a parameter, in the same commit, and its diff is read.
 - Numbers quoted in docs, commits or progress reports come from a run, with the command named.

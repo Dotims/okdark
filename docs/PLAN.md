@@ -93,7 +93,7 @@ edge cases (we answer with the fixture corpus, TESTING.md).
 | `docs/REWRITE-RULES.md`  | how every kind of declaration and at-rule is mirrored                    |
 | `docs/RUNTIME.md`        | page lifecycle: start, gate, sheets, shadow roots, hooks, modes, cache   |
 | `docs/TESTING.md`        | harness, fixtures, metrics, thresholds, commands, machine rules          |
-| `docs/PITFALLS.md`       | traps found in the spike, each with symptom, cause, rule                 |
+| `docs/PITFALLS.md`       | traps found in the spike and later, each with symptom, cause, rule       |
 | `docs/DECISIONS.md`      | decisions with the evidence and the rejected alternatives                |
 | `docs/milestones/M0..M9` | the steps, each with tasks and acceptance checks                         |
 | `research/`              | the spike: reference engine, experiments, measurements, screenshots      |
@@ -140,7 +140,7 @@ Numbers come from the spike (see `research/README.md`). They are limits, not hop
 | MAIN world hook script, minified                  | 2 KB                                                    | spike: about 0.6 KB                                                                                  |
 | Script run on a site that is switched off         | 0                                                       | script not registered                                                                                |
 | First walk of a sheet (no cache)                  | 15 ms per 1000 style rules                              | unoptimised reference: 15 to 60 ms. One page, cold: 12.6 ms without the output gate, 18.6 ms with it |
-| Cached page (render + adopt of its templates)     | 2 times the parse of the page's own CSS text, same run  | adopt alone: 0.46 to 1.31 times on the 9 real pages. Render is designed, not measured                |
+| Cached page (render + adopt of its templates)     | 2 times the parse of the page's own CSS text, same run  | adopt alone: 0.46 to 1.31 times on the 9 real pages. The render is not measured yet                  |
 | Full style recalc with mirrors, vs the page alone | 1.5x                                                    | measured 1.0x with literal mirrors, 1.34x with a relative colour at every use                        |
 | Mirror text of a page                             | 2.5 times its source CSS, summed over the page's sheets | 0.32 to 2.12 times on the 9 real pages                                                               |
 | Work on an idle page                              | none                                                    | no timers, no frame loop                                                                             |
@@ -172,8 +172,8 @@ DECISIONS.md D6.
   follows it in the same block. Its text comes from the sheet's source.
 - **IACVT**: "invalid at computed-value time". What a declaration becomes when a `var()` turns out to
   hold something that does not fit. It then behaves like `unset`.
-- **Gate**: the one asynchronous read of settings and stored verdicts at document start. Nothing is
-  decided before it resolves. The cache answer is not waited for.
+- **Gate**: the one asynchronous read of settings, stored verdicts and the state of Chrome's own dark
+  mode at document start. Nothing is decided before it resolves. The cache answer is not waited for.
 - **Closed text**: page text that a CSS parser, meeting it between two tokens, reads to its end
   and is left where it began: nothing open, nothing closed, no `;` at the top level. Only closed
   text is written into a mirror (REWRITE-RULES.md, section 17).

@@ -420,8 +420,10 @@ keeps it (R43).
 You see: a cover with `!important` and the specificity of `*` is beaten by a page rule like
 `#top .bar { background: #fff !important }`. Why: outside of layers specificity decides. An
 important rule inside a layer beats every important rule outside of layers, whatever its
-specificity. Do: the curtain is in a layer (RUNTIME.md section 3). An important rule in an earlier
-layer of the page and an important inline style still win.
+specificity. Do: a layer is the strongest place for an important rule of ours, but such a sheet may
+not come and go (P97). So the curtain has no layer, and its selector counts as 3 ids (RUNTIME.md
+section 3). A page rule with more ids, an important rule in a layer of the page and an important
+inline style still win.
 
 **P58. A rule in the first cascade layer of the page loses to every other rule.**
 You see: our rule for `bgcolor` beats a page rule in a layer, which an attribute never does. Why: a
@@ -636,8 +638,10 @@ a version of its own for each copy (`harness/live.mjs` writes
 **P93. The browser keeps only the latest 100 reports.**
 You see: a file that the policy of the page has stopped is in no report, although
 `ReportingObserver` is asked with `buffered: true`. Why: the page has caused more than 100 of them,
-and the older ones are gone. Do: when there are 100, ask for nothing that is unknown ("tries nothing
-when the browser has forgotten some of the reports" in `tests/unit/engine/origins.test.ts`).
+and the older ones are gone. Do: when there are 100, take an address that nobody has said anything
+about for stopped. It is not asked for, and nothing waits for it. When the browser loads the file
+after all, its `load` event puts that right ("tries nothing when the browser has forgotten some of
+the reports" in `tests/unit/engine/origins.test.ts`).
 
 **P94. `await` on a promise of the page swallows its `unhandledrejection`.**
 You see: a page calls `replace()` on a sheet that is not constructed, and its listener for unhandled
@@ -658,3 +662,52 @@ You see: a rule of a text that we have parsed ourselves looks as if the page had
 imports. Why: in a document made by `createHTMLDocument()` such a rule has a `styleSheet` object
 too. Do: look at the sheet around the rule. Only one with an owner belongs to the page
 (`isLoadedByPage()` in `src/engine/sheets.ts`).
+
+### Work that the browser does for us
+
+Found while looking for the reason why okdark doubled the layout time of notion.com. Measured in
+Chromium 161, on a page with 1500 rows of text and a font file of its own.
+
+**P97. A sheet with `@layer` that comes or goes has the whole page laid out again.**
+You see: nothing on the page is new, and Chrome computes every style and lays out all of its text
+once more. In a trace the reason is "Fonts changed". Why: the order of the cascade layers can be
+another one now, and Chrome keeps nothing that depends on it, fonts included. What sets it off, and
+what does not:
+
+| Change in the list of a document                                              | Work for Chrome             |
+| ----------------------------------------------------------------------------- | --------------------------- |
+| a sheet with a layer is taken away, also from the end                         | all styles and all text     |
+| a sheet with a layer comes in between two others                              | all styles and all text     |
+| a sheet with a layer gets a new text (`replaceSync()`)                        | all styles and all text     |
+| an `@layer` block is inserted into a sheet that is in the list                | all styles and all text     |
+| a sheet with a layer is added at the very end                                 | only what its rules are for |
+| `insertRule()` into a sheet that has a layer block already, or into the block | only what the rule is for   |
+| any of these without a layer                                                  | only what the rules are for |
+
+Do: no sheet of ours that comes and goes has a layer (the curtain had one). A mirror with layers
+gets no new text: `patch()` in `src/engine/patch.ts` makes it equal to the new one rule by rule, up
+to 200 000 characters. The sheet for attributes has to be in the first layer of the page, so it is
+there as soon as that layer is known, with or without rules. The lists of shadow roots do not
+matter. Not to be avoided: adopted sheets come after those of the page, so a new sheet of the page
+with a layer is always one in between as soon as we have adopted anything. That is one full layout
+for each time such sheets arrive. Test: "the text of a page is not laid out again for our sheets" in
+`tests/e2e/layout.spec.ts`, which counts the layouts in a trace.
+
+**P98. A question for one computed style can have the whole page laid out.**
+You see: one `getComputedStyle()` of ours in an empty `about:blank` frame took 146 ms on notion.com.
+Why: the browser has to know the size of the frame first, so it lays out the page around it. On a
+page with container queries styles depend on sizes, and there every such question needs a layout,
+`document.getAnimations()` too. Do: ask as rarely as possible, and everything at one time. Chrome's
+own dark mode is asked for by the top frame only, which keeps the answer for the frames inside
+(`chromeFlag`, RUNTIME.md section 2).
+
+**P99. `checkVisibility()` without options looks into parts that `content-visibility` skips.**
+You see: a picture far below the view is loaded, even one that the policy of the page has stopped.
+Why: Chrome brings the style of the skipped element up to date to answer, and a new style loads its
+pictures. When our world has asked, the policy of the page is not looked at (P68).
+`getComputedStyle()` does the same. Do: `checkVisibility({ contentVisibilityAuto: true })`, which
+says no for such an element and touches nothing (`isVisible()` in `src/engine/style.ts`). An element
+can be hidden for another reason, though. To tell the two apart, go up to the first element that is
+visible and ask that one for its `content-visibility` (`isSkipped()`). The style of an element
+without a box (`display: none`) loads nothing. Test: "what the browser has not laid out yet is not
+loaded for the extension" in `tests/e2e/requests.spec.ts`.

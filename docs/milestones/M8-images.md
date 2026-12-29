@@ -10,12 +10,13 @@ Seen in the spike:
 3. Images with a white background stay white (charts, product shots).
 
 **Read first.** `docs/REWRITE-RULES.md` section 18, `docs/RUNTIME.md` section 15,
-`docs/DECISIONS.md` D21 and D43 to D50, `docs/ARCHITECTURE.md` section 8.
+`docs/DECISIONS.md` D21, D43 to D50 and D53, `docs/ARCHITECTURE.md` section 8.
 
-**Branches.** `feature/m8-images`, then `fix/m8-requests`.
+**Branches.** `feature/m8-images`, then `fix/m8-requests` and `fix/text-on-pictures`.
 
-**State.** Built on 28.12.2026, commit `bd56090`, and changed on 29.12.2026 after a security review,
-commits `22503e8`, `e22b84d` and `7a4170f` (task 9). The tasks below are written as they were done.
+**State.** Built on 28.12.2026, commit `bd56090`. Changed on 29.12.2026: after a security review,
+commits `22503e8`, `e22b84d` and `7a4170f` (task 9), with its edges in `3bcfcc7`, and for photos
+beside a text, `c886851` (task 5). The tasks below are written as they were done.
 Where the first text of this milestone was wrong, the line begins with "Plan correction", and the
 evidence is in `docs/STATUS.md`, "Plan corrections".
 
@@ -52,11 +53,14 @@ evidence is in `docs/STATUS.md`, "Plan corrections".
    for a photo.
    - Plan correction: a gradient layer in front of the photo moves the positions and sizes that
      other rules give to the layers. `-webkit-cross-fade()` keeps it one layer (DECISIONS.md D46).
-5. **`<img>` photos under text**: not built. 0 of the 28 pages have one (limit L16). Photos of
-   products on a white plate are not built either (limit L17).
+5. **Photos beside a text.** Done on 29.12.2026, `src/engine/written.ts`. First it was left out,
+   because none of the 28 pages had text on an `<img>`. Then one was found: the front page of
+   apple.com. A large picture with dark text of the page on it is darkened now, as an `<img>` and as
+   the background of an element without text (R67, DECISIONS.md D53). What the look does not find is
+   limit L16. Photos of products on a white plate stay as they are (limit L17).
 6. **Setting `processImages`** ("Images" on the options page) switches all of this off, on an open
    page too.
-7. **Fixtures** F60, F61 (two pages) and F62, together 62 probes. Text on a picture is measured from
+7. **Fixtures** F60, F61 (two pages) and F62, together 64 probes. Text on a picture is measured from
    painted pixels now (TESTING.md section 5). Until then such text was only counted.
 8. **Rules for style sheets that the pictures asked for.** Not in the first plan. Real pages turn,
    mix and hide pictures with CSS, and our colours made that wrong:
@@ -70,22 +74,24 @@ evidence is in `docs/STATUS.md`, "Plan corrections".
    the copy of a picture that the page may not read stood where the page can read it. Now the engine
    asks only for what the browser loads for the page itself (DECISIONS.md D49), the page gets no
    copy of such a file (D50, R69), and the size of a picture is read before it is decoded (limit
-   L19). Evidence: `tests/e2e/requests.spec.ts`, `tests/unit/images/size.test.ts`.
+   L19). A readable sheet of another host opens that host too, a full list of reports counts as
+   "stopped", and what the browser has not laid out yet is not asked for (`3bcfcc7`). Evidence:
+   `tests/e2e/requests.spec.ts`, `tests/unit/images/size.test.ts`,
+   `tests/unit/engine/origins.test.ts`.
 
 ## Acceptance
 
 | Check                                                                                                                                                    | Result on 29.12.2026                                                                                                                                                                                                             |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The prevalence table and the decision exist                                                                                                              | yes, STATUS.md, section "Images"                                                                                                                                                                                                 |
-| Each problem that was built has a fixture that passes: `below3` 0 on F60, the logo of F61 visible in painted pixels, `lightShare` of F62 under its limit | yes. F60 89.07% light before, 0% after, `below3` 0. F61/page 88.06% and 0.08%, F61/strict 99.82% and 0.10%, F62 99.02% and 0.11%. All 62 probes pass                                                                             |
-| No earlier fixture regresses                                                                                                                             | yes: all 50 pages pass (STATUS.md, "Test runs")                                                                                                                                                                                  |
+| Each problem that was built has a fixture that passes: `below3` 0 on F60, the logo of F61 visible in painted pixels, `lightShare` of F62 under its limit | yes. F60 90.47% light before, 0% after, `below3` 0. F61/page 88.06% and 0.08%, F61/strict 99.82% and 0.10%, F62 99.02% and 0.11%. All 64 probes pass                                                                             |
+| No earlier fixture regresses                                                                                                                             | yes: 49 of 50 pages pass, and F47 is over its time limit with the build from before these changes too (STATUS.md, "Test runs")                                                                                                   |
 | At most one request for each address and session, none when `processImages` is off                                                                       | yes: "a file of the page is not loaded again, one of another host once" and "with the switch off nothing is asked for and nothing is changed" in `tests/e2e/images.spec.ts`. The browser's own request for the page comes on top |
 | What could not be proven is left out and listed as a limit                                                                                               | yes: limits L16, L17 and L19 to L35 in REWRITE-RULES.md                                                                                                                                                                          |
 
 Open: the engine is further over its size budget than before (STATUS.md, open question 1), and on
 real pages with more than 5000 rules it works for 0.4 to 1.8 s on a busy machine, on every visit,
-because nothing is kept yet (M6). What is not right yet at the edges of task 9 is in STATUS.md,
-"What is open".
+because nothing is kept yet (M6).
 
 ## Report to the owner
 

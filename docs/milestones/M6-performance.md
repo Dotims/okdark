@@ -114,7 +114,9 @@ other `bench-*.mjs`.
    `src/core/rewrite/gate.ts` or `src/engine/judge.ts` runs `pnpm test:gate`, and a new case in
    `sure()` comes with a fixed row and a mutant (TESTING.md section 2).
 
-3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine.
+3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine. Known to be
+   longer: 2600 new inline colours at once take 0.8 to 1.3 s in one task (29.12.2026, a busy
+   laptop).
 4. **Cache** (RUNTIME.md section 12, ARCHITECTURE.md section 6): IndexedDB store in the service
    worker, `cache.get` and `cache.put` keyed by `sender.origin`, fingerprints, template render
    from cache, blocked sheets from cache without curtain, revalidation in idle slices, the last
@@ -133,14 +135,14 @@ other `bench-*.mjs`.
    What a cached visit costs. It skips the CSSOM walk and pays render + adopt. Adopt alone, the
    parse of the finished mirrors, takes 0.46 to 1.31 times the parse of the page's own CSS text
    on the 9 real pages (**verified**), so on a page built from variables a repeat visit costs
-   about one more parse of the page's CSS. Render is **designed**, not built: its share is not
+   about one more parse of the page's CSS. The render exists (`makeRender()`), but its share is not
    measured. The budget is render + adopt at most 2 times the parse of the page's own CSS text,
    both timed in the same run (TESTING.md section 8). If that cannot be met on a real page, stop:
    it is a plan correction for the owner, because it changes a budget. Do not weaken the check.
 
-   The limits are settled (RUNTIME.md section 12, **designed**): 16 MB of template text for one
-   origin, which then loses its oldest entries first, and 256 MB for the whole store, which then
-   loses whole origins, the oldest first. They rest on one expectation that is not measured: a
+   The limits are settled and built into the worker (RUNTIME.md section 12): 16 MB of template text
+   for one origin, which then loses its oldest entries first, and 256 MB for the whole store, which
+   then loses whole origins, the oldest first. They rest on one expectation that is not measured: a
    template is about the size of its mirror. So before the engine uses the store, measure the
    template text of the bench pages. If the 2 limits are off, correct them by a plan correction in
    `docs/STATUS.md`. This is a check of settled numbers, not an open design.
@@ -159,11 +161,16 @@ other `bench-*.mjs`.
 7. **Real pages.** Run `pnpm sites` (it exists since M3) on the owner's list before and after,
    record walk time and cached time per page. Its report gains the 2 page ratios of TESTING.md
    section 8 here.
-8. **Layout and first paint.** This is the next item. On notion.com the browser needs more layout
-   with okdark, and the first paint comes later: layout 567 ms without and 1471 ms with it, style
-   614 and 900 ms, first paint after 696 and 1388 ms (29.12.2026, medians of 3, a busy laptop,
-   STATUS.md, "Cost"). More work with styles is expected. More layout is not, because a mirror
-   changes no size. The cause is not known yet: find it in a trace before anything is changed.
+8. **Layout and first paint.** Not in the first plan. With okdark notion.com needed 1471 ms of
+   layout and 567 without it, and its first paint came after 1388 ms and 696 without it (29.12.2026,
+   medians of 3, a busy laptop, STATUS.md, "Cost").
+   - **Layout: done** (`3bcfcc7`). A trace showed the cause. Our sheets with cascade layers came and
+     went, and each time Chrome laid out the whole text again (PITFALLS.md P97 and P98, DECISIONS.md
+     D54). `tests/e2e/layout.spec.ts` allows 2 layouts of the whole text on a page with layers and a
+     font of its own. On notion.com 2 are left, both from sheets with layers that the page adds
+     late. The times above were not measured again yet.
+   - **First paint: open.** It waits for the first walk, 39 sheets on notion.com. The cache of task
+     4 takes that away from the second visit on. For the first visit there are only tasks 2 and 3.
 
 ## Acceptance
 
