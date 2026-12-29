@@ -14,11 +14,14 @@ export function random(seed) {
   };
 }
 
+/** Colours whose channels are at least `from` and less than `from + range`. */
+export const colours = (next) => (from, range) =>
+  `#${[0, 0, 0].map(() => (from + Math.floor(next() * range)).toString(16).padStart(2, '0')).join('')}`;
+
 const next = random(54);
+const colour = colours(next);
 const below = (n) => Math.floor(next() * n);
 const pick = (list) => list[below(list.length)];
-const colour = (from, range) =>
-  `#${[0, 0, 0].map(() => (from + below(range)).toString(16).padStart(2, '0')).join('')}`;
 
 const HUES = 'neutral blue green yellow orange red purple pink coral teal'.split(' ');
 const USES = 'accent success attention severe danger open closed done sponsors default'.split(' ');
