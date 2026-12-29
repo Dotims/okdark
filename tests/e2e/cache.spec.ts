@@ -184,7 +184,7 @@ test('a hidden sheet that has changed is walked when its text is there', async (
 });
 
 test('a long text in the page is kept at once, for all pages in the same folder', async () => {
-  const many = Array.from({ length: 12 }, (_, i) => sheet('#fff').replaceAll(' {', `.x${i} {`));
+  const many = Array.from({ length: 40 }, (_, i) => sheet('#fff').replaceAll(' {', `.x${i} {`));
   const text = `${many.join('\n')} #a { background: #fff url(dot.png) }`;
   const late = '<link rel="stylesheet" href="late.css"><script>0</script>';
   own['/late.css'] = { body: '#b { color: red }' };

@@ -116,12 +116,12 @@ test('a colour that comes or goes beside a moving part is followed', async () =>
 
 test('a box that gets thin turns into a line and back', async () => {
   const page = await open(
-    '<p id="a" style="background-color: #dddddd; height: 90px; opacity: 1;">a</p>',
+    '<p id="a" style="background-color: #bbbbbb; height: 90px; opacity: 1;">a</p>',
   );
   const step = 'element.style.height = `${[90, 60, 2, 1, 40][i]}px`';
   const seen = await animate(page, 5, '#a', 'background-color', step);
-  expect(seen).toEqual([out('bg', '#dddddd'), out('bd', '#dddddd')]);
-  expect(await styleOf(page, '#a', 'background-color')).toBe(out('bg', '#dddddd'));
+  expect(seen).toEqual([out('bg', '#bbbbbb'), out('bd', '#bbbbbb')]);
+  expect(await styleOf(page, '#a', 'background-color')).toBe(out('bg', '#bbbbbb'));
 });
 
 test('a property that comes twice in a style is not mistaken for its first value', async () => {

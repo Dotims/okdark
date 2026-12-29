@@ -220,11 +220,15 @@ test.describe('popup', () => {
     const gaps = times.slice(1).map((time, i) => time - times[i]!);
     expect(gaps.length).toBeGreaterThan(2);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(99);
-    const { A } = await stored('params');
-    expect(A).toBeLessThan(0.08);
     expect(await readout(popup).textContent()).toBe(shown);
-    const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
-    expect(shown).toBe(`#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`);
+    // the last write is on its way for as long as the disk takes
+    const storedGrey = async () => {
+      const { A } = await stored('params');
+      const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
+      return `#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`;
+    };
+    await expect.poll(storedGrey).toBe(shown);
+    expect(shown).toBe('#000000');
   });
 
   test('names the parent domain a rule belongs to and can set one host apart', async () => {
