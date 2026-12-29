@@ -227,8 +227,67 @@ describe('special cases', () => {
   });
 
   it('shadows are backgrounds (R28)', () => {
-    expect(mirror({ 'box-shadow': 'inset 0 0 0 1px #fff' })).toEqual({
-      'box-shadow': `inset 0 0 0 1px ${WHITE}`,
+    expect(mirror({ 'box-shadow': 'inset 0 0 2px 1px #fff' })).toEqual({
+      'box-shadow': `inset 0 0 2px 1px ${WHITE}`,
+    });
+  });
+
+  describe('a thin shadow without blur is a line (R28)', () => {
+    const FAINT = 'rgba(0, 0, 0, 0.1)';
+    const LINE = literal(FAINT, 'bd');
+    const shadow = (value: string, more: Record<string, string> = {}, options = {}) =>
+      mirror({ ...more, 'box-shadow': value }, options)['box-shadow'];
+
+    it('around a box or along one side of it, beside shadows that stay', () => {
+      expect(LINE).toBe('rgba(213, 213, 213, 0.1)');
+      const lift = 'rgba(0, 0, 0, 0.2) 0px 1px 2px 0px';
+      expect(shadow(`${FAINT} 0px 0px 0px 1px, ${lift}`)).toBe(`${LINE} 0px 0px 0px 1px, ${lift}`);
+      expect(shadow(`${FAINT} 0px -1px 0px 0px inset`)).toBe(`${LINE} 0px -1px 0px 0px inset`);
+      expect(shadow('#fff 0px 0px 0px 2px')).toBe(`${literal('#fff', 'bd')} 0px 0px 0px 2px`);
+    });
+
+    it('not when it is wide, or when nothing is drawn', () => {
+      for (const same of [
+        `${FAINT} 0px 0px 0px 9999px`,
+        `${FAINT} 6px 6px 0px 0px`,
+        `${FAINT} 0px 0px 0px 100vmax`,
+        'rgba(0, 0, 0, 0) 0px 0px 0px 0px, 0 0 rgba(0, 0, 0, 0)',
+      ]) {
+        expect(shadow(same)).toBe(same);
+      }
+      expect(shadow('#fff 0px 0px 0px 30px inset')).toBe(`${WHITE} 0px 0px 0px 30px inset`);
+    });
+
+    it('with variables in it', () => {
+      const line = 'var(--c--dmbd, var(--c))';
+      for (const [before, after = ''] of [
+        ['inset 0 0 0 1px '],
+        ['0 0 0 calc(1px + var(--w2)) ', '', 'var(--w2--dmbd, var(--w2))'],
+        ['0 0 0 max(1px, .0625rem) '],
+        ['0 -1px '],
+        ['0 1px 0 ', ' inset'],
+      ]) {
+        const made = shadow(`${before}var(--c)${after}`)!;
+        expect(made.startsWith(before!.split('var')[0]!), made).toBe(true);
+        expect(made.endsWith(line + after), made).toBe(true);
+      }
+      expect(shadow('0 0 0 var(--w) var(--c)')).toBe(`0 0 0 var(--w--dmbd, var(--w)) ${line}`);
+      const blurred = '0 0 var(--b--dmbg, var(--b)) var(--c--dmbg, var(--c))';
+      expect(shadow('0 0 var(--b) var(--c)')).toBe(blurred);
+    });
+
+    it('what it is drawn on counts, like for a border (R47)', () => {
+      const shade = 'rgba(0, 0, 0, 0.25) 0px -2px 0px 0px inset';
+      expect(shadow(shade, { 'background-color': '#2563eb' })).toBe(shade);
+      expect(shadow(shade, { 'background-color': '#fff' })).not.toBe(shade);
+      const own = { 'background-color': '#fff', color: '#0969da' };
+      const ink = `${literal('#0969da', 'fg')} 0px 0px 0px 1px inset`;
+      expect(shadow('#0969da 0px 0px 0px 1px inset', own)).toBe(ink);
+      // around the box it is on what is around the box
+      const ring = `${FAINT} 0px 0px 0px 1px`;
+      expect(shadow(ring, { 'background-color': '#111' })).toBe(`${LINE} 0px 0px 0px 1px`);
+      const night = { selector: '.a .b', surfaces: { '.a': '#111' } };
+      expect(shadow(ring, {}, night)).toBe(ring);
     });
   });
 

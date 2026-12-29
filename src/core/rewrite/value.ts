@@ -14,6 +14,8 @@ export type Rewrite = {
   absolutize?: Absolutize | undefined;
   /** The value of background-image: a top level var() may hold an image (R14). */
   image?: boolean;
+  /** Its colours are no part of a fade, although they sit inside a larger value. */
+  isSolid?: boolean;
   /** Its icons lie on a surface in the colour of the text (R45). */
   onInk?: boolean | undefined;
   /** Set when a colour, a var() or an icon was found. */
@@ -55,11 +57,13 @@ export function rewriteValue(text: string, ctx: Rewrite, depth = 0): string {
   }
 }
 
+const isFade = ({ mode, isSolid }: Rewrite) => mode === 'struct' && !isSolid;
+
 function literal(text: string, ctx: Rewrite): string | null {
   const color = parseColor(text);
   if (!color) return null;
   ctx.changed = true;
-  const isFading = ctx.mode === 'struct' && ctx.role !== 'fg' && color[3] < FAINT;
+  const isFading = isFade(ctx) && ctx.role !== 'fg' && color[3] < FAINT;
   return (isFading ? stopSlot : literalSlot)(ctx.role, text);
 }
 
@@ -81,7 +85,7 @@ function rewriteCall(name: string, inner: string, full: string, ctx: Rewrite, de
   const alpha = ALPHA_VAR.exec(full);
   const color = alpha && `rgb(${alpha[1]} ${alpha[2]} ${alpha[3]})`;
   if (color && parseColor(color)) return alphaSlot(ctx.role, color, alpha[4]!);
-  return dynamicSlot(ctx.role, full, ctx.mode === 'struct');
+  return dynamicSlot(ctx.role, full, isFade(ctx));
 }
 
 function rewriteVar(inner: string, ctx: Rewrite, depth: number): string {
