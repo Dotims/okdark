@@ -454,6 +454,34 @@ test('a page with a dark theme for a dark system: the same on every visit, and n
   await page.close();
 });
 
+test('a light page whose colours change slowly is light, and turns dark in one step', async () => {
+  const save = (sites: object) =>
+    ext.worker.evaluate((settings) => chrome.storage.local.set({ settings }), {
+      ...DEFAULT_SETTINGS,
+      sites,
+    });
+  // right after the installation the worker writes the settings itself
+  const scripts = () => ext.worker.evaluate(() => chrome.scripting.getRegisteredContentScripts());
+  await expect.poll(async () => (await scripts()).length).toBe(2);
+  await save({ 'inbox.test': { mode: 'off' } });
+  const page = await ext.context.newPage();
+  await page.goto(at('inbox.test', 'F25-keyframes/', fixtures));
+  // before the first paint no transition starts
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length);
+  await page.evaluate(record);
+  await save({});
+  await expect.poll(ground(page)).toBe(darkOf('#f6f7f9'));
+  await page.waitForTimeout(500);
+  const seen = await page.evaluate(() => window.shown.map(({ ground }) => ground));
+  // it can be covered in between
+  const changes = seen.filter(
+    (ground, i) => ground !== seen[i - 1] && ground !== 'rgb(18, 18, 18)',
+  );
+  expect(changes).toEqual(['rgb(246, 247, 249)', darkOf('#f6f7f9')]);
+  expect((await engineSettled(page))!.status).toMatchObject({ native: false, verdict: 'light' });
+  await page.close();
+});
+
 test('a page that switches its own theme: the state follows within a second', async () => {
   const page = await ext.context.newPage();
   await page.goto(at('board.test', 'F53-theme-toggle/', fixtures));
