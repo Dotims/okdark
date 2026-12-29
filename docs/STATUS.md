@@ -10,7 +10,7 @@ Read this first in every session. Update it last, in the same branch as the work
   and the texts for the store.
 - **Next:** M9. What was left out of this version on the owner's word is listed in "What is open".
 - **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `74132c7`.
+  `f3b680a`.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`. Since
   29.12.2026, 22:47, it is `e8559cb` (version 0.1.1229.2247). The looks in turns (`81e90cb`) and
@@ -171,15 +171,16 @@ By milestone:
 - **M8.** All limits of REWRITE-RULES.md for pictures are accepted. L26 is small since `1624413`:
   pictures follow the preset. The 3 points that were open here after the security review are solved
   in `3bcfcc7`, each with a test.
-- **M9.** The name and the look wait for the owner. The version becomes 1.0.0, and the tag waits for
-  the merge into `main`. Also open: a full run on a clean clone, the pictures for the store, and
-  what STORE.md, section 8, leaves to the owner: where the privacy text stands, and a notice at the
-  first start. The keys of the cache hold the address of a style sheet, and for a `<style>` the site
-  or a folder of it (`idOf()` in `src/engine/sheets.ts`): a hash would do as well, and the privacy
-  text would be shorter. A page for the first start is not built (STORE.md, section 8). For its
-  security part: the last review by a second reader was about the pictures and what came before
-  them. The cache (`src/engine/cache.ts`, `src/background/cache-db.ts`) and the rules for parts of a
-  `style` text (`src/engine/inline.ts`) are newer and still need one before a release.
+- **M9.** The name and the look wait for the owner. The version is 1.0.0 (`f3b680a`), and the tag
+  waits for the merge into `main`. Also open: a full run on a clean clone, the pictures for the
+  store, and what STORE.md, section 8, leaves to the owner: where the privacy text stands, and a
+  notice at the first start. The keys of the cache hold the address of a style sheet, and for a
+  `<style>` the site or a folder of it (`idOf()` in `src/engine/sheets.ts`): a hash would do as
+  well, and the privacy text would be shorter. A page for the first start is not built (STORE.md,
+  section 8). For its security part: the last review by a second reader was about the pictures and
+  what came before them. The cache (`src/engine/cache.ts`, `src/background/cache-db.ts`) and the
+  rules for parts of a `style` text (`src/engine/inline.ts`) are newer and still need one before a
+  release.
 - **Never tested, in any milestone:** a page that Chrome really prerenders, the look of the toolbar
   icon, and a real key press for the shortcuts.
   One white frame that was seen in some runs of F12 is most probably explained and gone with
@@ -1485,5 +1486,5 @@ evidence (command and output), and which doc was fixed.
 - 29.12.2026. The last changes of this version: the page's own pictures go back when the picture
   below them changes, `c80119b`. Colours that script moves restyle one element and not the page
   where every rule is dear, `eb019b3`. `pnpm quick`, `8f4ce49`. The owner wants it finished with
-  fewer tests: what was left out is in "What is open". All docs brought in line with the code of
-  `74132c7`.
+  fewer tests: what was left out is in "What is open". The version is 1.0.0, `f3b680a`. All docs
+  brought in line with the code of `f3b680a`.

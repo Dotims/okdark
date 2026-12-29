@@ -8,7 +8,7 @@
 
 ## State
 
-On 29.12.2026, in the code of `74132c7`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is open".
 
 | Task                    | State                                                                                                                                                                                           | Code and tests                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -17,7 +17,7 @@ On 29.12.2026, in the code of `74132c7`. What is left to do: STATUS.md, "What is
 | 3 full run              | `bb324bf`, 29.12.2026, on the laptop: red in F47, in one page test that is repaired since, and in 14 rows of the bench. A clean clone was left out for this version (STATUS.md, "What is open") |                                                                  |
 | 4 README                | written. Its picture shows the product                                                                                                                                                          | `README.md`, `harness/readme.mjs`                                |
 | 5 store material        | the texts are written, with the way through the dashboard and what each sentence rests on. The pictures are in work on `feature/new-look`, and STORE.md, section 8, waits for the owner         | [`docs/STORE.md`](../STORE.md)                                   |
-| 6 version, package, tag | the check of the package is built (`9946f1a`). The version becomes 1.0.0, the tag waits for the merge into `main`                                                                               | `pnpm release`: `harness/release.mjs`, `tests/e2e/smoke.spec.ts` |
+| 6 version, package, tag | the check of the package is built (`9946f1a`). The version is 1.0.0 (`f3b680a`), the tag waits for the merge into `main`                                                                        | `pnpm release`: `harness/release.mjs`, `tests/e2e/smoke.spec.ts` |
 | 7 going public          | waits for the owner                                                                                                                                                                             |                                                                  |
 
 ## Tasks
