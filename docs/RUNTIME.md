@@ -1410,6 +1410,8 @@ never while the curtain is down.
   comes later (PITFALLS.md P108).
 - **Everything** too when a photo or a dark part that had no opacity gets it: its ground is one only
   from then on. The end of the transition or of the animation tells (`waitForLight()`).
+  `transitionend` does not leave a shadow root, so in a component such a photo is found only by a
+  later look.
 - **Some of it** in between. After such a look other classes, and changes around a ground, lead to
   the next one only after a rest of 20 times as long as it took. A dark part that script gives
   another colour in every frame would stop the page without that:
@@ -1422,12 +1424,19 @@ never while the curtain is down.
     for a strong colour, R73, R77 to R79). Such names are noted (`pin()`), and when the element is
     in a button the button is looked at. When there is no rest it happens before the next paint, so
     nobody sees the colours in between (PITFALLS.md P160);
+  - an element that loses a class, when a selector of ours names it for a ground or for a step
+    between: the rule does not fit any more. These names are noted too (`loose` in
+    `src/engine/places.ts`). A class that is only added changes nothing there;
   - a ground with rules for what is on it, when it paints something else than before, with all that
     is in it, components too (`reviewGrounds()`). What changes it can be far away: a class, a
     `data-theme` or a variable in a `style`. So all attributes of the ground and of everything that
-    it is in are watched. When the ground changes slowly the end of the transition counts. After
-    changes that meant nothing to any ground there is a pause of 50 ms, and twice as long each time,
-    up to 1 s: some pages move something all the time;
+    it is in are watched. When the ground changes slowly, the colour at the end of its transition
+    counts. After changes that meant nothing to any ground there is a pause of 50 ms, and twice as
+    long each time, up to 1 s: some pages move something all the time;
+  - a part that turned dark with us and has something on it that did too, when script gives it a
+    dark colour of its own: what is on it gets the colours of the page back. It is watched like the
+    grounds above (`watchLight()`). The walk has the answers already, so it costs no question about
+    styles;
   - what was out of view, once 60% of it is in view (`IntersectionObserver`), and parts that were
     not shown at all, a closed menu or the next slide, as soon as something of them is.
 
@@ -1448,7 +1457,8 @@ P103).
 | hidden ones of a kind that are waited for                 | 3                                                                                                                                                                                                 |
 | what is waited for at a time                              | 300 elements out of view and 100 parts that are not shown                                                                                                                                         |
 | photos and dark parts without opacity that are waited for | 50, each of them once                                                                                                                                                                             |
-| names with their classes that are noted                   | 5000. Above that they are forgotten, and the list begins again                                                                                                                                    |
+| names with their classes that are noted                   | 5000 in each of the 2 lists. Above that they are forgotten, and the list begins again                                                                                                             |
+| parts that turned dark and are watched                    | none is added once 500 grounds are watched                                                                                                                                                        |
 | the box of a button                                       | 8 to 100 px high, up to 520 px wide                                                                                                                                                               |
 | elements in a button that keeps its colours               | 30                                                                                                                                                                                                |
 | a label or a dot                                          | up to 72 px high and 19 200 square px large, or up to 4 px thin, with at most 8 elements in it                                                                                                    |
@@ -1456,6 +1466,9 @@ P103).
 | names in a selector                                       | 4 steps up, 8 classes for each                                                                                                                                                                    |
 | the class text that a selector may hold                   | 2000 characters                                                                                                                                                                                   |
 | rules in one root                                         | 500. Above that a look takes out those whose elements the page has removed (`dropOld()`), and searches for 50 at most. When that is done the limit is twice the number that is left, at least 500 |
+
+What changes no attribute is not noticed: a switch between day and night in CSS alone, and a media
+query when the window gets narrower (limit L51).
 
 In a test build `looks` in the probe counts the looks and how long they took (TESTING.md, section
 5). What they cost on real pages: STATUS.md, "Cost".

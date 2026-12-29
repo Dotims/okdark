@@ -1132,8 +1132,10 @@ seen on a page.
 You see: the yellow button of a shop turns brown when it is pressed. Why: the rule that keeps it is
 for `a[class="btn yellow"]`, and script adds a class for the press. Do: note which names stand in
 such rules, and look at an element whose class was one of them, before the next paint if no such
-look was just made (`pin()` in `src/engine/keep.ts`). Test: "a button or a line that script gives
-one more class" in `tests/e2e/keep.spec.ts`.
+look was just made (`pin()` in `src/engine/keep.ts`). The other way round it is the same: a rule for
+what is on `.dark.loading` is gone when `loading` goes, so the names in such paths are noted as well
+(`loose` in `src/engine/places.ts`). Tests: "a button or a line that script gives one more class"
+and "a dark part that loses one of its classes" in `tests/e2e/keep.spec.ts`.
 
 **P161. A look right after our own sheets reads the start of a fade.**
 You see: the white button on a dark header stays dark, on some loads and not on others. Why: our

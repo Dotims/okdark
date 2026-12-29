@@ -11,7 +11,7 @@ options page, his site list imported, hotkeys.
 
 ## State
 
-On 29.12.2026, in the code of `f469092`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `bb324bf`. What is left to do: STATUS.md, "What is open".
 
 | Task                   | State                                                                                                                                       | Code and tests                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
