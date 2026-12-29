@@ -107,6 +107,15 @@ function wasAsDark(text: string): Answer {
   return answer;
 }
 
+/** The colour that a ground had on the page, as far as that is known: a strong one gets darker. */
+export function pageColorOf({ element, rgb }: Ground): Rgb {
+  const text = element ? getComputedStyle(element).backgroundColor : '';
+  const lightness = parseColor(text)?.[0] ?? 0;
+  const sources = text.startsWith('rgb') ? currentRender().sourcesOf('bg', text, []) : [];
+  const same = sources.map(parseColor).find((one) => Math.abs(one![0] - lightness) < 0.06);
+  return same ? rgbOf(same) : rgb;
+}
+
 /** The same for all colours of a background. `ink`: the text on it tells when they do not. */
 export function isAsBefore(texts: string[], ink: string): boolean | null {
   const [first = null, ...others] = new Set(texts.map(wasAsDark));

@@ -1,6 +1,7 @@
 import { contrast, over, type Rgb, rgbOf } from '../core/color/contrast.ts';
 import { type Color, parseColor } from '../core/color/parse.ts';
 import { printColor, type Role } from '../core/color/roles.ts';
+import { TURNS } from '../core/rewrite/filters.ts';
 import { real } from './form.ts';
 import {
   boxOf,
@@ -18,7 +19,7 @@ import {
 } from './grounds.ts';
 import { changeOf } from './images.ts';
 import { currentRender } from './sheets.ts';
-import { isSkipped } from './style.ts';
+import { isSkipped, parentOf } from './style.ts';
 
 // What a page draws on a ground that stays (docs/RUNTIME.md section 16): lines, dots, labels and
 // logos. It has the right colours for that ground, and a light line would go dark on it.
@@ -142,6 +143,13 @@ function isFaint(drawing: Element, { rgb }: Ground): boolean {
   return count > 0;
 }
 
+/** All colours that a shape is drawn with now. */
+export function colorsIn({ form, element }: Shape): string[] {
+  if (element.localName === 'svg') return [...paintsOf(element)];
+  const style = getComputedStyle(element, form.startsWith('::') ? form : null);
+  return [style.backgroundColor, ...linesOf(style).map(([, color]) => color), ...colorsOf(style)];
+}
+
 // ---- pictures ----
 
 type Part = readonly [part: Picture['part'], style: CSSStyleDeclaration];
@@ -239,10 +247,14 @@ export function shapesIn(kinds: Kind[], { isButton, wait }: Page): Shape[] {
       return place;
     };
     const add = (form: Form, at: Omit<Shape, 'form'> | null) => at && shapes.push({ form, ...at });
+    // what the page turns around with a filter has the other lightness from us, without the filter
+    const isTurnedAround = (one: Element | null = element) =>
+      !!one && getComputedStyle(one).getPropertyValue(TURNS) !== '';
 
     if (name === 'svg') {
       if (isOn) {
-        if (below() && [...paintsOf(element)].some(isOurs)) add('whole', below());
+        if (!isTurnedAround() && below() && [...paintsOf(element)].some(isOurs))
+          add('whole', below());
       } else if (outer.isKept === false && isFaint(element, outer)) {
         add('faint', { element, ground: outer });
       }
@@ -260,12 +272,13 @@ export function shapesIn(kinds: Kind[], { isButton, wait }: Page): Shape[] {
     const isFilled = name !== 'img' && !!solid(style.backgroundColor);
     const mayShow = isFilled ? paint?.isKept : isOn;
     const pictures = mayShow ? picturesOf(kind, [['', style], ...parts]) : [];
-    if (pictures.length) {
+    // its own filter is given back with it, not the one of what it is in
+    if (pictures.length && !isTurnedAround(parentOf(element))) {
       const at = isFilled ? { element, ground: paint! } : below();
       if (at) for (const picture of pictures) shapes.push({ form: 'picture', ...at, picture });
       if (name === 'img') continue;
     }
-    if (style.colorScheme === 'light') continue;
+    if (style.colorScheme === 'light' || isTurnedAround()) continue;
     const plate = isTurned(style, paint)
       ? style
       : paint

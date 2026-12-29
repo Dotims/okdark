@@ -318,12 +318,17 @@ test('buttons that script adds, also in a shadow root', async () => {
 for (const gap of [0, 3000]) {
   test(`a button that comes into a dark part leaves the one in a light part ${gap}px below alone`, async () => {
     const cta = '<a href="#" class="btn white cta">x</a>';
-    const page = await open(`<section class="band" style="background: #0b1f3a"></section>
+    const page = await open(
+      `<section class="band" style="background: #0b1f3a"></section>
       <div style="height: ${gap}px"></div>
-      <section class="band light" style="background: #f4f6fa">${cta}</section>`);
+      <section class="band light" style="background: #f4f6fa">${cta}</section>`,
+      '.band { padding: 12px }',
+    );
     const light = () => look(page, '.light .cta');
     const ours = [SURFACE, out('fg', '#111111')];
     await expect.poll(light).toEqual(ours);
+    // after the look at everything
+    await page.waitForTimeout(400);
     await page.evaluate((html) => (document.querySelector('.band')!.innerHTML = html), cta);
     await page.waitForTimeout(400);
     expect(await light()).toEqual(ours);
@@ -361,7 +366,7 @@ test('components with the same selectors, when the ground in all of them changes
 
 for (const name of ['grows', 'is cut'] as const) {
   test(`an endless list that ${name}, where every row has a class of its own`, async () => {
-    const page = await open('<section class="dark"></section>');
+    const page = await open('<section class="dark"></section>', 'article { padding: 6px }');
     await page.evaluate(async (isCut) => {
       const list = document.querySelector('section')!;
       for (let i = 0; i < 900; i += 20) {
@@ -600,6 +605,46 @@ test('a slider that goes on', async () => {
     second!.classList.add('now');
   });
   await expect.poll(dots).toEqual([none, WHITE, none]);
+  await page.close();
+});
+
+test('a drawing that the page turns around with a filter', async () => {
+  const drawing = '<svg class="turn" width="24" height="24"><path d="M2 2h20v20H2z"/></svg>';
+  const page = await open(
+    `<section class="dark row" id="it">${drawing}<b class="turn">${drawing.replace('turn', '')}</b>
+      <b class="tag white">x</b></section>`,
+    `${DRAWN} .turn { filter: invert(100%) }`,
+  );
+  await expect.poll(() => look(page, '#it .tag')).toEqual([WHITE, INK]);
+  // light, and not turned
+  for (const path of ['#it > svg path', '#it b path']) {
+    expect(await styleOf(page, path, 'fill')).toBe(WHITE);
+  }
+  for (const part of ['#it > svg', '#it b'])
+    expect(await styleOf(page, part, 'filter')).toBe('none');
+  await page.close();
+});
+
+test('a dark mark on a strong colour that is a little darker with us', async () => {
+  const page = await open(
+    `<i class="box"></i><i class="box light"></i>`,
+    `.box { display: block; position: relative; width: 30px; height: 30px; background: #0d6efd }
+     .box { border: 2px solid #333 }
+     .box::after { content: ''; position: absolute; inset: 8px; border-bottom: 2px solid #333;
+       transform: rotate(45deg) }
+     .light::after { border-color: #fff }`,
+  );
+  const mark = (selector: string) =>
+    page.evaluate(
+      (selector) =>
+        getComputedStyle(document.querySelector(selector)!, '::after').borderBottomColor,
+      selector,
+    );
+  const marks = async () => [await mark('.box'), await mark('.light')];
+  const right = [out('fg', '#333333'), WHITE];
+  await expect.poll(marks).toEqual(right);
+  await page.waitForTimeout(300);
+  expect(await marks()).toEqual(right);
   await page.close();
 });
 

@@ -146,7 +146,7 @@
   "F42": {
     "none": {"lightShare":0.9149,"consoleErrors":0,"samples":22,"under45":1,"under3":1},
     "reference": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0},
-    "okdark": {"lightShare":0,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
+    "okdark": {"lightShare":0.0062,"consoleErrors":0,"below3":0,"below45":0,"worse":0,"probes":0,"domDiff":0,"failed":0,"lost":0,"unscoped":0,"unclosed":0,"asked":0,"flashFrames":0}
   },
   "F43": {
     "none": {"lightShare":0.9862,"consoleErrors":0,"samples":9,"under45":0,"under3":0},

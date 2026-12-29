@@ -6,6 +6,7 @@ import type { Gate } from '../core/rewrite/gate.ts';
 import { literalSlot } from '../core/template/slots.ts';
 import { isCovering } from './curtain.ts';
 import {
+  colorsIn,
   type Form,
   isCover,
   MAX_AREA,
@@ -30,6 +31,7 @@ import {
   isIn,
   isOnKept,
   type Kind,
+  pageColorOf,
   paintOf,
   solid,
   startLook,
@@ -89,6 +91,8 @@ const MAX_SOUGHT = 50;
 /** Below this contrast an edge cannot be seen, and a text cannot be read. */
 const FAINT_EDGE = 1.35;
 const READABLE = 2.5;
+/** From this contrast on a shape is seen well. */
+const CLEAR = 3;
 
 // ---- what a button looks like ----
 
@@ -157,6 +161,8 @@ type Choice = {
   isPart?: boolean;
   isLabel?: boolean;
   finish?: () => string | null;
+  /** Is it harder to see now than on the page, and than in our colours? */
+  isWorse?: () => boolean;
 };
 type Look = {
   root: Root;
@@ -287,7 +293,7 @@ function choosePicture({ element, ground }: Drawn, { part, isPlate }: Picture, l
 function chooseShape(shape: Drawn, look: Look) {
   const { form, element, ground, picture } = shape;
   if (picture) return choosePicture(shape, picture, look);
-  const { chosen, known } = look;
+  const { root, chosen, known } = look;
   const isPseudo = form === '::before' || form === '::after';
   const exact = exactly(element);
   if (!exact) return;
@@ -309,6 +315,14 @@ function chooseShape(shape: Drawn, look: Look) {
   const isLabel = is === 'whole';
   const choice: Choice = { form: is, text, element, ground: null, isPart, isLabel };
   if (!isAnywhere) choice.ground = ground;
+  if (!isAnywhere && is !== 'edge' && !root.kept.rules.has(key)) {
+    const [before, was] = [strengthOf(shape), pageColorOf(ground)];
+    // a dark line on a strong colour that we have made darker
+    choice.isWorse = () => {
+      const now = strengthOf(shape);
+      return now < CLEAR && now < before && now < strengthOf(shape, was) - 0.05;
+    };
+  }
   if (is === 'rim') choice.finish = () => fixed(element, 'background-color');
   if (is === 'edge') {
     const ours = linesOf(getComputedStyle(element));
@@ -326,8 +340,12 @@ function chooseShape(shape: Drawn, look: Look) {
   chosen.set(key, choice);
 }
 
-const edgeOf = (color: string, { rgb }: Ground) =>
+const edgeOf = (color: string, { rgb }: Pick<Ground, 'rgb'>) =>
   contrast(over(parseColor(color) ?? [0, 0, 0, 0], rgb), rgb);
+
+/** The best contrast of a colour in a shape to a ground. */
+const strengthOf = (shape: Drawn, rgb = shape.ground.rgb) =>
+  Math.max(...colorsIn(shape).map((color) => edgeOf(color, { rgb })));
 
 /** A declaration for the colour that a property has now. */
 const fixed = (element: Element, name: string) =>
@@ -518,7 +536,14 @@ function check(added: Map<Root, Map<string, Choice>>, isLast: boolean): boolean 
   for (const [root, choices] of added) {
     const { refused, inks } = knownOf(root);
     for (const [selector, choice] of choices) {
-      const { form, element, finish } = choice;
+      const { form, element, finish, isWorse } = choice;
+      delete choice.isWorse;
+      if (isWorse?.()) {
+        refused.add(selector);
+        choices.delete(selector);
+        drop(root, selector);
+        continue;
+      }
       if (finish) {
         const text = finish();
         delete choice.finish;
@@ -586,7 +611,9 @@ function show(added: Map<Root, Map<string, Choice>>) {
     still.add(root);
   }
   const isKeeping = [...added.values()].some((choices) =>
-    [...choices.values()].some(({ form, finish }) => form === 'whole' || finish),
+    [...choices.values()].some(
+      ({ form, finish, isWorse }) => form === 'whole' || finish || isWorse,
+    ),
   );
   if (isKeeping && check(added, false)) check(added, true);
 }
