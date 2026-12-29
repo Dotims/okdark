@@ -3,9 +3,9 @@
 A dark mode extension for Chrome. It turns light websites dark and changes nothing in the page
 itself.
 
-**Status: in development, no release yet.** Since 28 December 2026 it runs in the owner's own
+**Status: 1.0.0, not in the Chrome Web Store.** Since 28 December 2026 it runs in the owner's own
 Chrome, from a folder on the disk. Not good yet: heavy pages take their time on the first visit, and
-white lines and dots on dark parts of a page can vanish. What is done, what is open and every number
+the script is larger than planned. What is done, what is open and every number
 is in [`docs/STATUS.md`](docs/STATUS.md).
 
 ![An order form, a page with dark parts and a weather page, each as it is and with okdark](docs/before-after.jpg)
