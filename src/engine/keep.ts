@@ -44,7 +44,7 @@ import {
 import { guard } from './guard.ts';
 import { picturesShown, shownIn } from './images.ts';
 import { ownSheet } from './own.ts';
-import { exactly, nameWith, onGround, pathTo } from './places.ts';
+import { exactly, loose, nameWith, onGround, pathTo } from './places.ts';
 import { addRule, dropRule, sheetOf } from './rule-list.ts';
 import { currentRender, currentVersion, work } from './sheets.ts';
 import { freshStyle, isSkipped, isVisible, parentOf, readFades, styleOf } from './style.ts';
@@ -534,6 +534,7 @@ function write(root: Root, selector: string, choice: Choice, ink = ''): boolean 
   // one rule: the sheet takes them one by one
   const rule = gate.wrap('', selector, parts.join(';'));
   knownOf(root).made.set(selector, new WeakRef(element));
+  pin(root);
   if (root.kept.rules.get(selector) === rule) return false;
   dropRule(root.kept, selector);
   addRule(root.kept, selector, rule);
@@ -895,14 +896,23 @@ const signOf = (part: Element) => {
   return `${rgb} ${isKept}`;
 };
 
+/** Does a rule not fit an element any more that had these classes? */
+function isUnnamed(element: Element, before: string | null): boolean {
+  if (pinned.has(nameWith(element, before))) return true;
+  if (!before || !loose.has(nameWith(element, before))) return false;
+  const { classList } = real(element);
+  if (before.split(/\s+/).some((name) => name && !classList.contains(name))) return true;
+  loose.add(nameWith(element, real(element).getAttribute('class')));
+  return false;
+}
+
 const classes = new MutationObserver(
   guard((records: MutationRecord[]) => {
     const before = fresh.size + changed.size;
     for (const { target, oldValue } of records) {
       const element = target as Element;
       if (real(element).getAttribute('class') === oldValue) continue;
-      if (pinned.has(nameWith(element, oldValue)))
-        fresh.add(real(element).closest(BUTTONS) ?? element);
+      if (isUnnamed(element, oldValue)) fresh.add(real(element).closest(BUTTONS) ?? element);
       if (watched.has(element)) changed.add(element);
     }
     if (fresh.size + changed.size > before) lookAtTime(classesUntil);
@@ -916,8 +926,8 @@ const pinned = new Set<string>();
 const MAX_PINNED = 5000;
 let pinnedIn = new WeakSet<Root>();
 
-/** Says that a rule is for elements with exactly the classes of these. */
-function pin(root: Root, elements: Element[]) {
+/** Says that a root has a rule, and that it is for elements with exactly the classes of these. */
+function pin(root: Root, elements: Element[] = []) {
   if (pinned.size > MAX_PINNED) pinned.clear();
   for (const element of elements)
     pinned.add(nameWith(element, real(element).getAttribute('class')));
@@ -1111,6 +1121,7 @@ export function stopKeeping() {
   for (const { refs } of Object.values(queues)) refs.clear();
   known = new WeakMap();
   [pinnedIn, signs, heard] = [new WeakSet(), new WeakMap(), new WeakSet()];
+  loose.clear();
   going = [];
   for (const all of [fresh, changed, still, pinned, grounds, stirred, turned, veils]) all.clear();
   forgetGrounds();

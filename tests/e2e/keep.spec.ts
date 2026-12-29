@@ -573,6 +573,30 @@ test('a black button in a dark part that turns light', async () => {
   await page.close();
 });
 
+const LOADING: Record<string, string> = {
+  'a dark part': `<section class="dark loading" id="it">${buttons}</section>`,
+  'a box in a dark part': `<section class="dark"><div class="box loading" id="it">${buttons}</div></section>`,
+  'a box in a light part': `<div class="box loading" id="it">${buttons}</div>`,
+};
+for (const [name, body] of Object.entries(LOADING)) {
+  test(`${name} that loses one of its classes`, async () => {
+    const page = await open(body, '.loading { cursor: wait }');
+    const seen = async () => [
+      ...(await look(page, '#it .white')),
+      ...(await look(page, '#it .yellow')),
+      /inset/.test(await lineOf(page, '#it .black')),
+    ];
+    const isLight = name.includes('light');
+    const kept = [...(isLight ? OURS : OF_PAGE), YELLOW, INK, isLight];
+    await expect.poll(seen).toEqual(kept);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => document.querySelector('.loading')!.classList.remove('loading'));
+    await page.waitForTimeout(300);
+    expect(await seen()).toEqual(kept);
+    await page.close();
+  });
+}
+
 const looksOf = (page: Page) =>
   page.evaluate(() => {
     const text = sessionStorage.getItem(`okdark:probe:${performance.timeOrigin}`)!;
