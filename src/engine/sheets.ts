@@ -139,6 +139,7 @@ export function stopSheets() {
   byKey = new Map();
   hasHalves = false;
   tokens.clear();
+  tokensLength = 0;
   if (options) options.memo = newMemo();
 }
 
