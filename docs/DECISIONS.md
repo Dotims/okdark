@@ -1323,6 +1323,31 @@ Evidence: "what Chrome has no room for is not kept, and the page does not notice
 itself, the worker opens it again with the next question (`onclose` in
 `src/background/cache-db.ts`). For that there is no test.
 
+## D74. A page is dark when its rest is dark too, and is looked at again when something comes into it
+
+Changes RUNTIME.md, section 10. The verdict looked at the window alone, and a page that had been
+left alone was looked at again only after a click, a navigation or a change of its theme. So 2 kinds
+of light parts stayed light:
+
+- white sections below a dark first screen;
+- what comes later than the look after a click: a white app behind a splash screen, a white view
+  whose style sheet needs 1 s.
+
+Now the wide parts above and below the window have a say, and in native state an observer tells that
+something has come. The parts are asked for their boxes, because `elementsFromPoint()` knows no
+point outside of the window. Half the width, a quarter of the height and half a window height of
+light are set by hand: that they were tried on real pages is not on record.
+
+Evidence: 3 tests in `tests/e2e/native.spec.ts`. "a dark page with a light part further down, there
+from the start or made later" and "a dark page that gets a light view some time after a click, or
+after a splash screen" fail with the build before. "a dark page whose light parts are small, covered
+or not to be seen stays as it is" keeps the rule from going too far.
+
+Price: every look at a dark page asks up to 500 elements. How long that takes is not measured. A
+dark page with a large light part is mirrored as a whole, so the lines and small steps of its dark
+parts change too (as in limit L42). On a page that changes all the time, a light part can be seen
+for up to 5 s before it is looked at.
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray

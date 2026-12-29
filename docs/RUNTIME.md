@@ -63,16 +63,19 @@ Checked synchronously, first thing. If any holds, the engine changes nothing in 
   and stands down. Detection: with the flag on, an element styled
   `background-color: canvas; color-scheme: light` computes to `rgb(18, 18, 18)` instead of
   `rgb(255, 255, 255)` (**verified** on a probe element, in both versions). The engine may not add a
-  probe element, so it does the same on the root: adopt a scratch sheet
-  `:root{background-color:canvas!important;color-scheme:light!important}`, read
-  `getComputedStyle(document.documentElement).backgroundColor`, drop the sheet, all in one task at
-  `document_start` when the DOM is still empty. Only the top frame asks: in a frame inside, a
-  question about style has the whole page around it laid out first (PITFALLS.md P98). It writes the
-  answer to `chrome.storage.local` (`chromeFlag`) when it is another one than before, and the frames
-  inside take the stored one from the read of section 4. So on the first page after the user has
-  switched the flag, frames inside can still go by the old answer. The status says so
-  (`chromeFlag`): the icon gets its mark (section 8), and the popup tells the user to turn one of
-  the two off (`tests/e2e/chrome-dark.spec.ts`, a browser with this flag).
+  probe element, so it does the same on the root: adopt a scratch sheet for `:root:not(#a#a#a)` with
+  `background-color:canvas!important;color-scheme:light!important;transition:none!important`, read
+  `getComputedStyle(document.documentElement).backgroundColor`, drop the sheet, all in one task
+  (`hasChromeFlag()` in `src/engine/start.ts`). At `document_start` the DOM is still empty then. An
+  engine that starts late finds a page with rules for `html` of its own: the 3 ids outweigh them,
+  and the start value of a transition is not taken for the flag (test "what a page does with its
+  root is not taken for a browser that darkens pages" in `tests/e2e/edits.spec.ts`). Only the top
+  frame asks: in a frame inside, a question about style has the whole page around it laid out first
+  (PITFALLS.md P98). It writes the answer to `chrome.storage.local` (`chromeFlag`) when it is
+  another one than before, and the frames inside take the stored one from the read of section 4. So
+  on the first page after the user has switched the flag, frames inside can still go by the old
+  answer. The status says so (`chromeFlag`): the icon gets its mark (section 8), and the popup tells
+  the user to turn one of the two off (`tests/e2e/chrome-dark.spec.ts`, a browser with this flag).
 
 ## 3. Curtain
 
@@ -337,8 +340,10 @@ may use it only as long as the document knows no more (`isUpToDate()`). When it 
   its walk than at the beginning (`isAgain`).
 
 Nothing is shared by a sheet that script has changed, one with `@import`, an empty one, a
-constructed one and the `<style>` of an SVG. When script changes a copy, that copy gets an entry of
-its own and the others keep theirs.
+constructed one, the `<style>` of an SVG and a `<style>` without a text: script has filled that one
+rule by rule, and nothing tells it from the next one. When script changes a copy, that copy gets an
+entry of its own and the others keep theirs. When script changes a sheet that has its entry for
+itself, the entry stays with it and is no longer found under the old text (`setApart()`).
 
 **Changes to a known sheet** (`src/engine/live.ts`). Hook events (section 9) are hints. A hint says
 which sheet to look at: the sheet of the owner node the event was dispatched on. An event on
@@ -354,14 +359,18 @@ index, and only new rules cost time. The new rules of one task are walked togeth
 same object for the same rule across inserts (**verified**: `tests/browser/live.spec.ts`, 3600
 random edits, each compared with a fresh walk).
 
-An edit inside a grouping rule (`CSSGroupingRule.insertRule`, `deleteRule`) leaves the top-level
-rule object as it was. The hook reports it with its own event, `okdark:group`: then every rule of
-the sheet that is no plain style rule is walked again.
+An edit inside another rule (`insertRule`, `deleteRule` of a `CSSGroupingRule` or a `CSSStyleRule`)
+leaves the top-level rule object as it was. The hook reports it with its own event, `okdark:group`:
+then every at-rule of the sheet is walked again, and every style rule that has rules in it or had
+some at its last walk (`groupsOf()`).
 
 The mirror is changed in the same way, with `insertRule` and `deleteRule` for the rules whose text
-differs. It is written again, as described above, when more than 50 rules and more than half of the
-sheet changed. One with a cascade layer in its text is changed rule by rule however many there are:
-Chrome would lay out all text of the page for a new one (PITFALLS.md P97).
+differs. When the sheet has media, all its rules are in one block, the last rule of the mirror: only
+`@namespace` rules stand before it. An edit can bring the first blend or filter of a shadow root:
+then the root gets the base sheet too (REWRITE-RULES.md, section 10). The mirror is written again,
+as described above, when more than 50 rules and more than half of the sheet changed. One with a
+cascade layer in its text is changed rule by rule however many there are: Chrome would lay out all
+text of the page for a new one (PITFALLS.md P97).
 
 Hints of one task are collected and handled once, in a microtask, which is before the next paint. No
 loop looks for changes, and no shortcut (number of rules, first and last rule) decides that nothing
@@ -407,11 +416,11 @@ It never asks for what the policy of the page has stopped: `securitypolicyviolat
 and for the time before the engine came the reports that the browser keeps (`ReportingObserver` with
 `buffered: true`). Nor for what the browser could not load.
 
-1. As soon as a link is seen whose media match (mutation record or first scan), its text is wanted,
-   and the curtain waits for it. Unless an earlier visit has kept its mirror: then the text is only
-   compared, later (section 12). If it may be asked for, the `css.fetch` starts at once, in parallel
-   with the browser's own load. If not, it waits until the browser has loaded this sheet, or
-   something else from its origin. Texts are kept per absolute URL, once per document
+1. As soon as a link is seen (mutation record or first scan), its text is wanted, and when its media
+   match the curtain waits for it. Unless an earlier visit has kept its mirror: then the text is
+   only compared, later (section 12). If it may be asked for, the `css.fetch` starts at once, in
+   parallel with the browser's own load. If not, it waits until the browser has loaded this sheet,
+   or something else from its origin. Texts are kept per absolute URL, once per document
    (`src/engine/texts.ts`).
 2. For a `<link>`, or an `@import` in a readable sheet, the event can be over before the engine came,
    and an `error` of a `<style>` does not say which import it means. Then one request in the tab
@@ -438,17 +447,18 @@ and for the time before the engine came the reports that the browser keeps (`Rep
    first, it stays `pending` until the text arrives. Then state `ok`, reconcile.
 
 A sheet that was stopped or could not be loaded is `empty`, and so is one for which the worker gets
-HTTP 404 or 410 or a file that is no style sheet: the browser has no rules of it either. Any other
-failure of the fetch gives state `failed`.
+HTTP 404 or 410 or a file that is no style sheet: the browser has no rules of it either. It is not
+kept for the next visit as a sheet without rules. Any other failure of the fetch gives state
+`failed`.
 
-The text of a link whose media do not match is asked for when the browser has its sheet, and the
-curtain does not wait for the file. A sheet for print is left alone until its media change: with the
-`media="print" onload` trick its text is asked for only then. A link with a `crossorigin` attribute
-is readable once it has loaded and is walked like a same-origin sheet. Any other sheet whose
-`cssRules` throws (a same-origin URL that redirects to another origin) takes the same steps from the
-moment the throw is seen. A text of the page's own origin is asked for in the page first, with its
-own credentials, and only then in the worker. The worker's own checks (ARCHITECTURE.md, section 8)
-apply to every `css.fetch`.
+A link whose media do not match has its text asked for just as early, but the curtain does not wait
+for it. Many pages load a sheet with `media="print"` and switch it on in `onload`: its text is there
+by then, or on its way. What is for print alone gets no mirror until its media change. A link with a
+`crossorigin` attribute is readable once it has loaded and is walked like a same-origin sheet. Any
+other sheet whose `cssRules` throws (a same-origin URL that redirects to another origin) takes the
+same steps from the moment the throw is seen. A text of the page's own origin is asked for in the
+page first, with its own credentials, and only then in the worker. The worker's own checks
+(ARCHITECTURE.md, section 8) apply to every `css.fetch`.
 
 Why the curtain waits from the discovery on: an earlier draft began at `load`. A slow cross-origin
 sheet that had not loaded when the gate opened then met no curtain (condition 2 of section 3 was
@@ -636,7 +646,9 @@ calls, 1 for `attachShadow`).
 
 Not hooked on purpose: `CSSStyleDeclaration` methods. They are on the hot path of every animation
 library. A page that edits a rule through `rule.style.setProperty(...)` is not noticed until
-something else triggers a walk of that sheet (limit L9). The `MediaList` object of a sheet
+something else triggers a walk of that sheet (limit L9). What it has edited before the engine sees
+the sheet is in the mirror, and a later visit looks if it is still the same (section 12,
+"Comparing"). The `MediaList` object of a sheet
 (`sheet.media.mediaText = ...`, `appendMedium`) is not hooked either, with the same limit. Not
 hooked and not measured: `appendRule` and `deleteRule` of a keyframes rule, `disabled` of an SVG
 `<style>`, functions that the page saved before the hook came late (section 4), and a root that
@@ -708,13 +720,28 @@ running at that moment end early. Shadow roots keep their mirrors meanwhile: wha
 as its host.
 
 **Verdict.** `dark` if the lightness of the ground (OKLCH L) is below 0.35, the body text lightness
-is above 0.6, and at least 70% of the grid samples are below 0.4. `light` if the ground is above
-0.6. Otherwise `mixed`, which is treated as light.
+is above 0.6, at least 70% of the grid samples are below 0.4, and the page is not light above or
+below the window either. `light` if the ground is above 0.6. Otherwise `mixed`, which is treated as
+light.
+
+**Above and below the window** (`isLightElsewhere()` in `native.ts`; DECISIONS.md, D74). The grid
+sees only what is in the window. By that alone a page with a dark first screen and white sections
+below it would be left alone, and the sections would stay white. So a page that is dark so far is
+asked for its wide parts: every element that is shown, fills at least half the width and a quarter
+of the height of the window, and has a background that counts. Their boxes are compared with places
+a quarter of a window apart, from the top of the page to its end, without the window itself. At each
+place the last of these parts in the order of the tree is on top, and where there is none, the
+ground is seen. If light places (above 0.6) add up to half a window height, the verdict is `mixed`.
+What does not count: small things like a white button or a card, a light part under a dark one, one
+with no opacity, and one that lies beside the window. An element that is too small is skipped with
+all that is in it, and what `content-visibility` skips is not asked (PITFALLS.md P99). At most 500
+elements are looked at, those in open shadow roots too, and at most 200 places. A light page never
+gets here, so only dark ones pay for it, with every look. How much is not measured.
 
 One light ground does not mean `light`: one with light letters (above 0.6) in a page whose computed
-`color-scheme` is only dark. That is the edge of a dark page. There the samples decide: `dark` from
-70% on, else `mixed`. The samples alone would not do, because many light pages begin with a dark
-part (DECISIONS.md, D59). What this does not find: limits L42 and L43.
+`color-scheme` is only dark. That is the edge of a dark page. There the samples and the rest of the
+page decide: `dark` or `mixed`. The samples alone would not do, because many light pages begin with
+a dark part (DECISIONS.md, D59). What this does not find: limits L42 and L43.
 
 **Pages that turn their colours around.** Some pages make their dark mode with one filter over
 everything, `html.night { filter: invert(1) hue-rotate(180deg) }`, and turn their pictures back with
@@ -762,13 +789,29 @@ measure (background of `body` and `html`, text colour, `color-scheme`, and wheth
 turned around; where a transition is running, its end). Only a difference starts the full measure.
 An earlier `mixed` and a look that is still owed do too.
 
-| When                                                                                                                                                    | Delay                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| an attribute of `html` or `body` changes (theme toggles set a class or `data-theme`). Any but `style` has the buttons of section 16 looked at again too | the next frame, in native state none |
-| only `style` of `html` or `body` changes: scripts write numbers into it all the time                                                                    | 200 ms                               |
-| the colour scheme of the OS changes: always a full measure, our own dark scheme hides the difference                                                    | 100 ms                               |
-| the page has loaded (`load`)                                                                                                                            | the next frame                       |
-| in native state a click, or a navigation inside the document: it can lead to a light page                                                               | 300 ms                               |
+| When                                                                                                                                                    | Delay                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| an attribute of `html` or `body` changes (theme toggles set a class or `data-theme`). Any but `style` has the buttons of section 16 looked at again too | the next frame, in native state none    |
+| only `style` of `html` or `body` changes: scripts write numbers into it all the time                                                                    | 200 ms                                  |
+| the colour scheme of the OS changes: always a full measure, our own dark scheme hides the difference                                                    | 100 ms                                  |
+| the page has loaded (`load`)                                                                                                                            | the next frame                          |
+| in native state a click, the end of a scroll (`scrollend`), or a navigation inside the document: each can lead to a light part                          | 300 ms                                  |
+| in native state something comes into the page or goes, or a `class` or `hidden` changes anywhere in it                                                  | the next frame, and once more after 1 s |
+| in native state a `<link>` has loaded                                                                                                                   | the same                                |
+| in native state the tab is shown again                                                                                                                  | the same                                |
+
+**What comes into a dark page** (`mayTurn()` in `start.ts`). A splash screen gives way to a white
+app. A white view follows a click, but its style sheet needs 1 s. Neither changes an attribute of
+`html` or `body`, and the look after the click comes too early. So in native state one
+`MutationObserver` on the document says when nodes come or go and when a `class` or `hidden`
+changes, and a listener hears the `load` of every link. The look is made in the next frame, before
+the new part is painted, so nobody sees it light. One more is made 1 s after the first change, when
+things have settled. Where something changes all the time, looks get rare: after each of these there
+is a pause of 100 ms, then of 200, 400 and so on up to 5 s. A click, the end of a scroll and a
+navigation begin anew without a pause, and a link that has loaded is looked at during a pause too. A
+tab in the background is not looked at until it is shown. The observer is on in native state only,
+and only where the page is asked for its verdict: with `leaveNative`, or without `detectNativeDark`,
+there is none. A dark page in which nothing happens has no timer and no loop.
 
 **Storing the verdict.** Not in the cache record and not in `settings`. The engine of the top frame
 sends `verdict.put { v }` to the worker. The worker writes `verdicts[<hostname of sender.origin>]`
@@ -844,7 +887,7 @@ type CacheRecord = {
 | Sheet                                                            | Key                                                                                                                                                            | Print (`fp`)                                                                                                                                                                                                                                                          |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | a linked one with rules that the page may read                   | its address                                                                                                                                                    | a hash, and the size of the file (`decodedBodySize`). In the hash: the number of rules, and of the first, the middle and the last one the selector, the number of declarations and 3 of these, and the same of the rules inside. Of an at-rule without rules its text |
-| a `<style>`                                                      | `s:`, the hash of its text, and the folder of the document when the text has an address that counts from there (`RELATIVE` in `sheets.ts`), else only the site | the number of rules                                                                                                                                                                                                                                                   |
+| a `<style>`                                                      | `s:`, the hash of its text, and the folder of the document when the text has an address that counts from there (`RELATIVE` in `sheets.ts`), else only the site | the same hash of its rules, without a size: script can have changed them, and the text does not say so                                                                                                                                                                |
 | a linked one with hidden rules (of another origin, without CORS) | `h:` and its address                                                                                                                                           | empty: its text tells later                                                                                                                                                                                                                                           |
 
 The hash (`src/core/hash.ts`) is quick and keeps no secret: two texts with the same one can be made
@@ -856,8 +899,9 @@ that has another address at the next visit is not found again (limit L47).
 
 **Not kept:**
 
-- sheets that script has changed, sheets with `@import`, empty ones, constructed ones and the
-  `<style>` of an SVG: they have no key;
+- sheets that script has changed, sheets with `@import`, empty ones, constructed ones, the `<style>`
+  of an SVG and a `<style>` without a text: they have no key;
+- what the browser could not load: that is no sheet without rules;
 - sheets with a rule that could not be walked (`errors`);
 - sheets with a template of less than 1500 characters, because a walk is as quick. Unless the page
   would have to wait for their text on every visit: their rules are hidden, or they have lost a
@@ -896,8 +940,10 @@ once (`LONG` in `cache.ts`): to walk it again takes longer than to keep it for n
 **Comparing.** The print of a linked file does not see an edit in the middle that leaves its size as
 it was. So the hash of the whole text is kept as well, and when the page rests it is compared: for
 each sheet that came from the cache and whose file came over the network (`transferSize` above
-`encodedBodySize`), or that was used last more than 1 hour ago. When it differs, the sheet is walked
-and the new template stored. A `<style>` needs no such look, its key is the hash of its text.
+`encodedBodySize`), or that was used last more than 1 hour ago. And for every `<style>` that came
+from the cache: script can have changed the colours of a rule before the engine saw it, through
+`rule.style`, and neither its text nor a report says so. When the hash differs, the sheet is walked
+and the new template stored.
 
 **Last use.** The keys of the kept sheets that the page has used go into one last message (`used`).
 Not those that were used within the last hour too, unless they had to be compared. The worker sets
@@ -932,13 +978,14 @@ parameters change only numbers inside our own text (REWRITE-RULES.md, section 13
   itself. So an embed from a host that is on starts the engine on a page that is off, reads the top
   host and stops.
 - The other way round, an embed from a host that is off, or not on the list in list mode, gets no
-  script from Chrome on a page that is on. The engine around it asks for the scripts
-  (`startFrame()` in `src/engine/start.ts`): when an `<iframe>` has loaded, and for all of them
-  after a change of the settings, it takes the host of the address in `src`. If the settings say
-  `off` for that host, it sends one `frames.start` for all such frames within 50 ms. The worker asks
-  every frame of the tab if it has an engine and injects both scripts into those that have none
-  (`injectIntoFrames()` in `src/background/inject.ts`). Test: "a frame has the state of its page,
-  whatever the list says about its own site" in `tests/e2e/worker.spec.ts`.
+  script from Chrome on a page that is on. The engine around it asks for the scripts (`startFrame()`
+  in `src/engine/start.ts`): when an `<iframe>` has loaded, and for all of them after a change of
+  the settings, it takes the host of the address in `src`. Only a `load` of the browser itself
+  counts (`isTrusted`): a page can send that event to its frames as often as it likes. If the
+  settings say `off` for that host, it sends one `frames.start` for all such frames within 50 ms.
+  The worker asks every frame of the tab if it has an engine and injects both scripts into those
+  that have none (`injectIntoFrames()` in `src/background/inject.ts`). Test: "a frame has the state
+  of its page, whatever the list says about its own site" in `tests/e2e/worker.spec.ts`.
   - It is dark only after its `load`, so it can be light for a moment (section 14).
   - A frame whose address is on, and that is sent on to a host that is off, is not noticed.
 - A frame created and scripted synchronously by its parent may get the hook too late (Chrome

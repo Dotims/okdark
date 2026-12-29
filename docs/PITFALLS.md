@@ -940,3 +940,32 @@ carries words is an element of its own.
 You see: a test presses a control that is just appearing, and nothing happens. Why: until the edge
 has passed it, the point belongs to what lies below. Do: `hover()` first, which waits until the
 element is the one under the point.
+
+## Found by the review of the engine and with the faster walk
+
+**P132. The text of a `<style>` does not say what is in it.**
+You see: a `<style>` has the colours of another one, or those of the last visit. Why:
+`insertRule()`, `deleteRule()` and `rule.style` change the rules and leave `textContent` as it was.
+One that script has filled from the start has the text `''`. Do: no text, no key. The print comes
+from the rules. An entry that script has edited loses its key, and what was kept for the next visit
+is compared with the rules (RUNTIME.md, sections 6 and 12).
+
+**P133. A question that is put to `html` gets the answer of the page.**
+You see: on a page that was open before the extension came, okdark says that Chrome darkens pages by
+itself, and does nothing. Why: the probe for Chrome's flag is a rule for `:root`. A page can have
+a heavier rule for `html` with `!important`, or a transition, whose start value is read then (P31).
+Do: 3 ids in the selector, `transition: none`, and a test with pages that are open already, not only
+with new ones.
+
+**P134. A new field of the status does not arrive in the tests.**
+You see: a test gets `undefined` for a field that the popup shows. Why: the report of a page is not
+trusted, so `cleanProbe()` in `harness/probe.mjs` hands on only the fields and numbers that it
+knows. Do: add the field there as well.
+
+**P135. In a page the engine runs cold, and a warm profile shows other lines.**
+You see: a function that costs nothing in a profile takes a large part of a first walk. Why: most of
+the engine runs only a few times before the page is painted, so it is not optimised yet. Then
+`const [l, c, h] = color` is dear, because it goes through the iterator of the array. And
+`Array.from(cssRules)` asks the browser for the length again before every rule. Do: read by index
+(`listOf()` in `src/engine/walker.ts`), and compare 2 versions with a new process for each round, in
+turns.
