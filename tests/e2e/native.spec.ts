@@ -307,10 +307,14 @@ test('a dark page that turns light without a click', async () => {
   for (const name of ['app', 'root', 'state', 'style']) {
     await page.goto(at(`${name}.test`, `alone-${name}.html`));
     expect((await engineSettled(page))!.status, name).toMatchObject({ native: true });
-    // what moves all the time does not make a switch wait
-    await page.waitForTimeout(1500);
+    // the recorder adds an element, and after that there is a pause: what only moves makes none
     await page.evaluate(record);
-    await page.evaluate(() => (window as unknown as { turn(): void }).turn());
+    await page.waitForTimeout(1500);
+    // from here on: before it the view is light too, but hidden
+    await page.evaluate(() => {
+      window.shown = [];
+      (window as unknown as { turn(): void }).turn();
+    });
     const status = async () => (await engineSettled(page))!.status;
     await expect.poll(status, name).toMatchObject({ native: false });
     // the recorder writes a style in every frame as well, so that one has to wait for its turn
