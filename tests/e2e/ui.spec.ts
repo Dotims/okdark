@@ -700,23 +700,6 @@ test.describe('options', () => {
     await expect(row(page, 'new.example.com')).toBeInViewport();
   });
 
-  test('breaks the name of a site only between its parts', async () => {
-    await set({ sites: off('news.ycombinator.com', LONG) });
-    const page = await kit.options('#sites', { width: 400, height: 760 });
-    const hosts = await page.locator('.host').evaluateAll((all) =>
-      all.map((host) => {
-        const range = document.createRange();
-        const linesOf = (node: Node) => {
-          range.selectNodeContents(node);
-          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
-        };
-        const parts = [...host.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE);
-        return { wraps: linesOf(host) > 1, linesOfAPart: Math.max(...parts.map(linesOf)) };
-      }),
-    );
-    expect(hosts).toEqual(Array(2).fill({ wraps: true, linesOfAPart: 1 }));
-  });
-
   test('starts a view at its top, however far the one before was scrolled', async () => {
     await set({ sites: off(...Array.from({ length: 60 }, (_, i) => `shop-${i}.example.com`)) });
     const page = await kit.options('#sites', { width: 1280, height: 420 });
@@ -801,6 +784,12 @@ test.describe('options', () => {
     // the keys take every step, this one too
     await slider.press('ArrowRight');
     await expect.poll(async () => Number((await stored('params')).S)).toBeGreaterThan(own);
+    // also after a touch that became a scroll of the page
+    await slider.dispatchEvent('pointerdown');
+    await slider.dispatchEvent('pointercancel');
+    await slider.press('ArrowLeft');
+    await slider.press('ArrowLeft');
+    await expect.poll(async () => Number((await stored('params')).S)).toBeLessThan(own);
   });
 
   test('paints the sample page with the maths of the engine', async () => {

@@ -51,8 +51,9 @@ label.line {
   grid-column: 1 / -1;
 }
 
+/* Its first line stands at the height of the words on the first key. */
 .answer {
-  padding: 2px 20px 0;
+  padding: 7px 20px 0;
 }
 
 /* It comes from the side of the key that was pressed. */
