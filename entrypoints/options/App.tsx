@@ -1,8 +1,8 @@
 import { type CSSProperties, useSyncExternalStore } from 'react';
 import { paramsFor } from '../../src/core/settings/decide.ts';
+import { Mark } from '../../src/ui/dimmer/Mark.tsx';
 import { extensionVersion } from '../../src/ui/api.ts';
 import { useGround, useStore } from '../../src/ui/hooks.ts';
-import { Mark } from '../../src/ui/Mark.tsx';
 import type { Store } from '../../src/ui/store.ts';
 import { Switch } from '../../src/ui/Switch.tsx';
 import { General } from './General.tsx';
@@ -39,7 +39,7 @@ export function App({ store }: { store: Store }) {
     <div className="options">
       <aside>
         <div className="brand">
-          <Mark on={settings.enabled} />
+          <Mark on={settings.enabled} size={24} />
           <span>okdark</span>
           <Switch
             label="okdark on every site"

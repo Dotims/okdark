@@ -2,6 +2,7 @@ import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import { decide, paramsFor } from '../../src/core/settings/decide.ts';
 import type { Mode, Settings, SiteRule } from '../../src/core/settings/schema.ts';
 import type { Status } from '../../src/engine/messages.ts';
+import { Mark } from '../../src/ui/dimmer/Mark.tsx';
 import * as api from '../../src/ui/api.ts';
 import { Button } from '../../src/ui/Button.tsx';
 import { Darkness } from '../../src/ui/Darkness.tsx';
@@ -13,7 +14,6 @@ import type { Page } from '../../src/ui/hosts.ts';
 import { Icon } from '../../src/ui/Icon.tsx';
 import type { IconName } from '../../src/ui/Icon.tsx';
 import { withPreset } from '../../src/ui/look.ts';
-import { Mark } from '../../src/ui/Mark.tsx';
 import { MODES, defaultMode } from '../../src/ui/modes.ts';
 import { Presets } from '../../src/ui/Presets.tsx';
 import { reportText } from '../../src/ui/report.ts';
@@ -104,7 +104,7 @@ export function App({ store, tab: firstTab, status: firstStatus }: Props) {
   return (
     <div className="popup">
       <header>
-        <Mark on={settings.enabled} />
+        <Mark on={settings.enabled} size={24} />
         <span>okdark</span>
         <Switch
           label="okdark on every site"
