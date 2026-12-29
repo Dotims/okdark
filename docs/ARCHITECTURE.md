@@ -80,8 +80,8 @@ src/
   engine/        in the page, in a world of its own
   hook/          in the world of the page
   background/    the service worker
-  ui/            what popup and options page do and share, dimmer/ with the look of the popup
-public/          icon/ and icon-off/, font/ with the font of the popup and its licence
+  ui/            what popup and options page know and do, dimmer/ with the look of both
+public/          icon/ and icon-off/, font/ with the font of both pages and its licence
 tests/           unit/ (Node), browser/ and gate/ (Playwright pages), e2e/ (the built extension),
                  fixtures/ (test pages)
 harness/         scoring, report, baseline, real sites, tuning, size, bench/, package check, live copy,
@@ -97,8 +97,9 @@ Who may use what:
   engine, only `src/engine/messages.ts`, which holds the types of all messages. `src/hook` uses
   nothing.
 - `src/ui/api.ts` is the only file of the two pages that calls the browser.
-- What the popup knows and does is in `src/ui/popup.ts`, how it looks is in `src/ui/dimmer/`, and
-  nothing in the first knows the second (DECISIONS.md, D64).
+- What the two pages know and do is in the files of `src/ui` (`popup.ts`, `site-list.ts`,
+  `settings-notice.ts`), how they look is in `src/ui/dimmer/`, and nothing in the first knows the
+  second (DECISIONS.md, D64 and D70).
 
 The word "gate" has two meanings. The start-up gate reads settings and verdicts
 (`src/engine/start.ts`, RUNTIME.md section 4). The output gate is `sure()` and the writers that
@@ -200,9 +201,8 @@ type Params = {
   FC: number;
   FU: number;
   B0: number;
-  B1: number;
-  DC: number;
-  BW: number;
+  B2: number;
+  B3: number;
 };
 
 type Settings = {

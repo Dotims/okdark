@@ -8,17 +8,17 @@
 
 ## State
 
-On 29.12.2026, in the code of `54cba75`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `a60fa38`. What is left to do: STATUS.md, "What is open".
 
-| Task                    | State                                                                                         | Code and tests                                                   |
-| ----------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 1 name                  | waits for the owner (STATUS.md, open question 3)                                              |                                                                  |
-| 2 icon                  | built in the first of the 4 looks of open question 4 (`ee5ed6f`)                              | `public/icon`, `harness/icons.mjs`                               |
-| 3 full run              | open                                                                                          |                                                                  |
-| 4 README                | written. Its picture still shows the first engine, not the product                            | `README.md`                                                      |
-| 5 store material        | the texts are written. The pictures are missing, and STORE.md, section 8, waits for the owner | [`docs/STORE.md`](../STORE.md)                                   |
-| 6 version, package, tag | the check of the package is built (`9946f1a`)                                                 | `pnpm release`: `harness/release.mjs`, `tests/e2e/smoke.spec.ts` |
-| 7 going public          | waits for the owner                                                                           |                                                                  |
+| Task                    | State                                                                                                                                       | Code and tests                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1 name                  | waits for the owner (STATUS.md, open question 3)                                                                                            |                                                                  |
+| 2 icon                  | built in the first of the 4 looks of open question 4 (`ee5ed6f`). The one of 128 px has the clear space that the store asks for (`3344379`) | `public/icon`, `harness/icons.mjs`                               |
+| 3 full run              | open                                                                                                                                        |                                                                  |
+| 4 README                | written. Its picture still shows the first engine, not the product                                                                          | `README.md`                                                      |
+| 5 store material        | the texts are written. The pictures are missing, and STORE.md, section 8, waits for the owner                                               | [`docs/STORE.md`](../STORE.md)                                   |
+| 6 version, package, tag | the check of the package is built (`9946f1a`)                                                                                               | `pnpm release`: `harness/release.mjs`, `tests/e2e/smoke.spec.ts` |
+| 7 going public          | waits for the owner                                                                                                                         |                                                                  |
 
 ## Tasks
 
