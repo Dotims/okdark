@@ -4,7 +4,15 @@ import { makeGate } from '../core/rewrite/gate.ts';
 import { newStats } from '../core/rewrite/types.ts';
 import { ATTRIBUTES, BASE, PRESENTED, presentedRules } from './attributes.ts';
 import { awaited } from './cache.ts';
-import { coverAgain, CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
+import {
+  coverAgain,
+  CURTAIN,
+  hold,
+  isOverdue,
+  needsCurtain,
+  release,
+  startCountdown,
+} from './curtain.ts';
 import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
@@ -587,7 +595,12 @@ export function smart(params: Params, images: boolean) {
   startKeeping({ roots: allRoots, adopt: reconcile, done: afterFlush, gate: context.gate });
   flush();
   isTurning = false;
-  startCountdown(() => touch(main));
+  startCountdown(() => {
+    dirty.add(main);
+    flush();
+    // it goes with a flush, so when that has failed nothing would take it away
+    if (isOverdue()) fail(new Error('the cover stays'), true);
+  });
   if (document.readyState !== 'loading') afterParsing();
   else document.addEventListener('DOMContentLoaded', guard(afterParsing), { once: true });
 }

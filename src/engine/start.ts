@@ -309,7 +309,7 @@ function report() {
 // not a plain name: an element with that id would be found under it
 const INSTANCE = Symbol.for('okdark');
 
-export function run() {
+export const run = guard(() => {
   const world = globalThis as { [INSTANCE]?: () => void };
   // a second injection into the same document only reads the settings again
   if (world[INSTANCE]) {
@@ -322,11 +322,12 @@ export function run() {
 
   // an engine of an older version of the extension has lost its connection: it makes room
   document.dispatchEvent(new Event('okdark:start'));
-  document.addEventListener('okdark:start', () => {
+  const makeRoom = guard(() => {
     if (chrome.runtime?.id) return;
     decision = null;
     rest(null);
   });
+  document.addEventListener('okdark:start', makeRoom);
 
   if (__PROBE__) marks.start = performance.now();
   chromeFlag = isTop && hasChromeFlag();
@@ -362,4 +363,4 @@ export function run() {
       if (message.t === 'status.get') reply(currentStatus());
     });
   }
-}
+});
