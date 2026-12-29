@@ -29,8 +29,11 @@ function solid(text: string): number | null {
 
 const background = (element: Element) => solid(getComputedStyle(element).backgroundColor);
 
-/** The first thing with a background under a point of the window. `canvas`: it is below them all. */
-function lightnessAt(x: number, y: number, canvas: Element): number | null {
+/**
+ * The first thing with a background under a point of the window. `canvas`: the body, when the
+ * browser paints its ground below everything.
+ */
+function lightnessAt(x: number, y: number, canvas: Element | null): number | null {
   for (const element of document.elementsFromPoint(x, y)) {
     if (element === canvas) continue;
     const found = background(element);
@@ -130,8 +133,8 @@ export function look(): Verdict | 'mixed' {
   const isEdge = ground > LIGHT && ink > LIGHT && ONLY_DARK.test(colorScheme);
   if (ground > LIGHT && !isEdge) return 'light';
   if ((ground >= DARK && !isEdge) || ink <= LIGHT) return 'mixed';
-  // the browser paints the ground of the body there, unless the root has one of its own
-  const canvas = background(documentElement) === null ? body : documentElement;
+  // below everything, unless the root has a ground of its own
+  const canvas = background(documentElement) === null ? body : null;
   let dark = 0;
   for (let i = 0; i < GRID * GRID; i++) {
     const x = ((i % GRID) + 0.5) / GRID;

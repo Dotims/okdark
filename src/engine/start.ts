@@ -146,6 +146,29 @@ const isBare = () =>
   !isPainted() &&
   [...document.querySelectorAll('link')].some((link) => !link.sheet && isInUse(link));
 
+/** The browser works out every style again for a look without us: it has rest after that. */
+const REST = 20;
+let freeFrom = 0;
+let nextLook = 0;
+function measured() {
+  const start = performance.now();
+  const found = measure();
+  const now = performance.now();
+  freeFrom = now + REST * (now - start);
+  if (__PROBE__) marks.measures = (marks.measures ?? 0) + 1;
+  return found;
+}
+/** May there be such a look already? If not, the page is looked at when there may. */
+function isRested(): boolean {
+  const left = freeFrom - performance.now();
+  if (left <= 0) return true;
+  nextLook ||= window.setTimeout(() => {
+    nextLook = 0;
+    inFrame(checkAgain);
+  }, left);
+  return false;
+}
+
 /** Looks at the page without us, and steps back or comes back. */
 const check = guard(() => {
   if (!decision?.detect || chromeFlag) return;
@@ -158,7 +181,7 @@ const check = guard(() => {
     return;
   }
   // with our mirrors in the page nobody sees the filter that turns it
-  const found = isClear() ? null : measure();
+  const found = isClear() ? null : measured();
   verdict = found?.verdict ?? 'light';
   const native = verdict === 'dark';
   const inverse = native && !!found?.turns;
@@ -175,7 +198,7 @@ const checkAgain = guard(() => {
   if (!decision?.detect) return;
   // script can have taken the body away for a moment
   const isOther = () =>
-    isNative ? look() !== 'dark' : verdict === 'mixed' || groundKey() !== ground;
+    isNative ? look() !== 'dark' : groundKey() !== ground || (verdict === 'mixed' && isRested());
   if (isDue || !document.body || isOther()) check();
 });
 

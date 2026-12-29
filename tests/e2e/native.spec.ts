@@ -74,6 +74,14 @@ const FILES = {
   'below-7.html': tall(
     '<section class="day"><div class="day" style="width: 55%; height: 100%">Text</div></section>',
   ),
+  'busy.html': tall(
+    `<style>${Array.from({ length: 2000 }, (_, i) => `.i${i} { color: rgb(${i % 200}, 9, 9) }`).join('')}</style>
+    <section class="day">Text</section>${Array.from({ length: 4000 }, (_, i) => `<i class="i${i % 2000}"></i>`).join('')}`,
+  ),
+  // a narrow page: the light root is seen on both sides
+  'below-8.html': `<!doctype html><html class="day"><title>t</title><style>
+    .day { background: #fff } body { background: ${NIGHT}; color: #eee; width: 560px;
+    margin: 0 auto; min-height: 100vh }</style><p>Text</p>`,
   // the dark parts lie on a light edge, and nothing says so but the text and the scheme
   'edge-layer.html': edged(
     `<div style="${LAYER}; z-index: -1; background: ${NIGHT}"></div>${'<p>Text</p>'.repeat(30)}`,
@@ -256,7 +264,7 @@ test('a dark page with a light part further down, there from the start or made l
   const page = await ext.context.newPage();
   const part = () =>
     page.evaluate(() => getComputedStyle(document.querySelector('.day')!).backgroundColor);
-  for (const name of ['below', ...Array.from({ length: 8 }, (_, i) => `below-${i}`)]) {
+  for (const name of ['below', ...Array.from({ length: 9 }, (_, i) => `below-${i}`)]) {
     await page.goto(at(`${name}.test`, `${name}.html`));
     const { status } = (await engineSettled(page))!;
     expect(status, name).toMatchObject({ native: false, verdict: 'mixed' });
@@ -270,6 +278,33 @@ test('a dark page with a light part further down, there from the start or made l
   await page.mouse.wheel(0, 2000);
   await page.waitForSelector('.day');
   await expect.poll(part).toBe(DARK);
+  await page.close();
+});
+
+test('a page with dark and light parts whose body gets another class all the time', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(at('busy.test', 'busy.html'));
+  const looks = async () => ((await engineSettled(page))!.marks as { measures: number }).measures;
+  const before = await looks();
+  await page.evaluate(async () => {
+    for (let i = 0; i < 30; i++) {
+      document.body.className = `scrolled-${i}`;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+  });
+  await page.waitForTimeout(1500);
+  const during = (await looks()) - before;
+  expect(during).toBeGreaterThan(0);
+  expect(during).toBeLessThan(15);
+  // when it has rested the page is looked at with its last class
+  await page.evaluate(() => {
+    document.body.className = 'x';
+    document.querySelector('.day')!.remove();
+    document.body.className = 'y';
+  });
+  await expect
+    .poll(async () => (await engineSettled(page))!.status)
+    .toMatchObject({ native: true, verdict: 'dark' });
   await page.close();
 });
 

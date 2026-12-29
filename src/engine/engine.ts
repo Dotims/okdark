@@ -106,12 +106,15 @@ const mark = (name: string) => {
   if (__PROBE__) marks[name] ??= performance.now();
 };
 
+/** A component in another document may not have the sheets of this one. It can come back. */
+const isAway = ({ node }: Root) => node !== document && node.ownerDocument !== document;
+
 export function* allRoots(): Generator<Root> {
   yield main;
   for (const ref of shadows) {
     const root = ref.deref();
-    if (root) yield root;
-    else shadows.delete(ref);
+    if (!root) shadows.delete(ref);
+    else if (!isAway(root)) yield root;
   }
 }
 
@@ -121,9 +124,8 @@ export function* allRoots(): Generator<Root> {
 let isTurning = false;
 
 function reconcile(root: Root) {
+  if (isAway(root)) return;
   const { node } = root;
-  // a component in another document may not have the sheets of this one
-  if (node !== document && node.ownerDocument !== document) return;
   const now = Array.from(node.adoptedStyleSheets);
   const page = now.filter((sheet) => !isOurs(sheet));
   const next: (CSSStyleSheet | null)[] = [...page];

@@ -44,6 +44,9 @@ const stopped = (count: number) =>
     (_, i) => `<link rel="stylesheet" href="http://other.test:9/${i}.css">`,
   ).join('');
 
+const PLAYER = `<style>p { background: #ffdde8 } .bar { background: #101418; padding: 9px }
+  button { background: #fff; color: #111; border: 0 }</style>
+  <p>Text</p><div class="bar"><button class="cta">Play</button></div>`;
 const FILES = {
   'light.html': page(LIGHT),
   'plain.html': page(''),
@@ -63,8 +66,7 @@ const FILES = {
       customElements.define('x-player', class extends HTMLElement {
         constructor() {
           super();
-          this.attachShadow({ mode: 'open' }).innerHTML =
-            '<style>p { background: #ffdde8 }</style><p>Text</p>';
+          this.attachShadow({ mode: 'open' }).innerHTML = ${JSON.stringify(PLAYER)};
         }
       });
     </script>`,
@@ -276,6 +278,8 @@ test('a component that script moves into another document, and back again', asyn
     for (let i = 0; i < 5; i++) {
       player.shadowRoot!.append(document.createElement('style'));
       document.head.append(document.createElement('style'));
+      const button = `<button class="cta c${i}">Text</button>`;
+      player.shadowRoot!.querySelector('.bar')!.insertAdjacentHTML('beforeend', button);
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   });
