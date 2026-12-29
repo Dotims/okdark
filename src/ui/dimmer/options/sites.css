@@ -1,0 +1,234 @@
+.choice {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  row-gap: 2px;
+  margin: 10px 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.choice .toggle {
+  left: calc(var(--mid) - 13px);
+}
+
+.choice label {
+  min-height: 26px;
+  padding-right: 20px;
+  color: var(--page-dim);
+  transition: color 160ms ease;
+  cursor: pointer;
+}
+
+.choice label[data-on] {
+  color: var(--page-ink);
+}
+
+.choice .hit {
+  position: relative;
+  align-self: stretch;
+}
+
+.choice .hit:has(:focus-visible) {
+  outline-offset: -2px;
+}
+
+/* The field stands where the names are, the words of the levers stand over the levers. */
+.find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  grid-template-columns: var(--col) minmax(0, 420px) auto;
+  align-items: baseline;
+  justify-content: start;
+  height: 46px;
+  padding-top: 4px;
+  background:
+    linear-gradient(90deg, var(--shade) var(--col), var(--page-dim) 0) 0 100% / 100% 1px no-repeat,
+    linear-gradient(
+      90deg,
+      var(--plate) calc(var(--col) - 1px),
+      var(--shade) 0 var(--col),
+      var(--page) 0
+    );
+}
+
+.find input {
+  height: 38px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--page-ink);
+  caret-color: var(--red);
+  font: inherit;
+  font-size: 17px;
+}
+
+.find input::placeholder {
+  color: var(--page-dim);
+  opacity: 1;
+}
+
+.find input::-webkit-search-cancel-button {
+  width: 14px;
+  height: 14px;
+  appearance: none;
+  background:
+    linear-gradient(45deg, #0000 46%, var(--page-ink) 0 54%, #0000 0),
+    linear-gradient(-45deg, #0000 46%, var(--page-ink) 0 54%, #0000 0);
+  cursor: pointer;
+}
+
+/* It takes room even when there is nothing to clear. */
+.find input:placeholder-shown::-webkit-search-cancel-button {
+  display: none;
+}
+
+.find input:focus-visible {
+  outline: 2px solid var(--page-ink);
+}
+
+.find .key {
+  height: 34px;
+  margin-right: 20px;
+}
+
+.find .key:disabled {
+  color: var(--page-dim);
+}
+
+.sites ul {
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+}
+
+.sites li {
+  min-height: 36px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 36px;
+  scroll-margin: 60px 0;
+}
+
+.sites li > :not(p) {
+  grid-area: 1 / 1;
+}
+
+.remove {
+  justify-self: end;
+  width: 34px;
+  height: 36px;
+  padding: 2px 0 0;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.remove:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -5px;
+}
+
+.sites li .key {
+  justify-self: start;
+  width: 92px;
+  height: 32px;
+  margin-left: calc(var(--mid) - 46px);
+  padding: 2px;
+}
+
+.sites li p {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-self: stretch;
+  gap: 0 14px;
+  margin-left: -20px;
+  padding: 6px 20px;
+  overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.host {
+  font-size: 16.5px;
+  line-height: 20px;
+  text-decoration: line-through transparent;
+  transition:
+    transform 280ms var(--ease-out),
+    color 200ms ease,
+    text-decoration-color 200ms ease;
+}
+
+.note {
+  color: var(--page-dim);
+  line-height: 20px;
+}
+
+.sites li[data-gone] .host {
+  color: var(--page-dim);
+  text-decoration-color: currentColor;
+}
+
+/* A new name comes out from under the plate, its lever falls from the middle to its place. */
+.sites li[data-fresh] p {
+  background: color-mix(in srgb, var(--page), var(--page-ink) 8%);
+}
+
+@starting-style {
+  .sites li[data-fresh] .host {
+    transform: translateX(calc(-100% - 20px));
+  }
+
+  .sites li[data-fresh] .toggle i,
+  .sites li[data-fresh] .toggle::before {
+    --along: 0;
+    --x: 0;
+    --high: 8;
+  }
+}
+
+.empty {
+  margin-left: calc(var(--col) + 20px);
+  padding: 16px 20px 0 0;
+  color: var(--page-dim);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sites li:hover p {
+    background: color-mix(in srgb, var(--page), var(--page-ink) 8%);
+  }
+
+  .sites li:hover .remove {
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 720px) {
+  .find {
+    column-gap: 12px;
+    padding-right: 8px;
+  }
+
+  .find input {
+    margin-left: 0;
+    padding-right: 0;
+    font-size: 15.5px;
+  }
+
+  .find .key {
+    margin: 0;
+  }
+
+  .find .key > span {
+    padding-inline: 8px;
+  }
+
+  .remove {
+    width: 30px;
+  }
+}

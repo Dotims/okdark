@@ -1,0 +1,207 @@
+.options .look {
+  display: grid;
+  grid-template: auto 1fr / var(--col) minmax(0, 1fr);
+  padding-bottom: 0;
+}
+
+.options .look > h1 {
+  grid-area: 1 / 2;
+  margin-left: 20px;
+}
+
+.controls {
+  grid-area: 1 / 1 / span 2;
+  margin-top: -20px;
+  overflow-x: clip;
+  color: var(--ink);
+}
+
+.compare {
+  grid-area: 2 / 2;
+}
+
+.bay {
+  position: relative;
+  width: 400px;
+  height: 344px;
+  /* in the middle, also of a window that is narrower */
+  margin-inline: calc(50% - 200px);
+  user-select: none;
+}
+
+.bay > svg {
+  display: block;
+  font-family: inherit;
+}
+
+.bay .axis {
+  top: 188px;
+  left: 200px;
+}
+
+.options .controls .key > span {
+  justify-content: space-between;
+  padding-right: 22px;
+}
+
+.controls .key svg {
+  transition: transform 200ms var(--ease-out);
+}
+
+.controls .key[aria-expanded='true'] svg {
+  transform: scaleY(-1);
+}
+
+:is(.controls .key, .back) path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+/* The faders come out from under the key. */
+.flap {
+  padding: 0 12px 24px 20px;
+  clip-path: inset(0);
+  transition:
+    clip-path 240ms var(--ease-out),
+    display 240ms allow-discrete;
+}
+
+.flap[hidden] {
+  display: none;
+  clip-path: inset(0 0 100%);
+  transition-duration: 160ms;
+}
+
+@starting-style {
+  .flap:not([hidden]) {
+    clip-path: inset(0 0 100%);
+  }
+}
+
+.options .flap h2 {
+  margin: 18px 0 2px;
+  color: var(--quiet);
+  font-size: inherit;
+}
+
+.fader {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr) 46px 28px;
+  align-items: center;
+  height: 34px;
+}
+
+.fader small {
+  margin-left: 3px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.slot {
+  position: relative;
+  height: 34px;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--hole), var(--hole)) 0 50% / 100% 6px no-repeat,
+    linear-gradient(var(--edge), var(--edge)) 1px calc(50% + 1px) / 100% 6px no-repeat;
+}
+
+.slot::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: calc(8px + var(--own) * (100% - 16px));
+  width: 1.5px;
+  height: 20px;
+  margin-left: -0.75px;
+  background: var(--quiet);
+}
+
+.slot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.slot input::-webkit-slider-thumb {
+  width: 16px;
+  height: 24px;
+  appearance: none;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--red), var(--red)) 50% 50% / 2px 14px no-repeat,
+    var(--knob);
+  box-shadow:
+    inset 1.2px 1.2px 0 var(--knob-lit),
+    inset -1.2px -1.2px 0 var(--knob-dim),
+    4px 4px 0 var(--shade);
+}
+
+.slot:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.fader .value {
+  text-align: right;
+}
+
+.back {
+  width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.back:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.back svg {
+  display: block;
+  margin: auto;
+}
+
+/* The page under the dial instead of beside it. */
+@media (max-width: 919px) {
+  .options .look {
+    display: block;
+    padding-top: 0;
+  }
+
+  .options[data-view='look'] .ground > div {
+    transform: none;
+  }
+
+  .options .look > h1 {
+    position: absolute;
+    margin: 18px 20px;
+    color: var(--ink);
+  }
+
+  .controls {
+    margin: 0;
+    background: var(--plate);
+  }
+
+  .controls .buttons {
+    width: 100%;
+  }
+
+  .flap {
+    max-width: 480px;
+    margin-inline: auto;
+  }
+}
