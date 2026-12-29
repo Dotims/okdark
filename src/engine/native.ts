@@ -1,5 +1,8 @@
+import { inverted } from '../core/color/oklch.ts';
 import { parseColor } from '../core/color/parse.ts';
 import type { Role } from '../core/color/roles.ts';
+import { ONLY_DARK } from '../core/rewrite/declarations.ts';
+import { isTurning, TURNS } from '../core/rewrite/filters.ts';
 import type { Verdict } from '../core/settings/schema.ts';
 import type { Render } from '../core/template/slots.ts';
 import { isOurs, ownSheet } from './own.ts';
@@ -34,20 +37,32 @@ function lightnessAt(x: number, y: number): number | null {
   return null;
 }
 
+const stylesOfAll = () =>
+  [document.documentElement, document.body].filter(Boolean).map((one) => getComputedStyle(one));
+
+/** Has the page a filter over everything that turns dark and light around? */
+const isTurned = () => stylesOfAll().filter(({ filter }) => isTurning(filter)).length === 1;
+/** The same while our mirrors are there: they take such a filter away. */
+const mayBeTurned = () => stylesOfAll().some((style) => style.getPropertyValue(TURNS));
+
 /** The verdict on the page as it is now. */
 export function look(): Verdict | 'mixed' {
   freshStyle();
   const { body, documentElement } = document;
-  const canvas = solid(getComputedStyle(documentElement).caretColor) ?? 1;
-  const ground = background(body) ?? background(documentElement) ?? canvas;
-  if (ground > LIGHT) return 'light';
-  const ink = solid(getComputedStyle(body).color) ?? 0;
-  if (ground >= DARK || ink <= LIGHT) return 'mixed';
+  const { caretColor, colorScheme } = getComputedStyle(documentElement);
+  const shown = isTurned() ? inverted : (lightness: number) => lightness;
+  const ground = shown(background(body) ?? background(documentElement) ?? solid(caretColor) ?? 1);
+  const ink = shown(solid(getComputedStyle(body).color) ?? 0);
+  // light letters on a light ground: in a page that says it is dark that is only its edge
+  const isEdge = ground > LIGHT && ink > LIGHT && ONLY_DARK.test(colorScheme);
+  if (ground > LIGHT && !isEdge) return 'light';
+  if ((ground >= DARK && !isEdge) || ink <= LIGHT) return 'mixed';
   let dark = 0;
   for (let i = 0; i < GRID * GRID; i++) {
     const x = ((i % GRID) + 0.5) / GRID;
     const y = (Math.floor(i / GRID) + 0.5) / GRID;
-    if ((lightnessAt(x * innerWidth, y * innerHeight) ?? ground) < 0.4) dark++;
+    const found = lightnessAt(x * innerWidth, y * innerHeight);
+    if ((found === null ? ground : shown(found)) < 0.4) dark++;
   }
   return dark >= 0.7 * GRID * GRID ? 'dark' : 'mixed';
 }
@@ -64,15 +79,17 @@ function settled(element: Element, property: 'color' | 'backgroundColor'): strin
 
 /**
  * Do the colours that the mirrors have made tell that the page is not dark by itself? Then nobody
- * has to switch them off to see it. `names`: custom properties with colours in them. False: not
- * known.
+ * has to switch them off to see it. `names`: custom properties with colours in them. `says`: may
+ * the page say that it is dark. `isNight`: the system does. False: not known.
  */
 export function isSurelyLight(
   { sourcesOf }: Render,
   names: Iterable<string>,
-  mayBeDark: boolean,
+  says: boolean,
+  isNight: boolean,
 ): boolean {
   freshStyle();
+  if (mayBeTurned()) return false;
   const { body, documentElement } = document;
   const style = getComputedStyle(body);
   let values: string[] | undefined;
@@ -83,18 +100,23 @@ export function isSurelyLight(
   };
   const grounds = [body, documentElement].map((element) => settled(element, 'backgroundColor'));
   const ground = grounds.find((text) => solid(text) !== null);
-  if (ground ? isFrom('bg', ground, (lightness) => lightness >= DARK) : !mayBeDark) return true;
+  if (!says && (ground ? isFrom('bg', ground, (lightness) => lightness >= DARK) : !isNight)) {
+    return true;
+  }
   // nobody writes in dark letters on a dark ground
   return isFrom('fg', settled(body, 'color'), (lightness) => lightness <= LIGHT);
 }
 
+/** `turns`: the page is what it is by turning all its colours around. */
+type Found = { verdict: Verdict | 'mixed'; turns: boolean };
+
 /** Looks at the page as it is without us. Nothing is painted in between. */
-export function measure(): Verdict | 'mixed' {
+export function measure(): Found {
   const now = Array.from(document.adoptedStyleSheets);
   const still = ownSheet(STILL);
   document.adoptedStyleSheets = [...now.filter((sheet) => !isOurs(sheet)), still];
   try {
-    return look();
+    return { verdict: look(), turns: isTurned() };
   } finally {
     document.adoptedStyleSheets = [...now, still];
     // applied while transitions are off, so the page does not animate back
@@ -113,5 +135,6 @@ export function groundKey(): string {
     settled(documentElement, 'backgroundColor'),
     settled(body, 'color'),
     getComputedStyle(documentElement).colorScheme,
+    isTurned() || mayBeTurned(),
   ].join();
 }

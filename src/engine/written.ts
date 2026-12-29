@@ -1,4 +1,5 @@
 import { parseColor } from '../core/color/parse.ts';
+import { real } from './form.ts';
 import { isVisible } from './style.ts';
 
 // Which pictures of a page have text on them (docs/RUNTIME.md section 15).
@@ -10,7 +11,7 @@ const MAX_TEXTS = 40;
 /** More than an icon or a small preview. */
 export function isLarge(element: Element): boolean {
   if (!isVisible(element)) return false;
-  const { width, height } = element.getBoundingClientRect();
+  const { width, height } = real(element).getBoundingClientRect();
   return width >= 200 && height >= 80;
 }
 
@@ -32,15 +33,17 @@ function hasGround(element: Element): boolean {
 export function isWrittenOn(picture: Element): boolean {
   const { left, right, top, bottom } = picture.getBoundingClientRect();
   const isOn = (text: Element, around: Node) => {
-    const box = text.getBoundingClientRect();
+    const box = real(text).getBoundingClientRect();
     const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
     if (x <= left || x >= right || y <= top || y >= bottom || !isVisible(text)) return false;
     if (!isLifted(getComputedStyle(text).color)) return false;
-    for (let at = text; at !== around; at = at.parentElement!) if (hasGround(at)) return false;
+    for (let at = text; at !== around; at = real(at).parentElement!) {
+      if (hasGround(at)) return false;
+    }
     return true;
   };
   let around = picture.parentNode;
-  for (let i = 0; around && i < MAX_LEVELS; i++, around = around.parentNode) {
+  for (let i = 0; around && i < MAX_LEVELS; i++, around = real(around).parentNode) {
     const texts = document.createTreeWalker(around, NodeFilter.SHOW_TEXT);
     for (let n = 0; n < MAX_TEXTS && texts.nextNode();) {
       const { data, parentElement } = texts.currentNode as Text;

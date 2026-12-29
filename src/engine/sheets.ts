@@ -10,7 +10,7 @@ import { hold, release } from './curtain.ts';
 import { fail, guard, spent } from './guard.ts';
 import { makeJudge } from './judge.ts';
 import { type Live, startLive } from './live.ts';
-import { isStopped, mayAsk, tryLoading, untilKnown } from './origins.ts';
+import { isStopped, mayAsk, tryLoading } from './origins.ts';
 import { ownSheet } from './own.ts';
 import { patch } from './patch.ts';
 import { isPrintOnly } from './surface-index.ts';
@@ -63,6 +63,9 @@ const touched = new WeakSet<CSSStyleSheet>();
 
 let version = 0;
 let until = 0;
+let hasHalves = false;
+/** Has the page colours of its own for a dark theme, in light-dark()? */
+export const hasOwnHalves = () => hasHalves;
 let render: Render;
 let changed: () => void;
 let options: WalkOptions;
@@ -122,6 +125,7 @@ export function stopSheets() {
   version++;
   entries = new WeakMap();
   byKey = new Map();
+  hasHalves = false;
   tokens.clear();
   if (options) options.memo = newMemo();
 }
@@ -236,20 +240,22 @@ const canBeEdited = (sheet: CSSStyleSheet) =>
 
 // ---- what earlier visits have written ----
 
-const MIN_RULES = 20;
+/** In characters of the template: a rule can have thousands of variables. */
+const MIN_LENGTH = 1500;
 /** Is it known only by its address? */
 const isHidden = ({ key }: Id) => key.startsWith('h:');
+const hiddenId = (url: string): Id => ({ key: `h:${url}`, print: '' });
+/** Is there a mirror from an earlier visit for this link, whose rules the page may not read? */
+export const isKept = (url: string) => !!recall(hiddenId(url));
 
 /** What an earlier visit has written for a sheet. A promise: it can be had after that. */
 function earlier(entry: Entry, sheet: CSSStyleSheet): Known | Promise<unknown> | null {
   const { id, isNew } = entry;
   if (!id || isNew) return null;
   if (isHidden(id)) {
-    const url = sheet.href!;
-    if (isStopped(url)) return null;
-    // it can arrive before the text
+    if (isStopped(sheet.href!)) return null;
+    // it can arrive before the text. If the browser says then that it has no such file, it goes
     if (awaited()) return awaited();
-    if (!mayAsk(url)) return recall(id) && untilKnown(url);
   }
   const known = recall(id);
   if (!known || known instanceof Promise || isUpToDate(known.template)) return known;
@@ -271,14 +277,15 @@ function take(entry: Entry, sheet: CSSStyleSheet, known: Known) {
   draw(entry);
   note(entry, sheet, known);
   if (!isHidden(entry.id!)) return;
-  // its text says whether it is still the same
-  findOutLater(sheet.href!);
-  const text = textOf(sheet.href!);
-  const compare = guard(() => {
+  // only its text says whether it is still the same, and nothing waits for that
+  const compare = async () => {
+    findOutLater(sheet.href!);
+    const text = textOf(sheet.href!);
+    await text.ready;
     const isSame = text.text === null || hashOf(text.text) === known.whole;
     if (!isSame && entry.template === template) renew(entry, sheet);
-  });
-  text.ready.then(compare).catch(fail);
+  };
+  scheduler.postTask(compare, { priority: 'background' }).catch(fail);
 }
 
 /** Walks a sheet that is not what was kept of it. */
@@ -294,8 +301,9 @@ const renew = guard((entry: Entry, sheet: CSSStyleSheet) => {
 function note(entry: Entry, sheet: CSSStyleSheet, recalled?: Known) {
   const { id, template } = entry;
   if (!id || !template || template.stats.errors) return;
-  // a walk is as quick, but for the text of a hidden one the page has to wait
-  if (template.stats.rules < MIN_RULES && !isHidden(id)) return;
+  // a walk is as quick, but for the text of a hidden or a lossy one the page has to wait
+  const length = template.parts.reduce((sum, part) => sum + part.length, 0);
+  if (length < MIN_LENGTH && !isHidden(id) && !sources.has(sheet.href ?? '')) return;
   const { names } = options.memo;
   const isLink = sheet.ownerNode instanceof HTMLLinkElement;
   const known = recalled ?? {
@@ -360,7 +368,9 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
       fill(entry, sheet);
     } else note(entry, sheet);
   };
+  const start = __PROBE__ ? performance.now() : 0;
   const template = walk.run(until);
+  if (__PROBE__) spent.walk += performance.now() - start;
   if (template) finish(template);
   else {
     let done: Template | null = null;
@@ -372,6 +382,7 @@ function fill(entry: Entry, sheet: CSSStyleSheet) {
         const start = performance.now();
         done = walk.run(start + SLICE);
         if (__PROBE__) spent.ms += performance.now() - start;
+        if (__PROBE__) spent.walk += performance.now() - start;
       }
     };
     later(entry, slices(), () => (done ? finish(done) : fill(entry, sheet)));
@@ -419,12 +430,17 @@ export const mirrorChars = ({ template, media }: Entry) =>
 
 /** Writes the whole mirror. */
 function draw(entry: Entry) {
-  const css = render(mirrorText(entry.template!, entry.media, options.judge));
+  const start = __PROBE__ ? performance.now() : 0;
+  const { template, media } = entry;
+  const css = render(mirrorText(template!, media, options.judge));
   work.renders++;
   work.mirrors++;
   entry.version = version;
-  entry.state = css ? 'ok' : 'empty';
+  // without a mirror although there is something to write: the gate has refused the media list
+  entry.state = css ? 'ok' : template!.parts.some(Boolean) ? 'failed' : 'empty';
   entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
+  // the outer one is ours
+  hasHalves ||= css.includes('light-dark(light-dark(');
   if (!css) entry.mirror = null;
   else if (!entry.mirror) entry.mirror = ownSheet(css);
   else {
@@ -432,6 +448,7 @@ function draw(entry: Entry) {
       css.includes('@layer') && css.length < MAX_PATCH && patch(entry.mirror, ownSheet(css));
     if (!isPatched) entry.mirror.replaceSync(css);
   }
+  if (__PROBE__) spent.draw += performance.now() - start;
 }
 
 function newEntry(sheet: CSSStyleSheet, media: string, id: Id | null): Entry {
@@ -457,16 +474,26 @@ function newEntry(sheet: CSSStyleSheet, media: string, id: Id | null): Entry {
   return entry;
 }
 
-/** The number of rules in a list, and the text of 3 of them. Of a large at-rule the same. */
-function printOf(rules: CSSRuleList): string {
-  const { length } = rules;
-  const parts = [0, length >> 1, length - 1].map((i) => {
-    const rule = rules[i]!;
-    const inner = rule instanceof CSSStyleRule ? undefined : (rule as CSSGroupingRule).cssRules;
-    return inner?.length ? printOf(inner) : rule.cssText;
-  });
-  return `${length}{${parts.join('|')}}`;
+/** The number of things in a list, and what 3 of them say. */
+function printOf<T>({ length }: { length: number }, say: (i: number) => T): string {
+  return length ? `${length}{${[0, length >> 1, length - 1].map(say).join('|')}}` : '';
 }
+
+/** What tells a list of rules from others, without the whole text of a rule: it can be very long. */
+const rulesPrint = (rules: CSSRuleList): string =>
+  printOf(rules, (i) => {
+    const rule = rules[i]!;
+    const inner = (rule as CSSGroupingRule).cssRules?.length
+      ? rulesPrint((rule as CSSGroupingRule).cssRules)
+      : '';
+    if (!(rule instanceof CSSStyleRule)) return inner || rule.cssText;
+    const { selectorText, style } = rule;
+    const own = printOf(style, (k) => `${style[k]}:${style.getPropertyValue(style[k]!)}`);
+    return `${selectorText}{${own}${inner}}`;
+  });
+
+/** A url() with an address that depends on the folder of the document. */
+const RELATIVE = /url\([\s"']*(?![\s"'/#]|https?:\/\/|data:)/i;
 
 const filesOf = (url: string) => performance.getEntriesByName(url) as PerformanceResourceTiming[];
 
@@ -480,15 +507,15 @@ function idOf(sheet: CSSStyleSheet): Id | null {
     if (!rules.length || importsOf(rules).some(() => true)) return null;
     if (isLink) {
       const size = filesOf(href!)[0]?.decodedBodySize ?? 0;
-      return { key: href!, print: `${hashOf(printOf(rules))} ${size}` };
+      return { key: href!, print: `${hashOf(rulesPrint(rules))} ${size}` };
     }
     if (!(owner instanceof HTMLStyleElement)) return null;
     const text = owner.textContent;
-    const base = /url\(/i.test(text) ? document.baseURI : '';
+    const base = new URL(RELATIVE.test(text) ? '.' : '/', document.baseURI).href;
     return { key: `s:${hashOf(text)} ${base}`, print: `${rules.length}` };
   } catch {
     // its text is fetched by its address
-    return isLink ? { key: `h:${href}`, print: '' } : null;
+    return isLink ? hiddenId(href!) : null;
   }
 }
 

@@ -4,7 +4,21 @@
 
 **Read first.** `docs/PLAN.md`, the current `docs/STATUS.md`.
 
-**Branch.** `feature/m9-release`.
+**Branch.** `feature/m9-release`. The first piece is on `feature/next` already.
+
+## State
+
+On 29.12.2026, in the code of `54cba75`. What is left to do: STATUS.md, "What is open".
+
+| Task                    | State                                                                                         | Code and tests                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1 name                  | waits for the owner (STATUS.md, open question 3)                                              |                                                                  |
+| 2 icon                  | built in the first of the 4 looks of open question 4 (`ee5ed6f`)                              | `public/icon`, `harness/icons.mjs`                               |
+| 3 full run              | open                                                                                          |                                                                  |
+| 4 README                | written. Its picture still shows the first engine, not the product                            | `README.md`                                                      |
+| 5 store material        | the texts are written. The pictures are missing, and STORE.md, section 8, waits for the owner | [`docs/STORE.md`](../STORE.md)                                   |
+| 6 version, package, tag | the check of the package is built (`9946f1a`)                                                 | `pnpm release`: `harness/release.mjs`, `tests/e2e/smoke.spec.ts` |
+| 7 going public          | waits for the owner                                                                           |                                                                  |
 
 ## Tasks
 
@@ -16,20 +30,20 @@
    waiver at all: checks T46 to T56, the hostile fuzz and the gate fuzz (M2 task 18), fixture
    F59. Then run `pnpm test:gate`, which is not part of `pnpm check`: the gate fuzz with 3 seeds
    and the mutants. 0 texts broke a sheet, every mutant caught.
-4. **README.** What it is, how it differs (the table of PLAN.md section 5 with current numbers
-   from the harness), install from source, how it works in one screen, limits (REWRITE-RULES.md
-   section 14 in plain words), privacy statement, licence. Comparison pictures from the harness.
-   The privacy statement says what ARCHITECTURE.md section 8 says: no data is collected. The only
-   requests are for style sheets a page already uses: cross-origin ones by the service worker
-   without credentials, and a same-origin sheet once more from inside the page when it has lost
-   shorthands. From M8 also the page's own images.
-   A security section names the two things a reviewer should read: REWRITE-RULES.md section 17
-   (how page text gets into our sheets, and how it cannot become rules of ours) and
-   ARCHITECTURE.md section 8 (what the service worker trusts and what it fetches). Before the
-   release, read both against the code once more.
+4. **README.** What it is, how it differs (the table of PLAN.md section 5 with current numbers from
+   the harness), install from source, how it works in one screen, limits (REWRITE-RULES.md section
+   14 in plain words), privacy statement, licence. Comparison pictures from the harness. The privacy
+   statement says what ARCHITECTURE.md section 8 says: no data is collected. The only requests are
+   for style sheets a page already uses: cross-origin ones by the service worker without
+   credentials, and a same-origin sheet once more from inside the page when it has lost shorthands.
+   From M8 also the page's own images. The wording waits for the owner: STATUS.md, open question 8,
+   lists what it leaves out. The whole text is STORE.md, section 6. A security section names the two
+   things a reviewer should read: REWRITE-RULES.md section 17 (how page text gets into our sheets,
+   and how it cannot become rules of ours) and ARCHITECTURE.md section 8 (what the service worker
+   trusts and what it fetches). Before the release, read both against the code once more.
 5. **Store material** (texts only, the owner submits): short and long description, the reason for
-   each permission, privacy answers.
-6. **Version** 1.0.0, `pnpm zip`, tag.
+   each permission, privacy answers, the privacy policy. All of it is in STORE.md.
+6. **Version** 1.0.0, `pnpm release` (makes the zip and tries it, TESTING.md section 2), tag.
 7. **Going public** is the owner's decision. The repository holds owner context today:
    `CLAUDE.md` (the machine rules, the laptop note, "talk to the owner in Polish"), `docs/PLAN.md`
    section 2 (his pain points), the Dark Reader profile path in M0, mentions in
@@ -41,7 +55,7 @@
 
 ## Acceptance
 
-- The zip installs in a fresh Chromium profile and passes the smoke e2e.
+- The zip installs in a fresh Chromium profile and passes the smoke e2e: `pnpm release`.
 - README claims are backed by a harness run named in `docs/STATUS.md`.
 - The owner approved name, icon and README.
 

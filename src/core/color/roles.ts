@@ -15,9 +15,9 @@ export type Params = {
   FC: number;
   FU: number;
   B0: number;
-  B1: number;
-  DC: number;
-  BW: number;
+  /** There was a B1 with another meaning: a stored one must not count. */
+  B2: number;
+  B3: number;
 };
 
 export const DEFAULTS: Params = {
@@ -30,9 +30,8 @@ export const DEFAULTS: Params = {
   FC: 0.17,
   FU: 10,
   B0: 0.62,
-  B1: 0.34,
-  DC: 0.8,
-  BW: 10,
+  B2: 0.17,
+  B3: 0.9,
 };
 
 export const PRESETS = {
@@ -54,26 +53,42 @@ export const faintness = (alpha: number) => Math.max(0, 1000 * (FAINT - alpha));
 
 /** A line over the lightness of the source: `white` for white, `rise` more for black. */
 type Line = { white: number; rise: number };
+type Greys = readonly [pale: Line, middle: Line];
 const at = ({ white, rise }: Line, L: number) => white + rise * (1 - L);
+
+/** Asked for with every colour, worked out once for a parameter set. */
+const known = new WeakMap<Params, Greys>();
 
 /**
  * How dark a pale grey may get: as far as the lower one of two lines. Right below white it keeps
  * the step in contrast that it had beside white, from there on it goes to the grey that stays.
  */
-export function greysOf({ A, K }: Params): [pale: Line, middle: Line] {
+export function greysOf(P: Params): Greys {
+  const before = known.get(P);
+  if (before) return before;
+  const { A, K } = P;
   // luminance as WCAG counts it: the cube of the lightness, and 0.05 more
   const ground = A ** 3 + 0.05;
   const stays = (DEFAULTS.A + K) / (1 + K);
   const pale = Math.cbrt((1.05 * ground) / (0.9 ** 3 + 0.05) - 0.05);
   const rise = Math.max(0, stays - pale) / (0.9 - stays);
-  return [
+  const greys: Greys = [
     { white: A, rise: ground / (1.05 * Math.max(A, 0.08) ** 2) },
     { white: stays - rise * (1 - stays), rise },
   ];
+  known.set(P, greys);
+  return greys;
 }
 
-/** A ground darker than the default one is for what is about white. Other colours do not follow it. */
-export const glow = ({ A }: Params) => Math.max(0, DEFAULTS.A - A);
+/** Another ground than the default one is for what is about white. Other colours do not follow it. */
+export const glow = ({ A }: Params) => DEFAULTS.A - A;
+
+/** How light a line may get that is hardly there. A solid one ends at B0. */
+export const SHEER_LINE = 0.9;
+/** A line with so much chroma or more is as light as a fill, unless it is very dark. */
+export const VIVID_LINE = 0.2;
+/** How light a white line gets: on a lighter ground it needs more to be seen as well. */
+export const whiteLine = ({ A, B2 }: Params) => B2 + 5 * A ** 3;
 
 /** The role formulas of docs/COLOR.md section 4. Hue and alpha never change. */
 export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch {
@@ -87,14 +102,10 @@ export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch
   const [pale, middle] = greysOf(P);
   const top = Math.max(line, Math.min(at(pale, L), at(middle, L)));
   const cut = Math.min(1 - P.BC, Math.max(0, L - line));
-  if (role === 'bg') return [Math.min(L, top), C * (1 - cut), h];
-  const inverted = P.B0 - P.B1 * L;
-  const vivid = Math.min(1, C * P.BW + faint);
-  return [
-    inverted + vivid * Math.max(0, Math.min(L, top) - inverted),
-    C * (P.DC + vivid * (1 - cut - P.DC)),
-    h,
-  ];
+  const ground = Math.min(L, top);
+  const limit = SHEER_LINE - (SHEER_LINE - P.B0) * alpha;
+  const inverted = Math.min(limit, whiteLine(P) + P.B3 * (1 - L) - Math.min(C, VIVID_LINE));
+  return [role === 'bg' ? ground : Math.max(ground, inverted), C * (1 - cut), h];
 }
 
 /** True when the default bg role leaves a colour about as light as it is. Fixed numbers on purpose. */

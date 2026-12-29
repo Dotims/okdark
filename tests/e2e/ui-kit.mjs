@@ -27,6 +27,7 @@ export const STATUS = {
   native: false,
   verdict: 'light',
   chromeFlag: false,
+  rival: false,
   degraded: false,
   gaveUp: false,
   counts: COUNTS,
@@ -60,6 +61,8 @@ export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) 
     channel: 'chromium',
     headless: true,
     deviceScaleFactor: scale,
+    // they take 15 px from the options page of everybody
+    ignoreDefaultArgs: ['--hide-scrollbars'],
     args: [
       '--mute-audio',
       `--disable-extensions-except=${extension}`,
@@ -107,7 +110,7 @@ export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) 
     async popup(tab, before = () => {}) {
       const page = await context.newPage();
       await page.addInitScript(before);
-      await page.setViewportSize({ width: 340, height: 600 });
+      await page.setViewportSize({ width: 380, height: 600 });
       await page.goto(`${origin}/popup.html?tab=${tab}`);
       await page.locator('.popup').waitFor();
       return page;

@@ -4,7 +4,7 @@ import type { Settings } from '../core/settings/schema.ts';
 
 export type ParamName = keyof Params;
 
-/** From the lightest ground to the darkest, the same way the darkness slider runs. */
+/** From the lightest ground to the darkest. */
 export const PRESET_ORDER: readonly { value: PresetName; label: string }[] = [
   { value: 'soft', label: 'Soft' },
   { value: 'default', label: 'Default' },
@@ -12,13 +12,11 @@ export const PRESET_ORDER: readonly { value: PresetName; label: string }[] = [
   { value: 'oled', label: 'OLED' },
 ];
 
-/** The slider counts darkness in thousandths: 0 is a ground of 0.25, 250 is black. */
-export const DARKNESS_MAX = 250;
-export const darknessOf = (A: number) => DARKNESS_MAX - Math.round(A * 1000);
-export const groundOf = (darkness: number) => (DARKNESS_MAX - darkness) / 1000;
+/** The lightest ground that can be set here. */
+export const LIGHTEST = 0.25;
 
 /** The parameters that make the presets differ. */
-const OWN = (Object.keys(DEFAULTS) as ParamName[]).filter(
+export const PRESET_PARAMS = (Object.keys(DEFAULTS) as ParamName[]).filter(
   (name) => new Set(Object.values(PRESETS).map((preset) => preset[name])).size > 1,
 );
 
@@ -31,7 +29,7 @@ const without = (params: Partial<Params>, names: readonly ParamName[]) =>
 export const withPreset = (settings: Settings, preset: PresetName): Settings => ({
   ...settings,
   preset,
-  params: without(settings.params, OWN),
+  params: without(settings.params, PRESET_PARAMS),
 });
 
 /** One parameter set by hand. The preset's own value is no override. */
@@ -72,9 +70,8 @@ export const DIALS: readonly { title: string; dials: readonly Dial[] }[] = [
     title: 'Borders',
     dials: [
       { name: 'B0', label: 'Dark lines', min: 0.4, max: 1, step: 0.01 },
-      { name: 'B1', label: 'Light lines dimmer', min: 0, max: 0.4, step: 0.01 },
-      { name: 'DC', label: 'Colour kept', min: 0, max: 1, step: 0.01 },
-      { name: 'BW', label: 'Vivid lines', min: 0, max: 20, step: 0.5 },
+      { name: 'B3', label: 'Grey lines', min: 0.4, max: 1.5, step: 0.01 },
+      { name: 'B2', label: 'White lines', min: 0, max: 0.4, step: 0.01 },
     ],
   },
 ];

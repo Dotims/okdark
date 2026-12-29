@@ -25,7 +25,7 @@ async function send(message: unknown, sender: Sender) {
       return name;
     };
   const names = ['getCache', 'putCache', 'putVerdict', 'fetchCss', 'showStatus', 'setSite'];
-  names.push('getImage', 'makeImage');
+  names.push('getImage', 'makeImage', 'startFrames');
   const handlers = Object.fromEntries(names.map((name) => [name, note(name)])) as never as Handlers;
   const result = answer(message, sender, ID, handlers);
   return result ? { calls, reply: await result } : null;
@@ -36,6 +36,7 @@ const STATUS = {
   native: false,
   verdict: null,
   chromeFlag: false,
+  rival: false,
   degraded: true,
   gaveUp: false,
   counts: { ok: 3, failed: 1 },
@@ -76,6 +77,7 @@ describe('who may send', () => {
       { t: 'cache.put', sheets: {}, used: [] },
       { t: 'verdict.put', v: 'dark' },
       { t: 'status', status: STATUS },
+      { t: 'frames.start' },
       { t: 'image.get', url: '', logo: false, ground: false },
       { t: 'image.make', url: '', logo: false, ground: false, open: true, data: '' },
     ];

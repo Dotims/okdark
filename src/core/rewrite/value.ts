@@ -76,6 +76,8 @@ function rewriteCall(name: string, inner: string, full: string, ctx: Rewrite, de
   const done = literal(full, ctx);
   if (done) return done;
   ctx.changed = true;
+  // the page has a line for a dark ground, and the inverted line would make a dark one light
+  if (ctx.role === 'bd' && /light-dark\(/i.test(full)) return full;
   const alpha = ALPHA_VAR.exec(full);
   const color = alpha && `rgb(${alpha[1]} ${alpha[2]} ${alpha[3]})`;
   if (color && parseColor(color)) return alphaSlot(ctx.role, color, alpha[4]!);
@@ -101,5 +103,8 @@ function rewriteVar(inner: string, ctx: Rewrite, depth: number): string {
 }
 
 /** The value of a pure colour property. */
-export const rewriteColor = (value: string, role: Role) =>
-  KEEP.has(value.toLowerCase()) ? value : rewriteValue(value, { role, mode: 'pure' });
+export function rewriteColor(value: string, role: Role): string {
+  // most values are a literal colour and nothing else
+  if (parseColor(value)) return literalSlot(role, value);
+  return KEEP.has(value.toLowerCase()) ? value : rewriteValue(value, { role, mode: 'pure' });
+}

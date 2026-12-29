@@ -6,7 +6,7 @@
     { "sel": "body", "prop": "color", "is": "rgb(189, 208, 220)" },
     { "name": "dark bar", "sel": "#bar", "prop": "background-color", "is": "same" },
     { "sel": "#acc", "prop": "background-color", "is": "rgb(18, 18, 18)" },
-    { "sel": "#acc", "prop": "border-top-color", "is": "rgb(46, 51, 54)" },
+    { "sel": "#acc", "prop": "border-top-color", "is": "rgb(41, 46, 50)" },
     { "name": "brand colour as text", "sel": "#sum", "prop": "color", "is": "rgb(143, 203, 234)" },
     { "name": "brand colour as a button", "sel": "#pay", "prop": "background-color", "is": "same" },
     { "sel": "#th", "prop": "background-color", "is": "rgb(36, 40, 43)" },

@@ -49,7 +49,7 @@ kinds('image', 'background-image');
 kinds('clip', 'background-clip -webkit-background-clip');
 kinds('scheme', 'color-scheme');
 /** A colour scheme that is dark for everybody, or not known. */
-const ONLY_DARK = /^(?!.*light).*dark|var\(/i;
+export const ONLY_DARK = /^(?!.*light).*dark|var\(/i;
 kinds('blend', 'mix-blend-mode');
 kinds('all', 'all');
 // not mirrored, but the role of a line depends on them
@@ -111,6 +111,8 @@ export type BlockContext = {
   surfaces?: (() => SurfaceLookup) | undefined;
   /** The block of a keyframe: a helper property would jump there instead of changing smoothly. */
   isFrame?: boolean;
+  /** Behind the names of paint helpers: every frame has its own, so none of them changes (R37). */
+  suffix?: string;
   /** The block of a style="" attribute. */
   isInline?: boolean;
   /**
@@ -156,8 +158,7 @@ function rewrite(
   if (property === 'filter' && !ctx.isFrame) {
     const how: Rewrite = { role: 'bg', mode: 'struct', absolutize };
     const dark = darkFilter(value, (rest) => rewriteValue(rest, how) || 'none');
-    if (dark?.helper) return checked(dark.helper + important, declare(dark.text));
-    if (dark) return checked(declare(dark.text));
+    if (dark) return checked(...dark.helpers.map((one) => one + important), declare(dark.text));
   }
   if (kind === 'struct' || kind === 'image') {
     const as = (role: Role): [string, boolean] => {
@@ -184,7 +185,7 @@ function rewrite(
   const out: string[] = [];
   let text = literalSlot(role, value);
   otherPaints(property, color).forEach(([toggle, other], i) => {
-    const name = helper + (i || '');
+    const name = helper + (i || '') + (ctx.suffix ?? '');
     out.push(`${name}:var(${toggle}) ${other ? literalSlot(other, value) : value}${important}`);
     text = `var(${name}, ${text})`;
   });
@@ -207,7 +208,7 @@ function rewritten(
   const { gate, memo } = ctx;
   // what a custom property becomes depends on what is known about its name
   const how = kind === 'custom' ? (memo.names.get(property) ?? 0) : role;
-  const slot = how === kind ? property + important : `${property}|${how}${important}`;
+  const slot = `${property}|${how}${important}${ctx.suffix ?? ''}`;
   let table = memo.tables.get(slot);
   if (!table) memo.tables.set(slot, (table = new Map()));
   let made = table.get(value);

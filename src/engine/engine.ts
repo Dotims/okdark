@@ -2,15 +2,9 @@ import type { Params } from '../core/color/roles.ts';
 import type { BlockContext } from '../core/rewrite/declarations.ts';
 import { makeGate } from '../core/rewrite/gate.ts';
 import { newStats } from '../core/rewrite/types.ts';
-import {
-  ATTRIBUTES,
-  BASE,
-  inlineRule,
-  isTrackedStyle,
-  PRESENTED,
-  presentedRules,
-} from './attributes.ts';
-import { CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
+import { ATTRIBUTES, BASE, PRESENTED, presentedRules } from './attributes.ts';
+import { awaited } from './cache.ts';
+import { coverAgain, CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
 import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
@@ -23,6 +17,7 @@ import {
   startImages,
   stopImages,
 } from './images.ts';
+import { addInlineRule, clearInlineRules, type InlineRules, newInlineRules } from './inline.ts';
 import { isQuiet, keepLater, startKeeping, stopKeeping } from './keep.ts';
 import { hasLoaded, onPolicy, tryLoading } from './origins.ts';
 import { isOurs, ownSheet } from './own.ts';
@@ -47,6 +42,7 @@ import {
   hiddenIn,
   inUse,
   isImporting,
+  isKept,
   isMovingAll,
   isOutdated,
   mirrorOf,
@@ -65,7 +61,7 @@ import { textOf } from './texts.ts';
 
 export type Root = {
   node: Document | ShadowRoot;
-  inline: RuleList;
+  inline: InlineRules;
   attributes: RuleList;
   images: RuleList;
   /** Parts that keep the colours of the page. */
@@ -112,6 +108,9 @@ export function* allRoots(): Generator<Root> {
 
 // ---- what is adopted ----
 
+/** The page is shown in its own colours, and gets ours now. A transition would start in light ones. */
+let isTurning = false;
+
 function reconcile(root: Root) {
   const { node } = root;
   const now = Array.from(node.adoptedStyleSheets);
@@ -131,7 +130,8 @@ function reconcile(root: Root) {
     setLayer(root.attributes, context!.gate.fits('@layer ', layer) ? layer : '');
     if (root === main || sheets.some((sheet) => entryOf(sheet)?.hasSwitch)) next.push(base);
     next.push(sheetOf(root.attributes), ...mirrors);
-    next.push(...[root.inline, root.images, root.kept].map(sheetOf));
+    const { parts, whole } = root.inline;
+    next.push(...[parts, whole, root.images, root.kept].map(sheetOf));
   }
   if (root === main) {
     next.push(pictureSheet(), extra);
@@ -142,7 +142,7 @@ function reconcile(root: Root) {
   const had = state === 'smart' ? now.filter((sheet) => !isQuiet(sheet)) : now;
   if (list.length !== had.length || list.some((sheet, i) => sheet !== had[i])) {
     const isMore = list.some((sheet) => !now.includes(sheet));
-    if (movesAll && isMore) adoptStill(node, list);
+    if ((movesAll || isTurning) && isMore) adoptStill(node, list);
     else node.adoptedStyleSheets = list;
   }
 }
@@ -244,7 +244,7 @@ function onAttribute(element: Element, name: string, root: Root) {
     watch(element);
     touch(root);
   } else if (isStyle(element) && name !== 'style') touch(root);
-  if (name === 'style' || ATTRIBUTES.includes(name)) addPaint(real(element), root);
+  if (name === 'style' || ATTRIBUTES.includes(name)) addPaint(element, root);
 }
 
 function grew(list: RuleList, root: Root) {
@@ -262,8 +262,9 @@ function trim(root: Root) {
   const look = guard(() => {
     isTrimming = false;
     if (state !== 'smart') return;
-    const lists = [root.inline, root.attributes];
-    lists.forEach(clearRules);
+    const lists = [root.inline.whole, root.attributes];
+    clearInlineRules(root.inline);
+    clearRules(root.attributes);
     for (const element of real(root.node).querySelectorAll(PAINTED)) addPaint(element, root);
     addDrawings();
     lists.forEach(raiseLimit);
@@ -273,11 +274,8 @@ function trim(root: Root) {
 }
 
 function addInline(element: Element, root: Root) {
-  const { style } = element as HTMLElement;
-  const text = element.getAttribute('style');
-  if (!text || !style || root.inline.rules.has(text) || !isTrackedStyle(text)) return;
-  addRule(root.inline, text, inlineRule(text, style, context!));
-  grew(root.inline, root);
+  const list = addInlineRule(element, root.inline, context!);
+  if (list) grew(list, root);
 }
 
 function addPresented(element: Element, root: Root) {
@@ -292,7 +290,8 @@ const weights = new WeakMap<Element, number>();
 const drawings = new Map<Element, Root>();
 
 /** Rules for the colours that an element names itself. */
-function addPaint(element: Element, root: Root) {
+function addPaint(one: Element, root: Root) {
+  const element = real(one);
   addInline(element, root);
   addPresented(element, root);
   const weight = element instanceof SVGElement ? weightOf(element) : 0;
@@ -337,7 +336,7 @@ function scan(node: Element | Document | ShadowRoot, root: Root) {
   const look = (element: Element) => {
     if (isStyle(element)) observer.observe(element, { characterData: true, subtree: true });
     if (element instanceof HTMLLinkElement || isStyle(element)) watch(element);
-    addPaint(real(element), root);
+    addPaint(element, root);
   };
   const plain = real(node);
   if (plain instanceof Element && plain.matches(INTERESTING)) look(node as Element);
@@ -348,12 +347,12 @@ function scan(node: Element | Document | ShadowRoot, root: Root) {
 /** Takes in the shadow root of an element. `closed`: it may have one that only the extension sees. */
 function addHost(host: Node, closed: boolean): Root | null {
   if (!(host instanceof HTMLElement)) return null;
-  const shadow = host.shadowRoot ?? (closed && chrome.dom.openOrClosedShadowRoot(host));
+  const shadow = real(host).shadowRoot ?? (closed && chrome.dom.openOrClosedShadowRoot(host));
   return shadow ? addRoot(shadow as ShadowRoot) : null;
 }
 
 const newLists = () => ({
-  inline: newRuleList(),
+  inline: newInlineRules(),
   attributes: newRuleList(),
   images: newRuleList(),
   kept: newRuleList(),
@@ -405,13 +404,13 @@ function sweepLater() {
   requestIdleCallback(sweep);
 }
 
-/** Starts to mirror a root. */
-function follow(root: Root) {
+/** Starts to mirror a root. Its sheets come also when something in it cannot be read. */
+const follow = guard((root: Root) => {
   observer.observe(root.node, OBSERVED);
+  touch(root);
   scan(root.node, root);
   addDrawings();
-  touch(root);
-}
+});
 
 // ---- sheets that are loading ----
 
@@ -428,6 +427,10 @@ const isSheetLink = (owner: Owner): owner is HTMLLinkElement =>
   !!owner.href &&
   !owner.disabled;
 
+/** Does the page use the style sheet of this link, now or when it has arrived? */
+export const isInUse = (link: HTMLLinkElement) =>
+  isSheetLink(link) && matchMedia(link.media || 'all').matches;
+
 const isLoading = (owner: Owner) =>
   owner.isConnected && (owner.sheet ? isImporting(owner.sheet) : isSheetLink(owner));
 
@@ -440,19 +443,23 @@ function watch(owner: Owner) {
   if (!owner.sheet) fetchForeign(owner as HTMLLinkElement);
 }
 
-/** The rules of a sheet of another origin are not readable: its text is fetched in parallel. */
+/**
+ * The rules of a sheet of another origin are not readable: its text is fetched in parallel, unless
+ * there is a mirror from an earlier visit.
+ */
 function fetchForeign(link: HTMLLinkElement) {
   const url = new URL(link.href);
   if (!/^http/.test(url.protocol) || url.origin === self.origin || link.crossOrigin !== null)
     return;
-  const text = textOf(link.href);
-  if (text.done || !matchMedia(link.media || 'all').matches) return;
+  if (!isInUse(link)) return;
   hold(link);
-  const go = () => {
+  const wait = async () => {
+    await awaited();
+    if (!isKept(url.href)) await textOf(url.href).ready;
     release(link);
     touch(main);
   };
-  text.ready.then(go).catch(fail);
+  wait().catch(fail);
 }
 
 /** The sheet of an owner is there, or what it imports. */
@@ -498,9 +505,13 @@ function heard(element: EventTarget | null, isLoaded: boolean) {
   }
 }
 
+let frameLoaded: (frame: HTMLIFrameElement) => void = () => {};
+export const onFrame = (listener: typeof frameLoaded) => (frameLoaded = listener);
+
 const onLoad = guard(({ target, type, isTrusted }: Event) => {
   const isLoaded = type === 'load';
   if (isTrusted) heard(target, isLoaded);
+  if (target instanceof HTMLIFrameElement) frameLoaded(target);
   if (target instanceof HTMLImageElement && isLoaded) imageLoaded(target);
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
   loading.delete(target as Owner);
@@ -519,7 +530,7 @@ const onHint = guard((event: Event) => {
     touch(main);
     return;
   }
-  const { sheet } = target as HTMLStyleElement;
+  const { sheet } = real(target) as HTMLStyleElement;
   if (sheet) edits.set(sheet, groups || !!edits.get(sheet));
   const root = sheet ? rootOf(target) : addHost(target, true);
   if (root) touch(root);
@@ -557,6 +568,8 @@ export function smart(params: Params, images: boolean) {
     if (document.readyState !== 'loading') imagesLater();
     return;
   }
+  isTurning = state === 'off';
+  if (isTurning) coverAgain();
   state = 'smart';
   extra = null;
   startSheets(params, images, touchAll);
@@ -567,11 +580,13 @@ export function smart(params: Params, images: boolean) {
     supports: (property, value) => CSS.supports(property, value),
     stats: newStats(),
     memo: currentMemo(),
-    absolutize: slotted(document.baseURI),
+    // a <base> can come later
+    absolutize: (token) => slotted(document.baseURI)(token),
   };
   for (const root of [...allRoots()]) follow(root);
   startKeeping({ roots: allRoots, adopt: reconcile, done: afterFlush, gate: context.gate });
   flush();
+  isTurning = false;
   startCountdown(() => touch(main));
   if (document.readyState !== 'loading') afterParsing();
   else document.addEventListener('DOMContentLoaded', guard(afterParsing), { once: true });

@@ -302,7 +302,7 @@ const runChecks = (before: string): Check[] => {
     'T43 vivid border role equals background role',
     L('#0d6efd', 'bd') === L('#0d6efd', 'bg') &&
       L('#dc3545', 'bd') === L('#dc3545', 'bg') &&
-      L('#dddddd', 'bd') !== L('#dddddd', 'bg'),
+      L('#888888', 'bd') !== L('#888888', 'bg'),
     `${L('#0d6efd', 'bd')} ${L('#dc3545', 'bd')}`,
     `${L('#0d6efd', 'bg')} ${L('#dc3545', 'bg')}`,
   );

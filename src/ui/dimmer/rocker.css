@@ -1,0 +1,97 @@
+.rocker {
+  --low: #dc3329;
+  --high: #f5614f;
+  --away: #a51d16;
+}
+
+.rocker path,
+.rocker circle {
+  transition:
+    fill 140ms ease,
+    stroke 140ms ease,
+    opacity 140ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.rocker .edge {
+  fill: var(--edge);
+}
+
+.rocker .hole {
+  fill: var(--hole);
+}
+
+.rocker .left {
+  fill: var(--away);
+}
+
+.rocker .right {
+  fill: var(--low);
+}
+
+.rocker .rim {
+  fill: #ffb3a4;
+  opacity: 0;
+}
+
+.rocker .end {
+  fill: #b8251b;
+  opacity: 0;
+}
+
+.rocker .sign {
+  fill: none;
+  stroke-width: 2.4;
+}
+
+.rocker .sign.left {
+  stroke: #f49a90;
+}
+
+.rocker .sign.right {
+  stroke: #fff;
+}
+
+/* Only the half that stands up has a shadow, the other one keeps its own out of sight. */
+.rocker .shade.left,
+.rocker .shade.right {
+  fill: var(--shade);
+}
+
+.rocker .shade.right {
+  transform: translate(-6px, -3px);
+}
+
+.rocker[data-on] .left {
+  fill: var(--low);
+}
+
+.rocker[data-on] .right {
+  fill: var(--high);
+}
+
+.rocker[data-on] .rim,
+.rocker[data-on] .end {
+  opacity: 1;
+}
+
+.rocker[data-on] .sign.left {
+  stroke: #fff;
+}
+
+.rocker[data-on] .sign.right {
+  stroke: #7a0f0a;
+}
+
+.rocker[data-on] .shade.left,
+.rocker[data-on] .shade.right {
+  fill: var(--shade);
+}
+
+.rocker[data-on] .shade.left {
+  transform: translate(0, -5px);
+}
+
+.rocker[data-on] .shade.right {
+  transform: none;
+}

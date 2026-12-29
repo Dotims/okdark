@@ -1,7 +1,7 @@
 import { contrast, type Rgb, rgbOf } from '../core/color/contrast.ts';
 import { type Color, parseColor } from '../core/color/parse.ts';
 import { real } from './form.ts';
-import { currentRender } from './sheets.ts';
+import { currentRender, hasOwnHalves } from './sheets.ts';
 import { isVisible } from './style.ts';
 import { isLifted } from './written.ts';
 
@@ -87,6 +87,9 @@ export const isDarker = (lightness: number) => lightness < darkest[0] - 0.003;
 const isStable = (text: string, lightness: number) =>
   Math.abs(parseColor(currentRender().made('bg', text))![0] - lightness) < 0.02;
 
+/** Is it from an expression of a page with light-dark()? A light page has shown the other half. */
+const isHalf = (text: string) => hasOwnHalves() && text.startsWith('oklch(');
+
 /** null: that cannot be told from the colour. 'both': the page has one that was and one that was not. */
 type Answer = boolean | 'both' | null;
 
@@ -95,7 +98,8 @@ function wasAsDark(text: string): Answer {
   let answer = answers.get(text);
   if (answer !== undefined) return answer;
   const [lightness = 0] = parseColor(text) ?? [];
-  if (isDarker(lightness)) answer = true;
+  if (isHalf(text)) answer = null;
+  else if (isDarker(lightness)) answer = true;
   else if (lightness > 0.5) answer = isStable(text, lightness) || null;
   else {
     const sources = currentRender().sourcesOf('bg', text, []).map(parseColor);
@@ -112,7 +116,7 @@ export function isAsBefore(texts: string[], ink: string): boolean | null {
   const [first = null, ...others] = new Set(texts.map(wasAsDark));
   if (typeof first === 'boolean' && !others.length) return first;
   if (isLifted(ink)) return false;
-  if (ink !== pageInk && (parseColor(ink)?.[0] ?? 0) >= 0.94) return true;
+  if (ink !== pageInk && !isHalf(ink) && (parseColor(ink)?.[0] ?? 0) >= 0.94) return true;
   // most of a page that is not left alone was light
   return first === 'both' && !others.length ? false : null;
 }

@@ -3,7 +3,7 @@ import { readEngineProbe } from './page.mjs';
 
 const COUNTS =
   'ok empty pending failed lost unscoped unclosed asked rules roots mirrorChars errors'.split(' ');
-const WORK = 'walks rules renders edits recalls ms open'.split(' ');
+const WORK = 'walks rules renders edits recalls ms walkMs drawMs open'.split(' ');
 const MARKS = 'start gate flushed images'.split(' ');
 
 const numbers = (source, names) => {
@@ -25,6 +25,7 @@ export function cleanProbe(raw) {
       verdict: oneOf(status?.verdict, ['dark', 'light', 'mixed']),
       native: status?.native === true,
       chromeFlag: status?.chromeFlag === true,
+      rival: status?.rival === true,
       degraded: status?.degraded === true,
       gaveUp: status?.gaveUp === true,
       counts: numbers(status?.counts, COUNTS),

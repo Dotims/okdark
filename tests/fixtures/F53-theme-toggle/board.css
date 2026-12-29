@@ -1,0 +1,45 @@
+/* a theme behind one class on html: variables for the most, plain rules for the rest, and everything fades over */
+:root { --ground: #fafbfc; --card: #ffffff; --line: #dde3ea; --text: #1d2733; --soft: #596775; --deep: #0b5a7a; }
+.dark { color-scheme: dark; --ground: #10161d; --card: #18202a; --line: #2c3743; --text: #dbe4ed; --soft: #94a3b3; --deep: #7cc4e4; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background-color: var(--ground); color: var(--text); transition: background-color 0.25s, color 0.25s; }
+.bar { display: flex; align-items: center; gap: 18px; padding: 10px 20px; background-color: #ffffff; border-bottom: 1px solid #dde3ea; transition: background-color 0.25s; }
+.bar nav { display: flex; gap: 4px; flex: 1; }
+.bar a { padding: 4px 10px; border-radius: 6px; color: #3c4856; text-decoration: none; }
+.bar .on { background-color: #e6eff5; color: #0b5a7a; }
+.dark .bar { background-color: #141b23; border-bottom-color: #2c3743; }
+.dark .bar a { color: #b3c0cd; }
+.dark .bar .on { background-color: #1d3340; color: #a5d8ef; }
+.switch { width: 34px; height: 30px; padding: 5px 7px; background-color: #f0f3f6; border: 1px solid #c9d1da; border-radius: 6px; }
+.dark .switch { background-color: #202a35; border-color: #3d4a58; }
+.switch svg { display: block; fill: none; stroke: #6b4e00; stroke-width: 1.6; stroke-linecap: round; }
+.dark .switch svg { stroke: #f0d58a; }
+.moon, .dark .sun { display: none !important; }
+.dark .moon { display: block !important; }
+main { display: grid; gap: 14px; padding: 18px 20px; }
+h1 { margin: 0 0 4px; font-size: 22px; }
+p { margin: 0 0 10px; }
+.now { padding: 14px 18px; background-color: var(--card); border: 1px solid var(--line); border-radius: 8px; transition: background-color 0.25s; }
+#lead { color: var(--soft); }
+.scale { height: 10px; border-radius: 5px; background: linear-gradient(90deg, #d5e8f2, #9cc9df); }
+.scale i { display: block; width: 72%; height: 100%; border-radius: 5px; background-color: #0b5a7a; }
+.dark .scale { background: linear-gradient(90deg, #1b2f3b, #23465a); }
+.dark .scale i { background-color: #4f9fc2; }
+.list { margin: 0; padding: 0; list-style: none; background-color: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.list li { display: flex; gap: 16px; padding: 8px 18px; border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+.list span { flex: 1; color: var(--soft); }
+.tag { padding: 1px 10px; border-radius: 10px; font-style: normal; font-size: 12px; }
+.calm { background-color: #e3eef4; color: #0d4d67; }
+.high { background-color: #fde7d3; color: #7b3a06; }
+.dark .calm { background-color: #1c3440; color: #a5d8ef; }
+.dark .high { background-color: #43290f; color: #f7c08b; }
+.ask { display: flex; align-items: center; gap: 10px; }
+.ask input, .ask select { padding: 5px 9px; font: inherit; background-color: #ffffff; color: #1d2733; border: 1px solid #b7c1cc; border-radius: 6px; }
+.dark .ask input, .dark .ask select { background-color: #10161d; color: #dbe4ed; border-color: #46525f; }
+.go { padding: 6px 16px; font: inherit; background-color: #0b5a7a; color: #ffffff; border: 1px solid #084a65; border-radius: 6px; }
+.dark .go { background-color: #17688a; border-color: #2b7fa3; }
+.plain { padding: 6px 16px; font: inherit; background-color: #ffffff; color: #1d2733; border: 1px solid #b7c1cc; border-radius: 6px; }
+.dark .plain { background-color: #202a35; color: #dbe4ed; border-color: #46525f; }
+.note { padding: 8px 14px; background-color: #fff8e1; border-left: 3px solid #e0b84c; color: #5c4a12; }
+.dark .note { background-color: #2c2612; border-left-color: #8f7424; color: #e6d08c; }

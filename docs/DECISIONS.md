@@ -5,8 +5,8 @@ Each entry: what was decided, the evidence, what was rejected. Evidence scripts 
 old one: supersede it with a new entry that names it.
 
 "Designed, not run" and "Open" in an entry are the state of the day it was written. What is built is
-in STATUS.md. D33 and later were made while building M0 to M7: their evidence is the code, the named
-tests and the section "Numbers" of STATUS.md.
+in STATUS.md. D33 and later were made while building M0 to M8 and after it: their evidence is the
+code, the named tests and the section "Numbers" of STATUS.md.
 
 ## D1. Write a new engine, do not fork Dark Reader
 
@@ -698,6 +698,484 @@ test in the same section (**verified**) and PITFALLS.md P68.
 Not built: a dark plate under the photo of a product, and a layer over an `<img>` under text (limits
 L16 and L17).
 
+## D44. A picture is shown as a recoloured copy, never turned by a filter
+
+The built form of D43. A `filter` treats every colour of an image alike: with the black letters it
+also turns the white ones on a coloured band, and the plate of a chart. In a copy every pixel, or
+every paint of an SVG file, gets the colour of its job (REWRITE-RULES.md R62 to R66): dark ink
+becomes light, a light plate is taken out, what lies on a coloured area stays. The copy is the value
+of a custom property, which a rule for the `<img>` and the `background-image` of the mirror read
+(R68). No node and no attribute changes. For a file that the page may not read D50 says otherwise.
+
+Evidence: fixtures F61 and F62, `tests/unit/images/recolour.test.ts` ("white letters on a coloured
+band stay white", "the ground between the bars of a chart is no sign on them"),
+`tests/unit/images/svg.test.ts`.
+
+Rejected: `filter: invert(1) hue-rotate(180deg)` on the `<img>`, which was task 3 of the first plan
+of M8.
+
+Price: a photo on a white plate keeps its plate (limit L17), and a photo that looks like a drawing
+is recoloured (limit L22).
+
+## D45. Pictures are judged by their pixels, in the service worker
+
+Task 2 of M8 had three values for an image: how much of it is clear, how light it is on average and
+how much of it is light. They do not tell a drawing from a photo, because a black product on white
+and a black logo on white can have the same ones. And the two errors are not alike. A logo that is
+left alone looks as without okdark, a photo in its negative is a new fault. So the pixels are looked
+at one beside the other: noise, colours, plate, gaps, thin lines (R61). When that is done all pixels
+are there anyway, so the new colours are made in the same step.
+
+This runs in the service worker, where it takes no time from the page. The page does only what the
+worker cannot: read a file of its own host, which may need the user to be signed in, and draw an SVG
+file (PITFALLS.md P82). What may be asked for at all is decided in D49.
+
+Evidence: `tests/unit/images/look.test.ts` (the pictures of the fixtures, drawings, codes to scan,
+photos), `tests/e2e/images.spec.ts`, and how often each kind occurs on 28 pages (STATUS.md, section
+"Images").
+
+Not decided by the name of a file: it only says whether a file is worth a look (R60).
+
+## D46. A light photo under text is mixed with black inside its own layer
+
+Task 4 of M8 had a translucent dark gradient as one more layer in front of the photo. The lists for
+size, position and repetition count from the first layer and often stand in other rules, so every
+value would have moved on by one.
+`-webkit-cross-fade(<photo>, linear-gradient(#000, #000), <share>)` is one image and stays one
+layer. The share comes from the photo: as much black as it takes until light text can be read on its
+light parts (R67).
+
+Evidence: fixture F60, light share 89.07% before and 0% with okdark, with the text on the photo
+measured from painted pixels. The function works in Chromium 161 and in Chrome 156, also inside
+`image-set()` and in a list of layers (**verified**). The unprefixed `cross-fade()` does not.
+
+Not done: the same for an `<img>` (limit L16), and one file that is used with and without text gets
+the shade in both places (limit L28).
+
+## D47. Work with pictures starts after `DOMContentLoaded`, while the browser is idle
+
+The plan only said that this work is done while the page is idle. It does not wait for the event
+`load`: that one comes after the slowest file of the page, and until then a black logo would not be
+seen. After `DOMContentLoaded` the tree is there, and an idle callback comes when the browser has
+nothing more urgent to do (after 1 s at the latest).
+
+Evidence: 1 or 2 light frames on F60 and 4 or 5 on F62. They are reported and not judged, because a
+picture can only be looked at after it has arrived, and by then it is shown (TESTING.md, section 4).
+
+Rejected: keeping the curtain until the pictures are done. It would hide a page that can be read
+already.
+
+## D48. A filter of the page is read as a tone curve
+
+A page turns its icons with `invert(1)`, `brightness(0) invert(1)` and other chains, because it
+knows the colour of the icon. Copying the filter turns what the mirror has turned already. Leaving
+out every filter with `invert()` in it is wrong as well: after `brightness(0)` alone everything is
+black. So the chain is followed: what lightness comes out for dark, and what for light? One grey is
+kept or turned until it is light, a turn is left out, everything else is copied (R58). Pictures are
+not touched by mirrors, so on them the filter of the page stays.
+
+Evidence: "a filter on a dark page (R58)" in `tests/unit/rewrite/filters.test.ts`, fixture F61/page
+(icons made white, dark grey and black, a background, a drawing in the style sheet, an inline SVG
+and a wrapper that are turned). The filters of 38 sites were read before the rule was written
+(28.12.2026).
+
+Not done: chains that are put together from variables, and keyframes that turn colours (limit L25).
+
+## D49. The extension asks only for what the browser loads for the page itself
+
+Supersedes the second point of D26. There the text of a closed style sheet was asked for as soon as
+its element was seen, and the first form of M8 did the same for pictures. But the service worker
+loads past the policy of the page and past every blocker. What the page had forbidden, or a blocker
+had stopped, was loaded all the same, by us.
+
+Now a file is asked for when it belongs to the page's own site, or when the browser has loaded
+something from its origin for this document, and never when it was stopped (RUNTIME.md, section 6).
+The sheet is `pending` from the moment it is seen, as in D26. Where nothing tells, one request in
+the tab finds it out, which a blocker sees like any other.
+
+Evidence: `tests/e2e/requests.spec.ts` (a policy, an engine that comes late, a second extension that
+blocks), `tests/unit/engine/origins.test.ts`.
+
+Rejected: such a request for what the sheet of another site imports. No element of the page and no
+report tells whether the browser has loaded it, so the request could be the first one for a file
+that the policy has stopped.
+
+Price: the first closed sheet from an origin has its text one fetch later than the browser has it.
+Before the first paint the curtain covers that, later its original colours are seen (RUNTIME.md,
+section 14). Limits L34 and L35.
+
+## D50. The page gets no copy of a picture that it may not read
+
+Changes D44 for the files of other hosts that are not open to everybody. What our sheets show under
+a `data:` or `blob:` address the page can read, from the sheet or from a computed style. So a copy
+of such a file would hand it pixels that the browser keeps from it. These pictures are changed where
+they are: turned by a filter, mixed with black, or left alone (R69).
+
+How often: on 16 real pages 28 of 66 new pictures came from such a file, 20 of them in an `<img>`
+and 8 in a background (28.12.2026).
+
+Evidence: "the page gets no copy of a file that it may not read", "a filter for a background comes
+with its elements and goes with its rule" and "an icon that the page itself has turned for a dark
+bar stays light" in `tests/e2e/images.spec.ts`; "makes no copy of a file that the page may not read"
+in `tests/unit/background/images.test.ts`.
+
+Rejected: a copy for small icons only. It was in the code for one commit, and the page could read it
+like any other.
+
+Price: what D44 says about a filter is true here. It treats every colour alike, so white letters on
+a coloured band are turned as well. A dark icon that shares its element with a text stays dark
+(limit L32), and a filter belongs to a selector and not to a picture (limit L33).
+
+## D51. Most pages are known to be light without a measure
+
+The measure of RUNTIME.md, section 10 takes our sheets away and puts them back, so the browser works
+out every style twice. But the mirrors know which colours of the page their own ones came from. A
+ground that can only come from light colours, or a text that can only come from dark ones, says
+enough, and nothing has to be switched off. Only what stays open is measured.
+
+Evidence: on 30 real pages, with 94 looks in frames and 43 in the page itself, 133 of 137 were
+answered from the mirrors, and none of them wrong (28.12.2026). `tests/e2e/native.spec.ts`; "names
+the colours that a made one can come from" in `tests/unit/template/slots.test.ts`.
+
+## D52. Pale greys keep their step in contrast, a black ground is for white only
+
+Changes D4 for greys and pale tints, and D14 for the preset "oled". One straight line for every
+colour cost a light page its structure. Lightness is even to the eye, but next to a dark ground the
+same step in it gives less contrast than next to white, so panels, menus, chips, grey buttons and
+alert boxes sank into the page. With a black ground it was worse: white and everything down to
+`#ddd` came out black, and every fill 0.182 darker than on the default ground.
+
+Now two more lines hold up what is pale. Right below white a surface keeps the step in contrast that
+it had to white, and from there on it goes to the grey that stays. A ground that is darker than the
+default one reaches only what is about white (COLOR.md, section 4).
+
+Evidence, contrast of a surface to the ground:
+
+| Surface   | on the light page | before | now  | black ground before | now  |
+| --------- | ----------------- | ------ | ---- | ------------------- | ---- |
+| `#f5f5f5` | 1.09              | 1.04   | 1.11 | 1.00                | 1.21 |
+| `#eeeeee` | 1.16              | 1.07   | 1.22 | 1.00                | 1.25 |
+| `#dddddd` | 1.36              | 1.15   | 1.36 | 1.01                | 1.35 |
+| `#cccccc` | 1.61              | 1.27   | 1.48 | 1.02                | 1.48 |
+| `#0d6efd` | 4.50              | 3.67   | 3.67 | 1.92                | 4.11 |
+
+- What designers do: Bootstrap, Primer, Codex, Infima and Pico bring a dark theme of their own. It
+  keeps 1.2 to 2.9 times the step that a surface has in their light theme (medians, read from their
+  published style sheets). So to keep the step is the careful end of what is usual.
+- On github.com, gov.pl, notion.com and ikea.com panels, menus and grey buttons can be told from the
+  page again (pictures before and after, 29.12.2026).
+- `tests/unit/color/invariants.test.ts` ("pale greys", "a black ground") and one test for each
+  preset in `tests/browser/colour.spec.ts`. That one found a term that was missing in the CSS form
+  of the black preset.
+- 27 fixtures name exact colours, and 186 of them changed. The new ones were worked out from the
+  colour on the light page and the formula, after the old formula had given all the old ones. None
+  was copied from what the engine painted.
+
+Rejected: the same for vivid colours. It was the first form, and dark text on them got harder to
+read: in a sample of random pairs 48% fell below 4.5, 39% in a second try, 17% with the old line.
+They stay on it.
+
+Price:
+
+- Dark text on a pale panel has a little less contrast: Bootstrap's on `#f8f9fa` 11.21, 11.64
+  before.
+- The vivid fills of the preset "oled" are no longer nearly black. White text on them reads as on
+  the default ground, dark text too: 10.6% of the random pairs of COLOR.md, section 8 are below 4.5,
+  where it was none.
+- `research/spike/ref-engine.js` stays as it was, as history. Tests and tools that run it give it
+  the formulas of the product first (`referenceEngine()` in `harness/reference.mjs`). So what is
+  compared with it are the rules, and the colours have tests of their own.
+
+## D53. Dark text shows where a picture is light, and an `<img>` is dimmed too
+
+Changes the last point of D46, which left out the `<img>` because none of 28 pages had text on one.
+apple.com has: a photo with a `#f5f5f7` ground, and dark text that stands beside the `<img>` in the
+document and lies on it by its position. The text became light, on a light photo.
+
+No style sheet says that a text lies on a picture. The boxes say it, but not whether the picture is
+light there, and white text on a dark photo is fine as it is. The colour of the text says that:
+whoever writes in a dark colour on a picture does it where the picture is light. So for a large
+picture the engine looks for text that lies on it and was dark on the page, with nothing in between
+(`src/engine/written.ts`, RUNTIME.md, section 15). Then the worker says how light the photo is, as
+for a background, and the `<img>` gets `filter: brightness()` with the share of R67. The same look
+finds the empty element behind a text, which is where many pages paint their photo.
+
+Evidence: F60 has an `<img>` and an empty backdrop under dark text now, light share 90.47% before
+and 0.00% with okdark; "a light photo gets darker where the page has dark text on it" in
+`tests/e2e/images.spec.ts`. On apple.com the title and the line below it can be read again (picture
+before and after, 29.12.2026).
+
+Rejected:
+
+- A shade for every light picture. It was the first form, and a light PNG that nobody writes on
+  would have gone dark.
+- To cut the white ground out of product photos (limit L17). A black product is gone on a dark
+  ground, a white one cannot be cut out, and in a grid of products some would be cut and some not.
+
+Price: the whole photo gets darker, on apple.com the phones in it too. Up to 5 times 40 pieces of
+text are asked for their box for each large picture, once. The rule serves every `<img>` with the
+same address (limit L28), and what the look does not find stays as it was (limit L16).
+
+## D54. No sheet of ours that comes and goes has a cascade layer
+
+Supersedes D39 on the layer of the curtain. With okdark layout took 2.6 to 3.4 times as long on
+notion.com. A trace showed why: Chrome lays out all text again when a sheet with a layer leaves the
+list, comes in between or gets a new text (PITFALLS.md P97). We did all three, with the curtain,
+with the sheet for attributes and with the mirrors of sheets that have layers.
+
+- The curtain has no layer. Its selector counts as 3 ids instead (RUNTIME.md, section 3).
+- A mirror with layers is changed rule by rule (`src/engine/patch.ts`).
+- The sheet for attributes, which needs its layer (D37), is there from the moment the layer is
+  known, also without a rule.
+- Only the top frame asks for Chrome's own dark mode. In a frame inside that question had the page
+  around it laid out (P98).
+
+Evidence: `tests/e2e/layout.spec.ts`, on a page with layers and a font of its own: at most 2 layouts
+of the whole text, one while the font is missing and one with it. On notion.com 2 are left, and both
+come from sheets with layers that the page itself adds late. No fixture has more light frames than
+before.
+
+D39 had rejected a higher specificity, because there is always a page with more. That is still true:
+a page rule with `!important` and more than 3 ids shows its colour through the curtain. It is the
+smaller price: one element for a moment on such a page, against a layout of the whole text on every
+load (measured on pages with a font file of their own).
+
+## D55. Every colour that we change stands beside the one of the page
+
+Product rule 3 leaves a dark part of a light page as it is. A white button on it was made for that
+ground, and it became as dark as the ground: on GitLab its contrast fell from 17.1 to 1.0. So what
+stands on such a ground has to keep its colours, and which elements that are is known only when the
+page is there, long after the mirrors were written.
+
+Every colour of ours is therefore written as `light-dark(<the page's>,<ours>)` (REWRITE-RULES.md,
+R70). All elements have a dark scheme, so ours is seen. One rule of ours that gives a part a light
+scheme brings back all colours in it at once, also those of its states and of what is in it (R71).
+Which parts: `src/engine/keep.ts` (RUNTIME.md, section 16).
+
+Evidence: `tests/e2e/keep.spec.ts`, for example "the states of a kept button are the ones of the
+page". The expected value of a button in F12 was changed to "same". Cost: 0.6 to 1 ms more for a
+full style pass over 6000 elements. What the looks cost: STATUS.md, "Cost".
+
+Other ways, not tried:
+
+- To write the colours of the page into a rule for each kept part. It would have to repeat every
+  rule of the page that is for the part, with its states, its pseudo-elements and its order.
+- To leave the rules for such parts out of the mirror. A rule does not say what an element lies on,
+  and the same class is used on light grounds too.
+
+Price: the mirror text is longer (not measured for a whole page). A picture that we have changed and
+a filter are no colours: they need a switch of their own (`--dm--keep`).
+
+## D56. Copies of a sheet share one mirror
+
+The start page of GitHub loads the same file with cascade layers 4 times. On such a page every
+change of a sheet list has all styles and all text worked out again (PITFALLS.md P102), and the 3
+copies were walked, rendered and adopted like any other sheet. Of sheets with the same rules only
+the last one can win. So they have one mirror, and it stands once, at the place of the last copy
+(RUNTIME.md, section 6).
+
+A walk depends on one thing outside of its sheet: which names of variables have companions by then
+(REWRITE-RULES.md, R17). So a walk notes the level that it knew for each name, and a copy that comes
+when more is known is walked again.
+
+Evidence: `tests/e2e/copies.spec.ts`. On that page, from a recording: the copies were about a
+quarter of the time to the first paint, and the full style passes went from 15 to 17 down to 14. The
+page alone has 6 to 7.
+
+Rejected: to compare sheets by their address alone. Script can change one copy, and two sheets with
+the same address can have different media.
+
+## D57. The cache answers once, with packed templates
+
+Supersedes D42, and is the built form of D11. D42 wanted 2 steps, first the keys and then the
+templates that fit, because an answer with 5 MB takes 112 to 146 ms. Now a template is packed
+(`deflate-raw`, then base64), and one answer holds the whole record of the origin.
+
+Evidence, on the start page of GitHub (STATUS.md, "Cost"): its 6.8 MB of mirror text are 682 KB
+when packed. An answer with 0.7 MB takes 17 to 21 ms, a small one 0.7 to 3 ms, and 58 to 69 ms when
+the worker has to be started first. Packing takes about 102 ms, after the page has loaded. Unpacking
+takes 22 to 27 ms, off the main thread. The second visit walks 42 to 150 rules in place of 33 663,
+and the first paint comes after 428 to 468 ms in place of 800 to 872.
+
+What was open in D42 is solved with the levels of D56: a kept template says for which level each
+name was written, and a sheet is walked when this document knows more.
+
+Rejected: a second question for each template that fits. It is one more way to the worker and back,
+and the answer that it would save takes 21 ms.
+
+Price: an origin with many pages gets the templates of all of them with every answer. The limit of 2
+MB for one origin holds that down.
+
+## D58. Inline styles with the same colours share a rule for the parts of their text
+
+Every text of a `style` attribute had a rule of its own. Script that moves an element writes a new
+text in each frame, and a page that puts a number beside a colour (`--i: 7; background: #eee`) has a
+text for each element. A new rule is not cheap: on a page that loads a sheet with cascade layers
+more than once every one of them costs a full pass of all styles (PITFALLS.md P102).
+
+Now the first text with a set of our declarations gets a rule for exactly this text. When the same
+declarations come with a second one, they get one rule for the parts of the text that they are from,
+and it serves every text with these parts (REWRITE-RULES.md R41, RUNTIME.md section 7).
+
+Evidence: `tests/e2e/inline.spec.ts`. An element that moves for 40 frames needs at most 2 rules, 50
+elements with one colour and 50 widths need at most 2. Fixture F55. On the start page of GitHub,
+from a recording, second visit: 9 to 10 full style passes (855 to 894 ms) in place of 12 (1220 ms).
+The page alone has 5 (187 ms).
+
+Rejected: rules for parts only. The browser looks for the text of every such rule in each `style=""`
+of the page, while a whole text is one comparison. So there are at most 200 of them for a root. To
+write one at the first text that script changes, and not at the second, was tried and made no
+difference on that page.
+
+Price: a part is found as text (limit L41). An element whose colour itself changes in every frame
+still gets a rule for each text.
+
+## D59. A light ground can be the edge of a dark page
+
+Adds an exception to the verdict of RUNTIME.md, section 10. On the start page of linear.app `html`
+and `body` are white, and all that is seen of them is a bar of 64 px and an edge of 8 px around a
+frame that is dark all over. The ground alone made the verdict "light", so the page got mirrors, and
+its light buttons became dark on their dark ground.
+
+Now a light ground does not decide when the letters of `body` are light too and the page says that
+it is only dark, with its `color-scheme`. Then the samples decide, as on a page with a dark ground.
+
+Evidence, 29.12.2026:
+
+- About 90 pages were looked at. No light page has light letters on `body`.
+- Both builds judged 20 real pages. Only the start page of linear.app changed, from light to dark.
+- "a dark page with a light edge around it, and light pages that begin with a dark part" in
+  `tests/e2e/native.spec.ts`.
+
+Rejected: to let the samples decide on every page. 10 of the light pages have at least 70% dark
+samples in the first window, because they begin with a dark picture: gov.pl 0.76, booking.com 0.88,
+nasa.gov 1.00.
+
+Price: such a page keeps its own light edge. On linear.app that is the white bar, the edge and some
+white cards, 9.7% of the first window. Before, the bar was dark, but 5 of 7 logos on the page could
+not be seen. What is still not found: limits L42 and L43.
+
+## D60. A page is judged when it has its colours, and covered when it turns light
+
+Changes RUNTIME.md, sections 3 and 10. Fixtures F13 and F53 look at the moments in which a page goes
+from "left alone" to "mirrored". There were 4 faults:
+
+| What was seen                                                                           | Why                                                                                                    | Now                                                                                                                                                         |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a light page of a site that is known as dark was light until `DOMContentLoaded`         | the first look came only then                                                                          | such a page is looked at in every frame while it loads, and judged in the first one with a `body` and no awaited style sheet, so before anything is painted |
+| a dark page got mirrors on every second visit, and the stored verdict changed each time | its style sheet came after `DOMContentLoaded`, so it was judged without its colours (PITFALLS.md P107) | nothing is judged while nothing is painted and a style sheet is awaited. A look that was skipped is made up for                                             |
+| a page that turned light flashed for the length of its own transition, 4 frames in F53  | our first mirrors were adopted with the transitions on                                                 | they come with all transitions off (`adoptStill()`)                                                                                                         |
+| a page that turned light with a style sheet of another origin was white for 266 ms      | the curtain never came back after the first paint                                                      | it comes back while a style sheet is awaited, for at most 1500 ms                                                                                           |
+
+Evidence: "a light page of a site that is known as dark is not seen light while it loads" and the 5
+tests after it in `tests/e2e/native.spec.ts`. On 3 visits every property of every element of F13 is
+the same as without the engine, and visits 2 and 3 walk nothing. F53 has no light frame in either
+direction.
+
+The first fault most probably explains the one white frame that F12 had in some runs of the harness:
+F11 is scored right before it on the same host and leaves the verdict "dark". That was not proven.
+
+Price: when a page turns light and its style sheet is slow, it is one even dark for up to 1500 ms.
+
+## D61. Another ground is for white only, also a lighter one
+
+Completes D52, which said it for a ground that is darker than the default one. With the preset
+"soft" every fill still moved with the ground, so dark text on vivid fills got harder to read: 21.6%
+of the random pairs of COLOR.md, section 8 ended below 4.5 and 1.1% below 3.
+
+Now `glow` is `0.182 - A` in both directions (COLOR.md, section 4). The default look and all vectors
+are the same as before.
+
+Evidence: "soft" is at 10.6% and 0% now, like the default preset. All presets hold the invariants of
+the default one, and all of them pass on F02 to F10 (`--as=soft`: before, F07 and F10 failed).
+
+Rejected: a flatter line for the black preset, whose pale greys have the steepest one. Below a slope
+of 5.93 a pale panel would lose the step that it has to its ground (COLOR.md, section 7, number 5).
+
+Price: only white, pale tints and the greys down to 96 tell "soft" from the default look.
+
+## D62. What is kept for the next visit is long, and is told apart by a few declarations
+
+Changes 2 details of D57 (RUNTIME.md, section 12).
+
+- Kept is a sheet with a template of 1500 characters or more, and no longer one with 20 rules or
+  more. A theme file is often one rule with hundreds of variables. It was walked on every visit.
+- The print of a linked sheet holds of its first, middle and last rule the selector, the number of
+  declarations and 3 of these, and no longer the whole text. To read these texts took 23 ms for the
+  theme file of GitHub.
+
+Evidence: a repository page on GitHub, second visit, first paint after 412 to 431 ms in place of 461
+to 492. The page alone has 280. "a single rule with many variables is kept, and a change in it is
+found" in `tests/e2e/cache.spec.ts`.
+
+Tried on the same page and dropped again, because no time was won:
+
+- names that are known at the time of the walk without the formula behind them
+  (`var(--x--dmbg,<colour>)` in place of `var(--x--dmbg,<formula>)`);
+- the declaration for a mask (R46) only where a mask is possible. The mirrors of GitHub get 5%
+  smaller by it.
+
+Price: an edit that the print does not see is found a little more often only when the page rests
+(limit L40).
+
+## D63. A frame has the state of the page that it is in
+
+The site list is about the pages that somebody opens. A page and everything embedded in it are dark
+together or light together (RUNTIME.md, section 13).
+
+- An embed of a site that is on, in a page that is off, was right before: its engine asks for the
+  host of the page and stops.
+- An embed of a site that is off, or not on the list, in a page that is on got no script, because
+  Chrome picks the frames by their own address. It stayed white. Now the engine around it asks, and
+  the worker starts the scripts in the frames of the tab that have none. That took one message
+  without a payload (`frames.start`) and no new permission.
+- Scripts that are registered for every address, with the gate as the only judge, would do it
+  without a message. But then every page that is off would run our code, and in list mode that is
+  nearly every page (ARCHITECTURE.md, section 4).
+
+Evidence: "a frame has the state of its page, whatever the list says about its own site" in
+`tests/e2e/worker.spec.ts`.
+
+Price: such a frame gets dark only after it has loaded, so it can be light for a moment. A frame
+whose address is on, and that is sent on to a host that is off, is not noticed.
+
+## D64. What the popup does is one thing, how it looks is another
+
+`usePopup()` in `src/ui/popup.ts` knows the page, the state, the words for it and everything that
+can be done. It names no colour and no element. `src/ui/dimmer/` is the look, and `main.tsx` puts
+the two together. Why: the owner chooses between 4 looks by trying them (STATUS.md, open question
+4), and another one takes its place with another folder.
+
+Three things about this look are decided by numbers:
+
+- **The dial has one mark for each grey that a white page can get:** 35, from `#222222` to
+  `#000000`. The slider before had 251 places for the same greys, and the last 54 of them were all
+  black. At the mark of a preset lies the exact value of the preset, so a preset stays one
+  (`src/ui/dimmer/scale.ts`, `tests/unit/ui/scale.test.ts`).
+- **The lever is stored when it is let go**, not on its way. Otherwise the page would flash through
+  the mode in the middle.
+- **Dial, lever and display share one loop of frames, and it ends when all of them rest.** Test: no
+  frame in 400 ms at rest, also while a hand holds the dial still, and none at all for somebody who
+  asked for less motion ("asks for no frame once everything rests" in `tests/e2e/ui.spec.ts`).
+
+Price: 262 KB of script for the popup, of which React is most, and 12 KB for a font of its own.
+
+## D65. The bench measures the page alone in the same browser
+
+`pnpm bench` compares a page with okdark and without it. Both run in one browser with the extension
+in it, on 2 kinds of hosts: on one of them okdark is switched off in its settings, so none of its
+scripts is there (TESTING.md, section 8). Why: what is measured at another moment meets another
+noise (PITFALLS.md P53).
+
+- The longest task counts style and layout too, and not only our script. For 2600 new inline colours
+  the script was 0.1 s and the style after it 0.7 s (P118). A number for the script alone would have
+  hidden most of it.
+- What was not measured is a miss. A bench that passes because it saw nothing says nothing.
+- Each bench is shown to fail on an engine that breaks its budget (`tests/bench/controls.spec.mjs`).
+
+Price: 5 to 8 minutes for all of it on the laptop. The page alone still has the extension's worker
+in its browser.
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray
@@ -709,7 +1187,5 @@ L16 and L17).
   Needs a decision rule for "is this a complete theme".
 - **Tint.** Warm or cool neutrals need the OKLab form of the CSS expression (`oklab(from X ...)`
   with offsets on `a` and `b`).
-- **Per declaration inline rules.** `[style^="color: red"], [style*=";color: red"]` style selectors
-  would replace exact-text rules for volatile or very long inline styles.
 - **Settings sync** between machines (chunked `storage.sync` or export and import of a file).
 - **`contrast-color()`** once it is usable in Chrome, for text on variable backgrounds.

@@ -7,15 +7,17 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const FILE = path.join(ROOT, 'research/spike/ref-engine.js');
 
 const COLOURS = `import { cssForm } from './src/core/color/css-form.ts';
-import { transform } from './src/core/color/roles.ts';
+import { DEFAULTS, transform } from './src/core/color/roles.ts';
+const P = { ...DEFAULTS, ...window.__dmParamOverride };
 const each = (make) => Object.fromEntries(['bg', 'fg', 'bd'].map((role) => [role, make(role)]));
-export const roles = (P) => each((role) => (color) => transform(role, color, P));
-export const forms = (P) => each((role) => (text) => cssForm(role, text, P));`;
+export const roles = each((role) => (color) => transform(role, color, P, role === 'bd' ? color[3] : 1));
+export const forms = each((role) => (text) => cssForm(role, text, P, role === 'bd'));`;
 const PLACE = '  // ---------- literal colour parsing';
 
 /**
  * The reference engine as one script. It says which rules are right, not which colours: what it
- * knows of those is older, so it gets the formulas of the product. `change` sees its text first.
+ * knows of those is older, so it gets the formulas of the product. Which surfaces stay because they
+ * are faint is a rule, so only lines hear of an alpha. `change` sees its text first.
  */
 export function referenceEngine(change = (text) => text) {
   const parts = change(fs.readFileSync(FILE, 'utf8')).split(PLACE);
@@ -27,8 +29,7 @@ export function referenceEngine(change = (text) => text) {
     globalName: 'okdarkColours',
     write: false,
   });
-  const use =
-    'Object.assign(ROLE, okdarkColours.roles(P));Object.assign(RCS, okdarkColours.forms(P));';
+  const use = 'Object.assign(ROLE, okdarkColours.roles);Object.assign(RCS, okdarkColours.forms);';
   return `${outputFiles[0].text}\n${parts.join(`${use}\n${PLACE}`)}`;
 }
 
@@ -41,11 +42,12 @@ export function watchSheets(page) {
     for (let hop = response.request(); hop; hop = hop.redirectedFrom()) {
       origins.push(new URL(hop.url()).origin);
     }
+    const isInFrame = response.frame() !== page.mainFrame();
     // a worker of the page can answer with whatever it likes, also with a sheet of another origin
     if (response.fromServiceWorker()) origins.push('service worker');
     reads.push(
       response.text().then(
-        (css) => ({ href: response.url(), css, origins }),
+        (css) => ({ href: response.url(), css, origins, isInFrame }),
         () => null,
       ),
     );

@@ -15,7 +15,7 @@ test('the CSS forms equal the JavaScript transform on 1509 colours', async ({ pa
     const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const probe = document.body.appendChild(document.createElement('div'));
     let seed = 7;
-    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     // prettier-ignore
     const colours = ['#ffffff', '#000000', '#ffff00', '#00ffff', '#ff00ff', '#ff0000', '#00ff00', '#0000ff', '#808080'];
     for (let i = 0; i < 1500; i++) {
@@ -106,10 +106,7 @@ test('the CSS forms equal the JavaScript transform on see-through colours', asyn
       return parseFloat(getComputedStyle(probe).backgroundColor.slice(11));
     };
     let seed = 11;
-    const rnd = (n: number) => {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      return seed % n;
-    };
+    const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
     const worst = { by: 0, at: '' };
     let cases = 0;
     for (let i = 0; i < 300; i++) {

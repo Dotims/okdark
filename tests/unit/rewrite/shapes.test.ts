@@ -35,24 +35,27 @@ describe('spans', () => {
 });
 
 describe('isCode', () => {
-  const times = (n: number, make: (i: number) => string) =>
+  const times = <T>(n: number, make: (i: number) => T) =>
     Array.from({ length: n }, (_, i) => make(i));
+  const steps = (n: number, make: (i: number) => string) => path(times(n, make).join(''));
 
   it('knows how libraries draw a code', () => {
-    const steps = times(60, (i) => `M${i} ${i}h1v1H${i}z`).join('');
-    expect(isCode(`<path fill="#000" d="${steps}"/>`)).toBe(true);
-    expect(
-      isCode(`<path stroke="#000" d="${times(60, (i) => `M${i} 4.5h7m1 0h1`).join('')}"/>`),
-    ).toBe(true);
-    expect(isCode(times(30, (i) => `<rect x="${i}" width="1" height="90"/>`).join(''))).toBe(true);
-    expect(isCode(times(30, (i) => `<use x="${i}" xlink:href="#m"/>`).join(''))).toBe(true);
+    expect(isCode([steps(60, (i) => `M${i} ${i}h1v1H${i}z`)])).toBe(true);
+    expect(isCode([steps(60, (i) => `M${i} 4.5h7m1 0h1`)])).toBe(true);
+    expect(isCode(times(30, (i) => shape('rect', { x: `${i}`, width: '1', height: '90' })))).toBe(
+      true,
+    );
+    expect(isCode(times(30, (i) => shape('use', { x: `${i}` })))).toBe(true);
   });
 
   it('is not fooled by icons and charts', () => {
-    expect(isCode('<path d="M3 9h14v2H3zM9 3h2v14H9z"/>')).toBe(false);
-    expect(isCode(`<path d="M0 0${times(80, (i) => `L${i} ${i * 7}`).join('')}"/>`)).toBe(false);
-    expect(isCode(times(30, (i) => `<rect x="${i}" height="${i}"/>`).join(''))).toBe(false);
-    expect(isCode(`<path d="${times(60, (i) => `M${i} 0c1 1 2 2 3 3z`).join('')}"/>`)).toBe(false);
+    expect(isCode([path('M3 9h14v2H3zM9 3h2v14H9z')])).toBe(false);
+    expect(isCode([steps(80, (i) => `${i ? 'L' : 'M'}${i} ${i * 7}`)])).toBe(false);
+    expect(isCode(times(30, (i) => shape('rect', { x: `${i}`, height: `${i}` })))).toBe(false);
+    expect(isCode([steps(60, (i) => `M${i} 0c1 1 2 2 3 3z`)])).toBe(false);
+    // boxes of one height, but only a few of each kind
+    const mixed = times(40, (i) => shape(i % 2 ? 'rect' : 'use', { height: '9' }));
+    expect(isCode(mixed)).toBe(false);
   });
 });
 

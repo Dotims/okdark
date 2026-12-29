@@ -4,11 +4,30 @@
 already dark, sites it cannot process well, and the weak spots of the colour model.
 
 **Read first.** `docs/RUNTIME.md` sections 4 and 10, `docs/COLOR.md` sections 8 and 10,
-`docs/REWRITE-RULES.md` sections 14 and 16, `docs/PITFALLS.md` P12 and P31, `docs/DECISIONS.md`
-D27.
+`docs/REWRITE-RULES.md` sections 14 and 16, `docs/PITFALLS.md` P12, P31, P95, P107 and P114,
+`docs/DECISIONS.md` D27, D51, D59 and D60.
 
-**Branches.** `feature/m7-native-dark`, `feature/m7-audit`, `feature/m7-pair-rule`,
-`feature/m7-border-tuning`.
+**Branches.** What is built came with the branches of the product line (STATUS.md, "Branches"). The
+rest is in work on `feature/m7-robustness`.
+
+## State
+
+On 29.12.2026, in the code of `54cba75`. What is left to do: STATUS.md, "What is open".
+
+| Task                       | State                                                                                                                                             | Code and tests                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1 native dark detection    | built, with F13 and F53 (`55d85a5`, `e32c013`)                                                                                                    | `src/engine/native.ts`, `src/background/verdicts.ts`, `tests/e2e/native.spec.ts`, F11                                        |
+| 2 audit in the product     | built, as a second piece of code beside the one of the harness. A test compares the two                                                           | `src/engine/audit.ts`, "the check of a page counts what can be read" in `tests/e2e/whole.spec.ts`, `tests/e2e/audit.spec.ts` |
+| 3 pair rule                | open, in work on `feature/m7-robustness`                                                                                                          |                                                                                                                              |
+| 4 border tuning            | open, in work on `feature/m7-robustness`                                                                                                          |                                                                                                                              |
+| 5 failure containment      | built. An error in the first look at a page costs only what it would have found, the third one ends the engine, and the popup says so (`0c86af9`) | `src/engine/guard.ts`, `tests/e2e/odd-pages.spec.ts`                                                                         |
+| 6 diagnostics              | built                                                                                                                                             | `src/ui/report.ts`                                                                                                           |
+| 7 presets on the fixtures  | built (`2ac701d`): all of them pass. "soft" got other formulas for it (DECISIONS.md D61)                                                          | COLOR.md section 8, `node harness/score.mjs --as=soft`, `tests/unit/color/invariants.test.ts`                                |
+| 8 limits of drawn controls | waits for the reports of the owner                                                                                                                |                                                                                                                              |
+
+One thing was added that this plan did not have: buttons on a part that was dark already keep the
+colours of the page (`4ce3293`, RUNTIME.md section 16, DECISIONS.md D55). Lines, frames, dots, logos
+and badges there are in work on `feature/keep-lines` (limit L36).
 
 ## Tasks
 
@@ -33,7 +52,8 @@ D27.
    (dark sections), F02, F03 (forms, tables) and F07 (controls drawn with CSS). Only the grey part
    of the role is open: `B0` and `B1`. Aims: the grey triangle of F07 reaches a contrast of 3, so
    that its waiver can go; grid and table lines do not start to glare; the knob of a switch that
-   is off (limit L13) is looked at in the picture. Regenerate vectors if parameters change.
+   is off (limit L13) is looked at in the picture. It went from 1.27 to 1.48 with the lines for pale
+   greys (DECISIONS.md D52). Write the vectors again if parameters change (COLOR.md, section 9).
    Also measure the candidate of item 6 of that list (R48 falls back to the page background when
    its lookup finds nothing) on F11, F12 and the owner's sites. Adopt it only if the numbers
    improve and no fixture gets worse. It would be a new general rule with its own check.
@@ -57,7 +77,9 @@ D27.
   one second, in both directions, without a light frame when going to dark.
 - F25, a light page with colour transitions: the verdict is `light`.
 - A fixture that makes the engine throw (a deliberately broken hook event storm) ends detached with
-  0 uncaught errors in the page console.
+  0 uncaught errors in the page console. (Built: "an engine that fails 3 times takes everything back
+  and stays away" and "a storm of events that look like ours breaks nothing" in
+  `tests/e2e/odd-pages.spec.ts`. The storm alone does not make it fail.)
 - Pair rule and border tuning each have a before and after table in `docs/STATUS.md`.
 
 ## Report to the owner

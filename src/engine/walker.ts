@@ -3,7 +3,7 @@ import { type BlockContext, type Memo, mirrorBlock } from '../core/rewrite/decla
 import { type Judge, makeGate } from '../core/rewrite/gate.ts';
 import { absolutizer, declList, escapeIdent, stripComments } from '../core/rewrite/tokens.ts';
 import { newStats, type Stats } from '../core/rewrite/types.ts';
-import type { SurfaceIndex, SurfaceLookup } from '../core/rewrite/lines.ts';
+import type { SurfaceLookup } from '../core/rewrite/lines.ts';
 import type { Absolutize } from '../core/rewrite/value.ts';
 import type { Render } from '../core/template/slots.ts';
 import { type SourceIndex, sourceIndex } from './source-index.ts';
@@ -35,7 +35,7 @@ export type WalkOptions = {
 
 /** What the line decisions of a sheet have looked up, kept for a sheet that is edited (R48). */
 export type Track = {
-  index: SurfaceIndex;
+  surfaces: Pick<SurfaceLookup, 'get'>;
   /** The top-level rule that is being walked. */
   rule: CSSRule | null;
   /** Selector, to the top-level rules that asked for its background. */
@@ -129,18 +129,18 @@ function advance(stack: Frame[], until: number, track?: Track): boolean {
   }
 }
 
-/** Mirror text of a list of rules, in one go. */
-function walkRules(rules: Rules, env: Env, track?: Track): string {
+/** Mirror text of every rule in a list, in one go. */
+function walkRules(rules: Rules, env: Env, track?: Track): string[] {
   const stack = [frame(rules, env)];
   advance(stack, Infinity, track);
-  return stack[0]!.out.join('');
+  return stack[0]!.out;
 }
 
 export type Walk = {
   /** Goes on until the time is up (performance.now() clock). The template when it is finished. */
   run(until?: number): Template | null;
-  /** Walks one top-level rule again, with everything this walk knows. */
-  again(rule: CSSRule): string;
+  /** Walks some top-level rules again, with everything this walk knows. One text for each. */
+  again(rules: CSSRule[]): string[];
 };
 
 function recorder(track: Track): SurfaceLookup {
@@ -150,7 +150,7 @@ function recorder(track: Track): SurfaceLookup {
       const rules = track.asked.get(selector);
       if (rules) rules.add(track.rule!);
       else track.asked.set(selector, new Set([track.rule!]));
-      return track.index.get(selector);
+      return track.surfaces.get(selector);
     },
   };
 }
@@ -173,10 +173,10 @@ export function startWalk(content: Content, options: WalkOptions, track?: Track)
       count();
       return { head: head.join('\n'), parts: stack[0]!.out, stats, levels };
     },
-    again(rule) {
-      const css = walkRules([rule], env, track);
+    again(rules) {
+      const texts = walkRules(rules, env, track);
       count();
-      return css;
+      return texts;
     },
   };
 }
@@ -230,14 +230,14 @@ function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
     return null;
   };
   if (rule instanceof CSSStyleRule) {
-    const { cssRules } = rule;
+    const { cssRules, selectorText } = rule;
     stats.rules++;
-    if (rule.selectorText.startsWith('*')) noteMoves(rule, stats);
+    if (selectorText.startsWith('*')) noteMoves(rule, stats);
     const own = mirrorBlock(rule.style, env, rule);
-    const nested = cssRules.length ? walkRules(cssRules, env) : '';
+    const nested = cssRules.length ? walkRules(cssRules, env).join('') : '';
     if (!own.length && !nested) return '';
     const separator = own.length && nested ? ';' : '';
-    return gate.wrap('', rule.selectorText, own.join(';') + separator + nested);
+    return gate.wrap('', selectorText, own.join(';') + separator + nested);
   }
   switch (rule.constructor.name) {
     case 'CSSNestedDeclarations': {
@@ -301,16 +301,23 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
   const { gate } = env;
   let hasColor = false;
   let inner = '';
-  for (const { style, keyText } of rule.cssRules as unknown as CSSKeyframeRule[]) {
-    const mirrored = mirrorBlock(style, { ...env, isFrame: true });
-    if (mirrored.length) hasColor = true;
+  const helpers: string[] = [];
+  Array.from(rule.cssRules as unknown as CSSKeyframeRule[]).forEach(({ style, keyText }, i) => {
+    const suffix = `-${i}`;
+    const all = mirrorBlock(style, { ...env, isFrame: true, suffix });
+    if (all.length) hasColor = true;
+    const isHelper = (text: string) => text.startsWith('--dm--') && text.includes(`${suffix}:`);
+    helpers.push(...all.filter(isHelper));
+    const mirrored = all.filter((text) => !isHelper(text));
     const own = declList(style.cssText).filter((text) => {
       if (gate.whole(text)) return true;
       gate.unclosed++;
       return false;
     });
     inner += gate.wrap('', keyText, [...own, ...mirrored].join(';'));
-  }
+  });
+  // one value all the time: a helper with two of them jumps in the middle
+  if (helpers.length) inner += `from,to{${helpers.join(';')}}`;
   return hasColor ? gate.wrap('@keyframes ', escapeIdent(rule.name), inner) : '';
 }
 

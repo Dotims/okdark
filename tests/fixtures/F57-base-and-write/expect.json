@@ -22,7 +22,7 @@
         { "name": "new document, page", "sel": "body", "prop": "background-color", "is": "rgb(24, 25, 26)" },
         { "name": "new document, heading", "sel": "#title", "prop": "color", "is": "rgb(143, 201, 240)" },
         { "name": "new document, table head", "sel": "#th", "prop": "background-color", "is": "rgb(33, 42, 47)" },
-        { "name": "new document, line", "sel": "#td", "prop": "border-top-color", "is": "rgb(42, 55, 62)" },
+        { "name": "new document, line", "sel": "#td", "prop": "border-top-color", "is": "rgb(39, 52, 59)" },
         { "name": "style added to the new document, background", "sel": "#late", "prop": "background-color", "is": "rgb(37, 30, 15)" },
         { "name": "style added to the new document, text", "sel": "#late", "prop": "color", "is": "rgb(227, 182, 126)" }
       ]

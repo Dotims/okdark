@@ -1,70 +1,103 @@
 # okdark
 
-A dark mode extension for Chrome that does not touch the page's DOM.
+A dark mode extension for Chrome. It turns light websites dark and changes nothing in the page
+itself.
 
-**Status: in development, no release yet.** It runs from a build of your own (below) and darkens
-real pages. Images are not handled yet, repeat visits are not cached yet, and the script is over its
-size budget. The build plan is in [`docs/PLAN.md`](docs/PLAN.md), the current state with all numbers
-in [`docs/STATUS.md`](docs/STATUS.md).
+**Status: in development, no release yet.** Since 28 December 2026 it runs in the owner's own
+Chrome, from a folder on the disk. Not good yet: heavy pages take their time on the first visit, and
+white lines and dots on dark parts of a page can vanish. What is done, what is open and every number
+is in [`docs/STATUS.md`](docs/STATUS.md).
 
-## Why another dark mode extension
+![Original, Dark Reader, Chrome's built-in flag, okdark's first engine](research/evidence/wikipedia-4way.jpg)
 
-- Form controls, CSS variables, shadow DOM and unusual colour palettes should come out right
-  without a database of per-site fixes.
-- A page that is already dark should stay exactly as it is.
-- A site that is switched off should run none of the extension's code.
-- The page's DOM should not be modified at all.
+## What it is
 
-## How it works
+- **Light pages get dark:** backgrounds, text, lines, forms, shadows, and also dark logos, icons and
+  charts in image files. The colours are not simply inverted. Each one is changed for what it is
+  used for, so a blue button stays blue.
+- **What is dark stays:** a page that is dark by itself, and a dark header on a light page with its
+  white buttons.
+- **The second visit is quicker:** what was worked out for the style sheets of a site is kept in the
+  extension. Nothing is kept of a private window.
+- **No list of fixes for single sites.** When a page comes out wrong, a general rule is missing.
+- **In the popup:** on or off, everywhere or for one site, the modes Smart, Invert and Off, 4
+  presets, a dial for how dark it gets, and a check of how well the text of the page can be read.
+  The options page has the list of sites, every colour parameter with a sample page beside it, and
+  the import of a settings file, Dark Reader's too.
 
-For each style sheet of the page the extension builds a mirror: the same selectors, only the colour
-declarations, each colour transformed for its role (background, text, border) in the OKLCH colour
-space. Mirrors are constructed style sheets added to `adoptedStyleSheets`, so they override the
-page's colours through the normal cascade. Colours that depend on CSS variables are transformed by
-the browser itself with relative colour syntax.
+How it works, in short: next to each style sheet of the page the extension puts one of its own, with
+the same selectors and only the colours, changed. No element and no attribute of the page is touched,
+and a site that is switched off runs none of its code.
 
-Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
-[`docs/COLOR.md`](docs/COLOR.md), [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md).
+## Install it from the folder
 
-## Build and try it
+It needs [Node](https://nodejs.org) 22.18 or later, [pnpm](https://pnpm.io) and Chrome 140 or later.
 
-Needs Node, pnpm and Chrome 140 or later.
+1. Build it:
 
-```
-pnpm install
-pnpm build
-```
+   ```
+   pnpm install
+   pnpm build
+   ```
 
-Then open `chrome://extensions`, switch on developer mode, choose "Load unpacked" and take the
-folder `.output/chrome-mv3`. Switch other dark mode extensions off first: two of them would change
-the same colours twice.
+2. Open `chrome://extensions` and switch on "Developer mode".
+3. Choose "Load unpacked" and take the folder `.output/chrome-mv3`. Its name begins with a dot, so a
+   file dialog may hide it.
+4. Switch other dark mode extensions off. Two of them would change the same colours twice.
 
-`pnpm check` runs the type check, the linter, the unit tests, a build and the size check, which
-fails today. `pnpm e2e` loads the extension into a headless browser and scores 46 test pages. More
-in [`docs/TESTING.md`](docs/TESTING.md).
+Pages that are open get dark at once.
 
-## Where it comes from
+## Build, test, and put a new version into the open Chrome
 
-`research/` holds the spike that the plan is built on: a reference engine, 118 mechanism checks,
-2 fuzz tests of its output safety, colour test vectors, performance measurements and comparison
-pictures.
+Before the first test in a browser: `pnpm exec playwright install chromium`.
 
-![Original, Dark Reader, Chrome's built-in flag, reference engine](research/evidence/wikipedia-4way.jpg)
+| Command             | What it does                                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`        | builds the extension into `.output/chrome-mv3`                                                                                                                                            |
+| `pnpm live`         | builds it and puts it into the Chrome that is open, see below                                                                                                                             |
+| `pnpm test`         | the unit tests, about 10 seconds                                                                                                                                                          |
+| `pnpm check`        | before every commit: types, linter, formatting, unit tests, build, size. The size fails today: the engine is larger than planned ([`docs/STATUS.md`](docs/STATUS.md), open question 1)    |
+| `pnpm e2e`          | before every merge: loads the extension into a browser without a window, tests it and scores 56 test pages. About 4 minutes. The report with pictures is `harness/out/latest/report.html` |
+| `pnpm test:browser` | the parts that need real style sheets, half a minute. It needs a fresh `pnpm build`                                                                                                       |
+| `pnpm test:gate`    | the long safety test, 2 minutes: can text of a page get into our style sheets as a rule?                                                                                                  |
+| `pnpm bench`        | measures every budget of [`docs/PLAN.md`](docs/PLAN.md), section 9: 5 to 8 minutes, and nothing else should run then. It fails today: STATUS.md, "Bench"                                  |
+| `pnpm release`      | makes the package for the store, looks at what is in it and tries it in a new browser. Nothing is sent anywhere                                                                           |
+| `pnpm format`       | formats all files                                                                                                                                                                         |
+| `pnpm sites <page>` | pictures and numbers of a real page, without and with okdark. It takes the build of the last `pnpm e2e`                                                                                   |
+| `pnpm tune <page>`  | compares sets of colour parameters on one page                                                                                                                                            |
 
-How to run it: [`research/README.md`](research/README.md).
+**A new version in the open Chrome.** Run `pnpm live` once and load the folder that it names,
+`~/.local/share/okdark`, instead of `.output/chrome-mv3`. From then on every `pnpm live` is enough:
+the extension sees the new version in its folder and reloads itself at the next change of a tab.
+Developer mode has to stay on. The version tells when it was built: `0.1.1229.1539` is 29 December,
+15:39. `OKDARK_LIVE` names another folder, `--no-build` takes the build that is there.
 
-## Repository
+## Where to read what
 
-| Path               | What                                                                       |
-| ------------------ | -------------------------------------------------------------------------- |
-| `src/`             | colour core, rewriter, engine, hook script, worker, popup and options page |
-| `entrypoints/`     | what the browser loads                                                     |
-| `tests/`           | unit, browser and extension tests, the test pages                          |
-| `harness/`         | loads the test pages and scores them                                       |
-| `docs/`            | the build plan                                                             |
-| `docs/milestones/` | the steps, M0 to M9                                                        |
-| `research/`        | spike code, measurements, evidence                                         |
-| `CLAUDE.md`        | working rules for coding agents                                            |
+New here? Read [`docs/README.md`](docs/README.md): what happens on a page step by step, what each
+file is for, and how to change something. Then [`docs/STATUS.md`](docs/STATUS.md) up to "What is
+open". Take the others when you need them.
+
+| File                                             | What it answers                                                                                          |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| [`docs/README.md`](docs/README.md)               | what, where and how, on one page: the way of a page, a map of the files, recipes, our own words          |
+| [`docs/STATUS.md`](docs/STATUS.md)               | where the work stands: what is built, open, measured, known to be wrong, and what waits for the owner    |
+| [`docs/PLAN.md`](docs/PLAN.md)                   | what is built, why, in which order and within which limits. With a glossary                              |
+| [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                    |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted                 |
+| [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                            |
+| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R75), and what is not covered (limits L1 to L44)           |
+| [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                                 |
+| [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                                 |
+| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P122)                        |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D65)                             |
+| [`docs/STORE.md`](docs/STORE.md)                 | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
+| [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                          |
+| [`CLAUDE.md`](CLAUDE.md)                         | the working rules for coding agents                                                                      |
+
+The code: `src/` has all of it, `entrypoints/` is what the browser loads, `tests/` holds the tests
+and the test pages, `harness/` loads those pages and scores them. File by file:
+[`docs/README.md`](docs/README.md).
 
 ## Licence
 

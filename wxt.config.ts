@@ -10,7 +10,7 @@ export default defineConfig({
   manifest: {
     name: 'okdark',
     description: 'Dark mode for every website. Small, fast, and it never touches the page.',
-    permissions: ['storage', 'unlimitedStorage', 'scripting', 'declarativeContent'],
+    permissions: ['storage', 'scripting', 'declarativeContent'],
     host_permissions: ['<all_urls>'],
     action: { default_icon: { 16: 'icon/16.png', 32: 'icon/32.png', 48: 'icon/48.png' } },
     commands: {
