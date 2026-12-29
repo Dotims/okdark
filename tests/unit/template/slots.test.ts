@@ -7,6 +7,7 @@ import {
   literalSlot,
   makeRender,
   pictureSlot,
+  SHADE,
   stopSlot,
   svgSlot,
 } from '../../../src/core/template/slots.ts';
@@ -85,6 +86,14 @@ describe('makeRender', () => {
     expect(makeRender(DEFAULTS, { names, keeps: true })(template)).toBe(
       'a:url("a.png"), if(style(--dm--keep):url("b.png");else:var(--dm--p0,url("b.png")));',
     );
+  });
+
+  it.each(Object.entries(PRESETS))('white under the shade is the ground of %s', (_name, params) => {
+    const draw = makeRender(params);
+    const ground = parseInt(draw(literalSlot('bg', '#fff')).slice(4));
+    expect(Math.abs(255 * (1 - Number(draw(SHADE))) - ground)).toBeLessThan(1.2);
+    // the browser writes a computed filter this way, and ours is found by its text
+    expect(draw(SHADE)).toBe(String(Number(draw(SHADE))));
   });
 
   it('names the colours that a made one can come from', () => {

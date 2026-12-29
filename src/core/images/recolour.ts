@@ -1,5 +1,5 @@
 import { type Lch, oklchToBytes, rgbToOklch } from '../color/oklch.ts';
-import { type Params, transform } from '../color/roles.ts';
+import { DEFAULTS, type Params, transform } from '../color/roles.ts';
 import { type Bitmap, type Look, NEAR, type Rgb } from './look.ts';
 import { ADAPT, KEEP, keptIn } from './regions.ts';
 
@@ -17,10 +17,19 @@ const vividness = (chroma: number) => {
   return x * x * (3 - 2 * x);
 };
 
+/** Luminance as WCAG counts it, and 0.05 more. */
+const bright = (lightness: number) => lightness ** 3 + 0.05;
+
+/** Light grey goes dark. On any ground it has the contrast with white that it has by default. */
+function flip(l: number, { A, T }: Params): number {
+  const byDefault = T - (T - DEFAULTS.A) * l;
+  return Math.min(T, Math.cbrt((bright(A) / bright(DEFAULTS.A)) * bright(byDefault) - 0.05));
+}
+
 /** Ink: grey as text, a colour only as light as it has to be. `flips`: light grey goes dark. */
 export function inkOf([l, c, h]: Lch, flips: boolean, P: Params): Lch {
   const vivid = vividness(c);
-  const grey = flips ? P.T - (P.T - P.A) * l : Math.max(l, P.T - P.S * l);
+  const grey = flips ? flip(l, P) : Math.max(l, P.T - P.S * l);
   const own = Math.max(l, LIFTED - P.S * l);
   return [grey + vivid * (own - grey), c, h];
 }

@@ -1,3 +1,4 @@
+import type { Params } from '../core/color/roles.ts';
 import type { Mode, SiteRule, Verdict } from '../core/settings/schema.ts';
 
 /** Coverage and work of one document, docs/RUNTIME.md section 8. */
@@ -93,9 +94,9 @@ export type Messages = {
   /** The scripts for the frames of the tab that have none. */
   'frames.start': { req: { t: 'frames.start' }; res: void };
   'css.fetch': { req: { t: 'css.fetch'; url: string }; res: FetchReply };
-  /** `logo`: the page calls it one. `ground`: it is a background. */
+  /** `logo`: the page calls it one. `ground`: it is a background. `params`: the colours it gets. */
   'image.get': {
-    req: { t: 'image.get'; url: string; logo: boolean; ground: boolean };
+    req: { t: 'image.get'; url: string; logo: boolean; ground: boolean; params: Params };
     res: ImageReply;
   };
   /** `data`: the file in base64, or a drawing of `svg`. `open`: the page may read the file. */
@@ -105,6 +106,7 @@ export type Messages = {
       url: string;
       logo: boolean;
       ground: boolean;
+      params: Params;
       open: boolean;
       data: string;
       svg?: string;
