@@ -467,7 +467,9 @@ const runChecks = (before: string): Check[] => {
   );
   t(
     'T48 an escaped space at the end of a custom property stays whole',
-    cs('t48', '--t48--dmfg').trim().startsWith(L('#fff', 'fg')) && same('t48', '#343a40'),
+    // a colour that stays is written the way the page has written it
+    ['#fff', L('#fff', 'fg')].some((text) => cs('t48', '--t48--dmfg').trim().startsWith(text)) &&
+      same('t48', '#343a40'),
     JSON.stringify(cs('t48', '--t48--dmfg')),
     `${L('#fff', 'fg')} \\ `,
   );

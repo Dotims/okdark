@@ -209,6 +209,14 @@ function enterLayer(name: string, outer: Frame['layer'], stats: Stats): Frame['l
   return name ? full : null;
 }
 
+/** Notes a rule that gives everything a transition: how else would so many of them start at once? */
+function noteMoves(rule: CSSStyleRule, stats: Stats) {
+  if (!(parseFloat(rule.style.transitionDuration) > 0)) return;
+  let around = rule.parentRule;
+  while (around && !(around instanceof CSSMediaRule)) around = around.parentRule;
+  (stats.movesAll ??= []).push(around ? around.media.mediaText : '');
+}
+
 function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
   const { gate, stats } = env;
   const { layer } = stack.at(-1)!;
@@ -221,6 +229,7 @@ function mirrorRule(rule: CSSRule, env: Env, stack: Frame[]): string | null {
   if (rule instanceof CSSStyleRule) {
     const { cssRules } = rule;
     stats.rules++;
+    if (rule.selectorText.startsWith('*')) noteMoves(rule, stats);
     const own = mirrorBlock(rule.style, env, rule);
     const nested = cssRules.length ? walkRules(cssRules, env) : '';
     if (!own.length && !nested) return '';

@@ -10,7 +10,7 @@ import { type Content, mirrorText, type Template, walk } from '../../src/engine/
 
 type Result = { steps: number; rewritten: number; walked: number; rules: number; wrong: string[] };
 
-const render = makeRender(DEFAULTS);
+const render = makeRender(DEFAULTS, { keeps: true });
 const judge = makeJudge();
 const options = { judge, render, memo: newMemo(), open: () => null };
 

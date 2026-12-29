@@ -1,5 +1,5 @@
 import { cssTail } from '../color/css-form.ts';
-import { parseColor } from '../color/parse.ts';
+import { type Color, parseColor } from '../color/parse.ts';
 import { literalOut, type Params, printColor, type Role } from '../color/roles.ts';
 
 // A slot is a colour left open in mirror text: \x01 kind role \x02 source [\x02 alpha] \x03
@@ -31,24 +31,45 @@ export const pictureSlot = (token: string) => `\x01Pb\x02${token}\x03`;
 
 export type Render = {
   (template: string): string;
+  /** What a colour of the page becomes. */
+  made(role: Role, color: string): string;
   /** The colours of the page that have become this one: remembered ones, and those given here. */
   sourcesOf(role: Role, made: string, more: Iterable<string>): string[];
 };
 
-/**
- * Turns template text into CSS text for one set of parameters. `names`: the custom property that
- * another image for a url() token is put in, when there is one.
- */
-export function makeRender(params: Params, names: ReadonlyMap<string, string> = new Map()): Render {
+export type RenderOptions = {
+  /** The custom property that another image for a url() token is put in, when there is one. */
+  names?: ReadonlyMap<string, string> | undefined;
+  /** Every colour also names the one of the page: an element with a light scheme shows that. */
+  keeps?: boolean;
+};
+
+const print = ([l, c, h, alpha]: Color) => printColor([l, c, h], alpha);
+/** The shortest way to write a colour without an alpha. */
+const hex = (rgb: string) =>
+  /^rgb\((\d+), (\d+), (\d+)\)$/
+    .exec(rgb)
+    ?.slice(1)
+    .reduce((out, byte) => out + (+byte).toString(16).padStart(2, '0'), '#') ?? rgb;
+
+/** Turns template text into CSS text for one set of parameters. */
+export function makeRender(params: Params, { names, keeps }: RenderOptions = {}): Render {
+  const either = (own: string, made: string) => (keeps ? `light-dark(${own},${made})` : made);
   const maker = (role: Role) => {
-    const colors = new Map<string, string>();
-    const stops = new Map<string, string>();
-    const literal = (color: string, isStop = false) => {
+    /** What a colour becomes, whether it is the same one, and what is written for it. */
+    type Made = { made: string; isSame: boolean; text: string };
+    const colors = new Map<string, Made>();
+    const stops = new Map<string, Made>();
+    const literal = (color: string, isStop = false): Made => {
       const memo = isStop ? stops : colors;
       let out = memo.get(color);
-      if (out === undefined) {
+      if (!out) {
         if (memo.size >= MEMO_LIMIT) memo.clear();
-        memo.set(color, (out = literalOut(color, role, params, isStop) ?? color));
+        const own = parseColor(color);
+        const made = literalOut(color, role, params, isStop) ?? color;
+        const isSame = !own || made === print(own);
+        const text = keeps ? (isSame ? color : either(color, hex(made))) : made;
+        memo.set(color, (out = { made, isSame, text }));
       }
       return out;
     };
@@ -70,22 +91,24 @@ export function makeRender(params: Params, names: ReadonlyMap<string, string> = 
     const rest = part.slice(end + 1);
     switch (part[0]) {
       case 'L':
-        return made.literal(body) + rest;
+        return made.literal(body).text + rest;
       case 'S':
-        return made.literal(body, true) + rest;
+        return made.literal(body, true).text + rest;
       case 'D':
-        return `oklch(from ${body} ${made.tail}${rest}`;
+        return either(body, `oklch(from ${body} ${made.tail}`) + rest;
       case 'T':
-        return `oklch(from ${body} ${made.sheerTail}${rest}`;
+        return either(body, `oklch(from ${body} ${made.sheerTail}`) + rest;
       case 'U':
-        return encodeURIComponent(made.literal(body)) + rest;
+        return encodeURIComponent(made.literal(body).made) + rest;
       case 'P': {
-        const name = names.get(body);
+        const name = names?.get(body);
         return (name ? `var(${name},${body})` : body) + rest;
       }
       case 'A': {
         const [color, alpha = '1'] = body.split('\x02') as [string, string?];
-        return `${made.literal(color).slice(0, -1).replaceAll(',', '')} / ${alpha})${rest}`;
+        const { made: opaque, isSame } = made.literal(color);
+        const fade = (text: string) => `${text.slice(0, -1).replaceAll(',', '')} / ${alpha})`;
+        return (isSame ? fade(color) : either(fade(color), fade(opaque))) + rest;
       }
       default:
         return `\x01${part}`;
@@ -101,8 +124,10 @@ export function makeRender(params: Params, names: ReadonlyMap<string, string> = 
   const sourcesOf = (role: Role, made: string, more: Iterable<string>) => {
     const { colors, literal } = makers[CODE[role]];
     const color = parseColor(made);
-    const text = color && printColor([color[0], color[1], color[2]], color[3]);
-    return [...new Set([...colors.keys(), ...more])].filter((source) => literal(source) === text);
+    const text = color && print(color);
+    const sources = [...new Set([...colors.keys(), ...more])];
+    return sources.filter((source) => literal(source).made === text);
   };
-  return Object.assign(render, { sourcesOf });
+  const made = (role: Role, color: string) => makers[CODE[role]].literal(color).made;
+  return Object.assign(render, { made, sourcesOf });
 }

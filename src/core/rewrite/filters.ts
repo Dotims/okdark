@@ -8,6 +8,11 @@ export const OWN_FILTER = '--dm--own';
 const HELPER = '--dm--i';
 export const FILTER_HELPERS = [OWN_FILTER, HELPER];
 
+/** Set, to nothing, in a part of the page that keeps the colours of the page. */
+export const KEPT = '--dm--keep';
+/** What is done to a picture for a dark ground, and not in such a part. */
+export const unlessKept = (value: string) => `var(${KEPT}, ${value})`;
+
 const FUNCTION = /^(brightness|contrast|invert|grayscale|sepia|saturate|hue-rotate)\(([^()]*)\)$/i;
 const LIGHTER = 'invert(1) hue-rotate(180deg)';
 
@@ -60,9 +65,9 @@ export function darkFilter(
   const effect = effectOf(value);
   if (!effect) return null;
   if ('grey' in effect)
-    return effect.grey < 0.5 ? { helper: '', text: `${value} ${LIGHTER}` } : null;
+    return effect.grey < 0.5 ? { helper: '', text: `${value} ${unlessKept(LIGHTER)}` } : null;
   return {
-    helper: `${HELPER}:var(${OWN_FILTER}) ${value}`,
+    helper: `${HELPER}:var(${OWN_FILTER}, var(${KEPT})) ${value}`,
     text: `var(${HELPER}, ${rewrite(effect.rest)})`,
   };
 }

@@ -21,6 +21,8 @@ export type Stats = {
   layer?: string;
   /** Selectors of rules with a dark colour scheme: one for the root makes the canvas dark. */
   darkFor?: string[];
+  /** Media lists under which every change of every element is a transition, '' for always. */
+  movesAll?: string[];
 };
 
 export const newStats = (): Stats => ({

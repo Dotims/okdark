@@ -1,5 +1,5 @@
-import { oklchToBytes } from '../core/color/oklch.ts';
-import { parseColor } from '../core/color/parse.ts';
+import { contrast, over, type Rgb, rgbOf } from '../core/color/contrast.ts';
+import { type Color, parseColor } from '../core/color/parse.ts';
 import type { AuditReply } from './messages.ts';
 import { isOurs, ownSheet } from './own.ts';
 import { freshStyle, isVisible, STILL } from './style.ts';
@@ -7,31 +7,7 @@ import { freshStyle, isVisible, STILL } from './style.ts';
 // "Check this page": how well the text in view can be read, with our colours and without them.
 // A script of its own that the popup starts, so the engine does not carry it into every page.
 
-type Rgb = [r: number, g: number, b: number];
-type Layer = { rgb: Rgb; alpha: number };
-
 const WORSE_BY = 0.05;
-
-function layer(text: string): Layer | null {
-  const color = parseColor(text);
-  return color && { rgb: oklchToBytes([color[0], color[1], color[2]]), alpha: color[3] };
-}
-
-const over = ({ rgb, alpha }: Layer, under: Rgb): Rgb => [
-  rgb[0] * alpha + under[0] * (1 - alpha),
-  rgb[1] * alpha + under[1] * (1 - alpha),
-  rgb[2] * alpha + under[2] * (1 - alpha),
-];
-
-const linear = (byte: number) =>
-  byte <= 10.31475 ? byte / 3294.6 : ((byte / 255 + 0.055) / 1.055) ** 2.4;
-
-const luminance = ([r, g, b]: Rgb) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-
-function contrast(one: Rgb, other: Rgb): number {
-  const [a, b] = [luminance(one) + 0.05, luminance(other) + 0.05];
-  return Math.max(a, b) / Math.min(a, b);
-}
 
 type Page = {
   roots: (Document | ShadowRoot)[];
@@ -79,14 +55,14 @@ function textsInView({ roots }: Page): Element[] {
 
 /** Contrast of a text to what is behind it, or null when that is a picture. */
 function contrastOf(element: Element, { slots }: Page, canvas: Rgb): number | null {
-  const layers: Layer[] = [];
+  const layers: Color[] = [];
   let at: Element | null = element;
   while (at) {
     const { backgroundColor, backgroundImage } = getComputedStyle(at);
     if (backgroundImage !== 'none') return null;
-    const found = layer(backgroundColor);
-    if (found?.alpha) layers.push(found);
-    if (found?.alpha === 1) break;
+    const found = parseColor(backgroundColor);
+    if (found?.[3]) layers.push(found);
+    if (found?.[3] === 1) break;
     const { parentElement, parentNode } = at as Element;
     const host = parentNode instanceof ShadowRoot ? parentNode.host : null;
     at = slots.get(at) ?? parentElement ?? host;
@@ -94,7 +70,7 @@ function contrastOf(element: Element, { slots }: Page, canvas: Rgb): number | nu
   const ground = layers.reduceRight((under, layer) => over(layer, under), canvas);
   const style = getComputedStyle(element);
   const isSvg = element instanceof SVGElement;
-  const ink = layer(isSvg ? style.fill : style.webkitTextFillColor) ?? layer(style.color);
+  const ink = parseColor(isSvg ? style.fill : style.webkitTextFillColor) ?? parseColor(style.color);
   return ink && contrast(over(ink, ground), ground);
 }
 
@@ -111,8 +87,9 @@ export function audit(): AuditReply {
   };
   const measure = (texts: Element[]) => {
     freshStyle();
-    const canvas = layer(getComputedStyle(document.documentElement).caretColor);
-    return texts.map((element) => contrastOf(element, page, canvas?.rgb ?? [255, 255, 255]));
+    const canvas = parseColor(getComputedStyle(document.documentElement).caretColor);
+    const ground: Rgb = canvas ? rgbOf(canvas) : [255, 255, 255];
+    return texts.map((element) => contrastOf(element, page, ground));
   };
 
   const reply: AuditReply = { samples: 0, below3: 0, worse: 0 };

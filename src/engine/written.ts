@@ -15,7 +15,7 @@ export function isLarge(element: Element): boolean {
 }
 
 /** The colour of text that is light now and was dark. White is not one of them. */
-function isLifted(color: string): boolean {
+export function isLifted(color: string): boolean {
   const [lightness = 1] = parseColor(color) ?? [];
   return lightness > 0.7 && lightness < 0.94;
 }

@@ -80,7 +80,7 @@ export function slotted(base: string): Absolutize {
 /** Parameters for everything that is written from now on. `images`: are pictures looked at? */
 export function setParams(params: Params, images: boolean) {
   version++;
-  render = makeRender(params, images ? tokens : undefined);
+  render = makeRender(params, { names: images ? tokens : undefined, keeps: true });
   options = { ...options, render };
 }
 
@@ -391,6 +391,12 @@ export const hasDarkCanvas = (sheets: Iterable<CSSStyleSheet>) =>
   });
 
 /** Forgets what is known about a sheet: it is read again when its root is reconciled. */
+/** Does a sheet turn every change of a colour into a transition now? */
+export const isMovingAll = (sheet: CSSStyleSheet) =>
+  !!entries
+    .get(sheet)
+    ?.template?.stats.movesAll?.some((media) => matchMedia(media || 'all').matches);
+
 export const forget = (sheet: CSSStyleSheet) => entries.delete(sheet);
 
 /** A sheet was changed by script. `groups`: maybe inside an at-rule. */

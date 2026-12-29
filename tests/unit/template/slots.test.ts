@@ -48,13 +48,35 @@ describe('makeRender', () => {
     expect(sheer('bg', 'rgb(var(--a) / .1)', true)).toBe(false);
   });
 
+  it('names the colour of the page beside each one that is another', () => {
+    const both = makeRender(DEFAULTS, { keeps: true });
+    expect(both(literalSlot('bg', '#fff'))).toBe('light-dark(#fff,#121212)');
+    expect(both(literalSlot('bg', 'rgb(255 255 255 / .9)'))).toBe(
+      'light-dark(rgb(255 255 255 / .9),rgba(18, 18, 18, 0.9))',
+    );
+    expect(both(literalSlot('bg', '#000'))).toBe('#000');
+    expect(both(literalSlot('fg', 'White'))).toBe('White');
+    expect(both(stopSlot('bg', 'rgb(255 255 255 / 0)'))).toBe(
+      'light-dark(rgb(255 255 255 / 0),rgba(18, 18, 18, 0))',
+    );
+    expect(both(alphaSlot('bg', 'rgb(255 255 255)', 'var(--a)'))).toBe(
+      'light-dark(rgb(255 255 255 / var(--a)),rgb(18 18 18 / var(--a)))',
+    );
+    expect(both(alphaSlot('bg', 'rgb(0 0 0)', 'var(--a)'))).toBe('rgb(0 0 0 / var(--a))');
+    expect(both(dynamicSlot('fg', 'var(--x)'))).toBe(
+      `light-dark(var(--x),${cssForm('fg', 'var(--x)', DEFAULTS)})`,
+    );
+    expect(both(svgSlot('fg', '#000'))).toBe(render(svgSlot('fg', '#000')));
+    expect(both.sourcesOf('bg', 'rgb(18, 18, 18)', [])).toContain('#fff');
+  });
+
   it('leaves text without slots alone', () => {
     expect(render('.a{color:red}')).toBe('.a{color:red}');
     expect(render('')).toBe('');
   });
 
   it('a url() token can give way to a custom property', () => {
-    const draw = makeRender(DEFAULTS, new Map([['url("b.png")', '--dm--p0']]));
+    const draw = makeRender(DEFAULTS, { names: new Map([['url("b.png")', '--dm--p0']]) });
     const template = `a:${pictureSlot('url("a.png")')}, ${pictureSlot('url("b.png")')};`;
     expect(draw(template)).toBe('a:url("a.png"), var(--dm--p0,url("b.png"));');
     expect(render(template)).toBe('a:url("a.png"), url("b.png");');

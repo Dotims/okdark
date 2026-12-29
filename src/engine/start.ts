@@ -5,6 +5,7 @@ import { marks, onFlush, rest, smart, start } from './engine.ts';
 import { errors, fail, guard, spent } from './guard.ts';
 import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
+import { isKeepingLater, keepAgain, looks } from './keep.ts';
 import type { Request, Status } from './messages.ts';
 import { groundKey, isSurelyLight, look, measure, NATIVE } from './native.ts';
 import { ownSheet } from './own.ts';
@@ -118,9 +119,11 @@ function soon(delay: number, look: () => void = checkAgain) {
 
 /** A theme switch sets an attribute of html or body. */
 const onTheme = guard((records: MutationRecord[]) => {
-  if (!decision?.detect || verdict === null) return;
   // script writes numbers into this one all the time
-  if (records.every(({ attributeName }) => attributeName === 'style')) soon(200);
+  const isStyle = records.every(({ attributeName }) => attributeName === 'style');
+  if (!isStyle) keepAgain();
+  if (!decision?.detect || verdict === null) return;
+  if (isStyle) soon(200);
   else if (groundKey() !== ground) check();
 });
 
@@ -176,7 +179,8 @@ function report() {
     isReportQueued = false;
     const now = currentStatus();
     if (__PROBE__) {
-      writeProbe({ status: now, marks, work: { ...work, ms: spent.ms, open: openJobs() } });
+      const open = openJobs() + Number(isKeepingLater());
+      writeProbe({ status: now, marks, looks, work: { ...work, ms: spent.ms, open } });
     }
     const isMarked = now.degraded || now.chromeFlag || now.gaveUp;
     // the icon of the tab belongs to the page that is shown, not to one that waits for a click

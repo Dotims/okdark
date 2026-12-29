@@ -1,11 +1,21 @@
 // Questions that the world of the page has to answer first: the hook script listens. What a script
 // of the extension makes the browser load is not checked against the policy of the page.
 
+import { ownSheet } from './own.ts';
+
 const ASK = 'okdark:style';
 
+const NO_MOVES = '*,*::before,*::after{transition:none!important}';
 /** Without it a computed value is the start of a transition (P31). caret-color shows the canvas. */
-export const STILL = `*,*::before,*::after{transition:none!important}
+export const STILL = `${NO_MOVES}
 :root{caret-color:canvas!important}`;
+
+/** Gives a root its sheets without a transition into the new colours. */
+export function adoptStill(node: Document | ShadowRoot, sheets: CSSStyleSheet[]) {
+  node.adoptedStyleSheets = [...sheets, ownSheet(NO_MOVES)];
+  freshStyle();
+  node.adoptedStyleSheets = sheets;
+}
 
 /**
  * Has the browser bring all styles up to date, and load what they need for the first time. To be

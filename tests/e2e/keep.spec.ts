@@ -1,0 +1,274 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+import { launchWithExtension } from '../../harness/extension.mjs';
+import { startServers } from '../../harness/server.mjs';
+import { literalOut, PRESETS } from '../../src/core/color/roles.ts';
+
+// Buttons on grounds that were dark already, and on ones that were light (docs/RUNTIME.md
+// section 16).
+
+const out = (role: 'bg' | 'fg', color: string) => literalOut(color, role, PRESETS.default) ?? color;
+const SURFACE = out('bg', '#ffffff');
+const WHITE = 'rgb(255, 255, 255)';
+const INK = 'rgb(17, 17, 17)';
+const BLUE = 'rgb(11, 87, 208)';
+const YELLOW = 'rgb(255, 210, 0)';
+
+const CSS = `body { margin: 0; background: #fff; color: #222; font: 16px sans-serif }
+.row { padding: 12px }
+.btn { display: inline-block; padding: 8px 14px; border-radius: 6px; text-decoration: none }
+.white { background: #fff; color: #111 } .white:hover { background: #eee }
+.black { background: #111; color: #fff }
+.blue { background: #0b57d0; color: #fff }
+.yellow { background: #ffd200; color: #111 }
+.dark { background: #1b1f3b; color: #fff }
+.vivid { background: #e4002b }
+.fade { background: linear-gradient(90deg, #0b1450, #2436a0); color: #fff }
+.hero { position: relative; height: 90px; color: #fff }
+.shade { position: absolute; inset: 0; background: #0a2a43 }
+.hero .row { position: relative }
+.top { position: absolute; inset: 0 0 auto; color: #fff }
+.under { background: #07304f; height: 90px }`;
+const KINDS = ['white', 'black', 'blue', 'yellow'];
+const buttons = KINDS.map((kind) => `<a href="#" class="btn ${kind}">${kind}</a>`).join(' ');
+const row = (id = '') => `<div class="row" id="${id}">${buttons}</div>`;
+
+let root: string;
+let servers: Awaited<ReturnType<typeof startServers>>;
+let ext: Awaited<ReturnType<typeof launchWithExtension>>;
+
+test.beforeAll(async () => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'okdark-keep-'));
+  servers = await startServers({ root, ports: [0, 0] });
+  ext = await launchWithExtension({});
+});
+
+test.afterAll(async () => {
+  await ext?.close();
+  await servers?.close();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+let count = 0;
+async function open(body: string, css = '', before?: () => void): Promise<Page> {
+  const name = `page-${++count}.html`;
+  const html = `<!doctype html><title>t</title><style>${CSS}\n${css}</style><body>${body}`;
+  fs.writeFileSync(path.join(root, name), html);
+  const page = await ext.context.newPage();
+  await page.setViewportSize({ width: 900, height: 700 });
+  if (before) await page.addInitScript(before);
+  await page.goto(new URL(name, servers.a!).href);
+  return page;
+}
+
+const styleOf = (page: Page, selector: string, name: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), name);
+/** Background and text of a button. */
+const look = async (page: Page, selector: string) =>
+  Promise.all(['background-color', 'color'].map((name) => styleOf(page, selector, name)));
+const lineOf = (page: Page, selector: string) => styleOf(page, selector, 'box-shadow');
+
+const GROUNDS = {
+  'a dark section': `<section class="dark">${row('it')}</section>`,
+  'a vivid one': `<section class="vivid">${row('it')}</section>`,
+  'a gradient': `<section class="fade">${row('it')}</section>`,
+  'a part that lies over a dark one': `<header class="top">${row('it')}</header><div class="under"></div>`,
+  'a picture beside it': `<section class="hero"><div class="shade"></div>${row('it')}</section>`,
+};
+for (const [name, body] of Object.entries(GROUNDS)) {
+  test(`buttons keep the colours of the page on ${name}`, async () => {
+    const page = await open(body);
+    await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+    expect(await look(page, '#it .blue')).toEqual([BLUE, WHITE]);
+    expect(await look(page, '#it .yellow')).toEqual([YELLOW, INK]);
+    expect(await look(page, '#it .black')).toEqual([INK, WHITE]);
+    await page.close();
+  });
+}
+
+test('on a page that was light a button gets dark, and a strong light colour stays', async () => {
+  const page = await open(row('it'));
+  await expect.poll(() => look(page, '#it .yellow')).toEqual([YELLOW, INK]);
+  expect(await look(page, '#it .white')).toEqual([SURFACE, out('fg', '#111111')]);
+  expect(await look(page, '#it .blue')).toEqual([BLUE, WHITE]);
+  await page.close();
+});
+
+test('a dark button on a page that was light gets a line, but not while it has the focus', async () => {
+  const page = await open(
+    `${row('it')}<section class="dark">${row('there')}</section>`,
+    '.black:focus-visible { box-shadow: 0 0 0 4px #ff0000 }',
+  );
+  await expect.poll(() => lineOf(page, '#it .black')).toContain('inset');
+  for (const kind of ['white', 'blue', 'yellow']) {
+    expect(await lineOf(page, `#it .${kind}`)).toBe('none');
+  }
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  expect(await lineOf(page, '#it .black')).not.toContain('inset');
+  await page.close();
+});
+
+test('the states of a kept button are the ones of the page', async () => {
+  const page = await open(GROUNDS['a dark section']);
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await page.hover('#it .white');
+  await expect
+    .poll(() => styleOf(page, '#it .white', 'background-color'))
+    .toBe('rgb(238, 238, 238)');
+  await page.close();
+});
+
+test('a text that has its colour from outside of the button can be read', async () => {
+  const page = await open(
+    `<section class="vivid"><a href="#" class="btn own" id="it">Buy</a></section>`,
+    '.own { background: #fff; color: inherit }',
+  );
+  await expect.poll(() => look(page, '#it')).toEqual([WHITE, 'rgb(34, 34, 34)']);
+  await page.close();
+});
+
+test('a bar that gets a ground of its own while the page is scrolled', async () => {
+  const page = await open(
+    `<header class="top bar">${row('it')}</header><div class="under"></div>${'<p>text</p>'.repeat(80)}`,
+    `.bar { position: fixed } .bar.solid { background: #fff; color: #222 }`,
+  );
+  const bar = (isSolid: boolean) =>
+    page.evaluate((isSolid) => {
+      document.querySelector('.bar')!.classList.toggle('solid', isSolid);
+    }, isSolid);
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await bar(true);
+  await expect.poll(() => look(page, '#it .white')).toEqual([SURFACE, out('fg', '#111111')]);
+  await bar(false);
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await page.close();
+});
+
+test('a theme of the page that comes with a class of the root element', async () => {
+  const page = await open(
+    `<section class="part">${row('it')}</section>`,
+    '.part { background: #f4f4f4 } .night .part { background: #1b1f3b; color: #fff }',
+  );
+  await expect.poll(() => look(page, '#it .white')).toEqual([SURFACE, out('fg', '#111111')]);
+  await page.evaluate(() => document.documentElement.classList.add('night'));
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await page.evaluate(() => document.documentElement.classList.remove('night'));
+  await expect.poll(() => look(page, '#it .white')).toEqual([SURFACE, out('fg', '#111111')]);
+  await page.close();
+});
+
+test('a menu that is opened later', async () => {
+  const page = await open(
+    `<p>text</p><nav class="dark menu">${row('it')}</nav>`,
+    '.menu { display: none } .menu.open { display: block }',
+  );
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.menu')!.classList.add('open'));
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await page.close();
+});
+
+test('a button that comes into view over something that it is not in', async () => {
+  const page = await open(`<div style="height:2000px"></div>${GROUNDS['a picture beside it']}`);
+  await page.waitForTimeout(300);
+  await page.locator('#it').scrollIntoViewIfNeeded();
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await page.close();
+});
+
+test('buttons that script adds, also in a shadow root', async () => {
+  const page = await open('<div id="host"></div><section class="dark" id="late"></section>');
+  await page.waitForTimeout(300);
+  await page.evaluate(
+    ([css, html]) => {
+      document.getElementById('late')!.innerHTML = html!;
+      const inside = document.getElementById('host')!.attachShadow({ mode: 'open' });
+      inside.innerHTML = `<style>${css}</style><section class="dark">${html}</section>`;
+    },
+    [CSS, row()],
+  );
+  for (const place of ['#late', '#host section']) {
+    await expect.poll(() => look(page, `${place} .white`)).toEqual([WHITE, INK]);
+  }
+  await page.close();
+});
+
+test('the choice stays the same however often the page changes', async () => {
+  const page = await open(`${row('it')}<section class="dark">${row('there')}</section>`);
+  await expect.poll(() => look(page, '#there .white')).toEqual([WHITE, INK]);
+  await expect.poll(() => lineOf(page, '#it .black')).toContain('inset');
+  const seen = await page.evaluate(async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const style = document.createElement('style');
+      style.textContent = `.x${i} { color: red }`;
+      document.head.append(style);
+      document.body.append(document.querySelector('#it')!.cloneNode(true));
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      const all = [...document.querySelectorAll('#it a, #there a')].slice(0, 8);
+      seen.add(all.map((one) => getComputedStyle(one).backgroundColor).join());
+    }
+    return [...seen];
+  });
+  expect(seen).toHaveLength(1);
+  await page.close();
+});
+
+type Moves = { moves: string[] };
+const countMoves = () => {
+  const moves: string[] = ((window as unknown as Moves).moves = []);
+  document.addEventListener('transitionrun', ({ target, propertyName }) => {
+    moves.push(`${(target as Element).className} ${propertyName}`);
+  });
+};
+const movesOf = (page: Page) => page.evaluate(() => (window as unknown as Moves).moves);
+
+test('a kept button does not fade in, and moves again later', async () => {
+  const page = await open(
+    GROUNDS['a dark section'],
+    '.btn { transition: background-color 0.4s, color 0.4s }',
+    countMoves,
+  );
+  await expect.poll(() => look(page, '#it .white')).toEqual([WHITE, INK]);
+  await expect.poll(() => styleOf(page, '#it .white', 'transition-duration')).toBe('0.4s, 0.4s');
+  expect(await movesOf(page)).toEqual([]);
+  await page.hover('#it .white');
+  await expect.poll(() => movesOf(page)).toContain('btn white background-color');
+  await page.close();
+});
+
+// for people who want less motion many pages have a rule like this one. It gives a transition to
+// everything, and each one that starts costs the browser time
+test('our colours start no transition on a page where everything has one', async () => {
+  const page = await open(
+    `${'<p>text</p>'.repeat(300)}`,
+    `*, *::before { transition-duration: 0.01ms !important } p { color: #345; background: #fed }`,
+    countMoves,
+  );
+  const surface = out('bg', '#ffeedd');
+  await expect.poll(() => styleOf(page, 'p', 'background-color')).toBe(surface);
+  await page.waitForTimeout(300);
+  expect(await movesOf(page)).toEqual([]);
+  await page.evaluate(() => {
+    const style = document.createElement('style');
+    style.textContent = 'p { border: 1px solid #ccc; background: #def }';
+    document.head.append(style);
+  });
+  await expect.poll(() => styleOf(page, 'p', 'background-color')).toBe(out('bg', '#ddeeff'));
+  await page.close();
+});
+
+test('nothing of it is left when the extension is switched off', async () => {
+  const page = await open(`${row('it')}<section class="dark">${row('there')}</section>`);
+  await expect.poll(() => lineOf(page, '#it .black')).toContain('inset');
+  await ext.worker.evaluate(() => chrome.storage.local.set({ settings: { enabled: false } }));
+  await expect.poll(() => lineOf(page, '#it .black')).toBe('none');
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+  await page.close();
+});

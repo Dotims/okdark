@@ -22,7 +22,7 @@ import { type Content, mirrorText, walk, type WalkOptions } from '../../src/engi
 type Extra = { href: string; css: string };
 const page = window;
 const params: Params = { ...DEFAULTS, ...page.__dmParamOverride };
-const render = makeRender(params);
+const render = makeRender(params, { keeps: true });
 const judge = makeJudge();
 const gate = makeGate(judge);
 const total = newStats();
@@ -33,7 +33,7 @@ const texts: string[] = [];
 let extra: Extra[] = [];
 
 const count = (stats: Stats) => {
-  type Count = Exclude<keyof Stats, 'layer' | 'darkFor'>;
+  type Count = Exclude<keyof Stats, 'layer' | 'darkFor' | 'movesAll'>;
   for (const key of Object.keys(total) as Count[]) total[key] += stats[key];
 };
 
