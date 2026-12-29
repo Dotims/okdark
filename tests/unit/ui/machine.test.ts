@@ -33,6 +33,21 @@ describe('the dial, the lever and the display', () => {
     expect(asks()).toBe(0);
   });
 
+  it('show no edge of the next face when the display turns, and nothing past its ends', () => {
+    const { machine, run } = bench();
+    const seen: number[] = [];
+    machine.watch(() => seen.push(machine.drum.x));
+    machine.follow({ ...HOME, face: 2 });
+    run();
+    // a face is 174 px high: this is a quarter of a pixel
+    expect(Math.max(...seen)).toBeLessThan(2 + 0.25 / 174);
+    for (const face of [3, 0]) {
+      machine.follow({ ...HOME, face });
+      run();
+    }
+    expect([Math.min(...seen), Math.max(...seen)]).toEqual([0, 3]);
+  });
+
   it('go where the settings want them, exactly, and rest there', () => {
     const { machine, run, places, asks } = bench();
     machine.follow({ mark: LAST, lever: 2, face: 3 });

@@ -19,12 +19,30 @@ describe('the toolbar icons', () => {
     expect(different / a.filter(Boolean).length).toBeGreaterThan(0.3);
   });
 
-  it.each([16, 32, 48])('have upright edges on the pixels at %i px', (size) => {
+  it.each([
+    [16, 0],
+    [32, 0],
+    [48, 0],
+    [128, 16],
+  ])('have upright edges on the pixels at %i px', (size, margin) => {
     // across the second mark of the scale and the gaps beside it
     const png = icon('icon', size);
-    const row = ((size * 44) / 64 - 1) * size;
-    const [from, to] = [Math.round((size * 41) / 64), (size * 56) / 64];
-    const alphas = Array.from({ length: to - from }, (_, i) => png.data[(row + from + i) * 4 + 3]);
+    const at = (x: number) => margin + Math.round(((size - 2 * margin) * x) / 64);
+    const row = (at(44) - 1) * size;
+    const alphas = Array.from(
+      { length: at(56) - at(41) },
+      (_, i) => png.data[(row + at(41) + i) * 4 + 3],
+    );
     expect(new Set(alphas)).toEqual(new Set([0, 255]));
   });
+
+  it.each(['icon', 'icon-off'])(
+    'leave 16 px around the large one, as the store asks: %s',
+    (folder) => {
+      const filled = shape(icon(folder, 128)).flatMap((on, i) => (on ? [i] : []));
+      const [xs, ys] = [filled.map((i) => i % 128), filled.map((i) => Math.floor(i / 128))];
+      expect([Math.min(...xs), Math.max(...xs), Math.max(...ys)]).toEqual([16, 111, 111]);
+      expect(Math.min(...ys)).toBeGreaterThanOrEqual(16);
+    },
+  );
 });
