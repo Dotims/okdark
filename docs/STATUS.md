@@ -267,9 +267,10 @@ nothing.
   be left: 1.6 times on F04, 1.1 on F05/v4, 1.5 on F54, all below 2. Then the parameters have to be
   part of the key. Not built.
 - **Why the style of `nested` misses its budget.** The mirror has a twin for each rule with a
-  colour, so the browser compares about twice as many selectors with each element, 2510 in place of 1256. In this sheet most of the time goes there. With the way of measuring since `0d0aed3` (the
-  shortest of 30 passes, 6 rounds) `literal` has 1.38, `variable` 1.39 and `nested` 1.62: only the
-  last one is above 1.5.
+  colour, so the browser compares about twice as many selectors with each element: 1256 for the page
+  alone, 2510 with us. In this sheet most of the time goes there. With the way of measuring since
+  `0d0aed3` (the shortest of 30 passes, 6 rounds) `literal` has 1.38, `variable` 1.39 and `nested`
+  1.62: only the last one is above 1.5.
 - Not measured: the whole bench with the code after `e71430a`, and a run on a quiet machine.
 
 ### Real pages
