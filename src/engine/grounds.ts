@@ -3,7 +3,7 @@ import { type Color, parseColor } from '../core/color/parse.ts';
 import { real } from './form.ts';
 import { shownIn } from './images.ts';
 import { currentRender, hasOwnHalves } from './sheets.ts';
-import { isSkipped, isVisible, parentOf, styleOf } from './style.ts';
+import { isVisible, parentOf, styleOf } from './style.ts';
 import { isLifted } from './written.ts';
 
 // What an element of the page lies on (docs/RUNTIME.md section 16).
@@ -35,19 +35,33 @@ type Box = {
   right: number;
   bottom: number;
 };
-/** Memos of one look: what an element paints, was a colour as dark on the page, what is where. */
-let paints = new Map<Element, Ground | null>();
-let answers = new Map<string, Answer>();
-let places = new Map<Element, Place>();
-/** What the walks have met that is painted, and the boxes of it: of all, and without what changed. */
-let painted: Element[] = [];
-let boxes: Box[] | null = null;
-let staying: Box[] | null = null;
-/** So many elements a look still walks over, and whether it leaves none out. */
-let left = 0;
-let isWhole = false;
-/** Parts that stay where they are while the page is scrolled: they come to lie on other things. */
-let floating = new Set<Element>();
+/** `bands`: the ones that reach into each strip of the window. `tall`: the ones in very many. */
+type Boxes = { all: Box[]; bands: Map<number, Box[]>; tall: Box[] };
+/** What one look has found out. It can wait while another one is made. */
+export type Memo = {
+  /** What an element paints, was a colour as dark on the page, what is where. */
+  paints: Map<Element, Ground | null>;
+  answers: Map<string, Answer>;
+  places: Map<Element, Place>;
+  /** What is in an element that paints nothing is painted on this. */
+  grounds: Map<Element, Ground>;
+  /** What the walks have met that is painted. */
+  painted: Element[];
+  /** The boxes of it, of all and without what changed, and where the page was scrolled to then. */
+  boxes: Boxes | null;
+  staying: Boxes | null;
+  scroll: string;
+  /** So many elements are still walked over, and whether none is left out. */
+  left: number;
+  isWhole: boolean;
+  /** Has it waited? Then the page can have changed. */
+  isLate: boolean;
+  /** Parts that stay where they are while the page is scrolled: they come to lie on other things. */
+  floating: Set<Element>;
+  /** Parts that stay and have no opacity yet. */
+  veiled: Set<Element>;
+};
+let memo: Memo;
 /** What lay below an element when it could be seen, and is nothing that the element is in. */
 let below = new WeakMap<Element, Element>();
 /** What white becomes. */
@@ -59,20 +73,38 @@ let canvas: Ground;
 const MAX_WALKED = 10000;
 const MAX_DEPTH = 1000;
 
+const scrollNow = () => `${scrollX} ${scrollY}`;
+
 /** `isAll`: everything is walked over before the first question about a ground. */
-export function startLook(isAll: boolean) {
+export function startLook(isAll: boolean): Memo {
   darkest = parseColor(currentRender().made('bg', '#fff'))!;
   pageInk = styleOf(document.body ?? document.documentElement).color;
   canvas = { element: null, rgb: rgbOf(darkest), isKept: false };
-  [left, isWhole] = [MAX_WALKED, isAll];
+  memo = {
+    paints: new Map(),
+    answers: new Map(),
+    places: new Map(),
+    grounds: new Map(),
+    painted: [],
+    boxes: null,
+    staying: null,
+    scroll: scrollNow(),
+    left: MAX_WALKED,
+    isWhole: isAll,
+    isLate: false,
+    floating: new Set(),
+    veiled: new Set(),
+  };
+  return memo;
 }
 
-/** Gives back the floating parts that were met. */
-export function endLook(): Set<Element> {
-  const met = floating;
-  [paints, answers, places] = [new Map(), new Map(), new Map()];
-  [painted, boxes, staying, floating] = [[], null, null, new Set()];
-  return met;
+/** Goes on with a look. */
+export function resumeLook(look: Memo) {
+  memo = look;
+  memo.isLate = true;
+  if (memo.scroll === scrollNow()) return;
+  memo.boxes = memo.staying = null;
+  memo.scroll = scrollNow();
 }
 export const forgetGrounds = () => (below = new WeakMap());
 
@@ -91,6 +123,7 @@ type Answer = boolean | 'both' | null;
 
 /** Was a background about as dark on the page? */
 function wasAsDark(text: string): Answer {
+  const { answers } = memo;
   let answer = answers.get(text);
   if (answer !== undefined) return answer;
   const [lightness = 0] = parseColor(text) ?? [];
@@ -127,7 +160,8 @@ export function isAsBefore(texts: string[], ink: string): boolean | null {
 }
 
 export const COLOR = /(?:rgba?|oklch|oklab|lab|lch|color)\([^()]*\)/g;
-const PICTURE = /^(?:img|video|canvas)$/;
+export const PICTURE = /^(?:img|video|canvas)$/;
+const CLEAR = 'rgba(0, 0, 0, 0)';
 const PHOTO: Rgb = [128, 128, 128];
 const DIMMED: Rgb = [60, 60, 60];
 
@@ -136,13 +170,15 @@ const mean = (colors: Color[]): Rgb =>
 
 function lookAtPaint(element: Element): Ground | null {
   const style = styleOf(element);
-  if (/fixed|sticky/.test(style.position)) floating.add(element);
+  const { position } = style;
+  if (position === 'fixed' || position === 'sticky') memo.floating.add(element);
   if (PICTURE.test(element.localName)) {
     const isDimmed = /brightness|invert/.test(style.filter);
     return { element, rgb: isDimmed ? DIMMED : PHOTO, isKept: !isDimmed };
   }
-  const { backgroundColor, backgroundImage: image, color } = style;
-  const fill = solid(backgroundColor);
+  const { backgroundColor, backgroundImage: image } = style;
+  const fill = backgroundColor === CLEAR ? null : solid(backgroundColor);
+  if (image === 'none' && !fill) return null;
   if (image.includes('url(') && (!fill || style.backgroundSize.includes('cover'))) {
     const what = shownIn(image);
     if (what === 'page') return { element, rgb: PHOTO, isKept: true };
@@ -152,16 +188,24 @@ function lookAtPaint(element: Element): Ground | null {
   const stops = (image.match(COLOR) ?? []).filter(solid);
   if (stops.length) {
     const rgb = mean(stops.map((stop) => solid(stop)!));
-    return { element, rgb, isKept: isAsBefore(stops, color) };
+    return { element, rgb, isKept: isAsBefore(stops, style.color) };
   }
-  return fill && { element, rgb: rgbOf(fill), isKept: isAsBefore([backgroundColor], color) };
+  return fill && { element, rgb: rgbOf(fill), isKept: isAsBefore([backgroundColor], style.color) };
 }
 
 /** What an element paints behind what is in it, or null. */
 export function paintOf(element: Element): Ground | null {
+  const { paints } = memo;
   let paint = paints.get(element);
   if (paint === undefined) paints.set(element, (paint = lookAtPaint(element)));
   return paint;
+}
+
+/** Is a ground still what it was when the look began? */
+export function isStill({ element, rgb, isKept }: Ground): boolean {
+  if (!element || !memo.isLate) return true;
+  const now = lookAtPaint(element);
+  return now?.isKept === isKept && now.rgb.join() === rgb.join();
 }
 
 // ---- everything at once ----
@@ -170,6 +214,7 @@ export function paintOf(element: Element): Ground | null {
 export type Kind = {
   name: string;
   id: string;
+  names: string | null;
   style: string | null;
   /** null: it was the top of a walk. */
   parent: Kind | null;
@@ -185,27 +230,44 @@ export type Kind = {
 const MAX_ALIKE = 12;
 /** So many of a kind that is not shown are told about. */
 const MAX_HIDDEN = 3;
-const SILENT = /^(?:script|style|template|link|meta|noscript|source|datalist)$/;
+/** Elements that are never drawn. */
+const SILENT = new Set(
+  'script style template link meta noscript source datalist title base head'.split(' '),
+);
+export const isSilent = (element: Element) => SILENT.has(real(element).localName);
 
 /** What is in them is no part of the page, or is looked at as one. */
 const CLOSED = /^(?:svg|img|video|canvas|iframe|object|embed|select|script|style|template)$/;
 
-/** It has no box, but what is in it has. `isIn`: what it is in is shown. */
-function isWrapper(element: Element, isIn: boolean): boolean {
-  const parent = parentOf(element);
-  if (parent && !isIn && !isVisible(parent)) return false;
-  return !isSkipped(element) && getComputedStyle(element).display === 'contents';
+/** So many elements in one that is not shown are asked whether they are. */
+const MAX_INSIDE = 8;
+
+/** Has an element no box although what is in it is shown? That is what `display: contents` does. */
+function isWrapper(element: Element): boolean {
+  let at = real(element).firstElementChild;
+  for (let i = 0; at && i < MAX_INSIDE; i++) {
+    if (isVisible(at)) return true;
+    at = real(at).nextElementSibling;
+  }
+  return false;
 }
+
+/** After so many elements a walk can wait. */
+const STRIDE = 50;
 
 /**
  * Walks over elements and everything in them, and asks only the first of each kind what it paints.
  * `onHidden` gets the parts that are not shown.
  */
-export function walk(tops: Iterable<Element>, onHidden: (top: Element) => void): Kind[] {
+export function* walk(
+  tops: Iterable<Element>,
+  onHidden: (top: Element) => void,
+): Generator<void, Kind[]> {
   const kinds: Kind[] = [];
-  type Around = { parent: Kind | null; same: Kind['inside']; ground: Ground; depth: number };
-  const visit = (element: Element, { parent, same: around, ground, depth }: Around) => {
-    if (left-- <= 0 || depth > MAX_DEPTH) return void (isWhole = false);
+  const { paints, painted } = memo;
+  type Around = { parent: Kind | null; same: Kind['inside']; ground: Ground };
+  /** Gives back what the elements in this one have around them. */
+  const visit = (element: Element, { parent, same: around, ground }: Around): Around | null => {
     const plain = real(element);
     const { localName: name, id } = plain;
     const [names, style] = [plain.getAttribute('class'), plain.getAttribute('style')];
@@ -214,13 +276,25 @@ export function walk(tops: Iterable<Element>, onHidden: (top: Element) => void):
     let kind = same.find((one) => one.name === name && one.id === id && one.style === style);
     if (!kind) {
       const inside: Kind['inside'] = new Map();
-      kind = { name, id, style, parent, inside, alike: [], paint: null, outer: ground, hidden: 0 };
+      const alike: Element[] = [];
+      kind = {
+        name,
+        id,
+        names,
+        style,
+        parent,
+        inside,
+        alike,
+        paint: null,
+        outer: ground,
+        hidden: 0,
+      };
       same.push(kind);
     }
     if (!kind.alike.length) {
-      if (!isVisible(element) && (kind.hidden || !isWrapper(element, !!parent))) {
-        if (kind.hidden++ < MAX_HIDDEN && !SILENT.test(name)) onHidden(element);
-        return;
+      if (!isVisible(element) && (kind.hidden || !isWrapper(element))) {
+        if (kind.hidden++ < MAX_HIDDEN) onHidden(element);
+        return null;
       }
       kind.paint = paintOf(element);
       // in a slot it is painted on what the shadow root of its parent has there
@@ -231,20 +305,37 @@ export function walk(tops: Iterable<Element>, onHidden: (top: Element) => void):
     }
     if (kind.alike.length < MAX_ALIKE) kind.alike.push(element);
     if (kind.paint) painted.push(element);
-    if (CLOSED.test(name)) return;
+    if (CLOSED.test(name)) return null;
     const own = paints.get(element) ?? (plain.assignedSlot ? above(element) : ground);
-    const inner = { parent: kind, same: kind.inside, ground: own, depth: depth + 1 };
-    for (let at = plain.firstElementChild; at; at = real(at).nextElementSibling) visit(at, inner);
+    return { parent: kind, same: kind.inside, ground: own };
   };
   const places = new Map<Node | null, Around>();
   for (const top of tops) {
     const { parentNode } = real(top);
     let around = places.get(parentNode);
     if (!around) {
-      around = { parent: null, same: new Map(), ground: above(top), depth: 0 };
+      around = { parent: null, same: new Map(), ground: above(top) };
       places.set(parentNode, around);
     }
-    visit(top, around);
+    /** What is next, and what it has around it, for every step down. */
+    const path: { at: Element | null; around: Around }[] = [{ at: top, around }];
+    while (path.length) {
+      const step = path.at(-1)!;
+      const { at } = step;
+      if (!at) {
+        path.pop();
+        continue;
+      }
+      step.at = path.length > 1 ? real(at).nextElementSibling : null;
+      if (SILENT.has(real(at).localName)) continue;
+      if (memo.left-- <= 0 || path.length > MAX_DEPTH) {
+        memo.isWhole = false;
+        continue;
+      }
+      const inner = visit(at, step.around);
+      if (inner) path.push({ at: real(at).firstElementChild, around: inner });
+      if (memo.left % STRIDE === 0) yield;
+    }
   }
   return kinds;
 }
@@ -267,24 +358,60 @@ export function isWithin(element: Element, container: Element): boolean {
 const areApart = (one: Element, other: Element) => !isWithin(one, other) && !isIn(other, one);
 
 /** A layer for the pointer that has no opacity yet is a ground only for what is in it. */
-const isSeen = (element: Element) => isVisible(element, { opacityProperty: true });
+export const isSeen = (element: Element) => isVisible(element, { opacityProperty: true });
+
+/** So high is a strip of the window. A box that is in more of them than this is looked at always. */
+const BAND = 256;
+const MAX_BANDS = 64;
+const bandOf = (y: number) => Math.floor(y / BAND);
+
+function sorted(all: Box[]): Boxes {
+  const [bands, tall] = [new Map<number, Box[]>(), [] as Box[]];
+  for (const box of all) {
+    const [first, last] = [bandOf(box.top), bandOf(box.bottom)];
+    if (last - first > MAX_BANDS) {
+      tall.push(box);
+      continue;
+    }
+    for (let band = first; band <= last; band++) {
+      const list = bands.get(band);
+      if (list) list.push(box);
+      else bands.set(band, [box]);
+    }
+  }
+  return { all, bands, tall };
+}
+
+/** Passes one of the boxes between two heights a test? */
+function hasNear({ all, bands, tall }: Boxes, top: number, bottom: number, test: Test): boolean {
+  const [first, last] = [bandOf(top), bandOf(bottom)];
+  if (last - first > MAX_BANDS) return all.some(test);
+  for (let band = first; band <= last; band++) if (bands.get(band)?.some(test)) return true;
+  return tall.some(test);
+}
+type Test = (box: Box) => boolean;
 
 /** The boxes of what is painted. `isAll`: also of what is dark because of us. */
-function boxesOf(isAll: boolean): Box[] {
-  const known = isAll ? boxes : staying;
+function boxesOf(isAll: boolean): Boxes {
+  const known = isAll ? memo.boxes : memo.staying;
   if (known) return known;
   const all: Box[] = [];
-  for (const element of painted) {
+  for (const element of memo.painted) {
     const { isKept } = paintOf(element) ?? { isKept: false };
+    if (!isAll && isKept === false) continue;
     // of what is skipped no box may be asked for
-    if ((!isAll && isKept === false) || !isSeen(element)) continue;
+    if (!isSeen(element)) {
+      if (isKept) memo.veiled.add(element);
+      continue;
+    }
     // plain numbers: they are read very often
     const { left, top, right, bottom } = boxOf(element);
     all.push({ element, isKept, left, top, right, bottom });
   }
-  if (isAll) boxes = all;
-  else staying = all;
-  return all;
+  const boxes = sorted(all);
+  if (isAll) memo.boxes = boxes;
+  else memo.staying = boxes;
+  return boxes;
 }
 
 /**
@@ -293,7 +420,10 @@ function boxesOf(isAll: boolean): Box[] {
  */
 function isAlone(element: Element, box: DOMRect, outer: Ground): boolean {
   const [x, y] = middleOf(box);
-  return !boxesOf(outer.isKept !== false).some(
+  return !hasNear(
+    boxesOf(outer.isKept !== false),
+    y,
+    y,
     ({ element: other, left, top, right, bottom }) =>
       left <= x && right >= x && top <= y && bottom >= y && areApart(element, other),
   );
@@ -301,14 +431,14 @@ function isAlone(element: Element, box: DOMRect, outer: Ground): boolean {
 
 /** A dark sheet over the whole window, below a dialog: the page is not on it. */
 const isBackdrop = ({ element, left, top, right, bottom }: Box) =>
-  floating.has(element) && (right - left) * (bottom - top) > 0.8 * innerWidth * innerHeight;
+  memo.floating.has(element) && (right - left) * (bottom - top) > 0.8 * innerWidth * innerHeight;
 
 /** Does something that stays and that an element is not in lie behind a part of it, or on it? */
 export function isOverKept(element: Element): boolean {
-  const all = boxesOf(false);
-  if (!all.length) return false;
+  const staying = boxesOf(false);
+  if (!staying.all.length) return false;
   const { left, top, right, bottom } = boxOf(element);
-  return all.some((box) => {
+  return hasNear(staying, top, bottom, (box) => {
     if (!box.isKept || box.left >= right || box.right <= left) return false;
     if (box.top >= bottom || box.bottom <= top || !areApart(element, box.element)) return false;
     const order = real(element).compareDocumentPosition(box.element);
@@ -351,7 +481,7 @@ export function isAround(element: Element, { left, top, right, bottom }: DOMRect
 /** What lies below an element, or null where that cannot be seen now and was not before. */
 function groundBelow(element: Element, outer: Ground): Ground | null {
   const box = boxOf(element);
-  if (isWhole && isAlone(element, box, outer)) {
+  if (memo.isWhole && isAlone(element, box, outer)) {
     below.delete(element);
     return outer;
   }
@@ -375,9 +505,16 @@ function groundBelow(element: Element, outer: Ground): Ground | null {
 
 /** What an element is painted on by the ones that it is in. */
 export function above(element: Element): Ground {
+  const { grounds } = memo;
+  const clear: Element[] = [];
   let ground: Ground | null = null;
-  for (let at = parentOf(element); at && !ground; at = parentOf(at)) ground = paintOf(at);
-  return ground ?? canvas;
+  for (let at = parentOf(element); at && !ground; at = parentOf(at)) {
+    ground = grounds.get(at) ?? paintOf(at);
+    if (!ground) clear.push(at);
+  }
+  ground ??= canvas;
+  for (const one of clear) grounds.set(one, ground);
+  return ground;
 }
 
 /**
@@ -385,6 +522,7 @@ export function above(element: Element): Ground {
  * false when that was not looked for, because the element is not in view.
  */
 export function groundOf(element: Element): Place {
+  const { places } = memo;
   let place = places.get(element);
   if (!place) {
     const outer = above(element);
@@ -406,14 +544,14 @@ export function groundBeside(element: Element): Ground | null {
   ].filter((side) => side?.isKept);
   const ground = sides.length > 2 && sides.find((side) => !isIn(element, side!.element!));
   if (!ground) return null;
-  places.set(element, { ground, isSeen: true });
+  memo.places.set(element, { ground, isSeen: true });
   return ground;
 }
 
 /** Does an element lie on a ground that is as on the page? null: not known without a look at it. */
 export function isOnKept(element: Element): boolean | null {
-  const place = places.get(element);
+  const place = memo.places.get(element);
   const { isKept } = place?.ground ?? above(element);
   if (isKept !== false || place?.isSeen) return isKept;
-  return isWhole && !isOverKept(element) ? false : null;
+  return memo.isWhole && !isOverKept(element) ? false : null;
 }
