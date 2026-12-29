@@ -208,34 +208,49 @@ function soon(delay: number, look: () => void = checkAgain) {
   timer = window.setTimeout(look, delay);
 }
 
-const WATCHED = { subtree: true, childList: true, attributeFilter: ['class', 'hidden'] };
 const SETTLED = 1000;
 const LONGEST_PAUSE = 5000;
-let pause = 0;
-let restUntil = 0;
-let planned = 0;
-const lookAtDark = () => {
-  pause = Math.min(LONGEST_PAUSE, 2 * pause || 100);
-  restUntil = performance.now() + pause;
-  if (isNative) checkAgain();
-};
 
 /**
  * What comes into a dark page can be light: it is looked at before it is painted, and once more
  * when it has settled. Where something comes all the time the looks get rare.
  */
-const mayTurn = guard(() => {
-  if (!isNative || document.hidden) return;
-  const now = performance.now();
-  if (now >= restUntil) inFrame(lookAtDark);
-  if (planned) return;
-  const again = () => {
-    planned = 0;
-    inFrame(lookAtDark);
+function turns() {
+  let pause = 0;
+  let restUntil = 0;
+  let planned = 0;
+  const lookAtDark = () => {
+    pause = Math.min(LONGEST_PAUSE, 2 * pause || 100);
+    restUntil = performance.now() + pause;
+    if (isNative) checkAgain();
   };
-  planned = window.setTimeout(again, Math.max(SETTLED, restUntil - now));
+  const ask = guard(() => {
+    if (!isNative || document.hidden) return;
+    const now = performance.now();
+    if (now >= restUntil) inFrame(lookAtDark);
+    if (planned) return;
+    const again = () => {
+      planned = 0;
+      inFrame(lookAtDark);
+    };
+    planned = window.setTimeout(again, Math.max(SETTLED, restUntil - now));
+  });
+  /** `isNew`: what came before says nothing about what comes now. */
+  const free = (isNew: boolean) => {
+    restUntil = 0;
+    if (isNew) pause = 0;
+  };
+  return { ask, free };
+}
+const mayTurn = turns();
+/** The same for what script writes all the time to move things: nothing else has to wait for it. */
+const mayMove = turns();
+const SWITCHES = /^(?:class|hidden|data-.+)$/;
+const changes = new MutationObserver((records) => {
+  const isSwitch = ({ attributeName: name }: MutationRecord) => !name || SWITCHES.test(name);
+  (records.some(isSwitch) ? mayTurn : mayMove).ask();
 });
-const changes = new MutationObserver(mayTurn);
+const WATCHED = { subtree: true, childList: true, attributes: true };
 
 /** A theme switch sets an attribute of html or body. */
 const onTheme = guard((records: MutationRecord[]) => {
@@ -264,18 +279,19 @@ function watchTheme() {
   }
   // in a dark page any click can lead to a light one without a new document
   const later = () => {
-    pause = restUntil = 0;
+    mayTurn.free(true);
+    mayMove.free(true);
     if (isNative) soon(300);
   };
   for (const type of ['click', 'scrollend']) {
     addEventListener(type, later, { capture: true, passive: true });
   }
   navigation.addEventListener('navigatesuccess', later);
-  document.addEventListener('visibilitychange', mayTurn);
+  document.addEventListener('visibilitychange', mayTurn.ask);
   const onSheet = ({ target }: Event) => {
     if (!(target instanceof HTMLLinkElement)) return;
-    restUntil = 0;
-    mayTurn();
+    mayTurn.free(false);
+    mayTurn.ask();
   };
   // the window does not hear when an element has loaded
   document.addEventListener('load', onSheet, true);

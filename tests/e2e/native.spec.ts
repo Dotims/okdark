@@ -124,6 +124,27 @@ const FILES = {
     <script>addEventListener('load', () => setTimeout(() => {
       document.querySelector('#root').innerHTML = '<div class="day">Text</div>';
     }, 1500))</script>`,
+  // no click, and nothing changes at html or body themselves but an attribute
+  ...Object.fromEntries(
+    Object.entries({
+      app: `app.dataset.theme = 'light'`,
+      root: `document.documentElement.dataset.theme = 'light'`,
+      state: `view.dataset.state = 'open'`,
+      style: `view.style.display = 'block'`,
+    }).map(([name, turn]) => [
+      `alone-${name}.html`,
+      `<!doctype html><title>t</title><style>
+      body { margin: 0; background: ${NIGHT} } #app { min-height: 100vh; background: ${NIGHT}; color: #eee }
+      [data-theme=light]#app, [data-theme=light] #app { background: #fff; color: #222 }
+      #view { display: none; position: absolute; inset: 0; background: #fff; color: #222 }
+      #view[data-state=open] { display: block }</style>
+      <div id="app">Text<div id="view">View</div></div><i id="bar"></i>
+      <script>const [app, view, bar] = ['app', 'view', 'bar'].map((id) => document.getElementById(id));
+        const move = () => { bar.style.width = performance.now() % 100 + 'px'; requestAnimationFrame(move) };
+        if ('${name}' !== 'style') move();
+        window.turn = () => { ${turn} }</script>`,
+    ]),
+  ),
   // a click leads to a light view, but not at once
   ...Object.fromEntries(
     Object.entries({
@@ -278,6 +299,25 @@ test('a dark page with a light part further down, there from the start or made l
   await page.mouse.wheel(0, 2000);
   await page.waitForSelector('.day');
   await expect.poll(part).toBe(DARK);
+  await page.close();
+});
+
+test('a dark page that turns light without a click', async () => {
+  const page = await ext.context.newPage();
+  for (const name of ['app', 'root', 'state', 'style']) {
+    await page.goto(at(`${name}.test`, `alone-${name}.html`));
+    expect((await engineSettled(page))!.status, name).toMatchObject({ native: true });
+    // what moves all the time does not make a switch wait
+    await page.waitForTimeout(1500);
+    await page.evaluate(record);
+    await page.evaluate(() => (window as unknown as { turn(): void }).turn());
+    const status = async () => (await engineSettled(page))!.status;
+    await expect.poll(status, name).toMatchObject({ native: false });
+    // the recorder writes a style in every frame as well, so that one has to wait for its turn
+    if (name !== 'style') {
+      expect(lights(await page.evaluate(() => window.shown)), name).toEqual([]);
+    }
+  }
   await page.close();
 });
 
