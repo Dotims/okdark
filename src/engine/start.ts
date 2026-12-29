@@ -199,7 +199,8 @@ function report() {
     const now = currentStatus();
     if (__PROBE__) {
       const open = openJobs() + Number(isKeepingLater());
-      writeProbe({ status: now, marks, looks, work: { ...work, ms: spent.ms, open } });
+      const { ms, walk: walkMs, draw: drawMs } = spent;
+      writeProbe({ status: now, marks, looks, work: { ...work, ms, walkMs, drawMs, open } });
     }
     const isMarked = now.degraded || now.chromeFlag || now.gaveUp;
     // the icon of the tab belongs to the page that is shown, not to one that waits for a click
