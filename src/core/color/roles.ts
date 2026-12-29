@@ -15,9 +15,9 @@ export type Params = {
   FC: number;
   FU: number;
   B0: number;
-  B1: number;
-  DC: number;
-  BW: number;
+  /** There was a B1 with another meaning: a stored one must not count. */
+  B2: number;
+  B3: number;
 };
 
 export const DEFAULTS: Params = {
@@ -30,9 +30,8 @@ export const DEFAULTS: Params = {
   FC: 0.17,
   FU: 10,
   B0: 0.62,
-  B1: 0.34,
-  DC: 0.8,
-  BW: 10,
+  B2: 0.17,
+  B3: 0.9,
 };
 
 export const PRESETS = {
@@ -84,6 +83,13 @@ export function greysOf(P: Params): Greys {
 /** Another ground than the default one is for what is about white. Other colours do not follow it. */
 export const glow = ({ A }: Params) => DEFAULTS.A - A;
 
+/** How light a line may get that is hardly there. A solid one ends at B0. */
+export const SHEER_LINE = 0.9;
+/** A line with so much chroma or more is as light as a fill, unless it is very dark. */
+export const VIVID_LINE = 0.2;
+/** How light a white line gets: on a lighter ground it needs more to be seen as well. */
+export const whiteLine = ({ A, B2 }: Params) => B2 + 5 * A ** 3;
+
 /** The role formulas of docs/COLOR.md section 4. Hue and alpha never change. */
 export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch {
   if (role === 'fg') {
@@ -96,14 +102,10 @@ export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch
   const [pale, middle] = greysOf(P);
   const top = Math.max(line, Math.min(at(pale, L), at(middle, L)));
   const cut = Math.min(1 - P.BC, Math.max(0, L - line));
-  if (role === 'bg') return [Math.min(L, top), C * (1 - cut), h];
-  const inverted = P.B0 - P.B1 * L;
-  const vivid = Math.min(1, C * P.BW + faint);
-  return [
-    inverted + vivid * Math.max(0, Math.min(L, top) - inverted),
-    C * (P.DC + vivid * (1 - cut - P.DC)),
-    h,
-  ];
+  const ground = Math.min(L, top);
+  const limit = SHEER_LINE - (SHEER_LINE - P.B0) * alpha;
+  const inverted = Math.min(limit, whiteLine(P) + P.B3 * (1 - L) - Math.min(C, VIVID_LINE));
+  return [role === 'bg' ? ground : Math.max(ground, inverted), C * (1 - cut), h];
 }
 
 /** True when the default bg role leaves a colour about as light as it is. Fixed numbers on purpose. */

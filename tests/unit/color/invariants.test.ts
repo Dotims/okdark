@@ -9,6 +9,8 @@ import {
   type Role,
   stays,
   transform,
+  VIVID_LINE,
+  whiteLine,
 } from '../../../src/core/color/roles.ts';
 import { parseColor } from '../../../src/core/color/parse.ts';
 
@@ -33,6 +35,8 @@ const contrast = (a: Bytes, b: Bytes) => {
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 };
+
+const WHITE: Bytes = [255, 255, 255];
 
 describe('invariants of docs/COLOR.md section 7', () => {
   let sample: { c: Bytes; l: Lch }[];
@@ -172,24 +176,39 @@ describe('invariants of docs/COLOR.md section 7', () => {
     expect(worse).toBeLessThanOrEqual(set.A > PRESETS.soft.A ? pairs / 500 : 0);
   });
 
-  it('10: borders in grey lie on the inverted line', () => {
-    for (let v = 0; v < 256; v++) {
-      const l = lch([v, v, v]);
-      expect(transform('bd', l, P)[0]).toBeCloseTo(P.B0 - P.B1 * l[0], 6);
+  it.each(SETS)('10: a grey line is about as clear as it was, A $A, M $M', (set) => {
+    const ground = apply(WHITE, 'bg', set);
+    for (let v = 255; v >= 0; v--) {
+      const [was, is] = [contrast([v, v, v], WHITE), contrast(apply([v, v, v], 'bd', set), ground)];
+      // black does not glare
+      if (was > 4.5) expect(Math.abs(is - 5), `${v}`).toBeLessThan(0.8);
+      else expect(Math.abs(is / was - 1), `${v}`).toBeLessThan(set.A ? 0.08 : 0.12);
     }
   });
 
-  it('11: a vivid border is never darker than the same colour as a fill', () => {
+  it.each(SETS)('10: so is a black line that is see-through, A $A, M $M', (set) => {
+    const ground = apply(WHITE, 'bg', set);
+    for (let alpha = 0.03; alpha <= 0.3; alpha += 0.01) {
+      const line = oklchToBytes(transform('bd', lch([0, 0, 0]), set, alpha));
+      const over = (c: Bytes, below: Bytes) =>
+        c.map((v, i) => Math.round(v * alpha + below[i]! * (1 - alpha))) as Bytes;
+      const was = contrast(over([0, 0, 0], WHITE), WHITE);
+      const is = contrast(over(line, ground), ground);
+      expect(Math.abs(is / was - 1), `${alpha}`).toBeLessThan(set.A ? 0.08 : 0.12);
+    }
+  });
+
+  it('11: a line is never darker than the same colour as a fill, a vivid one is that colour', () => {
     let equal = 0;
     for (const { c, l } of sample) {
-      if (l[1] < 1 / P.BW) continue;
       const [bd, bg] = [transform('bd', l, P), transform('bg', l, P)];
-      expect(bd[0]).toBeGreaterThanOrEqual(bg[0] - 1e-9);
-      if (bg[0] < P.B0 - P.B1 * l[0]) continue;
+      expect(bd[0]).toBeGreaterThanOrEqual(bg[0]);
+      expect(bd.slice(1)).toEqual(bg.slice(1));
+      if (bg[0] < whiteLine(P) + P.B3 * (1 - l[0]) - Math.min(l[1], VIVID_LINE)) continue;
       expect(apply(c, 'bd')).toEqual(apply(c, 'bg'));
       equal++;
     }
-    expect(equal).toBeGreaterThan(N / 3);
+    expect(equal).toBeGreaterThan(N / 2);
   });
 });
 

@@ -1,4 +1,14 @@
-import { FAINT, glow, greysOf, type Params, type Role, short } from './roles.ts';
+import {
+  FAINT,
+  glow,
+  greysOf,
+  type Params,
+  type Role,
+  SHEER_LINE,
+  short,
+  VIVID_LINE,
+  whiteLine,
+} from './roles.ts';
 
 /**
  * What follows the colour in the relative colour form of a role (docs/COLOR.md section 5).
@@ -16,10 +26,10 @@ export function cssTail(role: Role, P: Params, sheer = false): string {
   const greys = greysOf(P).map(({ white, rise }) => `${short(white + rise)} - ${short(rise)} * l`);
   const top = `min(l, max(${line}, min(${greys.join(', ')})))`;
   const cut = `clamp(0, ${short(1 + P.K)} * l - ${P.M} * c - ${short(P.A + P.K)}${and('-', above, faint)}, ${short(1 - P.BC)})`;
-  if (role === 'bg') return `${top} calc(c * (1 - ${cut})) h / alpha)`;
-  const vivid = `min(1, c * ${P.BW}${and('+', faint)})`;
-  const lightness = `calc(${P.B0} - ${P.B1} * l + ${vivid} * max(0, ${top} - ${P.B0} + ${P.B1} * l))`;
-  return `${lightness} calc(c * (${P.DC} + ${vivid} * (${short(1 - P.DC)} - ${cut}))) h / alpha)`;
+  const limit = sheer ? `${SHEER_LINE} - ${short(SHEER_LINE - P.B0)} * alpha` : P.B0;
+  const inverted = `${short(whiteLine(P) + P.B3)} - ${P.B3} * l - min(c, ${VIVID_LINE})`;
+  const lightness = role === 'bg' ? top : `max(${top}, min(${limit}, ${inverted}))`;
+  return `${lightness} calc(c * (1 - ${cut})) h / alpha)`;
 }
 
 /** The role transform of any CSS colour expression, done by the browser. */
