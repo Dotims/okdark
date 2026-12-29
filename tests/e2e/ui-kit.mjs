@@ -107,7 +107,7 @@ export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) 
     async popup(tab, before = () => {}) {
       const page = await context.newPage();
       await page.addInitScript(before);
-      await page.setViewportSize({ width: 340, height: 600 });
+      await page.setViewportSize({ width: 380, height: 600 });
       await page.goto(`${origin}/popup.html?tab=${tab}`);
       await page.locator('.popup').waitFor();
       return page;

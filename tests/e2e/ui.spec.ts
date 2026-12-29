@@ -61,8 +61,23 @@ async function reload(page: Page) {
 const mode = (page: Page, name: string) =>
   page.getByRole('radiogroup', { name: /^Mode for/ }).getByRole('radio', { name });
 const row = (page: Page, host: string) => page.locator(`li[data-host="${host}"]`);
-const ground = (page: Page) =>
-  page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+
+/** The grey on the dial of the popup. Two faceplates are there while one runs over the other. */
+const readout = (popup: Page) => popup.locator('.skin:last-child .value');
+
+/** The ground of the page that the display of the popup shows. */
+const ground = (popup: Page) =>
+  popup.locator('.words').evaluate((words) => getComputedStyle(words).backgroundColor);
+
+/** A point on the dial of the popup, as an angle from the top and a distance from the axis. */
+async function onDial(popup: Page, angle: number, far = 80): Promise<[x: number, y: number]> {
+  const box = (await popup.locator('.grip').boundingBox())!;
+  const turn = (angle * Math.PI) / 180;
+  return [
+    box.x + box.width / 2 + far * Math.sin(turn),
+    box.y + box.height / 2 - far * Math.cos(turn),
+  ];
+}
 
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -70,21 +85,23 @@ async function expectAccessible(page: Page) {
   expect(serious.map(({ id, nodes }) => [id, nodes.map((node) => node.html)])).toEqual([]);
 }
 
-/** Texts below 13 px, and texts that stick out of their own box without an ellipsis. */
+/** Texts below 14 px, and texts that stick out of the box around them without an ellipsis. */
 const badTexts = (page: Page) =>
   page.evaluate(() => {
     const bad: string[] = [];
     const range = document.createRange();
     for (const element of document.querySelectorAll<HTMLElement>('body *')) {
-      const { display, fontSize, textOverflow } = getComputedStyle(element);
-      if (display === 'inline' || element.closest('.hidden, [inert]')) continue;
-      const box = element.getBoundingClientRect();
+      if (element.closest('.hidden, [inert]')) continue;
+      let block = element;
+      while (getComputedStyle(block).display === 'inline') block = block.parentElement!;
+      const { textOverflow } = getComputedStyle(block);
+      const box = block.getBoundingClientRect();
       for (const node of element.childNodes) {
         if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
         range.selectNodeContents(node);
         const text = range.getBoundingClientRect();
         const name = `${element.className}: ${node.textContent}`;
-        if (parseFloat(fontSize) < 13) bad.push(`small ${name}`);
+        if (parseFloat(getComputedStyle(element).fontSize) < 14) bad.push(`small ${name}`);
         if (text.top < box.top - 2 || text.bottom > box.bottom + 2) bad.push(`too tall ${name}`);
         if (
           (text.left < box.left - 1 || text.right > box.right + 1) &&
@@ -163,8 +180,8 @@ test.describe('popup', () => {
     await popup.getByRole('radio', { name: 'OLED' }).check();
     await willStore('preset', 'oled');
     await willStore('params', {});
-    await expect.poll(() => ground(popup)).toBe('oklch(0 0.015 28)');
-    await expect(popup.locator('.value')).toHaveText('#000000');
+    await expect.poll(() => ground(popup)).toBe('rgb(0, 0, 0)');
+    await expect(readout(popup)).toHaveText('#000000');
   });
 
   test('takes a darkness back when the current preset is picked again', async () => {
@@ -189,24 +206,23 @@ test.describe('popup', () => {
         },
       });
     });
-    const box = (await popup.locator('.slider').boundingBox())!;
-    const y = box.y + box.height / 2;
-    await popup.mouse.move(box.x + 60, y);
+    await popup.mouse.move(...(await onDial(popup, 0)));
     await popup.mouse.down();
     for (let i = 0; i <= 60; i++) {
-      await popup.mouse.move(box.x + 60 + i * 3, y);
+      await popup.mouse.move(...(await onDial(popup, (i / 60) * 128)));
       await popup.waitForTimeout(8);
     }
-    const shown = await popup.locator('.value').textContent();
+    await popup.waitForTimeout(150);
+    const shown = await readout(popup).textContent();
     await popup.mouse.up();
-    await popup.waitForTimeout(250);
+    await popup.waitForTimeout(400);
     const times = await popup.evaluate(() => (globalThis as unknown as { times: number[] }).times);
     const gaps = times.slice(1).map((time, i) => time - times[i]!);
     expect(gaps.length).toBeGreaterThan(2);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(99);
     const { A } = await stored('params');
     expect(A).toBeLessThan(0.08);
-    expect(await popup.locator('.value').textContent()).toBe(shown);
+    expect(await readout(popup).textContent()).toBe(shown);
     const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
     expect(shown).toBe(`#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`);
   });
@@ -214,14 +230,14 @@ test.describe('popup', () => {
   test('names the parent domain a rule belongs to and can set one host apart', async () => {
     await set({ sites: off('google.com') });
     const { popup } = await openPopup('https://docs.google.com/');
-    await expect(popup.locator('.scope')).toContainText('Rule of google.com');
+    await expect(popup.locator('.words .scope')).toHaveText('Rule of google.com');
     await expect(popup.locator('h1 [data-sub]')).toHaveText('docs.');
     await popup.getByRole('button', { name: 'Only this host' }).click();
     await willStore('sites', off('google.com', 'docs.google.com'));
     await expect(popup.locator('h1 [data-sub]')).toHaveCount(0);
     await mode(popup, 'Smart').check();
     await willStore('sites', { ...off('google.com'), 'docs.google.com': { mode: 'smart' } });
-    await expect(popup.locator('.scope')).toContainText('Own rule instead of google.com');
+    await expect(popup.locator('.words .scope')).toHaveText('Own rule instead of google.com');
     await popup.getByRole('button', { name: 'Remove' }).click();
     await willStore('sites', off('google.com'));
     await expect(mode(popup, 'Off')).toBeChecked();
@@ -233,13 +249,14 @@ test.describe('popup', () => {
   test('offers to darken a site that is dark by itself, and to leave it', async () => {
     const native = { ...STATUS, native: true, verdict: 'dark' };
     const { popup } = await openPopup('https://linear.app/', { status: native });
-    const choice = popup.getByRole('radiogroup', { name: 'This site is dark by itself' });
-    await expect(choice.getByRole('radio', { name: 'Leave as it is' })).toBeChecked();
+    const leave = popup.getByRole('button', { name: 'Leave as it is' });
     await expect(popup.getByRole('status')).toHaveText('Dark by itself, left as it is');
-    await choice.getByRole('radio', { name: 'Darken anyway' }).check();
+    await expect(leave).toHaveCount(0);
+    await popup.getByRole('button', { name: 'Darken anyway' }).click();
     await willStore('sites', { 'linear.app': { mode: 'smart', forceSmart: true } });
-    await choice.getByRole('radio', { name: 'Leave as it is' }).check();
+    await leave.click();
     await willStore('sites', { 'linear.app': { mode: 'smart', leaveNative: true } });
+    await expect(popup.getByRole('button', { name: 'Darken anyway' })).toBeVisible();
   });
 
   test('knows that dark sites are darkened when detection is off', async () => {
@@ -247,7 +264,8 @@ test.describe('popup', () => {
     const { popup } = await openPopup('https://linear.app/', {
       status: { ...STATUS, verdict: 'dark' },
     });
-    await expect(popup.getByRole('radio', { name: 'Darken anyway' })).toBeChecked();
+    await expect(popup.getByRole('button', { name: 'Leave as it is' })).toBeVisible();
+    await expect(popup.getByRole('button', { name: 'Darken anyway' })).toHaveCount(0);
   });
 
   test('has a clear state for a page where no extension runs', async () => {
@@ -290,7 +308,7 @@ test.describe('popup', () => {
     await expect(first.popup.getByRole('status')).toHaveText(
       '2 of 14 style sheets could not be read',
     );
-    await expect(first.popup.locator('.status')).toHaveAttribute('data-tone', 'alert');
+    await expect(first.popup.locator('.words .status')).toHaveAttribute('data-tone', 'alert');
     const second = await openPopup('https://github.com/', {
       status: { ...STATUS, chromeFlag: true },
     });
@@ -310,7 +328,7 @@ test.describe('popup', () => {
     // In another mode the page looks different, so these numbers say nothing about it.
     await mode(popup, 'Invert').check();
     await expect(popup.getByText('The whole page is inverted')).toBeVisible();
-    await expect(popup.locator('.fold[data-open]', { hasText: 'hard to read' })).toHaveCount(0);
+    await expect(popup.getByText('hard to read')).toHaveCount(0);
   });
 
   test('copies a report without the address of the page', async () => {
@@ -345,7 +363,7 @@ test.describe('popup', () => {
     await set({ sites: off('github.com'), preset: 'soft' });
     await expect(mode(popup, 'Off')).toBeChecked();
     await expect(popup.getByRole('radio', { name: 'Soft' })).toBeChecked();
-    await expect(popup.locator('.value')).toHaveText('#1b1b1b');
+    await expect(readout(popup)).toHaveText('#1b1b1b');
   });
 
   test('fits with a long host, every row open and a minimum font of 14 px', async () => {
@@ -356,29 +374,35 @@ test.describe('popup', () => {
     });
     await popup.getByRole('button', { name: 'Check this page' }).click();
     await expect(popup.getByText('hard to read')).toBeVisible();
-    await popup.waitForTimeout(250);
+    await expect(popup.getByRole('button', { name: 'Darken anyway' })).toBeVisible();
+    await expect(popup.getByRole('button', { name: 'Only this host' })).toBeVisible();
+    await popup.waitForTimeout(350);
     expect(await badTexts(popup)).toEqual([]);
-    // Chrome gives a popup at most 600 px and would scroll.
-    expect(await popup.locator('.popup').evaluate((e) => e.scrollHeight)).toBeLessThanOrEqual(600);
+    const at = (part: string) =>
+      popup.locator(part).evaluate((element) => element.getBoundingClientRect().toJSON());
+    const [head, foot] = [await at('.words .head'), await at('.words .foot')];
+    const [display, keys] = [await at('.display'), await at('.strip:has-text("Darken")')];
+    expect(head.top).toBeGreaterThanOrEqual(display.top);
+    expect(head.bottom).toBeLessThanOrEqual(foot.top);
+    expect(foot.bottom).toBeLessThanOrEqual(keys.top);
+    const { width, height } = await at('.popup');
+    expect([width, height]).toEqual([360, expect.any(Number)]);
+    expect(height).toBeLessThanOrEqual(560);
+    expect(await popup.locator('.popup').evaluate((e) => e.scrollHeight)).toBe(height);
   });
 
   test('is operable by keyboard alone, with a visible focus', async () => {
     const { popup } = await openPopup('https://github.com/');
     expect(await tabStops(popup)).toEqual([
-      'okdark on every site',
       'Smart',
       'Default',
       'Background darkness',
+      'okdark on every site',
       'Check this page',
       'Copy report',
       'Options',
     ]);
     await reload(popup);
-    await popup.keyboard.press('Tab');
-    await popup.keyboard.press('Space');
-    await willStore('enabled', false);
-    await popup.keyboard.press('Space');
-    await willStore('enabled', true);
     await popup.keyboard.press('Tab');
     await popup.keyboard.press('ArrowRight');
     await willStore('sites', { 'github.com': { mode: 'invert' } });
@@ -388,6 +412,11 @@ test.describe('popup', () => {
     await popup.keyboard.press('Tab');
     await popup.keyboard.press('End');
     await willStore('params', { A: 0 });
+    await popup.keyboard.press('Tab');
+    await popup.keyboard.press('Space');
+    await willStore('enabled', false);
+    await popup.keyboard.press('Space');
+    await willStore('enabled', true);
     // no check of the page in invert mode: that button is left out
     for (let i = 0; i < 2; i++) await popup.keyboard.press('Tab');
     await expect(popup.getByRole('button', { name: 'Options' })).toBeFocused();
@@ -396,10 +425,137 @@ test.describe('popup', () => {
     await expect.poll(async () => (await opened).url()).toContain('/options.html');
   });
 
+  test('turns the dial by the wheel, by the marks and by the big steps of the keyboard', async () => {
+    const { popup } = await openPopup('https://github.com/');
+    const value = readout(popup);
+    await popup.mouse.move(...(await onDial(popup, 40)));
+    for (let i = 0; i < 3; i++) await popup.mouse.wheel(0, 100);
+    await willStore('params', { A: 0.168 });
+    await expect(value).toHaveText('#0f0f0f');
+    // two fingers on a touchpad send small steps: 32 px are one mark
+    for (let i = 0; i < 8; i++) await popup.mouse.wheel(0, -8);
+    await willStore('params', { A: 0.177 });
+    await expect(value).toHaveText('#111111');
+    // a mark of the scale, here the last but one
+    await popup.mouse.click(...(await onDial(popup, 127.5, 127)));
+    await expect(value).toHaveText('#010101');
+    const dial = popup.getByRole('slider', { name: 'Background darkness' });
+    for (const [key, hex, words] of [
+      ['PageUp', '#000000', '#000000, OLED'],
+      ['PageDown', '#121212', '#121212, Default'],
+      ['PageDown', '#1b1b1b', '#1b1b1b, Soft'],
+      ['Home', '#222222', '#222222'],
+    ] as const) {
+      await dial.press(key);
+      await expect(value).toHaveText(hex);
+      await expect(dial).toHaveAttribute('aria-valuetext', words);
+    }
+    await willStore('params', { A: 0.25 });
+  });
+
+  test('turns the dial by hand, which stops at the ends and rolls on after a swing', async () => {
+    const { popup } = await openPopup('https://github.com/');
+    const value = readout(popup);
+    const turn = async (from: number, to: number, steps: number, pause: number) => {
+      await popup.mouse.move(...(await onDial(popup, from)));
+      await popup.mouse.down();
+      for (let i = 1; i <= steps; i++) {
+        await popup.mouse.move(...(await onDial(popup, from + ((to - from) * i) / steps)));
+        await popup.waitForTimeout(pause);
+      }
+    };
+    // it does not matter where the dial is taken: only the way counts
+    await turn(200, 215, 8, 10);
+    await popup.waitForTimeout(150);
+    await expect(value).toHaveText('#101010');
+    await popup.mouse.up();
+    await willStore('params', { A: 0.173 });
+    // far past the lighter end, and back by 3 marks: it comes along at once
+    await turn(0, -170, 30, 5);
+    await expect(value).toHaveText('#222222');
+    await popup.mouse.move(...(await onDial(popup, -170 + 45)));
+    await popup.waitForTimeout(150);
+    await popup.mouse.up();
+    await expect(value).toHaveText('#1f1f1f');
+    await turn(0, 60, 4, 8);
+    const left = Number((await stored('params')).A);
+    await popup.mouse.up();
+    await expect.poll(async () => Number((await stored('params')).A)).toBeLessThan(left);
+  });
+
+  test('moves the lever by hand and by a press beside it', async () => {
+    const { popup } = await openPopup('https://github.com/');
+    const box = (await popup.locator('.stick').boundingBox())!;
+    const [x, top] = [box.x + box.width / 2, box.y + box.height / 6];
+    const throwing = box.height / 3;
+    await popup.mouse.move(x, top);
+    await popup.mouse.down();
+    await popup.mouse.move(x, top + throwing, { steps: 6 });
+    // on the way nothing is set: the page would flash
+    await popup.waitForTimeout(200);
+    expect(await stored('sites')).toEqual({});
+    await popup.mouse.move(x, top + 2 * throwing, { steps: 6 });
+    await popup.mouse.up();
+    await willStore('sites', off('github.com'));
+    await expect(mode(popup, 'Off')).toBeChecked();
+    await popup.mouse.click(x, top + throwing);
+    await willStore('sites', { 'github.com': { mode: 'invert' } });
+    await popup.mouse.click(x, top);
+    await willStore('sites', {});
+  });
+
+  test('asks for no frame once everything rests', async () => {
+    const { tab } = await kit.site('https://github.com/');
+    await kit.engine(tab, { status: STATUS });
+    const popup = await kit.popup(tab, () => {
+      const next = globalThis.requestAnimationFrame.bind(globalThis);
+      const count = { frames: 0 };
+      globalThis.requestAnimationFrame = (run) => {
+        count.frames++;
+        return next(run);
+      };
+      Object.assign(globalThis, { count });
+    });
+    const frames = () =>
+      popup.evaluate(() => (globalThis as unknown as { count: { frames: number } }).count.frames);
+    const expectRest = async () => {
+      await popup.waitForTimeout(1500);
+      const before = await frames();
+      await popup.waitForTimeout(400);
+      expect(await frames()).toBe(before);
+      const moving = () => document.getAnimations().map((animation) => String(animation));
+      expect(await popup.evaluate(moving)).toEqual([]);
+      return before;
+    };
+    const opened = await expectRest();
+    expect(opened).toBeGreaterThan(5);
+    await popup.getByRole('radio', { name: 'OLED' }).check();
+    await mode(popup, 'Off').check();
+    const moved = await expectRest();
+    expect(moved).toBeGreaterThan(opened + 5);
+    // also while a hand holds the dial and does not move
+    await popup.mouse.move(...(await onDial(popup, 0)));
+    await popup.mouse.down();
+    await popup.mouse.move(...(await onDial(popup, -20)));
+    await expectRest();
+    await popup.mouse.up();
+    await expectRest();
+    // and with less motion there is no frame at all
+    await popup.emulateMedia({ reducedMotion: 'reduce' });
+    const calm = await frames();
+    await popup.getByRole('radio', { name: 'Soft' }).check();
+    await mode(popup, 'Smart').check();
+    await expect(readout(popup)).toHaveText('#1b1b1b');
+    expect(await frames()).toBe(calm);
+  });
+
   test('has no serious accessibility finding in any state', async () => {
     test.slow();
     for (const [url, settings, answers] of [
       ['https://github.com/', {}, { status: STATUS }],
+      ['https://github.com/', { sites: off('github.com') }, { status: STATUS }],
+      ['https://github.com/', { sites: { 'github.com': { mode: 'invert' } } }, { status: STATUS }],
+      ['https://github.com/', {}, { status: { ...STATUS, chromeFlag: true } }],
       ['https://github.com/', { preset: 'oled' }, { status: STATUS }],
       ['https://github.com/', { params: { A: 0.25 } }, { status: STATUS }],
       ['https://docs.google.com/', { sites: off('google.com') }, { status: STATUS }],
@@ -758,7 +914,7 @@ test.describe('options', () => {
   });
 });
 
-test('has no text below 13 px where Chrome sets no minimum', async () => {
+test('has no text below 14 px where Chrome sets no minimum', async () => {
   const plain = await launchUi();
   try {
     await plain.settings({ ...DEFAULT_SETTINGS, sites: off('google.com') });
