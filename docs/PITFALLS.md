@@ -482,14 +482,16 @@ You see: the engine stops on a page with `<input name="style">` or `<input name=
 Why: `form.style` is then the input. Do: read a form through the prototype (`real()` in
 `src/engine/form.ts`).
 
-**P68. A picture in our sheet is judged by the policy of the page.**
+**P68. The policy of the page judges our pictures, and a style question of ours gets past it.**
 You see: under `img-src 'self'` a `data:` picture in a sheet of ours is blocked: `content` on an
 `<img>` falls back to the original, a `background-image` goes blank, and each is reported as a
 violation. `blob:` URLs and `filter: url(data:...)` are blocked too. Why: the sheet belongs to the
-document. The picture is not blocked when the engine asks for the style of the element with
-`getComputedStyle()` from the isolated world, right after the sheet was adopted. An element that
-came later still gave a violation. Do: RUNTIME.md, section 15, "The policy of the page". TODO-M8:
-how a picture gets into our sheets is being changed.
+document. But when the engine calls `getComputedStyle()` from the isolated world, the browser loads
+the pictures of that style with the rights of the isolated world: ours, and also those of the page
+that its policy has stopped. Do: never ask for a style before the world of the page has brought all
+styles up to date (`freshStyle()`), and ask the policy about a kind of address before it is used
+(RUNTIME.md, sections 9 and 15; "what the policy of a page stops is not asked for by the extension"
+in `tests/e2e/requests.spec.ts`).
 
 ### Extension platform
 
@@ -562,8 +564,8 @@ each row. Letters have gaps between them, a plate has none (R61, `rimOf()` in
 You see: the browser shows a background and `PerformanceObserver` never names its address, so nobody
 looks at it. Why: Resource Timing says nothing about a picture that the browser loads because the
 isolated world asked for a computed style, and nothing about the pictures of a cross-origin sheet
-without CORS. Do: ask the elements as well which background they show (`tokensInUse()` in
-`src/engine/images.ts`).
+without CORS. Do: bring the styles up to date in the world of the page first (P68), and ask the
+elements as well which background they show (`tokensInUse()` in `src/engine/images.ts`).
 
 **P81. `content: url()` on an `<img>` replaces its natural size too.**
 You see: an `<img>` without a width in the page gets another size with our copy. A copy that cannot
@@ -628,3 +630,31 @@ of the extension.
 You see: the new files are on the disk, the extension was reloaded, and the old worker answers. Do:
 a version of its own for each copy (`harness/live.mjs` writes
 `0.1.<month and day>.<hour and minute>`).
+
+### What the browser tells
+
+**P93. The browser keeps only the latest 100 reports.**
+You see: a file that the policy of the page has stopped is in no report, although
+`ReportingObserver` is asked with `buffered: true`. Why: the page has caused more than 100 of them,
+and the older ones are gone. Do: when there are 100, ask for nothing that is unknown ("tries nothing
+when the browser has forgotten some of the reports" in `tests/unit/engine/origins.test.ts`).
+
+**P94. `await` on a promise of the page swallows its `unhandledrejection`.**
+You see: a page calls `replace()` on a sheet that is not constructed, and its listener for unhandled
+rejections hears nothing. Why: a promise that somebody waits for counts as handled. Do: wait only
+for the promise of a constructed sheet. That of any other sheet is always rejected (`onSheet()` in
+`src/hook/hook.ts`; "a page sees the same results, errors, promises and properties as without it" in
+`tests/browser/hook.spec.ts`).
+
+**P95. The curtain has to count as lifted when the engine rests.**
+You see: a site has a dark and a light page. After the dark one the light one stays light. Why: the
+site is known as dark, so the engine rests from the start. There is no verdict while the curtain is
+down, and nobody had noted that it was gone. Do: work out in every state whether it is down
+(`needsCurtain()` in `src/engine/curtain.ts`; "light and dark pages of one site, one after the
+other" in `tests/e2e/native.spec.ts`). The scoring of all fixtures found this, no other test did.
+
+**P96. An `@import` in a document that loads nothing has a sheet all the same.**
+You see: a rule of a text that we have parsed ourselves looks as if the page had loaded what it
+imports. Why: in a document made by `createHTMLDocument()` such a rule has a `styleSheet` object
+too. Do: look at the sheet around the rule. Only one with an owner belongs to the page
+(`isLoadedByPage()` in `src/engine/sheets.ts`).

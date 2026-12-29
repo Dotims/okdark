@@ -703,9 +703,9 @@ L16 and L17).
 The built form of D43. A `filter` treats every colour of an image alike: with the black letters it
 also turns the white ones on a coloured band, and the plate of a chart. In a copy every pixel, or
 every paint of an SVG file, gets the colour of its job (REWRITE-RULES.md R62 to R66): dark ink
-becomes light, a light plate is taken out, what lies on a coloured area stays. The copy is shown by
-a rule for the `<img>` and by the `background-image` of the mirror. No node and no attribute
-changes. TODO-M8: how a copy gets into our sheets is being changed.
+becomes light, a light plate is taken out, what lies on a coloured area stays. The copy is the value
+of a custom property, which a rule for the `<img>` and the `background-image` of the mirror read
+(R68). No node and no attribute changes. For a file that the page may not read D50 says otherwise.
 
 Evidence: fixtures F61 and F62, `tests/unit/images/recolour.test.ts` ("white letters on a coloured
 band stay white", "the ground between the bars of a chart is no sign on them"),
@@ -728,7 +728,7 @@ are there anyway, so the new colours are made in the same step.
 
 This runs in the service worker, where it takes no time from the page. The page does only what the
 worker cannot: read a file of its own host, which may need the user to be signed in, and draw an SVG
-file (PITFALLS.md P82). TODO-M8: which files are asked for, and by whom, is being changed.
+file (PITFALLS.md P82). What may be asked for at all is decided in D49.
 
 Evidence: `tests/unit/images/look.test.ts` (the pictures of the fixtures, drawings, codes to scan,
 photos), `tests/e2e/images.spec.ts`, and how often each kind occurs on 28 pages (STATUS.md, section
@@ -759,8 +759,8 @@ The plan only said that this work is done while the page is idle. It does not wa
 seen. After `DOMContentLoaded` the tree is there, and an idle callback comes when the browser has
 nothing more urgent to do (after 1 s at the latest).
 
-Evidence: 2 light frames on F60 and 7 on F62. They are reported and not judged, because a picture
-can only be looked at after it has arrived, and by then it is shown (TESTING.md, section 4).
+Evidence: 1 or 2 light frames on F60 and 4 or 5 on F62. They are reported and not judged, because a
+picture can only be looked at after it has arrived, and by then it is shown (TESTING.md, section 4).
 
 Rejected: keeping the curtain until the pictures are done. It would hide a page that can be read
 already.
@@ -780,6 +780,62 @@ and a wrapper that are turned). The filters of 38 sites were read before the rul
 (28.12.2026).
 
 Not done: chains that are put together from variables, and keyframes that turn colours (limit L25).
+
+## D49. The extension asks only for what the browser loads for the page itself
+
+Supersedes the second point of D26. There the text of a closed style sheet was asked for as soon as
+its element was seen, and the first form of M8 did the same for pictures. But the service worker
+loads past the policy of the page and past every blocker. What the page had forbidden, or a blocker
+had stopped, was loaded all the same, by us.
+
+Now a file is asked for when it belongs to the page's own site, or when the browser has loaded
+something from its origin for this document, and never when it was stopped (RUNTIME.md, section 6).
+The sheet is `pending` from the moment it is seen, as in D26. Where nothing tells, one request in
+the tab finds it out, which a blocker sees like any other.
+
+Evidence: `tests/e2e/requests.spec.ts` (a policy, an engine that comes late, a second extension that
+blocks), `tests/unit/engine/origins.test.ts`.
+
+Rejected: such a request for what the sheet of another site imports. No element of the page and no
+report tells whether the browser has loaded it, so the request could be the first one for a file
+that the policy has stopped.
+
+Price: the first closed sheet from an origin has its text one fetch later than the browser has it.
+Before the first paint the curtain covers that, later its original colours are seen (RUNTIME.md,
+section 14). Limits L34 and L35.
+
+## D50. The page gets no copy of a picture that it may not read
+
+Changes D44 for the files of other hosts that are not open to everybody. What our sheets show under
+a `data:` or `blob:` address the page can read, from the sheet or from a computed style. So a copy
+of such a file would hand it pixels that the browser keeps from it. These pictures are changed where
+they are: turned by a filter, mixed with black, or left alone (R69).
+
+How often: on 16 real pages 28 of 66 new pictures came from such a file, 20 of them in an `<img>`
+and 8 in a background (28.12.2026).
+
+Evidence: "the page gets no copy of a file that it may not read", "a filter for a background comes
+with its elements and goes with its rule" and "an icon that the page itself has turned for a dark
+bar stays light" in `tests/e2e/images.spec.ts`; "makes no copy of a file that the page may not read"
+in `tests/unit/background/images.test.ts`.
+
+Rejected: a copy for small icons only. It was in the code for one commit, and the page could read it
+like any other.
+
+Price: what D44 says about a filter is true here. It treats every colour alike, so white letters on
+a coloured band are turned as well. A dark icon that shares its element with a text stays dark
+(limit L32), and a filter belongs to a selector and not to a picture (limit L33).
+
+## D51. Most pages are known to be light without a measure
+
+The measure of RUNTIME.md, section 10 takes our sheets away and puts them back, so the browser works
+out every style twice. But the mirrors know which colours of the page their own ones came from. A
+ground that can only come from light colours, or a text that can only come from dark ones, says
+enough, and nothing has to be switched off. Only what stays open is measured.
+
+Evidence: on 30 real pages, with 94 looks in frames and 43 in the page itself, 133 of 137 were
+answered from the mirrors, and none of them wrong (28.12.2026). `tests/e2e/native.spec.ts`; "names
+the colours that a made one can come from" in `tests/unit/template/slots.test.ts`.
 
 ## Later (not planned in detail)
 

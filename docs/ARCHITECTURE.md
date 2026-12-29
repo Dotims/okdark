@@ -83,7 +83,7 @@ src/
     color/                 parse, legacy (old HTML colours), named, oklch, roles, css-form
     rewrite/               tokens, gate, value, declarations, companions, shorthands, lines,
                            paints, shapes, svg-data, masks, filters, types
-    images/                look (what a picture is), recolour, regions, svg, animated
+    images/                look (what a picture is), recolour, regions, svg, animated, size
     template/              slots (the template format and its renderer)
     settings/              schema, migrate, host, site-match, patterns, decide, dark-reader
   engine/                  DOM bound
@@ -91,6 +91,8 @@ src/
     engine                 roots, observers, hints, what is adopted
     sheets, walker, live   from a sheet of the page to its mirror, and the edits after it
     texts, source-index    texts of sheets, and the shorthands found in them (R25)
+    origins                what may be asked for behind the page
+    style                  the questions that the world of the page has to answer first
     judge, surface-index   the parser as judge (R52), backgrounds of a sheet (R48)
     attributes, rule-list, drawings, form
                            rules for inline styles, attributes and inline SVG
@@ -302,17 +304,17 @@ Record shape and validation: RUNTIME.md, "Cache".
 
 All messages are objects with a `t` field. Types live in `src/engine/messages.ts`.
 
-| From               | To                 | `t`           | Payload                                                                                                                      | Reply                                                                                                                                                  |
-| ------------------ | ------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| engine             | worker             | `cache.get`   | none                                                                                                                         | record of `sender.origin` or `null`                                                                                                                    |
-| engine             | worker             | `cache.put`   | `{ sheets, used }`                                                                                                           | none (`sheets`: new or changed entries, `used`: keys of the entries that matched on the page)                                                          |
-| engine (top frame) | worker             | `verdict.put` | `{ v }`                                                                                                                      | none (worker keys it by the hostname of `sender.origin`)                                                                                               |
-| engine             | worker             | `css.fetch`   | `{ url }`                                                                                                                    | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                                                                    |
-| engine             | worker             | `image.get`   | `{ url, logo, ground }`                                                                                                      | what to show instead: `same`, `png`, `svg`, `ask` or `source` (RUNTIME.md section 15)                                                                  |
-| engine             | worker             | `image.make`  | `{ url, logo, ground, data, svg }`. `data` is the file in base64. For an SVG it is a small drawing of it, and `svg` its text | `same`, `png` or `svg`                                                                                                                                 |
-| engine (top frame) | worker             | `status`      | `{ status }` (`Status`, RUNTIME.md section 8)                                                                                | none (worker keeps it per tab and sets the badge, an open popup hears it too)                                                                          |
-| popup              | engine (top frame) | `status.get`  | none                                                                                                                         | same status object                                                                                                                                     |
-| popup              | worker             | `site.set`    | `{ host, rule }`, `rule: null` removes it                                                                                    | none, sent when the settings are written and the registration is up to date. The storage event then injects into open tabs when a site was switched on |
+| From               | To                 | `t`           | Payload                                                                                                                                                                | Reply                                                                                                                                                  |
+| ------------------ | ------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| engine             | worker             | `cache.get`   | none                                                                                                                                                                   | record of `sender.origin` or `null`                                                                                                                    |
+| engine             | worker             | `cache.put`   | `{ sheets, used }`                                                                                                                                                     | none (`sheets`: new or changed entries, `used`: keys of the entries that matched on the page)                                                          |
+| engine (top frame) | worker             | `verdict.put` | `{ v }`                                                                                                                                                                | none (worker keys it by the hostname of `sender.origin`)                                                                                               |
+| engine             | worker             | `css.fetch`   | `{ url }`                                                                                                                                                              | `{ ok, text, finalUrl }` or `{ ok: false, reason }`                                                                                                    |
+| engine             | worker             | `image.get`   | `{ url, logo, ground }`                                                                                                                                                | what to show instead: `same`, `png`, `svg`, `own`, `ask` or `source` (RUNTIME.md section 15)                                                           |
+| engine             | worker             | `image.make`  | `{ url, logo, ground, open, data, svg }`. `data` is the file in base64. For an SVG it is a small drawing of it, and `svg` its text. `open`: the page may read the file | `same`, `png`, `svg` or `own`                                                                                                                          |
+| engine (top frame) | worker             | `status`      | `{ status }` (`Status`, RUNTIME.md section 8)                                                                                                                          | none (worker keeps it per tab and sets the badge, an open popup hears it too)                                                                          |
+| popup              | engine (top frame) | `status.get`  | none                                                                                                                                                                   | same status object                                                                                                                                     |
+| popup              | worker             | `site.set`    | `{ host, rule }`, `rule: null` removes it                                                                                                                              | none, sent when the settings are written and the registration is up to date. The storage event then injects into open tabs when a site was switched on |
 
 Settings reach the engine through `chrome.storage.onChanged`, so a toggle applies to open tabs
 without a reload. A tab whose site was off when it loaded has no engine in it: there the worker
@@ -328,15 +330,20 @@ a normal tab (headless Chrome has no popup to click).
 
 Hook to engine: DOM events dispatched in the page world, with no payload:
 
-| Event          | Target                                                                                                                        | Meaning                                                                                                                        |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `okdark:sheet` | the owner node of the sheet when it has one, otherwise `document`. For `adoptedStyleSheets`: the document, or the shadow host | a `CSSStyleSheet` was changed at top level through CSSOM, its `disabled` was set, or `adoptedStyleSheets` was read or assigned |
-| `okdark:group` | the owner node of the rule's sheet when it has one, otherwise `document`                                                      | a rule was inserted into or deleted from a grouping rule or a style rule                                                       |
-| `okdark:root`  | the host element                                                                                                              | `attachShadow` was called on it                                                                                                |
+| Event                         | Target                                                                                                                        | Meaning                                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `okdark:sheet`                | the owner node of the sheet when it has one, otherwise `document`. For `adoptedStyleSheets`: the document, or the shadow host | a `CSSStyleSheet` was changed at top level through CSSOM, its `disabled` was set, or `adoptedStyleSheets` was read or assigned |
+| `okdark:group`                | the owner node of the rule's sheet when it has one, otherwise `document`                                                      | a rule was inserted into or deleted from a grouping rule or a style rule                                                       |
+| `okdark:root`                 | the host element                                                                                                              | `attachShadow` was called on it                                                                                                |
+| `okdark:load`, `okdark:error` | `document`                                                                                                                    | the answer to `okdark:style` with an address: the page may show such a picture, or not                                         |
 
 All of them bubble and are composed. A burst of calls is one event per target and kind. They are
-hints. The page can fire them too, which only costs us a re-check. The table must stay equal to the
-one in RUNTIME.md, section 9.
+hints. The page can fire them too, which only costs us a re-check, or the page a wrong choice of the
+address under which its own pictures are shown. The table must stay equal to the one in RUNTIME.md,
+section 9.
+
+Engine to hook: one event, `okdark:style` on `document`, before every question for a computed style.
+Its `detail` is empty or the address of a picture of 1 pixel (RUNTIME.md, section 9).
 
 ## 8. Trust and privacy
 
@@ -366,16 +373,19 @@ one in RUNTIME.md, section 9.
     - A document on `https:`, or one without an origin of its own, gets nothing over `http:`. The
       browser blocks that sheet, so the page does not use it.
     - For an incognito tab the HTTP cache is not used: the worker runs in the normal profile.
-    - The engine asks only for the URLs of `<link rel="stylesheet">` elements and `@import` rules of
-      its own document, and it uses a fetched text only for a sheet that the browser itself has
-      loaded: there is no mirror before the link has its sheet (RUNTIME.md, section 6). For pictures
-      it asks for addresses that an `<img>` shows or that a style sheet of the page names. TODO-M8:
-      which files are asked for is being changed.
+    - The engine asks only for style sheets and pictures that its own document names, and of those
+      only for files of the page's own site and of origins from which the browser has loaded
+      something for this document. What the policy of the page or a blocker has stopped is not asked
+      for (RUNTIME.md, section 6, limit L35). It uses a fetched text only for a sheet that the
+      browser itself has loaded: there is no mirror before the link has its sheet.
   - `image.make` carries bytes that the page has sent. They are decoded by the browser
     (`createImageBitmap`) and nothing else is done with them. An address of more than 8192
-    characters and a file of more than 4 194 304 characters in base64 get no answer. What the worker
-    keeps for a picture is kept under `sender.origin`, so a page can spoil its own answers and no
-    others.
+    characters and a file of more than 4 194 304 characters in base64 get no answer. A small file
+    can hold a picture that needs gigabytes when it is decoded, so its size is read first
+    (`src/core/images/size.ts`). More than 24 million pixels, a size that is not found and a file
+    that is not in order are not decoded, and at most 3 pictures are decoded at the same time, over
+    all tabs. What is left: an AVIF file whose frame is larger than it says. What the worker keeps
+    for a picture is kept under `sender.origin`, so a page can spoil its own answers and no others.
   - `site.set` is accepted only from extension pages: `sender.id === chrome.runtime.id` and
     `sender.origin === 'chrome-extension://' + chrome.runtime.id`. A content script can never send
     with the extension origin. (`sender.tab` says nothing here: the options page and a popup
@@ -403,8 +413,8 @@ one in RUNTIME.md, section 9.
 - **Where the output gate lives.** The gate, the judge, the scratch sheet and the random name live
   only in the engine, so only in the isolated world. `src/core/rewrite/gate.ts` is the pure part and
   takes the judge as a parameter. `src/engine/judge.ts` is the part that asks the parser. The MAIN
-  world hook script (DECISIONS.md D12) holds none of them, and its events still carry no payload.
-  Why: in the page's own world a script could replace `CSSStyleSheet.prototype.replaceSync`,
+  world hook script (DECISIONS.md D12) holds none of them, and its events carry no payload. Why: in
+  the page's own world a script could replace `CSSStyleSheet.prototype.replaceSync`,
   `String.prototype.startsWith` or `crypto.getRandomValues`, and so steer the judge or read the
   name. **Verified** (Chrome for Testing 161): the judge works in an isolated world, which is where
   a content script runs. The engine was evaluated in a world made with CDP
@@ -419,18 +429,26 @@ one in RUNTIME.md, section 9.
   words: a mirror shows page script the selectors and the colour declarations of a cross-origin
   sheet, which `cssRules` of the original hides. What can be shown is limited by the `css.fetch`
   rules above: `text/css` only, fetched without credentials, never a private host for a page on
-  another host. Accepted. Today a picture of ours can be read in the same way, through the `blob:`
-  address in our sheet, also the new copy of a picture of another host (read in the code, not
-  tested). TODO-M8: this is being changed.
-- Network: the requests the extension makes are for style sheets the page already uses. Cross-origin
-  ones are fetched by the service worker without credentials. When one of them answers with a
-  redirect, the engine asks for it once from inside the page, also without credentials. A
-  same-origin sheet is fetched once more from inside the page (`cache: 'force-cache'`, same-origin
-  credentials, exactly what the page itself may fetch) when it has lost shorthands (RUNTIME.md,
-  "Late fix-up") or when its rules cannot be read. Since M8 also pictures of the page: today the
-  worker loads one of another host once per browser session, without credentials, and the engine
-  reads one of the page's own host out of the HTTP cache. TODO-M8: which requests are made is being
-  changed. Nothing else leaves the machine.
+  another host. Accepted. A new picture can be read in the same way, through its address in our
+  sheet. So the page gets one only for a file that it may read itself: its own, or one that is open
+  to everybody (`access-control-allow-origin: *`). About any other picture it learns if it can be
+  turned or dimmed, and how light a light photo is: 1 or 2 bits and one number about a file that the
+  worker has fetched by the same rules (REWRITE-RULES.md, R69; `tests/e2e/images.spec.ts`, "the page
+  gets no copy of a file that it may not read"). The text of an SVG file of another host goes to the
+  engine, because only a document can draw it, and stays in the isolated world.
+- Network: the requests that the extension makes are for style sheets and pictures that the page
+  already uses. Nothing else leaves the machine.
+  - The service worker fetches the ones of other origins, without credentials: a style sheet once
+    per document, a picture once per browser session. When a style sheet answers with a redirect,
+    the engine asks for it once from inside the page, also without credentials.
+  - A same-origin sheet is fetched once more from inside the page (`cache: 'force-cache'`,
+    same-origin credentials, exactly what the page itself may fetch) when it has lost shorthands
+    (RUNTIME.md, "Late fix-up") or when its rules cannot be read. A picture of the page's own origin
+    is read in the same way.
+  - When nothing tells whether the browser has loaded a closed sheet, the engine tries it once from
+    inside the tab, with the credentials of the page. Nobody can read the answer (`no-cors`). The
+    file of a background is loaded in the tab before the worker is asked for it. The HTTP cache
+    answers both when the page has the file.
 
 ## 9. Browser support
 
