@@ -214,7 +214,8 @@ function rewritten(
   important: string,
   ctx: BlockContext,
 ): string[] {
-  // most colours are a literal, which is written faster than it is looked up
+  // most values are a keyword or a literal, which are written faster than looked up
+  if (kind !== 'custom' && KEEP.has(value)) return [`${property}:${value}${important}`];
   if (role && COLORS.has(kind) && parseColor(value) && !PAINTS.has(property)) {
     return plain(property, kind, role, value, important);
   }
