@@ -10,7 +10,7 @@ import { answer, type Handlers } from './messages.ts';
 import { changeSettings, readSettings } from './settings.ts';
 import { showStatus } from './status.ts';
 import { sync } from './sync.ts';
-import { putVerdict } from './verdicts.ts';
+import { clearVerdicts, putVerdict } from './verdicts.ts';
 
 const MB = 1024 * 1024;
 
@@ -42,6 +42,10 @@ export function start(): void {
     async setSite(host, rule) {
       await changeSettings((settings) => withRule(settings, host, rule));
       await sync();
+    },
+    async clearData() {
+      await Promise.all([cache.clear(), clearVerdicts()]);
+      return true;
     },
   };
 

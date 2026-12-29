@@ -54,6 +54,7 @@ const POPUPS = {
   degraded: ['https://github.com/', {}, counts({ failed: 2 })],
   'degraded-more': ['https://github.com/', {}, counts({ failed: 2, lost: 31 })],
   'chrome-dark-flag': ['https://github.com/', {}, { ...STATUS, chromeFlag: true }],
+  'dark-reader-too': ['https://github.com/', {}, { ...STATUS, rival: true, native: true }],
   stopped: ['https://github.com/', {}, { ...STATUS, gaveUp: true }],
   'not-changed': ['https://www.rossmann.pl/', { sites: SITES }, STATUS, null, 'smart'],
   'no-engine-yet': ['https://github.com/', {}, null],
@@ -130,6 +131,11 @@ const OPTIONS = {
     '#general',
     {},
     (page) => page.locator('.buttons').getByRole('button', { name: 'Reset' }).click(),
+  ],
+  'general-deleted': [
+    '#general',
+    {},
+    (page) => page.getByRole('button', { name: 'Delete what is kept' }).click(),
   ],
   'wide-look': ['#look', { preset: 'contrast' }, null, { width: 1600, height: 900 }],
   'half-window-look': [

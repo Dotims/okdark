@@ -5,8 +5,6 @@ import { Key } from '../Key.tsx';
 import { Toggle } from './Toggle.tsx';
 
 const LEAN = { smart: -1, invert: 0, off: 1 } as const;
-/** Shorter names fit in one line everywhere, so they need no places to break. */
-const LONG = 24;
 
 type Props = SiteRow & { actions: RowActions };
 
@@ -14,7 +12,6 @@ type Props = SiteRow & { actions: RowActions };
 export const SiteItem = memo(function SiteItem({ host, mode, note, was, fresh, actions }: Props) {
   // Only after an undo does the focus belong to a button that comes back.
   const [back, setBack] = useState(false);
-  const parts = host.length > LONG ? host.split(/(?<=[.-])/) : [host];
   return (
     <li data-host={host} data-gone={was ? '' : undefined} data-fresh={fresh || undefined}>
       {was ? (
@@ -57,10 +54,10 @@ export const SiteItem = memo(function SiteItem({ host, mode, note, was, fresh, a
       )}
       <p>
         <span className="host">
-          {parts.map((part, i) => (
+          {host.split(/(?<=[.-])/).map((part, i) => (
             <Fragment key={i}>
+              {i > 0 && <wbr />}
               {part}
-              {i < parts.length - 1 && <wbr />}
             </Fragment>
           ))}
         </span>

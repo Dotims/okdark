@@ -2,7 +2,7 @@ import { Fragment, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { openTab } from '../../api.ts';
 import { useShortcuts } from '../../hooks.ts';
-import { useSettingsFile } from '../../settings-notice.ts';
+import { useKept, useSettingsFile } from '../../settings-notice.ts';
 import type { Notice } from '../../settings-notice.ts';
 import { Key } from '../Key.tsx';
 import type { ViewProps } from './Options.tsx';
@@ -48,6 +48,7 @@ export function General({ store, settings }: ViewProps) {
       </section>
       <Shortcuts />
       <SettingsFile store={store} />
+      <YourData />
     </>
   );
 }
@@ -83,7 +84,7 @@ function SettingsFile({ store }: Pick<ViewProps, 'store'>) {
   const choose = () => input.current?.click();
 
   return (
-    <section className="file">
+    <section className="beside">
       <h2>Settings</h2>
       <div className="buttons">
         <Key onClick={file.save}>Export</Key>
@@ -132,7 +133,28 @@ function SettingsFile({ store }: Pick<ViewProps, 'store'>) {
   );
 }
 
-function Result({ notice, onUndo }: { notice: Notice; onUndo: () => void }) {
+function YourData() {
+  const kept = useKept();
+  return (
+    <section className="beside">
+      <h2>Your data</h2>
+      <div className="buttons">
+        <Key onClick={() => void kept.clear()}>Delete what is kept</Key>
+      </div>
+      <div className="answer">
+        <p className="kept">
+          Your settings and your list of sites are saved on this computer. So that the next visit is
+          quicker, okdark also keeps the names of sites that are dark by themselves, and the colours
+          it has worked out for each site with the addresses of its style sheets and of some of its
+          pages. None of it is sent anywhere, and nothing is kept of the pages in a private window.
+        </p>
+        <div role="status">{kept.notice && <Result notice={kept.notice} />}</div>
+      </div>
+    </section>
+  );
+}
+
+function Result({ notice, onUndo }: { notice: Notice; onUndo?: () => void }) {
   const reasons = Object.entries(Object.groupBy(notice.skipped, ({ reason }) => reason));
   return (
     <div className="notice" data-bad={notice.bad || undefined}>

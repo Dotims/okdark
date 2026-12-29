@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { withVerdict } from '../../../src/background/verdicts.ts';
+import { fakeChrome } from './fake-chrome.ts';
 
 describe('withVerdict', () => {
   it('stores a verdict with the time of the worker', () => {
@@ -48,5 +49,20 @@ describe('withVerdict', () => {
     const verdicts = withVerdict({}, '__proto__', 'dark', 1);
     expect(Object.keys(verdicts)).toEqual(['__proto__']);
     expect(Object.getPrototypeOf(verdicts)).toBe(Object.prototype);
+  });
+});
+
+describe('clearVerdicts', () => {
+  it('waits for the writes before it, and the next one starts from nothing', async () => {
+    const chrome = fakeChrome();
+    vi.resetModules();
+    vi.doMock('wxt/browser', () => ({ browser: chrome }));
+    const { clearVerdicts, putVerdict } = await import('../../../src/background/verdicts.ts');
+    await chrome.storage.local.set({ settings: { v: 1 } });
+
+    await Promise.all([putVerdict('a.com', 'dark'), clearVerdicts()]);
+    expect(chrome.storage.local.data).toEqual({ settings: { v: 1 } });
+    await Promise.all([putVerdict('a.com', 'dark'), clearVerdicts(), putVerdict('b.com', 'dark')]);
+    expect(Object.keys(chrome.storage.local.data.verdicts as object)).toEqual(['b.com']);
   });
 });
