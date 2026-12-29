@@ -18,7 +18,7 @@ export const darknessOf = (A: number) => DARKNESS_MAX - Math.round(A * 1000);
 export const groundOf = (darkness: number) => (DARKNESS_MAX - darkness) / 1000;
 
 /** The parameters that make the presets differ. */
-const OWN = (Object.keys(DEFAULTS) as ParamName[]).filter(
+export const PRESET_PARAMS = (Object.keys(DEFAULTS) as ParamName[]).filter(
   (name) => new Set(Object.values(PRESETS).map((preset) => preset[name])).size > 1,
 );
 
@@ -31,7 +31,7 @@ const without = (params: Partial<Params>, names: readonly ParamName[]) =>
 export const withPreset = (settings: Settings, preset: PresetName): Settings => ({
   ...settings,
   preset,
-  params: without(settings.params, OWN),
+  params: without(settings.params, PRESET_PARAMS),
 });
 
 /** One parameter set by hand. The preset's own value is no override. */

@@ -1,6 +1,7 @@
 type RuleList = Pick<CSSStyleSheet, 'cssRules' | 'insertRule' | 'deleteRule'>;
 
-const headOf = ({ cssText }: CSSRule) => cssText.slice(0, cssText.indexOf('{'));
+/** The text in front of the block. A string or an escaped name in it can hold a bracket too. */
+const headOf = ({ cssText }: CSSRule) => /^(?:\\.|"(?:\\.|[^"\\])*"|[^"\\{])*/s.exec(cssText)![0];
 const isList = (rule: CSSRule): rule is CSSRule & RuleList => rule instanceof CSSGroupingRule;
 
 /**

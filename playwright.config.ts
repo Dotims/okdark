@@ -8,6 +8,7 @@ export default defineConfig({
   projects: [
     { name: 'browser', testDir: 'tests/browser' },
     { name: 'gate', testDir: 'tests/gate', timeout: 600_000 },
+    { name: 'bench', testDir: 'tests/bench' },
     { name: 'e2e', testDir: 'tests/e2e' },
   ],
 });

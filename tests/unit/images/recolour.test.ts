@@ -116,6 +116,53 @@ describe('recolour: a drawing on a plate', () => {
   });
 });
 
+describe('recolour: a dark tile with marks on it', () => {
+  const NAVY: Pixel = [0, 51, 153];
+  const YELLOW: Pixel = [255, 204, 0];
+  /** 12 small stars in a circle, with soft tips. */
+  const star = (x: number, y: number, size: number) =>
+    Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6).some(
+      (turn) =>
+        Math.abs(x - 30 - 13 * Math.sin(turn)) + Math.abs(y - 20 - 13 * Math.cos(turn)) < size,
+    );
+  const flag = [
+    [box(2, 2, 58, 38), NAVY],
+    [(x: number, y: number) => star(x, y, 2), [110, 112, 70]],
+    [(x: number, y: number) => star(x, y, 1), YELLOW],
+  ] as const;
+
+  it('a flag stays as it is, on nothing and next to words on a plate', () => {
+    const alone = draw(60, 40, CLEAR, ...flag);
+    const at = after(alone, lookAt(alone));
+    expect(at(5, 5)).toEqual([...NAVY, 255]);
+    expect(at(30, 7)).toEqual(pixelAt(alone, 30, 7));
+
+    const named = draw(200, 40, WHITE, ...flag, [letters(66, 12, 9), INK]);
+    const look = lookAt(named);
+    expect(look.kind).toBe('plate');
+    const there = after(named, look);
+    expect(there(5, 5)).toEqual([...NAVY, 255]);
+    expect(there(0, 0)[3]).toBe(0);
+    expect(contrast(there(67, 13))).toBeGreaterThan(7);
+  });
+
+  it('a letter with a soft hole, and a shape with nothing on it, are lifted', () => {
+    const letter = draw(
+      36,
+      44,
+      CLEAR,
+      [box(8, 8, 28, 36), NAVY],
+      [box(13, 13, 22, 18), [150, 165, 200]],
+      [box(13, 24, 21, 36), CLEAR],
+      [box(24, 18, 28, 28), CLEAR],
+    );
+    const plain = draw(40, 40, CLEAR, [box(4, 4, 36, 36), NAVY]);
+    for (const bitmap of [letter, plain]) {
+      expect(contrast(after(bitmap, INKED)(9, 9))).toBeGreaterThan(3);
+    }
+  });
+});
+
 describe('recolour: a light surface', () => {
   it('goes as dark as a background in that colour, pattern and all', () => {
     const at = after(draw(20, 20, [252, 252, 254], [disc(10, 10, 2), [214, 216, 230]]), {

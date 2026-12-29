@@ -242,7 +242,7 @@ function onAttribute(element: Element, name: string, root: Root) {
     watch(element);
     touch(root);
   } else if (isStyle(element) && name !== 'style') touch(root);
-  if (name === 'style' || ATTRIBUTES.includes(name)) addPaint(real(element), root);
+  if (name === 'style' || ATTRIBUTES.includes(name)) addPaint(element, root);
 }
 
 function grew(list: RuleList, root: Root) {
@@ -288,7 +288,8 @@ const weights = new WeakMap<Element, number>();
 const drawings = new Map<Element, Root>();
 
 /** Rules for the colours that an element names itself. */
-function addPaint(element: Element, root: Root) {
+function addPaint(one: Element, root: Root) {
+  const element = real(one);
   addInline(element, root);
   addPresented(element, root);
   const weight = element instanceof SVGElement ? weightOf(element) : 0;
@@ -333,7 +334,7 @@ function scan(node: Element | Document | ShadowRoot, root: Root) {
   const look = (element: Element) => {
     if (isStyle(element)) observer.observe(element, { characterData: true, subtree: true });
     if (element instanceof HTMLLinkElement || isStyle(element)) watch(element);
-    addPaint(real(element), root);
+    addPaint(element, root);
   };
   const plain = real(node);
   if (plain instanceof Element && plain.matches(INTERESTING)) look(node as Element);
@@ -344,7 +345,7 @@ function scan(node: Element | Document | ShadowRoot, root: Root) {
 /** Takes in the shadow root of an element. `closed`: it may have one that only the extension sees. */
 function addHost(host: Node, closed: boolean): Root | null {
   if (!(host instanceof HTMLElement)) return null;
-  const shadow = host.shadowRoot ?? (closed && chrome.dom.openOrClosedShadowRoot(host));
+  const shadow = real(host).shadowRoot ?? (closed && chrome.dom.openOrClosedShadowRoot(host));
   return shadow ? addRoot(shadow as ShadowRoot) : null;
 }
 
@@ -401,13 +402,13 @@ function sweepLater() {
   requestIdleCallback(sweep);
 }
 
-/** Starts to mirror a root. */
-function follow(root: Root) {
+/** Starts to mirror a root. Its sheets come also when something in it cannot be read. */
+const follow = guard((root: Root) => {
   observer.observe(root.node, OBSERVED);
+  touch(root);
   scan(root.node, root);
   addDrawings();
-  touch(root);
-}
+});
 
 // ---- sheets that are loading ----
 
@@ -498,9 +499,13 @@ function heard(element: EventTarget | null, isLoaded: boolean) {
   }
 }
 
+let frameLoaded: (frame: HTMLIFrameElement) => void = () => {};
+export const onFrame = (listener: typeof frameLoaded) => (frameLoaded = listener);
+
 const onLoad = guard(({ target, type, isTrusted }: Event) => {
   const isLoaded = type === 'load';
   if (isTrusted) heard(target, isLoaded);
+  if (target instanceof HTMLIFrameElement) frameLoaded(target);
   if (target instanceof HTMLImageElement && isLoaded) imageLoaded(target);
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
   loading.delete(target as Owner);
@@ -519,7 +524,7 @@ const onHint = guard((event: Event) => {
     touch(main);
     return;
   }
-  const { sheet } = target as HTMLStyleElement;
+  const { sheet } = real(target) as HTMLStyleElement;
   if (sheet) edits.set(sheet, groups || !!edits.get(sheet));
   const root = sheet ? rootOf(target) : addHost(target, true);
   if (root) touch(root);
@@ -569,7 +574,8 @@ export function smart(params: Params, images: boolean) {
     supports: (property, value) => CSS.supports(property, value),
     stats: newStats(),
     memo: currentMemo(),
-    absolutize: slotted(document.baseURI),
+    // a <base> can come later
+    absolutize: (token) => slotted(document.baseURI)(token),
   };
   for (const root of [...allRoots()]) follow(root);
   startKeeping({ roots: allRoots, adopt: reconcile, done: afterFlush, gate: context.gate });

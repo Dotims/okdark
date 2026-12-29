@@ -6,18 +6,9 @@ import { applyReference, watchSheets } from './reference.mjs';
 
 const FORCE_DARK = '--enable-features=WebContentsForceDark';
 
-/** The built engine script, or null while there is none. */
-export function builtEngine(extension = EXTENSION) {
-  return (
-    ['engine.js', 'content-scripts/engine.js']
-      .map((file) => path.join(extension, file))
-      .find((file) => fs.existsSync(file)) ?? null
-  );
-}
-
 /** Why a variant cannot run here, or null. */
 export function missing(variant) {
-  if (variant === 'okdark' && !builtEngine()) return 'no engine';
+  if (variant === 'okdark' && !fs.existsSync(path.join(EXTENSION, 'engine.js'))) return 'no engine';
   if (variant === 'darkreader' && !process.env.DR_EXT) return 'DR_EXT is not set';
   return null;
 }

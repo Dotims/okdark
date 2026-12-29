@@ -4,29 +4,29 @@
 
 **Read first.** `docs/PLAN.md` section 9, `docs/RUNTIME.md` sections 6 and 12,
 `docs/ARCHITECTURE.md` sections 6 and 8, `docs/REWRITE-RULES.md` sections 13 and 17,
-`docs/DECISIONS.md` D6, D11, D18, D32, D54, D56 and D57, `docs/PITFALLS.md` P28, P51 to P54, P97,
-P98 and P100 to P105, `research/README.md` (the measurements, among them "Mirror size and parse
+`docs/DECISIONS.md` D6, D11, D18, D32, D54, D56 to D58 and D62, `docs/PITFALLS.md` P28, P51 to P54,
+P97, P98 and P100 to P105, `research/README.md` (the measurements, among them "Mirror size and parse
 cost", and "Cost" under "Output safety"), `research/spike/profile-walk.mjs`, `bench-gate.mjs`,
 `bench-mirror.mjs` and the other `bench-*.mjs`.
 
 **Branches.** `feature/m6-walk-speed`, `feature/m6-speed` (layout), `feature/m6-passes` (copies of a
-sheet) and `feature/m6-cache` are part of the product. `feature/m6-bench` and `feature/m6-inline`
-are in work (STATUS.md, "Branches").
+sheet), `feature/m6-cache` and `feature/m6-inline` (inline styles, live sheets, what is kept) are
+part of the product. `feature/m6-bench` is in work (STATUS.md, "Branches").
 
 ## State
 
-On 29.12.2026, in the code of `1e54c57`. What is left to do: STATUS.md, "What is open".
+On 29.12.2026, in the code of `e71430a`. What is left to do: STATUS.md, "What is open".
 
-| Task                     | State                                                                                                                        | Code and tests                                                                                                              |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 1 bench suite            | open, in work on `feature/m6-bench`                                                                                          |                                                                                                                             |
-| 2 walk speed             | built but for the memo of `sure()`                                                                                           | `9bee8b0`, numbers in STATUS.md, "Cost"                                                                                     |
-| 3 time slicing           | walks go in slices of 40 ms. Not tuned, because F54 is missing. Inline colours have no slices                                | `src/engine/sheets.ts`                                                                                                      |
-| 4 cache                  | built, in another form than planned                                                                                          | `1e54c57`: `src/engine/cache.ts`, `src/background/cache-db.ts`, `tests/e2e/cache.spec.ts`, `tests/browser/cache-db.spec.ts` |
-| 5 parameter change       | built. No test counts the walks                                                                                              | `draw()` in `src/engine/sheets.ts`                                                                                          |
-| 6 idle check             | open                                                                                                                         |                                                                                                                             |
-| 7 real pages             | looked at by hand, no table before and after                                                                                 | STATUS.md, "Real pages" and "Cost"                                                                                          |
-| 8 layout and first paint | layout is done, copies of a sheet cost less. The first paint is quicker from the second visit on, and open for the first one | `3bcfcc7`, `de4917d`: `tests/e2e/layout.spec.ts`, `tests/e2e/copies.spec.ts`                                                |
+| Task                     | State                                                                                                                                      | Code and tests                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 bench suite            | the fixtures F54 and F55 are built (`cbb49ac`). The suite is in work on `feature/m6-bench`                                                 | `tests/fixtures/F54-huge-css`, `tests/fixtures/F55-animated-inline`                                                                    |
+| 2 walk speed             | built but for the memo of `sure()`                                                                                                         | `9bee8b0`. Sheets that a script edits: `1a8c0a3`. Numbers in STATUS.md, "Cost"                                                         |
+| 3 time slicing           | walks go in slices of 40 ms. Not tuned yet on F54. Inline colours have no slices, but texts with the same colours share a rule (`97c428a`) | `src/engine/sheets.ts`, `src/engine/inline.ts`                                                                                         |
+| 4 cache                  | built, in another form than planned                                                                                                        | `1e54c57`, `28dc0bf`: `src/engine/cache.ts`, `src/background/cache-db.ts`, `tests/e2e/cache.spec.ts`, `tests/browser/cache-db.spec.ts` |
+| 5 parameter change       | built. No test counts the walks                                                                                                            | `draw()` in `src/engine/sheets.ts`                                                                                                     |
+| 6 idle check             | open                                                                                                                                       |                                                                                                                                        |
+| 7 real pages             | looked at by hand, no table before and after                                                                                               | STATUS.md, "Real pages" and "Cost"                                                                                                     |
+| 8 layout and first paint | layout is done, copies of a sheet cost less. The first paint is quicker from the second visit on, and open for the first one               | `3bcfcc7`, `de4917d`: `tests/e2e/layout.spec.ts`, `tests/e2e/copies.spec.ts`                                                           |
 
 ## Tasks
 
@@ -132,8 +132,8 @@ On 29.12.2026, in the code of `1e54c57`. What is left to do: STATUS.md, "What is
    `sure()` comes with a fixed row and a mutant (TESTING.md section 2).
 
 3. **Time slicing** tuned on F54: no frame longer than 50 ms caused by the engine. Known to be
-   longer: 2600 new inline colours at once take 0.8 to 1.3 s in one task (29.12.2026, a busy
-   laptop).
+   longer: 2600 new inline colours at once took 0.8 to 1.3 s in one task (29.12.2026, a busy
+   laptop, before `97c428a`). Not measured again.
 4. **Cache** (RUNTIME.md section 12, ARCHITECTURE.md section 6): IndexedDB store in the service
    worker, `cache.get` and `cache.put` keyed by `sender.origin`, fingerprints, template render
    from cache, blocked sheets from cache without curtain, revalidation in idle slices, the last
@@ -153,8 +153,9 @@ On 29.12.2026, in the code of `1e54c57`. What is left to do: STATUS.md, "What is
    and why, is in STATUS.md, "Plan corrections", and in DECISIONS.md D57: one answer with packed
    templates in place of two steps, a hash of the whole sheet in place of a second walk, and smaller
    limits (2 MB for one origin, 64 MB in all), because a template is about 10 times smaller when it
-   is packed. The levels of names (REWRITE-RULES.md section 5) make sure that a kept template lacks
-   no reset that another page needs. The security and eviction tests are in
+   is packed. Since `28dc0bf` the length of a template says if it is kept, and no longer the number
+   of rules (DECISIONS.md D62). The levels of names (REWRITE-RULES.md section 5) make sure that a
+   kept template lacks no reset that another page needs. The security and eviction tests are in
    `tests/browser/cache-db.spec.ts` and `tests/unit/background/messages.test.ts`.
 
    What a cached visit costs. It skips the CSSOM walk and pays unpacking, which is off the main
