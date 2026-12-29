@@ -9,6 +9,7 @@ import {
   CURTAIN,
   hold,
   isOverdue,
+  isPainted,
   needsCurtain,
   release,
   startCountdown,
@@ -577,7 +578,7 @@ export function smart(params: Params, images: boolean) {
     if (document.readyState !== 'loading') imagesLater();
     return;
   }
-  isTurning = state === 'off';
+  isTurning = state === 'off' || isPainted();
   if (isTurning) coverAgain();
   state = 'smart';
   extra = null;

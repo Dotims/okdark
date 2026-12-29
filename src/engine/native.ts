@@ -47,7 +47,8 @@ const MAX_BOXLESS = 3;
 
 /**
  * Parts that fill half the width of the window or more. What lies on another one comes after it.
- * Only what is shown is asked for its style: the rest can be in a part that is skipped.
+ * Only what is shown is asked for its style: the rest can be in a part that is skipped. A part
+ * without an area can have everything in it out of the flow.
  */
 function* wideParts(): Generator<{ top: number; bottom: number; lightness: number }> {
   const stack: [part: Element, boxless: number][] = [[document.body, 0]];
@@ -57,9 +58,11 @@ function* wideParts(): Generator<{ top: number; bottom: number; lightness: numbe
     const boxless = isShown ? 0 : above + 1;
     if (isShown) {
       const { top, bottom, left, right } = real(part).getBoundingClientRect();
+      const isEmpty = top === bottom || left === right;
       const width = Math.min(right, innerWidth) - Math.max(left, 0);
-      if (width < innerWidth / 2 || bottom - top < innerHeight / 4) continue;
-      const lightness = background(part);
+      const isWide = width >= innerWidth / 2 && bottom - top >= innerHeight / 4;
+      if (!isWide && !isEmpty) continue;
+      const lightness = isWide ? background(part) : null;
       if (lightness !== null) yield { top, bottom, lightness };
     }
     if (boxless > MAX_BOXLESS) continue;
@@ -111,7 +114,8 @@ export function look(): Verdict | 'mixed' {
     const found = lightnessAt(x * innerWidth, y * innerHeight);
     if ((found === null ? ground : shown(found)) < 0.4) dark++;
   }
-  return dark >= 0.7 * GRID * GRID && !isLightElsewhere(ground, shown) ? 'dark' : 'mixed';
+  if (dark < 0.7 * GRID * GRID) return 'mixed';
+  return isLightElsewhere(isEdge ? 0 : ground, shown) ? 'mixed' : 'dark';
 }
 
 /** Where a running transition ends, or the value as it is. */
