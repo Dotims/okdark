@@ -56,8 +56,8 @@ function toPicture({ data, svg, open }: Fields): Picture | null {
 
 function toStatus(raw: unknown): Status | null {
   if (!isObject(raw) || !isObject(raw.counts)) return null;
-  const { mode, native, verdict, chromeFlag, degraded, gaveUp } = raw;
-  const flags = { native, chromeFlag, degraded, gaveUp };
+  const { mode, native, verdict, chromeFlag, rival, degraded, gaveUp } = raw;
+  const flags = { native, chromeFlag, rival, degraded, gaveUp };
   if (!isOneOf(mode, ['smart', 'invert', 'off'])) return null;
   if (!isOneOf(verdict, ['dark', 'light', 'mixed', null])) return null;
   if (!Object.values(flags).every((flag) => typeof flag === 'boolean')) return null;

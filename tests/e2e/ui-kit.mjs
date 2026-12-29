@@ -27,6 +27,7 @@ export const STATUS = {
   native: false,
   verdict: 'light',
   chromeFlag: false,
+  rival: false,
   degraded: false,
   gaveUp: false,
   counts: COUNTS,
