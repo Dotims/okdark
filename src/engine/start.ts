@@ -1,13 +1,14 @@
 import { ONLY_DARK } from '../core/rewrite/declarations.ts';
 import { decide, type Decision } from '../core/settings/decide.ts';
-import { DEFAULT_SETTINGS, type Verdicts } from '../core/settings/schema.ts';
+import { DEFAULT_SETTINGS, type Settings, type Verdicts } from '../core/settings/schema.ts';
+import { modeFor } from '../core/settings/site-match.ts';
 import { isCovering, isPainted } from './curtain.ts';
-import { isInUse, marks, onFlush, rest, smart, start } from './engine.ts';
+import { isInUse, marks, onFlush, onFrame, rest, smart, start } from './engine.ts';
 import { errors, fail, guard, spent } from './guard.ts';
 import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
 import { isKeepingLater, keepAgain, looks } from './keep.ts';
-import type { Request, Status } from './messages.ts';
+import { isMarked, type Request, type Status } from './messages.ts';
 import { groundKey, isSurelyLight, look, measure, NATIVE } from './native.ts';
 import { ownSheet } from './own.ts';
 import { currentMemo, currentRender, hasDarkCanvas, inUse, work } from './sheets.ts';
@@ -19,6 +20,7 @@ import { send } from './texts.ts';
 
 const isTop = window === window.top;
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let settings: Settings = DEFAULT_SETTINGS;
 let decision: Decision | null = null;
 let chromeFlag = false;
 
@@ -69,7 +71,7 @@ async function readSettings() {
   if (__PROBE__) marks.gate ??= performance.now();
   if (!isTop) chromeFlag = !!stored.chromeFlag;
   else if (!!stored.chromeFlag !== chromeFlag) chrome.storage.local.set({ chromeFlag }).catch(fail);
-  const settings = { ...DEFAULT_SETTINGS, ...(stored.settings as object) };
+  settings = { ...DEFAULT_SETTINGS, ...(stored.settings as object) };
   // a stored verdict speaks for the page of the top frame, a frame inside looks for itself
   const verdicts = (isTop ? (stored.verdicts ?? {}) : {}) as Verdicts;
   const next = decide(settings, verdicts, topHost(), systemDark.matches);
@@ -78,6 +80,24 @@ async function readSettings() {
   decision = next;
   apply(next.detect && verdict ? verdict === 'dark' : next.native);
   check();
+  document.querySelectorAll('iframe').forEach(startFrame);
+}
+
+let isAsking = false;
+/**
+ * Chrome picks the frames that get our scripts by their own address, but the site of the top frame
+ * decides for all: a frame of a site that is off, or not on the list, has to be asked for.
+ */
+function startFrame({ src }: HTMLIFrameElement) {
+  // one without an address of its own belongs to the site around it
+  const host = URL.parse(src)?.hostname || location.hostname;
+  if (isAsking || !host || !decision || decision.mode === 'off') return;
+  if (modeFor(settings, host) !== 'off') return;
+  isAsking = true;
+  setTimeout(() => {
+    isAsking = false;
+    send<'frames.start'>({ t: 'frames.start' }).catch(() => {});
+  }, 50);
 }
 
 // ---- pages that are dark by themselves ----
@@ -117,7 +137,7 @@ const isBare = () =>
   [...document.querySelectorAll('link')].some((link) => !link.sheet && isInUse(link));
 
 /** Looks at the page without us, and steps back or comes back. */
-function check() {
+const check = guard(() => {
   if (!decision?.detect || chromeFlag) return;
   const isLoading = document.readyState === 'loading';
   // while the cover is down the colours of the page are not to be seen
@@ -135,7 +155,7 @@ function check() {
   if (!isTop || isLoading || native === isKnownDark) return;
   isKnownDark = native;
   send<'verdict.put'>({ t: 'verdict.put', v: native ? 'dark' : 'light' }).catch(() => {});
-}
+});
 
 /** Looks again only if the page may have changed its theme. */
 const checkAgain = guard(() => {
@@ -220,11 +240,10 @@ function report() {
       const { ms, walk: walkMs, draw: drawMs } = spent;
       writeProbe({ status: now, marks, looks, work: { ...work, ms, walkMs, drawMs, open } });
     }
-    const isMarked = now.degraded || now.chromeFlag || now.gaveUp;
+    const mark = isMarked(now);
     // the icon of the tab belongs to the page that is shown, not to one that waits for a click
-    if (!isTop || isMarked === sent || (document as { prerendering?: boolean }).prerendering)
-      return;
-    sent = isMarked;
+    if (!isTop || mark === sent || (document as { prerendering?: boolean }).prerendering) return;
+    sent = mark;
     send<'status'>({ t: 'status', status: now }).catch(() => {});
   }, 250);
 }
@@ -242,17 +261,15 @@ export function run() {
     return;
   }
   if (isPicture() || matchMedia('(forced-colors: active)').matches) return;
-  const stop = () => {
-    decision = null;
-    rest(null);
-  };
-  const again = () => void readSettings().catch(stop);
+  const again = () => void readSettings().catch((error) => fail(error, true));
   world[INSTANCE] = again;
 
   // an engine of an older version of the extension has lost its connection: it makes room
   document.dispatchEvent(new Event('okdark:start'));
   document.addEventListener('okdark:start', () => {
-    if (!chrome.runtime?.id) stop();
+    if (chrome.runtime?.id) return;
+    decision = null;
+    rest(null);
   });
 
   if (__PROBE__) marks.start = performance.now();
@@ -261,6 +278,7 @@ export function run() {
     if (isDue) inFrame(check);
     report();
   });
+  onFrame(startFrame);
   start(!chromeFlag && document.readyState === 'loading');
   again();
   watchTheme();
@@ -271,7 +289,7 @@ export function run() {
   systemDark.addEventListener('change', () => {
     again();
     // our own dark scheme hides the change from a comparison
-    soon(100, guard(check));
+    soon(100, check);
   });
   /** The icon forgot this page when the tab moved on, or never had it: it is told again. */
   const back = () => {

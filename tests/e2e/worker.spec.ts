@@ -80,7 +80,7 @@ const sendFrom = (page: Page, message: unknown) =>
   inOurWorld(page, `chrome.runtime.sendMessage(${JSON.stringify(message)})`);
 
 /** What has run in this very document: the engine leaves its probe, the hook its mark. */
-const running = (page: Page) =>
+const running = (page: Pick<Page, 'evaluate'>) =>
   page.evaluate(() => {
     return {
       engine: `okdark:probe:${performance.timeOrigin}` in sessionStorage,
@@ -88,7 +88,7 @@ const running = (page: Page) =>
     };
   });
 
-const runsIn = (page: Page) =>
+const runsIn = (page: Pick<Page, 'evaluate'>) =>
   expect.poll(() => running(page)).toEqual({ engine: true, hook: true });
 const runsNotIn = async (page: Page) =>
   expect(await running(page)).toEqual({ engine: false, hook: false });
@@ -242,6 +242,58 @@ test('the global switch takes the registration away and brings every open tab ba
   await save({ sites: rules('b.test') }, { not: ['*://*.b.test/*'] });
   await runsIn(page);
   await runsNotIn(off);
+});
+
+test('a frame has the state of its page, whatever the list says about its own site', async () => {
+  const grounds = async (page: Page) =>
+    Promise.all(
+      page.frames().map((frame) =>
+        frame.evaluate(() => {
+          const isLight = getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)';
+          return isLight ? 'light' : 'dark';
+        }),
+      ),
+    );
+  const on = { [`site.test`]: { mode: 'smart' as const } };
+  const inner = `<style>body { background: #fff }</style><iframe srcdoc="<style>body { background: #fff }</style>"></iframe>`;
+  fs.writeFileSync(path.join(root, 'page/inner.html'), `<!doctype html>${inner}`);
+  const frame = (host: string) => `<iframe src="${at(host, 'page/inner.html')}"></iframe>`;
+  fs.writeFileSync(
+    path.join(root, 'page/outer.html'),
+    `<!doctype html>${inner}${frame('site.test')}${frame('off.test')}`,
+  );
+
+  for (const [over, expected] of [
+    [{ sites: rules('off.test') }, { not: ['*://*.off.test/*'] }],
+    [{ listMode: 'on-list', sites: on }, { matches: ['*://*.site.test/*'] }],
+  ] as const) {
+    await save(over, expected as never);
+    const page = await visit(at('site.test', 'page/outer.html'));
+    await expect.poll(() => grounds(page)).toEqual(Array(6).fill('dark'));
+    // one that comes later, and one that goes to another site
+    await page.evaluate(
+      (src) => {
+        const late = document.createElement('iframe');
+        late.src = src;
+        document.body.append(late);
+      },
+      at('off.test', 'page/inner.html'),
+    );
+    await expect.poll(() => grounds(page)).toEqual(Array(8).fill('dark'));
+    await page.evaluate(
+      (src) => {
+        document.querySelectorAll('iframe')[1]!.src = src;
+      },
+      at('a.off.test', 'page/inner.html'),
+    );
+    await expect.poll(() => grounds(page)).toEqual(Array(8).fill('dark'));
+
+    const light = await visit(at('off.test', 'page/outer.html'));
+    await runsIn(light.frames().find((one) => one.url().includes('//site.test'))!);
+    expect(await grounds(light)).toEqual(Array(6).fill('light'));
+    await page.close();
+    await light.close();
+  }
 });
 
 test('site.set: from a page of the extension, and registered when the answer comes', async () => {
@@ -465,8 +517,16 @@ test('the badge marks a degraded page and goes with it', async () => {
   expect(await badge()).toEqual(['!', status]);
   await sendFrom(page, { t: 'status', status: { ...status, degraded: false } });
   expect(await badge()).toEqual(['', { ...status, degraded: false }]);
-  await sendFrom(page, { t: 'status', status: { ...status, degraded: false, gaveUp: true } });
-  expect((await badge())[0]).toBe('!');
+  for (const [over, mark] of [
+    [{ gaveUp: true }, '!'],
+    [{}, ''],
+    [{ chromeFlag: true }, '!'],
+    [{ chromeFlag: true, mode: 'off' }, ''],
+    [{ gaveUp: true }, '!'],
+  ] as const) {
+    await sendFrom(page, { t: 'status', status: { ...status, degraded: false, ...over } });
+    expect((await badge())[0], JSON.stringify(over)).toBe(mark);
+  }
   await page.reload();
   expect((await badge())[0]).toBe('');
 });

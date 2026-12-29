@@ -43,11 +43,10 @@ function svgOf(token: string): string | null {
 const attributeOf = (tag: string, name: string) =>
   new RegExp(`\\s${name}\\s*=\\s*(["'])(.*?)\\1`, 'is').exec(tag)?.[2] ?? null;
 
-function* shapesOf(svg: string): Generator<Shape> {
-  for (const [tag, name] of svg.matchAll(/<(rect|path)\b[^>]*>/gi)) {
-    if (!NO_FILL.test(tag)) {
-      yield { name: name!.toLowerCase(), get: (attribute) => attributeOf(tag, attribute) };
-    }
+function* shapesOf(svg: string, isFilled: boolean): Generator<Shape> {
+  for (const [tag, name] of svg.matchAll(/<(rect|path|use)\b[^>]*>/gi)) {
+    if (isFilled && NO_FILL.test(tag)) continue;
+    yield { name: name!.toLowerCase(), get: (attribute) => attributeOf(tag, attribute) };
   }
 }
 
@@ -136,7 +135,7 @@ function rolesFor(drawing: Drawing, { onInk, isGround }: SvgUse) {
   const isWide = !!box && (width > MAX_RATIO * height || height > MAX_RATIO * width);
   const isStretched = /\spreserveAspectRatio\s*=\s*["']\s*none/i.test(root);
   const isLogo = !isStretched && outlines(svg) >= LETTERS;
-  const span = () => Math.max(0, ...Iterator.from(shapesOf(svg)).map((s) => spans(s, sides)));
+  const span = () => Math.max(0, ...shapesOf(svg, true).map((shape) => spans(shape, sides)));
 
   if (isGround && !black && colors.length && colors.every(isPale)) {
     // a light texture, or a wave in the colour of what follows it
@@ -145,7 +144,7 @@ function rolesFor(drawing: Drawing, { onInk, isGround }: SvgUse) {
   if (isWide && !(isLogo && (black || colors.some(isDark)))) return null;
   // is it a picture in itself: many colours, a flag or a code to scan?
   if (isPicture(colors) || isFlag(sides, colors, () => span() > 0)) return null;
-  if (colors.length <= 2 && isCode(svg) && span() === 2) return null;
+  if (colors.length <= 2 && isCode(shapesOf(svg, false)) && span() === 2) return null;
   return iconRoles(colors, black, onInk);
 }
 
