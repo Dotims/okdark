@@ -96,7 +96,7 @@ export async function engineSettled(page) {
 }
 
 /** Which share of the time that scripts took the processor was theirs: other programs had the rest. */
-async function watchProcessor(context, page, emulated) {
+export async function watchProcessor(context, page, emulated = {}) {
   const sessions = [];
   for (const timeDomain of ['threadTicks', 'timeTicks']) {
     const session = await context.newCDPSession(page);

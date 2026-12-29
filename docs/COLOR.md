@@ -68,23 +68,23 @@ Which property gets which role: REWRITE-RULES.md, section 2. A line colour does 
 Defaults (the "default" preset, `DEFAULTS` in `src/core/color/roles.ts`). A stored value outside of
 the range that `PARAM_RANGES` allows (`src/core/settings/migrate.ts`) is pulled into it:
 
-| Name | Value | Meaning                                                                                                                               |
-| ---- | ----- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `A`  | 0.182 | lightness that white backgrounds map to. 0.182 is `#121212`, Chrome's own dark canvas. A lower value reaches only what is about white |
-| `K`  | 0.6   | how fast the background ceiling rises as the source gets darker. Pale greys rise faster (section 4)                                   |
-| `M`  | 0.5   | extra ceiling per unit of chroma, so saturated colours keep their character                                                           |
-| `BC` | 0.8   | chroma factor for backgrounds that were darkened a lot                                                                                |
-| `T`  | 0.93  | lightness that black text maps to                                                                                                     |
-| `S`  | 0.3   | how much lighter source text lowers the floor                                                                                         |
-| `FC` | 0.17  | chroma cap for text that was lifted (keeps it inside sRGB)                                                                            |
-| `FU` | 10    | how fast the cap is released for text that was not lifted                                                                             |
-| `B0` | 0.62  | lightness that black borders map to                                                                                                   |
-| `B1` | 0.34  | slope for borders                                                                                                                     |
-| `DC` | 0.8   | chroma factor for grey borders                                                                                                        |
-| `BW` | 10    | how fast a border leaves the grey rule as its chroma grows: weight `min(1, C BW)`, which is 1 from chroma 0.1 on                      |
+| Name | Value | Meaning                                                                                                                                                               |
+| ---- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `A`  | 0.182 | lightness that white backgrounds map to. 0.182 is `#121212`, Chrome's own dark canvas. Another value reaches only what is about white ("Another ground" in section 4) |
+| `K`  | 0.6   | how fast the background ceiling rises as the source gets darker. Pale greys rise faster (section 4)                                                                   |
+| `M`  | 0.5   | extra ceiling per unit of chroma, so saturated colours keep their character                                                                                           |
+| `BC` | 0.8   | chroma factor for backgrounds that were darkened a lot                                                                                                                |
+| `T`  | 0.93  | lightness that black text maps to                                                                                                                                     |
+| `S`  | 0.3   | how much lighter source text lowers the floor                                                                                                                         |
+| `FC` | 0.17  | chroma cap for text that was lifted (keeps it inside sRGB)                                                                                                            |
+| `FU` | 10    | how fast the cap is released for text that was not lifted                                                                                                             |
+| `B0` | 0.62  | lightness that black borders map to                                                                                                                                   |
+| `B1` | 0.34  | slope for borders                                                                                                                                                     |
+| `DC` | 0.8   | chroma factor for grey borders                                                                                                                                        |
+| `BW` | 10    | how fast a border leaves the grey rule as its chroma grows: weight `min(1, C BW)`, which is 1 from chroma 0.1 on                                                      |
 
-The lines for pale greys and the `glow` of a black ground (section 4) have no parameter of their own.
-They follow from `A` and `K`.
+The lines for pale greys and the `glow` of another ground (section 4) have no parameter of their
+own. They follow from `A` and `K`.
 
 ## 4. Formulas
 
@@ -99,7 +99,7 @@ L'   = min(L, top)
 d    = max(0, L - line)               // how much we darkened: from the line, not from the top
 C'   = C (1 - min(1 - BC, d))
 
-glow = max(0, 0.182 - A)              // 0 unless the ground is darker than the default one
+glow = 0.182 - A                      // 0 with the default ground, below 0 with a lighter one
 ```
 
 If `L <= line` the colour is returned unchanged, exactly. That is principle P2.
@@ -156,18 +156,18 @@ The other presets have lines of their own, from the same formulas:
 | -------- | --------------------- | --------------------- | ---------- | ----------- | --------- |
 | default  | `1.7929 - 1.6109 * l` | `0.7197 - 0.4725 * l` | 255 to 236 | 235 to 96   | 95        |
 | oled     | `7.4405 - 7.4405 * l` | `0.7617 - 0.5584 * l` | 255 to 246 | 245 to 96   | 95        |
-| soft     | `1.4134 - 1.1934 * l` | `0.6933 - 0.4185 * l` | 255 to 232 | 231 to 158  | 102       |
+| soft     | `1.4134 - 1.1934 * l` | `0.6933 - 0.4185 * l` | 255 to 232 | 231 to 96   | 95        |
 | contrast | as default            | as default            | as default | as default  | 95        |
 
-With "soft" the greys 157 to 103 are on `line`, which is the highest of the three there.
+#### Another ground
 
-#### A black ground
-
-`A = 0` is meant for the page, not for its buttons. Without `glow` every fill came out 0.182 darker
-than on the default ground: `#0d6efd` as `rgb(0, 49, 156)`, `#ffc107` as `rgb(43, 1, 0)`. `glow`
-gives that back: all of it from a chroma of 0.1 on or from a lightness of 0.8 down, and none of it
-to white. So with "oled" white is `rgb(0, 0, 0)` and `#0d6efd` is `rgb(4, 101, 239)`, as with the
-default ground.
+`A` is meant for the page, not for its buttons. Without `glow` every fill moved with the ground.
+With `A = 0` it came out 0.182 darker than on the default ground: `#0d6efd` as `rgb(0, 49, 156)`,
+`#ffc107` as `rgb(43, 1, 0)`. With `A = 0.22` it came out lighter, and dark text on it was harder to
+read (section 8). `glow` takes that back: all of it from a chroma of 0.1 on or from a lightness of
+0.8 down, and none of it for white. So white is `rgb(0, 0, 0)` with "oled" and `rgb(27, 27, 27)`
+with "soft", and `#0d6efd` is `rgb(4, 101, 239)` with both, as with the default ground (DECISIONS.md
+D52 and D61).
 
 ### fg
 
@@ -283,8 +283,9 @@ bd lightness : B0 - B1*l + min(1, c*BW) * max(0, TOP - B0 + B1*l)
 bd chroma    : c * (DC + min(1, c*BW) * ((1-DC) - CUT))
 ```
 
-With a ground darker than the default one `LINE` gets `+ glow * min(1, 10*c + 5 - 5*l)` and the first
-argument that is clamped in `CUT` gets the same with a minus. The black preset:
+With another ground than the default one `LINE` gets `+ glow * min(1, 10*c + 5 - 5*l)` and the first
+argument that is clamped in `CUT` gets the same with a minus. For a lighter ground `glow` is below 0
+(-0.038 with "soft"). The black preset:
 
 ```css
 /* bg */ oklch(from X min(l, max(0.6 - 0.6 * l + 0.5 * c + 0.182 * min(1, 10 * c + 5 - 5 * l), min(7.4405 - 7.4405 * l, 0.7617 - 0.5584 * l))) calc(c * (1 - clamp(0, 1.6 * l - 0.5 * c - 0.6 - 0.182 * min(1, 10 * c + 5 - 5 * l), 0.2))) h / alpha)
@@ -347,13 +348,21 @@ decimals. In a mirror an opaque one is written as hex, beside the colour of the 
 
 Measured on 200 000 random sRGB colours. Unit tests: `tests/unit/color/invariants.test.ts`, with
 20 000 colours. Number 8 is `tests/browser/colour.spec.ts`. All of them are about opaque colours,
-except number 12. Numbers 1, 3, 4, 8 and 13 are tested with every preset, number 14 with the black
-one, the others with the default one.
+except number 12. Numbers 1, 3, 4, 5 and 15 are tested with every preset and with `A = 0.25`, the
+lightest ground of the slider, numbers 8 and 13 with every preset, number 14 with "oled" and "soft",
+the others with the default one. The numbers in brackets are for the default one.
 
-1. `bg(x) == x`, bit for bit, whenever `L <= A + K(1-L) + M C` (58 906 of the sample, 0 exceptions).
+How far to trust the sample: its random generator repeats itself (PITFALLS.md P112), so the 200 000
+colours are 12 442 different ones, and so are the 20 000 of the unit tests. Checked once more by
+hand, with an even generator and 400 000 colours (29.12.2026, the script is not in the repository):
+1 to 6 and 11 hold without an exception, and the exceptions of 7 and 9 are named there.
+
+1. `bg(x) == x`, bit for bit, whenever `L <= min(A, 0.182) + K(1-L) + M C` (58 906 of the sample, 0
+   exceptions).
 2. `fg(x) == x`, bit for bit, whenever `L >= T - S L` and `C <= FC + FU (L - (T - S L))`
    (67 843 of the sample, 0 exceptions).
-3. `bg` output lightness is at most `(max(A, 0.182) + K + M C) / (1 + K)`. Measured maximum: 0.5763.
+3. `bg` output lightness is at most `(0.182 + K + M C) / (1 + K)`, whatever `A` is. Measured
+   maximum: 0.5815.
 4. `fg` output lightness is at least `T / (1 + S)`. Measured minimum: 0.7154.
 5. `bg`, `fg` and `bd` are continuous. Test bounds for M1: a step of 0.001 in L or in C moves the
    output (the OKLCH triple before the sRGB clip) by less than 0.002 in L and in C, with one
@@ -365,22 +374,30 @@ one, the others with the default one.
    - `bd`: a step in L moves L by 0.001 and C by 0.00051, a step in C moves L by 0.00124 and C by
      0.00122.
 
-   The black preset is steeper, and no test holds a bound for it: next to white a step in L moves the
-   L of `bg` by 0.0074, and a step in C moves it by 0.0023.
+   The black preset is steeper: next to white a step in L moves the L of `bg` by 0.0074, and a step
+   in C moves it by 0.0023. Its bounds for `bg` and `bd` are 0.0075 and 0.0024. It cannot be much
+   flatter. Next to black a step in contrast is a long way in lightness, and a grey of 250 needs a
+   slope of at least 5.93 to keep its step (number 13). The formula has 7.44.
+
+   What can be seen of it is small. One byte more in the source moves `bg` by at most 3 bytes, and
+   the contrast of the two results stays below 1.045. With the black preset the colours of the test
+   come to 5 bytes and 1.043, the 400 000 to 6 bytes and 1.058.
 
 6. The roles return hue and alpha unchanged: 0 of 600 000 calls changed the hue. Test this on the
    OKLCH triple that the role returns, not on the bytes: the sRGB clip afterwards can move the hue
    of a result that lies outside sRGB.
-7. `bg(bg(x)) == bg(x)` exactly. `fg(fg(x))` differs from `fg(x)` by more than 1/255 in 95 of
-   200 000 cases (maximum 19/255). Those are saturated colours that the first pass pushed outside
-   sRGB, where the clip changes them. Test `fg` idempotence with "at most 0.1% of cases above 1/255".
+7. `bg(bg(x)) == bg(x)`: 4 of the 400 000 colours differ, by 1/255. `fg(fg(x))` differs from `fg(x)`
+   by more than 1/255 in 95 of 200 000 cases (maximum 19/255). Those are saturated colours that the
+   first pass pushed outside sRGB, where the clip changes them. Test `fg` idempotence with "at most
+   0.1% of cases above 1/255".
 8. The JavaScript result and the browser's result for the CSS form differ by at most 1/255 per
    channel (browser test, port of `js-vs-browser.mjs`). With every preset this is tested once more on
    the greys above 120 and on 3 tints of each.
-9. Light text on a darker background never loses contrast: `fg` never lowers lightness and `bg`
-   never raises it. Measured: 0 of 68 098 random pairs dropped.
+9. Light text on a darker background keeps its contrast: `fg` never lowers lightness and `bg` never
+   raises it. None of the pairs of the test loses more than 0.02. With the even generator 60 of
+   136 251 do, by 0.08 at most: a strong green loses some chroma, and with it some luminance.
 10. `bd` of a grey lies on the inverted line `B0 - B1 L`: all 256 greys. Output lightness over the
-    whole sample: 0.2822 to 0.5795 (the line itself ends at 0.62, for black).
+    400 000 colours: 0.2803 to 0.6014 (the line itself ends at 0.62, for black).
 11. For a chroma of `1 / BW` (0.1) or more, the output lightness of `bd` is never below that of
     `bg` (152 020 of the sample, 0 exceptions), and `bd(x) == bg(x)`, bit for bit, whenever the `bg`
     lightness is at least `B0 - B1 L` (127 448 of them, 0 exceptions).
@@ -389,27 +406,38 @@ one, the others with the default one.
 13. A grey from 255 to 221 stands out from the new ground as it stood out from white: the contrast
     is at most 0.03 lower and less than 0.12 higher. From white on, a darker grey never comes out
     darker than the one before it, up to the grey that stays.
-14. With a black ground a vivid colour and a dark grey come out as on the default ground, bit for bit
+14. With another ground a vivid colour and a dark grey come out as with the default one, bit for bit
     (`#0d6efd`, `#ff9900`, `#dc3545`, `#505050`).
+15. Of the random pairs with a contrast of at least 4.5 at most 12% end below 4.5, with "contrast"
+    at most 3%. None of the sample ends below 3. No preset gives a pair that ends below 4.5 less
+    than the default one does. What a larger sample shows is in section 8.
 
 ## 8. Contrast behaviour (measured, not guaranteed)
 
 The transforms treat each colour alone. They cannot know which text sits on which background, so
 contrast between an arbitrary pair is not guaranteed. What was measured:
 
-**Random pairs.** 60 000 random colour pairs that had a contrast of at least 4.5 before:
+**Random pairs.** 60 000 random colour pairs that had a contrast of at least 4.5 before, from
+`research/spike/contrast-study.mjs`:
 
-| Parameters                           | below 4.5 after | below 3 after |
-| ------------------------------------ | --------------- | ------------- |
-| `M 0.8, S 0.45` (first spike values) | 36.7%           | 10.0%         |
-| `M 0.5, S 0.45`                      | 24.0%           | 1.4%          |
-| `M 0.5, S 0.3` (**defaults**)        | 10.6%           | 0%            |
-| `M 0.3, S 0.3` (preset "contrast")   | 2.1%            | 0%            |
-| `A 0.22`, others default ("soft")    | 21.6%           | 1.1%          |
-| `A 0`, others default ("oled")       | 10.6%           | 0%            |
+| Parameters                           | below 4.5 after | below 3 after | worst after |
+| ------------------------------------ | --------------- | ------------- | ----------- |
+| `M 0.8, S 0.45` (first spike values) | 36.7%           | 10.0%         | not noted   |
+| `M 0.5, S 0.45`                      | 24.0%           | 1.4%          | not noted   |
+| `M 0.5, S 0.3` (**defaults**)        | 10.6%           | 0%            | 3.14        |
+| `M 0.3, S 0.3` (preset "contrast")   | 2.1%            | 0%            | 3.85        |
+| `A 0.22`, others default ("soft")    | 10.6%           | 0%            | 3.14        |
+| `A 0`, others default ("oled")       | 10.6%           | 0%            | 3.14        |
 
-The lines for pale greys changed one row of it: "oled" was at 0% before. Its vivid fills are no
-longer nearly black, so dark text on them is as hard to read as on the default ground.
+As long as every fill moved with the ground, 2 of these rows were other ones. "oled" was at 0%,
+because its vivid fills were nearly black. "soft" was at 21.6% and 1.1%, with 2.72 as the worst.
+
+These 60 000 pairs are only 739 different ones, because the generator repeats itself (PITFALLS.md
+P112). The test of number 15 has the same generator and sees about 630. With 2 even generators and
+400 000 pairs each (29.12.2026) default, "oled" and "soft" are at 9.4% and 9.5%, with 5 and 4 pairs
+below 3 and 2.96 as the worst: `rgb(152, 11, 45)` on `rgb(7, 221, 18)`, 4.69 before. "contrast" is
+at 1.9%, with none below 3 and 3.58 as the worst. So 0% below 3 is true for the sample and not for
+every pair.
 
 Random pairs are far more saturated than real pages, so read the table as a stress test.
 All losses are dark text on a vivid background. That is the weak spot of the model: a vivid
@@ -430,6 +458,19 @@ count separately.
 The 4 that got worse with the defaults are all still at 3 or more: dark grey on magenta
 (4.03 to 3.55), dark red on lime (5.36 to 3.08), inherited text on sky blue (4.80 to 4.43) and on
 green (4.55 to 4.06). Picture: `research/evidence/palettes-before-after.jpg`.
+
+**The presets on the test pages** (`node harness/score.mjs --as=<preset>`, 29.12.2026). Texts below
+4.5 / below 3 / worse than min(original, 4.5). One 0 stands for 3 of them:
+
+|                 | F02       | F03       | F04   | F05/v3 | F05/v4    | F06   | F07 | F10       |
+| --------------- | --------- | --------- | ----- | ------ | --------- | ----- | --- | --------- |
+| original page   | 1 / 1     | 16 / 1    | 5 / 0 | 1 / 0  | 2 / 0     | 1 / 0 | 0   | 15 / 5    |
+| default, "oled" | 1 / 1 / 0 | 1 / 1 / 0 | 0     | 0      | 0         | 0     | 0   | 5 / 0 / 4 |
+| "soft"          | 1 / 1 / 0 | 2 / 1 / 0 | 0     | 0      | 0         | 0     | 0   | 5 / 0 / 4 |
+| "contrast"      | 1 / 1 / 0 | 2 / 1 / 0 | 0     | 0      | 1 / 0 / 0 | 0     | 0   | 3 / 0 / 1 |
+
+All of these pages pass. As long as its fills moved with the ground, "soft" failed 2 of them: F10
+with 9 / 1 / 6, and F07, where a dark tick on blue had 2.69.
 
 Common pairs with the defaults (contrast before, after): black on white 21.00, 15.29. Bootstrap
 body text on its light grey 14.63, 11.21. Muted grey on white 4.69, 8.82. Link blue on white 4.50,
@@ -518,8 +559,10 @@ Known things to look at, in this order:
    roll-off for near white borders that the first plan asked for is no longer a parameter question:
    a border that repeats its own surface now continues it (R47).
 2. Presets: "default" as above, "oled" with `A = 0`, "soft" with `A = 0.22`, "contrast" with
-   `M = 0.3` (`PRESETS` in `roles.ts`, chosen in the popup and on the options page). They were not
-   checked on F10 and on the form pages yet (M7).
+   `M = 0.3` (`PRESETS` in `roles.ts`, chosen in the popup and on the options page). They were
+   checked on F10 and on the form pages (section 8). One thing is left: a strong button keeps the
+   colour of the page (REWRITE-RULES.md R72), whatever the preset is. With "contrast" white text on
+   `#007bff` stays at 3.98 for that reason, where the darker fill of the preset would give 6.6.
 3. A tint for neutrals (Dark Reader's warm look) is not in v1. It needs the OKLab form of the CSS
    expression, see DECISIONS.md, "Later".
 4. Mid grey ink drawn with borders. The inverted line maps mid greys to mid greys (`#888` becomes

@@ -753,3 +753,54 @@ is stored can arrive while a long sheet is walked" in `tests/e2e/cache.spec.ts`.
 **P105. `CompressionStream` knows `gzip`, `deflate` and `deflate-raw`, and nothing else.**
 You see: a `TypeError` for `zstd` and for `br`. Do: `deflate-raw`, which has no header
 (`src/engine/cache.ts`).
+
+## Found while building M7
+
+Chromium 161, on fixtures and real pages.
+
+**P106. When a page uses `light-dark()`, what it shows now says nothing about its light look.**
+You see: on MDN 159 links are dark blue on nearly black (2.13:1), and a button is black on it. Why:
+our mirrors give every element a dark scheme, so the page shows the dark half of its own
+`light-dark()`. White text on such a ground looked like a proof that the ground had been dark
+before. So the link was kept with a light scheme (REWRITE-RULES.md R71), and showed the light half
+of its own colour. Do: when a mirror holds a `light-dark()` of the page inside of ours, a computed
+colour in `oklch()` counts as not known (`hasOwnHalves()` in `src/engine/sheets.ts`, `isHalf()` in
+`src/engine/grounds.ts`). Test: the part `#box` of fixture F13.
+
+**P107. At `DOMContentLoaded` a page can have no colours yet.**
+You see: a dark page is taken for a light one, on every second visit. Why: the parser does not wait
+for a style sheet when no script comes after it. So the document can be read to its end while the
+sheet is on its way. Nothing is painted, and every computed style is the one of a page without
+colours: black on white. Do: judge nothing as long as there was no first contentful paint and a
+`<link>` in use has no `sheet`, and note that the look is owed (`isBare()` and `isDue` in
+`src/engine/start.ts`). Test: "a dark page is not judged before its style sheet is there" in
+`tests/e2e/native.spec.ts`.
+
+**P108. A walk is not the moment in which our colours change.**
+You see: pale buttons stay pale on a page that has become dark, on a second visit or beside a very
+long style sheet. Why: the look at all buttons followed the number of walks. A mirror from the cache
+needs no walk, and the walk of a long sheet begins long before its mirror is there. Do: count the
+mirrors that are written (`work.mirrors`, `src/engine/keep.ts`). Tests: "what an earlier visit has
+written for a sheet comes after the first look" and "a sheet that takes long to walk is there after
+the first look" in `tests/e2e/keep.spec.ts`.
+
+**P109. A computed style lists custom properties too, in an order that is another one on each
+page.** You see: 2 pages with the same styles differ when all their properties are compared one by
+one. Do: compare sets of `name: value` (`everything()` in `tests/e2e/native.spec.ts`).
+
+**P110. For Playwright every page can be seen.**
+You see: `document.hidden` is `false` in a tab behind another one, also when it was opened with
+`active: false`. So what the engine does in a hidden tab (`setTimeout()` in place of a frame) has no
+test.
+
+**P111. The text in a `textarea` has no box.**
+You see: text in a field that lies on a picture is "not measured". Why: a range around its text node
+has no rectangle. Do: take the box of the element (`harness/page.mjs`).
+
+**P112. `seed * 1103515245` does not fit into a number of JavaScript.**
+You see: a test on 20 000 random colours holds, and an even generator finds exceptions. Why: the
+product is larger than 2^53, so its lowest bits are lost, and `& 0x7fffffff` keeps just those. The
+row then repeats itself after 10 466 numbers. Do: `Math.imul(seed, 1103515245)`, as in
+`tests/browser/gate-fuzz.ts`. The old form is still in `tests/unit/color/invariants.test.ts`,
+`tests/browser/colour.spec.ts`, `tests/browser/attributes.spec.ts` and in several scripts of
+`research/spike` (COLOR.md, sections 7 and 8 say what that means for their numbers).

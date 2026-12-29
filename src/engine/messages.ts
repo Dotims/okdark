@@ -38,6 +38,10 @@ export type Status = {
   counts: Counts;
 };
 
+/** The toolbar icon has a mark: okdark is asked for on this page and cannot do all of its work. */
+export const isMarked = ({ mode, degraded, chromeFlag, gaveUp }: Status) =>
+  mode !== 'off' && (degraded || chromeFlag || gaveUp);
+
 /** One cached sheet, docs/RUNTIME.md section 12. `tpl` is packed. The worker sets `at`. */
 export type CacheEntry = { fp: string; tpl: string };
 export type StoredEntry = CacheEntry & { at: number };
@@ -84,6 +88,8 @@ export type Messages = {
     res: void;
   };
   'verdict.put': { req: { t: 'verdict.put'; v: Verdict }; res: void };
+  /** The scripts for the frames of the tab that have none. */
+  'frames.start': { req: { t: 'frames.start' }; res: void };
   'css.fetch': { req: { t: 'css.fetch'; url: string }; res: FetchReply };
   /** `logo`: the page calls it one. `ground`: it is a background. */
   'image.get': {

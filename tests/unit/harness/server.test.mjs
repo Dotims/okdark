@@ -21,7 +21,8 @@ describe('fixture server', () => {
       path.join(root, 'F00-test/headers.json'),
       JSON.stringify({ 'a.css': { 'Access-Control-Allow-Origin': '*' } }),
     );
-    servers = await startServers({ root, ports: [0, 0] });
+    const pages = new Map([['/made/up.html', '<p>made up</p>']]);
+    servers = await startServers({ root, ports: [0, 0], pages });
   });
 
   afterAll(async () => {
@@ -47,6 +48,12 @@ describe('fixture server', () => {
     const res = await fetch(`${servers.a}/F00-test/big.css`);
     expect(res.headers.get('content-type')).toMatch(/^text\/css/);
     expect(await res.text()).toBe('.a{color:blue}.b{color:blue}');
+  });
+
+  it('serves a page that is in no file', async () => {
+    const res = await fetch(`${servers.a}/made/up.html`);
+    expect(res.headers.get('content-type')).toMatch(/^text\/html/);
+    expect(await res.text()).toBe('<p>made up</p>');
   });
 
   it('adds the headers of headers.json to the named file only', async () => {

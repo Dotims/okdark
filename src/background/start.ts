@@ -5,7 +5,7 @@ import { openCache } from './cache-db.ts';
 import { runCommand } from './commands.ts';
 import { fetchCss } from './fetch-css.ts';
 import { getImage, makeImage } from './images.ts';
-import { injectInto } from './inject.ts';
+import { injectInto, injectIntoFrames } from './inject.ts';
 import { answer, type Handlers } from './messages.ts';
 import { changeSettings, readSettings } from './settings.ts';
 import { showStatus } from './status.ts';
@@ -34,6 +34,7 @@ export function start(): void {
     getCache: cache.get,
     putCache: cache.put,
     putVerdict,
+    startFrames: injectIntoFrames,
     fetchCss: (url, origin, incognito) => fetchCss(url, origin, { incognito }),
     getImage,
     makeImage,

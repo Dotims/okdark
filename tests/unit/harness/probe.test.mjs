@@ -21,7 +21,7 @@ describe('the report of the engine', () => {
     const probe = {
       status: { ...status, counts: { ok: 2, failed: 0, asked: 1, rules: 90 } },
       marks: { gate: 12.5, flushed: 30 },
-      work: { walks: 3, rules: 90, renders: 3, edits: 0, ms: 4.2 },
+      work: { walks: 3, rules: 90, renders: 3, edits: 0, ms: 4.2, walkMs: 2.5, drawMs: 1.5 },
     };
     expect(cleanProbe({ t0: 1, ...probe })).toEqual(probe);
   });
