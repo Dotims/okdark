@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
-const forScore = /^(F\d+|--(variants|judge|milestone|run|as|update-baseline)\b)/;
+const forScore = /^(F\d+|--(variants|judge|milestone|run|visits|as|update-baseline)\b)/;
 const scoreArgs = args.filter((arg) => forScore.test(arg));
 const specArgs = args.filter((arg) => !forScore.test(arg));
 

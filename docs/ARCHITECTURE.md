@@ -80,11 +80,11 @@ src/
   engine/        in the page, in a world of its own
   hook/          in the world of the page
   background/    the service worker
-  ui/            React pieces of popup and options page
+  ui/            React pieces of popup and options page, dimmer/ with the logo
 public/          icon/ and icon-off/
 tests/           unit/ (Node), browser/ and gate/ (Playwright pages), e2e/ (the built extension),
                  fixtures/ (test pages)
-harness/         scoring, report, baseline, real sites, tuning, size, live copy
+harness/         scoring, report, baseline, real sites, tuning, size, live copy, toolbar icons
 docs/  research/
 ```
 
