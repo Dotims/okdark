@@ -490,6 +490,9 @@ const rulesPrint = (rules: CSSRuleList): string =>
     return `${selectorText}{${own}${inner}}`;
   });
 
+/** A url() with an address that depends on the folder of the document. */
+const RELATIVE = /url\([\s"']*(?![\s"'/#]|https?:\/\/|data:)/i;
+
 const filesOf = (url: string) => performance.getEntriesByName(url) as PerformanceResourceTiming[];
 
 /** What tells a sheet from others, or null when it is like no other. */
@@ -506,7 +509,7 @@ function idOf(sheet: CSSStyleSheet): Id | null {
     }
     if (!(owner instanceof HTMLStyleElement)) return null;
     const text = owner.textContent;
-    const base = /url\(/i.test(text) ? document.baseURI : '';
+    const base = new URL(RELATIVE.test(text) ? '.' : '/', document.baseURI).href;
     return { key: `s:${hashOf(text)} ${base}`, print: `${rules.length}` };
   } catch {
     // its text is fetched by its address

@@ -158,8 +158,7 @@ function rewrite(
   if (property === 'filter' && !ctx.isFrame) {
     const how: Rewrite = { role: 'bg', mode: 'struct', absolutize };
     const dark = darkFilter(value, (rest) => rewriteValue(rest, how) || 'none');
-    if (dark?.helper) return checked(dark.helper + important, declare(dark.text));
-    if (dark) return checked(declare(dark.text));
+    if (dark) return checked(...dark.helpers.map((one) => one + important), declare(dark.text));
   }
   if (kind === 'struct' || kind === 'image') {
     const as = (role: Role): [string, boolean] => {

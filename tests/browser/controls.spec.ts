@@ -9,7 +9,6 @@ type Probe = {
   kind: 'ink' | 'shape' | 'match';
   mark: Source;
   behind: Source;
-  poor?: true;
 };
 
 const PAGE: Source = ['body', '', 'background-color'];
@@ -99,7 +98,6 @@ const PROBES: Probe[] = [
     kind: 'ink',
     mark: ['#s2', '', 'border-top-color'],
     behind: PAGE,
-    poor: true,
   },
   {
     name: 'spinner arc on its ring',
@@ -201,23 +199,19 @@ const measure = (probes: Probe[]) => {
 const isGood = (kind: Probe['kind'], before: number, after: number) =>
   kind === 'match' ? after <= 1.1 : kind === 'shape' ? after >= 1.25 : after >= Math.min(3, before);
 
-test('23 controls drawn with CSS: 22 acceptable, 1 known poor', async ({ page }) => {
+test('23 controls drawn with CSS are acceptable', async ({ page }) => {
   await page.goto(pageUrl('controls.html'));
   const before = await page.evaluate(measure, PROBES);
   const applied = await applyTo(page, 'controls.html', await engineSource());
   const after = await page.evaluate(measure, PROBES);
 
-  const rows = PROBES.map(({ name, kind, poor }, i) => {
+  const rows = PROBES.map(({ name, kind }, i) => {
     const [was, is] = [before[i]!.contrast, after[i]!.contrast];
     const good = isGood(kind, was, is);
     const text = `${kind.padEnd(5)} ${String(was).padStart(5)} to ${String(is).padStart(5)}  ${good ? 'ok  ' : 'poor'}  ${name}  ${after[i]!.mark}`;
-    return { good, asExpected: good === !poor, text };
+    return { good, text };
   });
-  console.log(`${rows.filter(({ good }) => good).length} of ${rows.length} acceptable`);
-  expect(
-    rows.filter(({ asExpected }) => !asExpected).map(({ text }) => text),
-    'probes with another verdict than the table of research/README.md',
-  ).toEqual([]);
+  expect(rows.filter(({ good }) => !good).map(({ text }) => text)).toEqual([]);
   expect(rows).toHaveLength(23);
   expect(applied.errors).toEqual([]);
 });

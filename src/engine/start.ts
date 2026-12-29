@@ -9,7 +9,7 @@ import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
 import { isKeepingLater, keepAgain, looks } from './keep.ts';
 import { isMarked, type Request, type Status } from './messages.ts';
-import { groundKey, isSurelyLight, look, measure, NATIVE } from './native.ts';
+import { groundKey, isSurelyLight, isTurned, look, measure, NATIVE } from './native.ts';
 import { ownSheet } from './own.ts';
 import { currentMemo, currentRender, hasDarkCanvas, inUse, work } from './sheets.ts';
 import { counts } from './status.ts';
@@ -29,6 +29,8 @@ let verdict: Status['verdict'] = null;
 let ground = '';
 /** The page is left as it is because it is dark by itself. */
 let isNative = false;
+/** It is dark because it turns its light colours around. */
+let isInverse = false;
 let isKnownDark = false;
 
 /** Chrome's own viewers of pictures, films and PDF files are left alone. */
@@ -57,12 +59,13 @@ function topHost(): string {
   return URL.parse(top)?.hostname ?? '';
 }
 
-function apply(native: boolean) {
+function apply(native: boolean, inverse = false) {
   const { mode, params, images } = decision!;
   isNative = native;
+  isInverse = inverse;
   if (chromeFlag || mode === 'off') rest(null);
   else if (mode === 'invert') rest(ownSheet(INVERT));
-  else if (native) rest(ownSheet(NATIVE));
+  else if (native) rest(inverse ? null : ownSheet(NATIVE));
   else smart(params, images);
 }
 
@@ -149,7 +152,8 @@ const check = guard(() => {
   }
   verdict = isClear() ? 'light' : measure();
   const native = verdict === 'dark';
-  if (native !== isNative) apply(native);
+  const inverse = native && isTurned();
+  if (native !== isNative || inverse !== isInverse) apply(native, inverse);
   isDue = isCovering();
   ground = groundKey();
   if (!isTop || isLoading || native === isKnownDark) return;

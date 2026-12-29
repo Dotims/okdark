@@ -10,7 +10,7 @@
     { "sel": "#card", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "sel": "#first", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "sel": "#first", "prop": "color", "is": "rgb(201, 207, 212)" },
-    { "sel": "#first", "prop": "border-top-color", "is": "rgb(46, 49, 51)" },
+    { "sel": "#first", "prop": "border-top-color", "is": "rgb(41, 43, 46)" },
     { "sel": "#street", "prop": "border-top-color", "is": "rgb(12, 122, 74)" },
     { "sel": "#feedback", "prop": "color", "is": "rgb(255, 125, 126)" },
     { "sel": "#gift", "prop": "background-color", "is": "rgb(4, 101, 239)" },
@@ -29,7 +29,7 @@
     { "name": "dot of the radio", "pair": ["#card1", "#card1"], "props": ["svg:fill", "background-color"], "min": 3 },
     { "name": "arrow of the open accordion", "pair": ["#open", "#open"], "pseudo": ["::after", ""], "props": ["svg:stroke", "background-color"], "min": 3 },
     { "name": "close button, background: transparent var(--icon) center no-repeat", "pair": ["#close", "#info"], "props": ["svg:fill", "background-color"], "min": 3 },
-    { "name": "alert border, var(--line) with --line: var(--w) solid var(--c)", "sel": "#info", "prop": "border-top-color", "is": "rgb(0, 58, 68)" },
+    { "name": "alert border, var(--line) with --line: var(--w) solid var(--c)", "sel": "#info", "prop": "border-top-color", "is": "rgb(0, 53, 63)" },
     { "name": "no frame around a floating label, border: var(--w) solid transparent", "sel": ".form-floating > label", "prop": "border-top-color", "is": "same" }
   ]
 }

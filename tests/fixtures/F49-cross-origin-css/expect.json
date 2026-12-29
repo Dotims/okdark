@@ -5,7 +5,7 @@
   "probes": [
     { "name": "sheet of another origin, page", "sel": "body", "prop": "background-color", "is": "rgb(29, 27, 23)" },
     { "name": "white bar", "sel": "#top", "prop": "background-color", "is": "rgb(18, 18, 18)" },
-    { "name": "variable as a line", "sel": "#top", "prop": "border-bottom-color", "is": "rgb(66, 53, 36)" },
+    { "name": "variable as a line", "sel": "#top", "prop": "border-bottom-color", "is": "rgb(63, 50, 34)" },
     { "name": "variable as text", "sel": "#brand", "prop": "color", "is": "rgb(251, 152, 119)" },
     { "name": "variable as a background", "sel": "#hero", "prop": "background-color", "is": "rgb(46, 39, 30)" },
     { "name": "colour beside an image of that origin", "sel": "#tile", "prop": "background-color", "is": "rgb(39, 31, 20)" },

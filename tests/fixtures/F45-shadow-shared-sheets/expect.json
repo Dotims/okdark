@@ -4,10 +4,10 @@
   "thresholds": { "walks": 6 },
   "probes": [
     { "name": "sheet adopted by the document, background", "sel": "#legend", "prop": "background-color", "is": "rgb(43, 38, 47)" },
-    { "name": "sheet adopted by the document, line", "sel": "#total", "prop": "border-top-color", "is": "rgb(58, 49, 63)" },
+    { "name": "sheet adopted by the document, line", "sel": "#total", "prop": "border-top-color", "is": "rgb(54, 45, 59)" },
     { "name": "every seat is dark", "sel": "button", "all": true, "prop": "background-color", "is": "dark" },
     { "name": "sheets assigned, background", "sel": "#b1", "prop": "background-color", "is": "rgb(18, 18, 18)" },
-    { "name": "sheets assigned, line", "sel": "#b1", "prop": "border-top-color", "is": "rgb(60, 53, 66)" },
+    { "name": "sheets assigned, line", "sel": "#b1", "prop": "border-top-color", "is": "rgb(58, 50, 64)" },
     { "name": "sheets assigned, text", "sel": "#b1", "prop": "color", "is": "rgb(206, 186, 221)" },
     { "name": "sheets pushed, text", "sel": "#b0", "prop": "color", "is": "rgb(206, 186, 221)" },
     { "name": "second shared sheet, background", "sel": "#b3", "prop": "background-color", "is": "rgb(44, 39, 46)" },
