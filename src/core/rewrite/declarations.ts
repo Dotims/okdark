@@ -126,6 +126,16 @@ export type BlockContext = {
 
 const NOTHING: string[] = [];
 
+/** Kinds with a value that is one colour. */
+const COLORS = new Set<Kind>(['surface', 'bg', 'fg', 'bd']);
+
+/** One literal colour, for a property without a helper. */
+function plain(property: string, kind: Kind, role: Role, value: string, important: string) {
+  const slot = literalSlot(role, value);
+  if (kind !== 'surface' || role === 'fg') return [`${property}:${slot}${important}`];
+  return maskPair(literalSlot('fg', value), slot, important);
+}
+
 /** The declarations for one declaration of the page, whole or not at all. */
 function rewrite(
   property: string,
@@ -174,14 +184,13 @@ function rewrite(
     );
   }
   const color = role && parseColor(value);
+  const helper = PAINTS.get(property);
+  if (color && !helper) return plain(property, kind, role, value, important);
   if (kind === 'surface' && role !== 'fg') {
     const surface = role ? rewriteColor(value, role) : value;
-    const texts = maskPair(rewriteColor(value, 'fg'), surface, important);
-    return color ? texts : checked(...texts);
+    return checked(...maskPair(rewriteColor(value, 'fg'), surface, important));
   }
-  if (!color) return checked(declare(role ? rewriteColor(value, role) : value));
-  const helper = PAINTS.get(property);
-  if (!helper) return [declare(literalSlot(role, value))];
+  if (!color || !helper) return checked(declare(role ? rewriteColor(value, role) : value));
   const out: string[] = [];
   let text = literalSlot(role, value);
   otherPaints(property, color).forEach(([toggle, other], i) => {
@@ -205,6 +214,10 @@ function rewritten(
   important: string,
   ctx: BlockContext,
 ): string[] {
+  // most colours are a literal, which is written faster than it is looked up
+  if (role && COLORS.has(kind) && parseColor(value) && !PAINTS.has(property)) {
+    return plain(property, kind, role, value, important);
+  }
   const { gate, memo } = ctx;
   // what a custom property becomes depends on what is known about its name
   const how = kind === 'custom' ? (memo.names.get(property) ?? 0) : role;
