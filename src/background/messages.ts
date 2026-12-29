@@ -23,6 +23,7 @@ export type Handlers = {
   makeImage(request: ImageRequest, picture: Picture): Promise<ImageReply>;
   showStatus(tabId: number, status: Status): Promise<void>;
   setSite(host: string, rule: SiteRule | null): Promise<void>;
+  clearData(): Promise<true>;
 };
 
 type Fields = Record<string, unknown>;
@@ -77,8 +78,9 @@ export function answer(
   if (sender.id !== id || !isObject(message)) return;
   const origin = sender.origin ?? 'null';
 
-  if (message.t === 'site.set') {
+  if (message.t === 'site.set' || message.t === 'data.clear') {
     if (origin !== `chrome-extension://${id}`) return;
+    if (message.t === 'data.clear') return handlers.clearData();
     const host = toHost(message.host);
     const rule = toRule(message.rule);
     return host && (rule || message.rule === null) ? handlers.setSite(host, rule) : undefined;

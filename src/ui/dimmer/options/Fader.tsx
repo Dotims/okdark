@@ -32,6 +32,7 @@ export function Fader({ dial, store, settings }: ViewProps & { dial: Dial }) {
           value={value}
           onPointerDown={() => (held.current = true)}
           onPointerUp={() => (held.current = false)}
+          onPointerCancel={() => (held.current = false)}
           onChange={(event) => {
             const next = event.currentTarget.valueAsNumber;
             // in the hand it catches on the line, and that is wider than any step

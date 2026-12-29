@@ -25,7 +25,7 @@ async function send(message: unknown, sender: Sender) {
       return name;
     };
   const names = ['getCache', 'putCache', 'putVerdict', 'fetchCss', 'showStatus', 'setSite'];
-  names.push('getImage', 'makeImage', 'startFrames');
+  names.push('getImage', 'makeImage', 'startFrames', 'clearData');
   const handlers = Object.fromEntries(names.map((name) => [name, note(name)])) as never as Handlers;
   const result = answer(message, sender, ID, handlers);
   return result ? { calls, reply: await result } : null;
@@ -44,17 +44,21 @@ const STATUS = {
 
 describe('who may send', () => {
   const set = { t: 'site.set', host: 'a.com', rule: null };
+  const clear = { t: 'data.clear' };
   const css = { t: 'css.fetch', url: 'https://cdn.example.net/a.css' };
 
   it('nobody but this extension', async () => {
     expect(await send(set, page({ id: 'other' }))).toBeNull();
+    expect(await send(clear, page({ id: 'other' }))).toBeNull();
     expect(await send(css, engine({ id: 'other' }))).toBeNull();
     expect(await send(css, engine({ id: undefined }))).toBeNull();
   });
 
-  it('site.set: only a page of the extension, with or without a tab', async () => {
+  it('site.set and data.clear: only a page of the extension, with or without a tab', async () => {
     expect(await send(set, page())).toMatchObject({ calls: [['setSite', 'a.com', null]] });
     expect(await send(set, page({ tab: { id: 1 } }))).not.toBeNull();
+    expect(await send(clear, page())).toEqual({ calls: [['clearData']], reply: 'clearData' });
+    expect(await send(clear, page({ tab: { id: 1 } }))).not.toBeNull();
     for (const origin of [
       'https://example.com',
       'null',
@@ -64,10 +68,12 @@ describe('who may send', () => {
       `https://${ID}`,
     ]) {
       expect(await send(set, engine({ origin }))).toBeNull();
+      expect(await send(clear, engine({ origin }))).toBeNull();
     }
     // What the message says about its sender counts for nothing.
-    const forged = { ...set, id: ID, origin: `chrome-extension://${ID}`, sender: page() };
-    expect(await send(forged, engine())).toBeNull();
+    const forged = { id: ID, origin: `chrome-extension://${ID}`, sender: page() };
+    expect(await send({ ...set, ...forged }, engine())).toBeNull();
+    expect(await send({ ...clear, ...forged }, engine())).toBeNull();
   });
 
   it('engine messages: only from a tab', async () => {

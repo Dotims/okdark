@@ -61,6 +61,11 @@ async function reload(page: Page) {
 const mode = (page: Page, name: string) =>
   page.getByRole('radiogroup', { name: /^Mode for/ }).getByRole('radio', { name });
 const row = (page: Page, host: string) => page.locator(`li[data-host="${host}"]`);
+/** What a section of the options page says about the key that was pressed in it. */
+const told = (page: Page, section: string) =>
+  page
+    .locator('section', { has: page.getByRole('heading', { name: section }) })
+    .getByRole('status');
 
 /** The grey on the dial of the popup. Two faceplates are there while one runs over the other. */
 const readout = (popup: Page) => popup.locator('.skin:last-child .value');
@@ -779,6 +784,12 @@ test.describe('options', () => {
     // the keys take every step, this one too
     await slider.press('ArrowRight');
     await expect.poll(async () => Number((await stored('params')).S)).toBeGreaterThan(own);
+    // also after a touch that became a scroll of the page
+    await slider.dispatchEvent('pointerdown');
+    await slider.dispatchEvent('pointercancel');
+    await slider.press('ArrowLeft');
+    await slider.press('ArrowLeft');
+    await expect.poll(async () => Number((await stored('params')).S)).toBeLessThan(own);
   });
 
   test('paints the sample page with the maths of the engine', async () => {
@@ -886,7 +897,7 @@ test.describe('options', () => {
 
     await choose(page, 'okdark-settings.json', text);
     await expect.poll(() => kit.stored()).toEqual(mine);
-    await expect(page.getByRole('status')).toContainText('Settings with 2 sites');
+    await expect(told(page, 'Settings')).toContainText('Settings with 2 sites');
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => kit.stored()).toEqual(DEFAULT_SETTINGS);
   });
@@ -905,8 +916,8 @@ test.describe('options', () => {
       buffer: Buffer.from(JSON.stringify(json)),
     });
     await willStore('sites', { 'old.com': { mode: 'invert' }, 'github.com': { mode: 'off' } });
-    await expect(page.getByRole('status')).toContainText('1 site from Dark Reader, 1 skipped');
-    await expect(page.getByRole('status').locator('li')).toContainText('/^x.*/');
+    await expect(told(page, 'Settings')).toContainText('1 site from Dark Reader, 1 skipped');
+    await expect(told(page, 'Settings').locator('li')).toContainText('/^x.*/');
     await page.getByRole('button', { name: 'Undo' }).click();
     await willStore('sites', { 'old.com': { mode: 'invert' } });
   });
@@ -915,10 +926,29 @@ test.describe('options', () => {
     await set({ sites: off('a.com') });
     const page = await kit.options('#general');
     await choose(page, 'a.json', '{ not json');
-    await expect(page.getByRole('status')).toHaveText('That file is not JSON');
+    await expect(told(page, 'Settings')).toHaveText('That file is not JSON');
     await choose(page, 'b.json', '{"v":7}');
-    await expect(page.getByRole('status')).toHaveText('That file holds no settings');
+    await expect(told(page, 'Settings')).toHaveText('That file holds no settings');
     await willStore('sites', off('a.com'));
+  });
+
+  test('says each time that what is kept was deleted, and when it was not', async () => {
+    await set({ sites: off('a.com') });
+    const page = await kit.options('#general');
+    const key = page.getByRole('button', { name: 'Delete what is kept' });
+    const says = told(page, 'Your data');
+    await key.click();
+    await expect(says).toHaveText('Deleted, your settings are as before');
+    await says.locator('.notice').evaluate((notice) => notice.toggleAttribute('data-old'));
+    await key.click();
+    await expect(says.locator('.notice:not([data-old])')).toHaveText(/^Deleted/);
+    expect(await kit.stored()).toEqual({ ...DEFAULT_SETTINGS, sites: off('a.com') });
+
+    await page.evaluate(() => {
+      Object.assign(chrome.runtime, { sendMessage: () => Promise.reject(new Error('no worker')) });
+    });
+    await key.click();
+    await expect(says).toHaveText('It could not be deleted');
   });
 
   test('is operable by keyboard alone, with a visible focus', async () => {
@@ -954,6 +984,7 @@ test.describe('options', () => {
       'Import',
       'Import from Dark Reader',
       'Reset',
+      'Delete what is kept',
     ]);
   });
 
