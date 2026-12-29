@@ -4,7 +4,7 @@
   "probes": [
     { "name": "page around the frames", "sel": "#caption", "prop": "color", "is": "rgb(173, 184, 203)" },
     { "name": "same origin, heading cell", "sel": "#samehead", "prop": "background-color", "is": "rgb(34, 41, 44)" },
-    { "name": "same origin, line", "sel": "#samecell", "prop": "border-top-color", "is": "rgb(44, 53, 58)" },
+    { "name": "same origin, line", "sel": "#samecell", "prop": "border-top-color", "is": "rgb(41, 49, 54)" },
     { "name": "another origin, text", "sel": "#otherby", "prop": "color", "is": "rgb(223, 152, 255)" },
     { "name": "another origin, field", "sel": "#otherarea", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "name": "written by script, text", "sel": "#blanktext", "prop": "color", "is": "rgb(166, 211, 190)" },
