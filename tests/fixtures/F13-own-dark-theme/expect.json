@@ -1,0 +1,53 @@
+{
+  "milestone": "M7",
+  "viewport": { "width": 900, "height": 640 },
+  "cases": {
+    "os-light": {
+      "probes": [
+        { "name": "variable of the theme, background", "sel": "body", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+        { "name": "variable of the theme, text", "sel": "body", "prop": "color", "is": "rgb(197, 207, 220)" },
+        { "name": "bar", "sel": "#top", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+        { "name": "line below the bar", "sel": "#top", "prop": "border-bottom-color", "is": "rgb(47, 50, 54)" },
+        { "name": "current entry of the menu", "sel": "#here", "prop": "background-color", "is": "rgb(35, 38, 42)" },
+        { "name": "field", "sel": "#find", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+        { "name": "placeholder", "sel": "#find", "pseudo": "::placeholder", "prop": "color", "is": "rgb(166, 178, 193)" },
+        { "name": "green button", "sel": "#main", "prop": "background-color", "is": "same" },
+        { "name": "green button, text", "sel": "#main", "prop": "color", "is": "same" },
+        { "name": "plain button", "sel": "#btn", "prop": "background-color", "is": "rgb(30, 31, 33)" },
+        { "name": "light-dark() gives the half for a dark page", "sel": "#mark", "prop": "background-color", "is": "rgb(77, 63, 16)" },
+        { "name": "quote", "sel": "#quote", "prop": "background-color", "is": "rgb(26, 27, 28)" },
+        { "name": "quote, text", "sel": "#quote", "prop": "color", "is": "rgb(177, 191, 210)" },
+        { "name": "table head", "sel": "#th", "prop": "background-color", "is": "rgb(32, 34, 36)" },
+        { "name": "faint row", "sel": "#now", "prop": "background-color", "is": "same" },
+        { "name": "green tag", "sel": "#sure", "prop": "background-color", "is": "rgb(28, 45, 37)" },
+        { "name": "green tag, text", "sel": "#sure", "prop": "color", "is": "rgb(147, 209, 178)" },
+        { "name": "code", "sel": "#log", "prop": "background-color", "is": "rgb(28, 29, 31)" },
+        { "name": "line in a style attribute", "sel": "#tip", "prop": "border-left-color", "is": "rgb(26, 111, 74)" },
+        { "name": "card", "sel": "#card", "prop": "background-color", "is": "rgb(18, 18, 18)" },
+        { "name": "thin box, a line", "sel": "#hr", "prop": "background-color", "is": "rgb(47, 50, 54)" },
+        { "name": "foot, first stop", "sel": "#foot", "prop": "background-image", "at": 0, "is": "rgb(26, 27, 28)" },
+        { "name": "foot, last stop", "sel": "#foot", "prop": "background-image", "at": 1, "is": "rgb(35, 36, 39)" },
+        { "name": "bars of the chart, ink", "sel": "#bar", "prop": "fill", "is": "rgb(104, 179, 255)" },
+        { "name": "axis of the chart, ink", "sel": "#axis", "prop": "stroke", "is": "rgb(157, 169, 183)" }
+      ]
+    },
+    "os-dark": {
+      "scheme": "dark",
+      "thresholds": { "identity": 0.001 },
+      "probes": [
+        { "sel": "body, body *", "all": true, "prop": "background-color", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "background-image", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "color", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "border-top-color", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "border-bottom-color", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "border-left-color", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "box-shadow", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "fill", "is": "same" },
+        { "sel": "body, body *", "all": true, "prop": "stroke", "is": "same" },
+        { "sel": "#find", "pseudo": "::placeholder", "prop": "color", "is": "same" },
+        { "name": "the page is dark by itself", "sel": "body", "prop": "background-color", "is": "rgb(20, 23, 28)" },
+        { "name": "native scheme is the page's own", "sel": "html", "prop": "color-scheme", "is": "same" }
+      ]
+    }
+  }
+}

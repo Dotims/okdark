@@ -10,7 +10,7 @@ import {
   PRESENTED,
   presentedRules,
 } from './attributes.ts';
-import { CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
+import { coverAgain, CURTAIN, hold, needsCurtain, release, startCountdown } from './curtain.ts';
 import { drawingOf, drawingRule, DRAWINGS, TELLING, weightOf } from './drawings.ts';
 import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
@@ -112,6 +112,9 @@ export function* allRoots(): Generator<Root> {
 
 // ---- what is adopted ----
 
+/** The page is shown in its own colours, and gets ours now. A transition would start in light ones. */
+let isTurning = false;
+
 function reconcile(root: Root) {
   const { node } = root;
   const now = Array.from(node.adoptedStyleSheets);
@@ -142,7 +145,7 @@ function reconcile(root: Root) {
   const had = state === 'smart' ? now.filter((sheet) => !isQuiet(sheet)) : now;
   if (list.length !== had.length || list.some((sheet, i) => sheet !== had[i])) {
     const isMore = list.some((sheet) => !now.includes(sheet));
-    if (movesAll && isMore) adoptStill(node, list);
+    if ((movesAll || isTurning) && isMore) adoptStill(node, list);
     else node.adoptedStyleSheets = list;
   }
 }
@@ -428,6 +431,10 @@ const isSheetLink = (owner: Owner): owner is HTMLLinkElement =>
   !!owner.href &&
   !owner.disabled;
 
+/** Does the page use the style sheet of this link, now or when it has arrived? */
+export const isInUse = (link: HTMLLinkElement) =>
+  isSheetLink(link) && matchMedia(link.media || 'all').matches;
+
 const isLoading = (owner: Owner) =>
   owner.isConnected && (owner.sheet ? isImporting(owner.sheet) : isSheetLink(owner));
 
@@ -446,7 +453,7 @@ function fetchForeign(link: HTMLLinkElement) {
   if (!/^http/.test(url.protocol) || url.origin === self.origin || link.crossOrigin !== null)
     return;
   const text = textOf(link.href);
-  if (text.done || !matchMedia(link.media || 'all').matches) return;
+  if (text.done || !isInUse(link)) return;
   hold(link);
   const go = () => {
     release(link);
@@ -557,6 +564,8 @@ export function smart(params: Params, images: boolean) {
     if (document.readyState !== 'loading') imagesLater();
     return;
   }
+  isTurning = state === 'off';
+  if (isTurning) coverAgain();
   state = 'smart';
   extra = null;
   startSheets(params, images, touchAll);
@@ -572,6 +581,7 @@ export function smart(params: Params, images: boolean) {
   for (const root of [...allRoots()]) follow(root);
   startKeeping({ roots: allRoots, adopt: reconcile, done: afterFlush, gate: context.gate });
   flush();
+  isTurning = false;
   startCountdown(() => touch(main));
   if (document.readyState !== 'loading') afterParsing();
   else document.addEventListener('DOMContentLoaded', guard(afterParsing), { once: true });
