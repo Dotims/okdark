@@ -10,6 +10,7 @@ import { makeJudge } from './judge.ts';
 import { type Live, startLive } from './live.ts';
 import { isStopped, mayAsk, tryLoading } from './origins.ts';
 import { ownSheet } from './own.ts';
+import { patch } from './patch.ts';
 import { isPrintOnly } from './surface-index.ts';
 import { parseText, type SheetText, textOf } from './texts.ts';
 import { type Content, mirrorText, startWalk, type Template, type WalkOptions } from './walker.ts';
@@ -37,6 +38,8 @@ export type Entry = {
 
 const SLICE = 40;
 const MAX_IMPORT_DEPTH = 5;
+/** A longer text is not compared rule by rule. */
+const MAX_PATCH = 200_000;
 
 let entries = new WeakMap<CSSStyleSheet, Entry>();
 let byText = new Map<string, Entry>();
@@ -291,8 +294,12 @@ function draw(entry: Entry) {
   entry.state = css ? 'ok' : 'empty';
   entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
   if (!css) entry.mirror = null;
-  else if (entry.mirror) entry.mirror.replaceSync(css);
-  else entry.mirror = ownSheet(css);
+  else if (!entry.mirror) entry.mirror = ownSheet(css);
+  else {
+    const isPatched =
+      css.includes('@layer') && css.length < MAX_PATCH && patch(entry.mirror, ownSheet(css));
+    if (!isPatched) entry.mirror.replaceSync(css);
+  }
 }
 
 function newEntry(sheet: CSSStyleSheet, media: string): Entry {

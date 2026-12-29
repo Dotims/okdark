@@ -32,3 +32,11 @@ export const isAllowed = (address: string): Promise<boolean> =>
 /** Is an element shown, as far as that can be said without a layout of what is skipped? */
 export const isVisible = (element: Element, more: CheckVisibilityOptions = {}) =>
   element.checkVisibility({ contentVisibilityAuto: true, ...more });
+
+/** Is an element in a part of the page that `content-visibility` skips? It may not be asked then. */
+export function isSkipped(element: Element): boolean {
+  let at: Element | null = element;
+  while (at && !isVisible(at))
+    at = at.parentElement ?? (at.getRootNode() as ShadowRoot).host ?? null;
+  return !!at && at !== element && getComputedStyle(at).contentVisibility !== 'visible';
+}

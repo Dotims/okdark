@@ -51,7 +51,10 @@ export function setLayer(list: RuleList, layer: string) {
   list.layer = layer;
 }
 
-/** The sheet of a list with all its rules, or null when there is none. */
+/**
+ * The sheet of a list with all its rules, or null when there is none. One with a cascade layer is
+ * there without rules too: adding it later would lay out all text again.
+ */
 export function sheetOf(list: RuleList): CSSStyleSheet | null {
   const render = currentRender();
   const isStale = list.version !== currentVersion();
@@ -60,7 +63,7 @@ export function sheetOf(list: RuleList): CSSStyleSheet | null {
     list.fresh = [...list.rules.values()].filter(Boolean);
   }
   const { sheet, fresh, layer } = list;
-  if (fresh.length || (isStale && sheet)) {
+  if (fresh.length || (isStale && sheet) || (layer && !sheet)) {
     const text = () => render(layer ? `@layer ${layer}{${fresh.join('\n')}}` : fresh.join('\n'));
     if (!sheet) list.sheet = ownSheet(text());
     else if (isStale) sheet.replaceSync(text());

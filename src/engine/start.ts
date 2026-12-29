@@ -2,7 +2,7 @@ import { decide, type Decision } from '../core/settings/decide.ts';
 import { DEFAULT_SETTINGS, type Verdicts } from '../core/settings/schema.ts';
 import { isCovering } from './curtain.ts';
 import { marks, onFlush, rest, smart, start } from './engine.ts';
-import { errors, guard, spent } from './guard.ts';
+import { errors, fail, guard, spent } from './guard.ts';
 import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
 import type { Request, Status } from './messages.ts';
@@ -30,7 +30,10 @@ let isKnownDark = false;
 /** Chrome's own viewers of pictures, films and PDF files are left alone. */
 const isPicture = () => /^(?:image|video|audio)\/|\/pdf$/.test(document.contentType);
 
-/** Chrome's "Auto Dark Mode for Web Contents" paints pages dark by itself. */
+/**
+ * Chrome's "Auto Dark Mode for Web Contents" paints pages dark by itself. Asked by the top frame
+ * for all: in a frame inside, a question about style has the whole page laid out first.
+ */
 function hasChromeFlag(): boolean {
   const root = document.documentElement;
   if (!root) return false;
@@ -60,8 +63,10 @@ function apply(native: boolean) {
 }
 
 async function readSettings() {
-  const stored = await chrome.storage.local.get(['settings', 'verdicts']);
+  const stored = await chrome.storage.local.get(['settings', 'verdicts', 'chromeFlag']);
   if (__PROBE__) marks.gate ??= performance.now();
+  if (!isTop) chromeFlag = !!stored.chromeFlag;
+  else if (!!stored.chromeFlag !== chromeFlag) chrome.storage.local.set({ chromeFlag }).catch(fail);
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings as object) };
   // a stored verdict speaks for the page of the top frame, a frame inside looks for itself
   const verdicts = (isTop ? (stored.verdicts ?? {}) : {}) as Verdicts;
@@ -209,7 +214,7 @@ export function run() {
   });
 
   if (__PROBE__) marks.start = performance.now();
-  chromeFlag = hasChromeFlag();
+  chromeFlag = isTop && hasChromeFlag();
   onFlush(() => {
     if (verdict === null) check();
     report();

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { engineSettled } from '../../harness/capture.mjs';
 import { launchWithExtension } from '../../harness/extension.mjs';
+import { literalOut, PRESETS } from '../../src/core/color/roles.ts';
 import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
 
 // What the extension asks for (docs/ARCHITECTURE.md section 8): nothing that the policy of a page
@@ -45,6 +46,9 @@ const SHEETS: Record<string, (host: string) => string> = {
   '/nested.css': () =>
     `@import url(${at('third.test', 'import.css')}); @import url(slow.css); h2 { color: #333 }`,
   '/slow.css': () => 'h1 { color: #333 }',
+  // the browser does not tell what a shorthand with var() in it was: the text is read again for it
+  '/open.css': () =>
+    `h1 { --x: #fedcba; background: var(--x) none; background-size: auto } p { background: url(${GROUND}/badge.png) }`,
 };
 
 const PAGES: Record<string, (host: string) => string> = {
@@ -56,6 +60,14 @@ const PAGES: Record<string, (host: string) => string> = {
     `<!doctype html><title>t</title><link rel="stylesheet" href="${at('other.test', 'nested.css')}"><h1>Title</h1><h2>Title</h2><p>Text</p>`,
   '/both': (host) =>
     `<img src="${at('third.test', `${INK}/badge.png`)}" alt="">${PAGES['/nested']!(host)}`,
+  '/open': () =>
+    `<!doctype html><title>t</title><link rel="stylesheet" crossorigin href="${at('other.test', 'open.css')}"><h1>Title</h1><p>Text</p>`,
+  // the icon that is in sight is turned by a filter, and the same rule has an element far below
+  '/far': () => `<!doctype html><title>t</title><style>
+  .icon { width: 120px; height: 40px; background: url(${at('other.test', `${INK}/wordmark.png`)}) }
+  .far { margin-top: 5000px; content-visibility: auto; contain-intrinsic-size: 100px }
+  .far .icon { list-style-image: url(${at('evil.test', `${INK}/badge.png`)}) }
+  </style><img src="${at('other.test', `${INK}/badge.png`)}" alt=""><div class="icon"></div><div class="far"><div class="icon"></div></div>`,
   '/gone': () =>
     `<!doctype html><title>t</title><link rel="stylesheet" href="http://other.test:9/a.css"><link rel="stylesheet" href="${at('other.test', 'gone.css')}"><h1>Title</h1>`,
 };
@@ -82,6 +94,10 @@ test.beforeAll(async () => {
       if (url.pathname === '/stopped') {
         Object.assign(headers, { 'content-security-policy': policy });
       }
+      if (url.pathname === '/far') {
+        const only = `img-src ${at('other.test')}`;
+        Object.assign(headers, { 'content-security-policy': only });
+      }
       return void res.writeHead(200, headers).end(page(url.hostname));
     }
     if (url.pathname === '/favicon.ico') return void res.writeHead(204).end();
@@ -89,7 +105,8 @@ test.beforeAll(async () => {
     requests.push({ host: url.hostname, path: url.pathname, byPage, at: performance.now() });
     const sheet = SHEETS[url.pathname];
     if (sheet) {
-      res.writeHead(200, { 'content-type': 'text/css' });
+      const open = url.pathname === '/open.css' ? { 'access-control-allow-origin': '*' } : {};
+      res.writeHead(200, { 'content-type': 'text/css', ...open });
       return void setTimeout(
         () => res.end(sheet(url.hostname)),
         url.pathname === '/slow.css' ? 300 : 0,
@@ -191,4 +208,22 @@ test('what such a sheet imports is read when the browser has loaded something fr
 test('a sheet that the browser could not load is no failure of ours', async () => {
   const page = await visit('six.test', 'gone');
   expect((await engineSettled(page))!.status.counts).toMatchObject({ failed: 0, pending: 0 });
+});
+
+test('a sheet with readable rules opens its site too', async () => {
+  const page = await visit('eight.test', 'open');
+  const surface = () =>
+    page.evaluate(() => getComputedStyle(document.querySelector('h1')!).backgroundColor);
+  await expect.poll(surface).toBe(literalOut('#fedcba', 'bg', PRESETS.default));
+  const badge = ({ path, byPage }: Seen) => path.endsWith('/badge.png') && !byPage;
+  await expect.poll(() => from('other.test').filter(badge).length).toBe(1);
+});
+
+test('what the browser has not laid out yet is not loaded for the extension', async () => {
+  const page = await visit('nine.test', 'far');
+  const filter = () =>
+    page.evaluate(() => getComputedStyle(document.querySelector('.icon')!).filter);
+  await expect.poll(filter).toContain('invert');
+  await page.waitForTimeout(500);
+  expect(from('evil.test')).toEqual([]);
 });

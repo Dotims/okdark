@@ -11,7 +11,7 @@ import { hasLoaded, mayAsk, onOrigin } from './origins.ts';
 import { ownSheet } from './own.ts';
 import { addRule, dropRule } from './rule-list.ts';
 import { entryOf, MAX_ADDRESS, pictureName, tokens, work } from './sheets.ts';
-import { freshStyle, isAllowed, isVisible } from './style.ts';
+import { freshStyle, isAllowed, isSkipped, isVisible } from './style.ts';
 import { send } from './texts.ts';
 
 // The page's own pictures on a dark ground (docs/RUNTIME.md section 15). The worker says what a
@@ -429,7 +429,9 @@ const TURNED_NOW = / ?invert\(0\.93\) hue-rotate\(180deg\)$/;
  * they show more than its picture.
  */
 function filtersOf(rule: Rule): Set<string> | false | null {
-  const elements = elementsOf(rule).slice(0, 50);
+  const elements = elementsOf(rule)
+    .slice(0, 50)
+    .filter((one) => !isSkipped(one));
   if (!elements.length) return null;
   const parts = new Set(rule.selector.match(PSEUDO));
   const [part = null] = parts;

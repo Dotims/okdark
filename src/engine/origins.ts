@@ -68,7 +68,9 @@ export const untilKnown = (address: string): Promise<boolean> =>
  * page has the file.
  */
 export async function tryLoading(address: string): Promise<boolean> {
-  if (!noteReports() || isStopped(address)) return false;
+  // the report on this file can be among those that the browser has forgotten
+  if (!noteReports()) hasFailed(address);
+  if (isStopped(address)) return false;
   try {
     await fetch(address, { mode: 'no-cors', credentials: 'include', cache: 'force-cache' });
     hasLoaded(address);

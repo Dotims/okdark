@@ -463,6 +463,7 @@ function heard(element: EventTarget | null, isLoaded: boolean) {
   const isLink = element instanceof HTMLLinkElement;
   if (!isLink && !isStyle(element as Node)) return;
   const owner = element as Owner;
+  if (isLink && isLoaded) hasLoaded(element.href);
   const urls = owner.sheet ? hiddenIn(owner.sheet) : isLink ? [element.href] : [];
   const isGone = (isThere: boolean) => {
     if (isThere) return;
