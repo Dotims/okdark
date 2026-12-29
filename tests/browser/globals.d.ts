@@ -39,6 +39,19 @@ interface Window {
     steps: number,
     isBroken?: boolean,
   ): { steps: number; rewritten: number; walked: number; rules: number; wrong: string[] };
+  /**
+   * inject-recover.ts: a walk that gets the source text only after its first round (`first`,
+   * `after`), and a new walk that has it from the start (`whole`). The lists: the count of each.
+   * `again`: so many rules were walked a second time.
+   */
+  __dmRecover(css: string): {
+    first: string;
+    after: string;
+    whole: string;
+    lost: number[];
+    rules: number[];
+    again: number;
+  };
   /** inject-patch.ts */
   __dmPatch: typeof import('../../src/engine/patch.ts').patch;
   /** patch.spec.ts: one sheet made equal to another. `fresh`: the rules that were put in for it. */

@@ -118,10 +118,11 @@ export type BlockContext = {
   /** The block of a style="" attribute. */
   isInline?: boolean;
   /**
-   * Filled with every custom property that is declared, and the level up to which what is written
-   * for it has resets. When the document knows a higher one by now it would be another text.
+   * Told of every custom property that is declared, with the level up to which what is written for
+   * it has resets. When the document knows a higher one by now it would be another text. `before`:
+   * the level that was known until then.
    */
-  levels?: Map<string, Level> | undefined;
+  declared?: ((name: string, level: Level, before: Level) => void) | undefined;
   /** Shorthands of a rule that only the source text still knows (R25). */
   lost?: ((owner: StyleOwner) => LostEntry[]) | undefined;
 };
@@ -326,11 +327,9 @@ export function mirrorBlock(style: StyleBlock, ctx: BlockContext, owner?: StyleO
       if (mask?.isInk) role = 'fg';
       else if (has & SIZE && facts().thin) role = lineRole(value, facts(), true);
     }
+    const before = kind === 'custom' ? (ctx.memo.names.get(property) ?? 0) : 0;
     out.push(...rewritten(property, kind, role, value, important, ctx));
-    if (kind === 'custom' && ctx.levels) {
-      const level = ctx.memo.names.get(property) ?? 0;
-      if (level < (ctx.levels.get(property) ?? 3)) ctx.levels.set(property, level);
-    }
+    if (kind === 'custom') ctx.declared?.(property, ctx.memo.names.get(property) ?? 0, before);
   }
 
   // a longhand that no shorthand explains may only be known from the source text
