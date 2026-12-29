@@ -27,6 +27,7 @@ redesign it. If something in the plan is wrong, follow "When the plan is wrong" 
 | `docs/TESTING.md`       | test layers, fixtures, metrics, thresholds, machine rules                     |
 | `docs/PITFALLS.md`      | traps already hit, with the fix (ids P1 to P122)                              |
 | `docs/DECISIONS.md`     | why things are the way they are, with measurements (ids D1 to D65)            |
+| `docs/STORE.md`         | texts for the Chrome Web Store: listing, permissions, privacy policy          |
 | `docs/milestones/`      | M0 to M9: tasks and acceptance checks                                         |
 | `research/`             | the spike: reference engine, experiments, evidence. Read-only history         |
 
