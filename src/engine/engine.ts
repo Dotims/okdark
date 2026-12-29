@@ -16,12 +16,14 @@ import { real } from './form.ts';
 import { errors, fail, guard, onGiveUp } from './guard.ts';
 import {
   backgroundsLater,
+  elementsCame,
   imageLoaded,
   imagesIn,
-  settle,
+  pictureSheet,
   startImages,
   stopImages,
 } from './images.ts';
+import { hasLoaded, onPolicy, tryLoading } from './origins.ts';
 import { isOurs, ownSheet } from './own.ts';
 import {
   addRule,
@@ -39,7 +41,9 @@ import {
   edited,
   entryOf,
   firstLayer,
+  forget,
   forgetPartial,
+  hiddenIn,
   inUse,
   isImporting,
   mirrorOf,
@@ -65,7 +69,7 @@ export type Root = {
 };
 
 /** waiting: the settings are not known yet. */
-type State = 'waiting' | 'smart' | 'off';
+export type State = 'waiting' | 'smart' | 'off';
 
 let state: State = 'waiting';
 /** One more sheet for the document: the one of invert mode, or of a site that is dark by itself. */
@@ -118,10 +122,8 @@ function reconcile(root: Root) {
     next.push(sheetOf(root.attributes), ...mirrors, sheetOf(root.inline), sheetOf(root.images));
   }
   if (root === main) {
-    next.push(extra);
-    if (state !== 'off' && needsCurtain(state === 'waiting')) {
-      next.push((curtain ??= ownSheet(CURTAIN)));
-    }
+    next.push(pictureSheet(), extra);
+    if (needsCurtain(state)) next.push((curtain ??= ownSheet(CURTAIN)));
   }
   const list = next.filter((sheet) => sheet !== null);
   if (list.length !== now.length || list.some((sheet, i) => sheet !== now[i])) {
@@ -147,7 +149,6 @@ const flush = guard(() => {
   const list = [...dirty];
   dirty.clear();
   for (const root of list) reconcile(root);
-  settle();
   backgroundsLater();
   mark('flushed');
   afterFlush();
@@ -212,6 +213,7 @@ function onMutations(records: MutationRecord[]) {
     if (root) scan(element, root);
   }
   addDrawings();
+  if (added.size) elementsCame();
   for (const root of targets) if (root.node.styleSheets.length !== root.sheets) touch(root);
   if (isQueued) flush();
 }
@@ -452,8 +454,33 @@ const lookAtLoading = guard(() => {
   if (isLooping) requestAnimationFrame(lookAtLoading);
 });
 
-const onLoad = guard(({ target, type }: Event) => {
-  if (target instanceof HTMLImageElement && type === 'load') imageLoaded(target);
+/** The browser says that an element has got its file, or that something of it was not loaded. */
+function heard(element: EventTarget | null, isLoaded: boolean) {
+  if (element instanceof HTMLImageElement || element instanceof HTMLScriptElement) {
+    if (isLoaded) hasLoaded(element instanceof HTMLImageElement ? element.currentSrc : element.src);
+    return;
+  }
+  const isLink = element instanceof HTMLLinkElement;
+  if (!isLink && !isStyle(element as Node)) return;
+  const owner = element as Owner;
+  if (isLink && isLoaded) hasLoaded(element.href);
+  const urls = owner.sheet ? hiddenIn(owner.sheet) : isLink ? [element.href] : [];
+  const isGone = (isThere: boolean) => {
+    if (isThere) return;
+    if (owner.sheet) forget(owner.sheet);
+    arrived(owner);
+  };
+  for (const url of urls) {
+    if (isLoaded) hasLoaded(url);
+    // one of them failed: the event does not say which
+    else if (url) tryLoading(url).then(isGone).catch(fail);
+  }
+}
+
+const onLoad = guard(({ target, type, isTrusted }: Event) => {
+  const isLoaded = type === 'load';
+  if (isTrusted) heard(target, isLoaded);
+  if (target instanceof HTMLImageElement && isLoaded) imageLoaded(target);
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
   loading.delete(target as Owner);
   arrived(target as Owner);
@@ -484,6 +511,8 @@ function listen(node: Document | ShadowRoot) {
   }
   node.addEventListener('load', onLoad, true);
   node.addEventListener('error', onLoad, true);
+  // it bubbles, out of every shadow root
+  if (node === document) node.addEventListener('securitypolicyviolation', onPolicy);
 }
 
 // ---- states ----
@@ -501,7 +530,7 @@ export function smart(params: Params, images: boolean) {
   withImages = images;
   if (state === 'smart') {
     if (!images) forgetImages();
-    setParams(params);
+    setParams(params, images);
     context = { ...context!, render: currentRender() };
     touchAll();
     if (document.readyState !== 'loading') imagesLater();
@@ -509,7 +538,7 @@ export function smart(params: Params, images: boolean) {
   }
   state = 'smart';
   extra = null;
-  startSheets(params, touchAll);
+  startSheets(params, images, touchAll);
   base ??= ownSheet(BASE);
   context = {
     gate: makeGate(currentJudge()),
@@ -536,7 +565,8 @@ function imagesLater() {
   const begin = guard(() => {
     if (state !== 'smart') return;
     if (withImages) {
-      startImages({ roots: allRoots, rootOf, touch, done: afterFlush, gate: context!.gate });
+      const show = () => touch(main);
+      startImages({ roots: allRoots, rootOf, touch, show, done: afterFlush, gate: context!.gate });
       backgroundsLater();
     }
     mark('images');

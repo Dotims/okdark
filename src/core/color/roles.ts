@@ -52,6 +52,29 @@ export const FAINT = 0.305;
 /** Lifts the ceiling of a faint colour out of the way. */
 export const faintness = (alpha: number) => Math.max(0, 1000 * (FAINT - alpha));
 
+/** A line over the lightness of the source: `white` for white, `rise` more for black. */
+type Line = { white: number; rise: number };
+const at = ({ white, rise }: Line, L: number) => white + rise * (1 - L);
+
+/**
+ * How dark a pale grey may get: as far as the lower one of two lines. Right below white it keeps
+ * the step in contrast that it had beside white, from there on it goes to the grey that stays.
+ */
+export function greysOf({ A, K }: Params): [pale: Line, middle: Line] {
+  // luminance as WCAG counts it: the cube of the lightness, and 0.05 more
+  const ground = A ** 3 + 0.05;
+  const stays = (DEFAULTS.A + K) / (1 + K);
+  const pale = Math.cbrt((1.05 * ground) / (0.9 ** 3 + 0.05) - 0.05);
+  const rise = Math.max(0, stays - pale) / (0.9 - stays);
+  return [
+    { white: A, rise: ground / (1.05 * Math.max(A, 0.08) ** 2) },
+    { white: stays - rise * (1 - stays), rise },
+  ];
+}
+
+/** A ground darker than the default one is for what is about white. Other colours do not follow it. */
+export const glow = ({ A }: Params) => Math.max(0, DEFAULTS.A - A);
+
 /** The role formulas of docs/COLOR.md section 4. Hue and alpha never change. */
 export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch {
   if (role === 'fg') {
@@ -60,8 +83,10 @@ export function transform(role: Role, [L, C, h]: Lch, P: Params, alpha = 1): Lch
     return [Math.max(L, low), Math.min(C, P.FC + P.FU * above), h];
   }
   const faint = faintness(alpha);
-  const top = P.A + P.K * (1 - L) + P.M * C + faint;
-  const cut = Math.min(1 - P.BC, Math.max(0, L - top));
+  const line = P.A + P.K * (1 - L) + P.M * C + glow(P) * Math.min(1, 10 * C + 5 * (1 - L)) + faint;
+  const [pale, middle] = greysOf(P);
+  const top = Math.max(line, Math.min(at(pale, L), at(middle, L)));
+  const cut = Math.min(1 - P.BC, Math.max(0, L - line));
   if (role === 'bg') return [Math.min(L, top), C * (1 - cut), h];
   const inverted = P.B0 - P.B1 * L;
   const vivid = Math.min(1, C * P.BW + faint);

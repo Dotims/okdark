@@ -33,18 +33,27 @@ export async function launchBrowser({ args = [], ...options } = {}) {
   };
 }
 
-/** The arguments that load one unpacked extension and no other. */
-export const loadArgs = (extension) => [
-  `--disable-extensions-except=${extension}`,
-  `--load-extension=${extension}`,
+/** The arguments that load these unpacked extensions and no other. */
+export const loadArgs = (...extensions) => [
+  `--disable-extensions-except=${extensions}`,
+  `--load-extension=${extensions}`,
 ];
 
-/** For an extension with a service worker, which gives its id. */
-export async function launchWithExtension({ extension = EXTENSION, args = [], ...options } = {}) {
+/**
+ * For an extension with a service worker, which gives its id. `others`: folders of extensions
+ * without one that run beside it.
+ */
+export async function launchWithExtension({
+  extension = EXTENSION,
+  others = [],
+  args = [],
+  ...options
+} = {}) {
   if (!fs.existsSync(path.join(extension, 'manifest.json'))) {
     throw new Error(`no built extension in ${extension}`);
   }
-  const browser = await launchBrowser({ args: [...loadArgs(extension), ...args], ...options });
+  const all = loadArgs(extension, ...others);
+  const browser = await launchBrowser({ args: [...all, ...args], ...options });
   const worker =
     browser.context.serviceWorkers()[0] ?? (await browser.context.waitForEvent('serviceworker'));
   return { ...browser, worker, id: new URL(worker.url()).host };

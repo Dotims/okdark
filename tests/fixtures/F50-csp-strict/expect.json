@@ -2,15 +2,15 @@
   "milestone": "M3",
   "viewport": { "width": 900, "height": 540 },
   "probes": [
-    { "sel": "body", "prop": "background-color", "is": "rgb(21, 23, 24)" },
+    { "sel": "body", "prop": "background-color", "is": "rgb(28, 30, 31)" },
     { "sel": "body", "prop": "color", "is": "rgb(189, 208, 220)" },
     { "name": "dark bar", "sel": "#bar", "prop": "background-color", "is": "same" },
     { "sel": "#acc", "prop": "background-color", "is": "rgb(18, 18, 18)" },
     { "sel": "#acc", "prop": "border-top-color", "is": "rgb(46, 51, 54)" },
     { "name": "brand colour as text", "sel": "#sum", "prop": "color", "is": "rgb(143, 203, 234)" },
     { "name": "brand colour as a button", "sel": "#pay", "prop": "background-color", "is": "same" },
-    { "sel": "#th", "prop": "background-color", "is": "rgb(24, 28, 30)" },
-    { "name": "row written by the page", "sel": ".fresh td", "all": true, "prop": "background-color", "is": "rgb(30, 26, 8)" },
+    { "sel": "#th", "prop": "background-color", "is": "rgb(36, 40, 43)" },
+    { "name": "row written by the page", "sel": ".fresh td", "all": true, "prop": "background-color", "is": "rgb(32, 27, 9)" },
     { "sel": "#to", "pseudo": "::placeholder", "prop": "color", "is": "rgb(162, 179, 191)" }
   ]
 }

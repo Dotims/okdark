@@ -4,14 +4,14 @@
     "base": {
       "viewport": { "width": 900, "height": 360 },
       "probes": [
-        { "name": "link below the base address", "sel": "body", "prop": "background-color", "is": "rgb(21, 21, 17)" },
+        { "name": "link below the base address", "sel": "body", "prop": "background-color", "is": "rgb(23, 23, 19)" },
         { "name": "image in a style element, address", "sel": "#tile", "prop": "background-image", "is": "same" },
-        { "name": "image in a style element, colour", "sel": "#tile", "prop": "background-color", "is": "rgb(30, 25, 10)" },
+        { "name": "image in a style element, colour", "sel": "#tile", "prop": "background-color", "is": "rgb(32, 27, 12)" },
         { "name": "red dot of the badge is painted", "sel": "#badge", "prop": "pixel", "point": [0.085, 0.5], "is": "same" },
-        { "name": "written style, background", "sel": "#written", "prop": "background-color", "is": "rgb(23, 28, 35)" },
+        { "name": "written style, background", "sel": "#written", "prop": "background-color", "is": "rgb(33, 39, 46)" },
         { "name": "written style, line", "sel": "#written", "prop": "border-left-color", "is": "rgb(51, 88, 142)" },
-        { "name": "written link", "sel": "#note", "prop": "background-color", "is": "rgb(22, 29, 22)" },
-        { "name": "written in the body", "sel": "#last", "prop": "background-color", "is": "rgb(33, 26, 36)" },
+        { "name": "written link", "sel": "#note", "prop": "background-color", "is": "rgb(31, 39, 31)" },
+        { "name": "written in the body", "sel": "#last", "prop": "background-color", "is": "rgb(44, 37, 47)" },
         { "name": "written in the body, text", "sel": "#last", "prop": "color", "is": "rgb(225, 175, 255)" }
       ]
     },
@@ -19,11 +19,11 @@
       "url": "/F57-base-and-write/open.html",
       "viewport": { "width": 900, "height": 300 },
       "probes": [
-        { "name": "new document, page", "sel": "body", "prop": "background-color", "is": "rgb(20, 21, 22)" },
+        { "name": "new document, page", "sel": "body", "prop": "background-color", "is": "rgb(24, 25, 26)" },
         { "name": "new document, heading", "sel": "#title", "prop": "color", "is": "rgb(143, 201, 240)" },
-        { "name": "new document, table head", "sel": "#th", "prop": "background-color", "is": "rgb(22, 31, 36)" },
+        { "name": "new document, table head", "sel": "#th", "prop": "background-color", "is": "rgb(33, 42, 47)" },
         { "name": "new document, line", "sel": "#td", "prop": "border-top-color", "is": "rgb(42, 55, 62)" },
-        { "name": "style added to the new document, background", "sel": "#late", "prop": "background-color", "is": "rgb(33, 26, 11)" },
+        { "name": "style added to the new document, background", "sel": "#late", "prop": "background-color", "is": "rgb(37, 30, 15)" },
         { "name": "style added to the new document, text", "sel": "#late", "prop": "color", "is": "rgb(227, 182, 126)" }
       ]
     }

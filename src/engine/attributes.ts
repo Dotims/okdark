@@ -7,7 +7,7 @@ import {
   declarationsFor,
   mirrorBlock,
 } from '../core/rewrite/declarations.ts';
-import { FILTER_HELPERS } from '../core/rewrite/filters.ts';
+import { FILTER_HELPERS, OWN_FILTER } from '../core/rewrite/filters.ts';
 import { MASK_HELPERS } from '../core/rewrite/masks.ts';
 import { HELPERS, PAINTS } from '../core/rewrite/paints.ts';
 import { cssString, isColorToken, isVarToken } from '../core/rewrite/tokens.ts';
@@ -18,7 +18,7 @@ export const BASE = `:root{color-scheme:dark!important}
 ${['--dm--clip', '--dm--g', BLEND, ...FILTER_HELPERS, ...MASK_HELPERS, ...HELPERS].map((name) => `@property ${name}{syntax:'*';inherits:false}`).join('\n')}
 :where(:root){fill:currentColor}
 :where(img){${BLEND}:normal}
-:where(img,video,canvas){${FILTER_HELPERS[0]}:}`;
+:where(img,video,canvas){${OWN_FILTER}:}`;
 
 /** A longer text is known by its start and its end, and what is longer in it stays as it is. */
 const MAX_STYLE = 2000;

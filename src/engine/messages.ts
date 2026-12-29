@@ -52,15 +52,23 @@ export type CacheRecord = {
 export type FetchReply =
   { ok: true; text: string; finalUrl: string } | { ok: false; reason: string };
 
+/**
+ * What can be done to the page's own picture: a filter can have dark and light change places, and a
+ * picture that covers what is behind it can be made darker.
+ */
+export type Own = { turns: boolean; dims: boolean };
+
 /** What a document should show instead of a picture, docs/RUNTIME.md section 15. */
 export type ImageReply =
   /** It stays. `light`: how light its light parts are, 0 for a picture that is not light. */
   | { as: 'same'; light: number }
   /** A bitmap in base64, with its width in pixels. */
-  | { as: 'png'; data: string; width: number }
-  | { as: 'svg'; text: string }
-  /** The file is an SVG: only a document can draw it. */
-  | { as: 'source'; svg: string }
+  | ({ as: 'png'; data: string; width: number } & Own)
+  | ({ as: 'svg'; text: string } & Own)
+  /** The page may not read the file, so it gets no copy of it. */
+  | ({ as: 'own' } & Own)
+  /** The file is an SVG: only a document can draw it. `open`: the page may read it. */
+  | { as: 'source'; svg: string; open: boolean }
   /** The document has to send the file: it may read it, the worker may not. */
   | { as: 'ask' };
 
@@ -82,13 +90,14 @@ export type Messages = {
     req: { t: 'image.get'; url: string; logo: boolean; ground: boolean };
     res: ImageReply;
   };
-  /** `data`: the file in base64, or a drawing of `svg`. */
+  /** `data`: the file in base64, or a drawing of `svg`. `open`: the page may read the file. */
   'image.make': {
     req: {
       t: 'image.make';
       url: string;
       logo: boolean;
       ground: boolean;
+      open: boolean;
       data: string;
       svg?: string;
     };

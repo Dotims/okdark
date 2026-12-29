@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { PRESETS } from '../../src/core/color/roles.ts';
 import { engineSource, pageUrl } from './engine.ts';
 
 // prettier-ignore
@@ -46,6 +47,46 @@ test('the CSS forms equal the JavaScript transform on 1509 colours', async ({ pa
     expect(by, `${role} ${at}`).toBeLessThanOrEqual(1);
   }
 });
+
+for (const [name, params] of Object.entries(PRESETS)) {
+  test(`the CSS forms equal the JavaScript transform on pale colours, ${name}`, async ({
+    page,
+  }) => {
+    await page.goto(pageUrl('fuzz.html'));
+    await page.evaluate((params) => void (window.__dmParamOverride = params), params);
+    await page.evaluate(await engineSource());
+    const wrong = await page.evaluate(() => {
+      const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const probe = document.body.appendChild(document.createElement('div'));
+      const bytes = (color: string) => {
+        probe.style.backgroundColor = '';
+        probe.style.backgroundColor = color;
+        cx.fillStyle = getComputedStyle(probe).backgroundColor;
+        cx.fillRect(0, 0, 1, 1);
+        return [...cx.getImageData(0, 0, 1, 1).data];
+      };
+      const wrong: string[] = [];
+      for (let v = 255; v > 120; v--) {
+        for (const color of [
+          [v, v, v],
+          [v, v, v - 9],
+          [v - 40, v - 15, v],
+          [v, v - 60, v - 90],
+        ]) {
+          for (const role of ['bg', 'bd'] as const) {
+            const text = `rgb(${color.join(', ')})`;
+            const [js, css] = [window.__dmLiteral(text, role)!, window.__dmRCS[role](text)];
+            const [x, y] = [bytes(js), bytes(css)];
+            if (x.some((v, i) => Math.abs(v - y[i]!) > 1))
+              wrong.push(`${text} ${role}: ${x}, ${y}`);
+          }
+        }
+      }
+      return wrong;
+    });
+    expect(wrong).toEqual([]);
+  });
+}
 
 test('the CSS forms equal the JavaScript transform on see-through colours', async ({ page }) => {
   const { cases, worst } = await page.evaluate(() => {

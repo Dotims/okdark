@@ -77,7 +77,7 @@ describe('who may send', () => {
       { t: 'verdict.put', v: 'dark' },
       { t: 'status', status: STATUS },
       { t: 'image.get', url: '', logo: false, ground: false },
-      { t: 'image.make', url: '', logo: false, ground: false, data: '' },
+      { t: 'image.make', url: '', logo: false, ground: false, open: true, data: '' },
     ];
     for (const message of messages) {
       expect(await send(message, engine()), message.t).not.toBeNull();
@@ -124,7 +124,8 @@ describe('unknown shapes', () => {
     },
   );
 
-  const picture = { url: 'https://a.com/a.png', logo: false, ground: true, data: 'AAAA' };
+  const ask = { url: 'https://a.com/a.png', logo: false, ground: true };
+  const picture = { ...ask, open: true, data: 'AAAA' };
   it.each([
     { url: 5 },
     { url: 'x'.repeat(9_000) },
@@ -134,11 +135,13 @@ describe('unknown shapes', () => {
     { data: '@@@' },
     { data: 'A'.repeat(4 * 1024 * 1024 + 4) },
     { svg: 5 },
+    { open: undefined },
   ])('image.make %j is ignored', async (fields) => {
+    expect(await send({ t: 'image.make', ...picture }, engine())).not.toBeNull();
     expect(await send({ t: 'image.make', ...picture, ...fields }, engine())).toBeNull();
-    const asksOnly = !('data' in fields) && !('svg' in fields);
+    const isAboutFile = Object.keys(fields).some((name) => !(name in ask));
     const asked = await send({ t: 'image.get', ...picture, ...fields }, engine());
-    expect(asked === null).toBe(asksOnly);
+    expect(asked !== null).toBe(isAboutFile);
   });
 
   it.each([{}, { v: 'mixed' }, { v: true }, { v: ['dark'] }])(
@@ -202,13 +205,13 @@ describe('what the handlers get', () => {
     expect((await send({ t: 'image.get', ...message }, engine()))?.calls).toEqual([
       ['getImage', request],
     ]);
-    const made = { t: 'image.make', ...message, data: 'AQID', svg: '<svg/>' };
+    const made = { t: 'image.make', ...message, open: false, data: 'AQID', svg: '<svg/>' };
     const sender = engine({ origin: undefined }, { incognito: true });
     expect((await send(made, sender))?.calls).toEqual([
       [
         'makeImage',
         { ...request, origin: 'null', incognito: true },
-        { bytes: new Uint8Array([1, 2, 3]), svg: '<svg/>' },
+        { bytes: new Uint8Array([1, 2, 3]), svg: '<svg/>', isOpen: false },
       ],
     ]);
   });

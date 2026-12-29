@@ -33,7 +33,8 @@ const texts: string[] = [];
 let extra: Extra[] = [];
 
 const count = (stats: Stats) => {
-  for (const key of Object.keys(total) as Exclude<keyof Stats, 'layer'>[]) total[key] += stats[key];
+  type Count = Exclude<keyof Stats, 'layer' | 'darkFor'>;
+  for (const key of Object.keys(total) as Count[]) total[key] += stats[key];
 };
 
 function open(sheet: CSSStyleSheet, text?: string): Content | null {

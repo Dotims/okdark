@@ -8,7 +8,9 @@ import { hold, release } from './curtain.ts';
 import { fail, guard, spent } from './guard.ts';
 import { makeJudge } from './judge.ts';
 import { type Live, startLive } from './live.ts';
+import { isStopped, mayAsk, tryLoading } from './origins.ts';
 import { ownSheet } from './own.ts';
+import { patch } from './patch.ts';
 import { isPrintOnly } from './surface-index.ts';
 import { parseText, type SheetText, textOf } from './texts.ts';
 import { type Content, mirrorText, startWalk, type Template, type WalkOptions } from './walker.ts';
@@ -36,6 +38,8 @@ export type Entry = {
 
 const SLICE = 40;
 const MAX_IMPORT_DEPTH = 5;
+/** A longer text is not compared rule by rule. */
+const MAX_PATCH = 200_000;
 
 let entries = new WeakMap<CSSStyleSheet, Entry>();
 let byText = new Map<string, Entry>();
@@ -49,29 +53,39 @@ let changed: () => void;
 let options: WalkOptions;
 export const work = { walks: 0, rules: 0, renders: 0, edits: 0 };
 
-/** Every url() token that was written so far, and what stands for some of them now. */
-export const tokens = new Set<string>();
-export const pictures = new Map<string, string>();
+/**
+ * The url() tokens that were written so far and could be another picture on a dark page, each with
+ * the custom property that this picture is put in.
+ */
+export const tokens = new Map<string, string>();
+export const MAX_ADDRESS = 32 * 1024;
+// an SVG in the style sheet has got its colours with it
+const PICTURE = /^url\(["']?(?:https?:|data:image\/(?!svg))/i;
+let names = 0;
+/** A custom property for one more picture. */
+export const pictureName = () => `--dm--p${names++}`;
 
 /** Absolute addresses, each in a slot of its own: another picture can take its place. */
 export function slotted(base: string): Absolutize {
   const absolute = absolutizer(base);
   return (token) => {
     const full = absolute(token);
-    tokens.add(full);
+    if (!tokens.has(full) && full.length < MAX_ADDRESS && PICTURE.test(full)) {
+      tokens.set(full, pictureName());
+    }
     return pictureSlot(full);
   };
 }
 
-/** Parameters for everything that is written from now on. */
-export function setParams(params: Params) {
+/** Parameters for everything that is written from now on. `images`: are pictures looked at? */
+export function setParams(params: Params, images: boolean) {
   version++;
-  render = makeRender(params, pictures);
+  render = makeRender(params, images ? tokens : undefined);
   options = { ...options, render };
 }
 
 /** `onChange` runs when a sheet that was pending is ready. */
-export function startSheets(params: Params, onChange: () => void) {
+export function startSheets(params: Params, images: boolean, onChange: () => void) {
   changed = onChange;
   options = {
     judge: makeJudge(),
@@ -80,7 +94,7 @@ export function startSheets(params: Params, onChange: () => void) {
     absolutizer: slotted,
     open: openImport,
   };
-  setParams(params);
+  setParams(params, images);
 }
 
 export function stopSheets() {
@@ -123,26 +137,43 @@ function contentOf(sheet: CSSStyleSheet): Content | SheetText | null {
     const base = sheet.href ?? document.baseURI;
     return { rules: sheet.cssRules, base, source: () => sourceOf(sheet) };
   } catch {
-    return sheet.href ? fetched(sheet.href) : null;
+    if (!sheet.href) return null;
+    // the browser has no rules of it either
+    if (isStopped(sheet.href)) return { rules: [], base: sheet.href };
+    findOutLater(sheet.href);
+    return fetched(sheet.href);
   }
 }
 
-function fetched(url: string): Content | SheetText | null {
-  const text = textOf(url);
+const SILENCE = 200;
+const silent = new Set<string>();
+/** The event that says whether a sheet was loaded can be over: it does not come a second time. */
+function findOutLater(url: string) {
+  if (silent.has(url) || mayAsk(url)) return;
+  silent.add(url);
+  const look = guard(() => {
+    if (!mayAsk(url) && !isStopped(url)) tryLoading(url).catch(fail);
+  });
+  setTimeout(look, document.readyState === 'complete' ? 0 : SILENCE);
+}
+
+function fetched(url: string, isNested = false): Content | SheetText | null {
+  const text = textOf(url, isNested);
   if (!text.done) return text;
   return text.text === null ? null : fromText(text);
 }
 
-/** Does the page load what this rule imports? In a text of ours nobody does. */
+/** Does the page load what this rule imports? In a text of ours nobody does, but it has a sheet. */
 const isLoadedByPage = ({ parentStyleSheet: parent }: CSSImportRule) =>
   !!(parent?.ownerNode || parent?.ownerRule);
 
 function importContent(rule: CSSImportRule, base: string): Content | SheetText | null {
-  if (rule.styleSheet) return contentOf(rule.styleSheet);
-  // it is still on its way, or it has failed there too
-  if (isLoadedByPage(rule)) return { rules: [], base };
+  if (isLoadedByPage(rule)) {
+    // without a sheet it is still on its way, or it has failed there too
+    return rule.styleSheet ? contentOf(rule.styleSheet) : { rules: [], base };
+  }
   try {
-    return fetched(new URL(rule.href, base).href);
+    return fetched(new URL(rule.href, base).href, true);
   } catch {
     return null;
   }
@@ -263,8 +294,12 @@ function draw(entry: Entry) {
   entry.state = css ? 'ok' : 'empty';
   entry.hasSwitch = [BLEND, ...FILTER_HELPERS].some((name) => css.includes(name));
   if (!css) entry.mirror = null;
-  else if (entry.mirror) entry.mirror.replaceSync(css);
-  else entry.mirror = ownSheet(css);
+  else if (!entry.mirror) entry.mirror = ownSheet(css);
+  else {
+    const isPatched =
+      css.includes('@layer') && css.length < MAX_PATCH && patch(entry.mirror, ownSheet(css));
+    if (!isPatched) entry.mirror.replaceSync(css);
+  }
 }
 
 function newEntry(sheet: CSSStyleSheet, media: string): Entry {
@@ -347,13 +382,13 @@ export function firstLayer(sheets: Iterable<CSSStyleSheet>): string {
   return '';
 }
 
-/** Has the mirror written anew at the next look, if its template is concerned. */
-export function outdate(sheet: CSSStyleSheet, isConcerned: (text: string) => boolean): boolean {
-  const entry = entries.get(sheet);
-  if (!entry?.template?.parts.some(isConcerned)) return false;
-  entry.version = -1;
-  return true;
-}
+/** May one of these sheets have made the canvas dark? */
+export const hasDarkCanvas = (sheets: Iterable<CSSStyleSheet>) =>
+  [...sheets].some((sheet) => {
+    const entry = entries.get(sheet);
+    if (!entry?.template) return entry && entry.state !== 'empty';
+    return entry.template.stats.darkFor?.some((one) => document.documentElement.matches(one));
+  });
 
 /** Forgets what is known about a sheet: it is read again when its root is reconciled. */
 export const forget = (sheet: CSSStyleSheet) => entries.delete(sheet);
@@ -398,4 +433,17 @@ export function isImporting(sheet: CSSStyleSheet): boolean {
 /** What a sheet imports has arrived. */
 export function forgetPartial(sheet: CSSStyleSheet) {
   if (entries.get(sheet)?.isPartial) forget(sheet);
+}
+
+/** Addresses of the sheets below this one whose rules are hidden, or its own address. */
+export function* hiddenIn(sheet: CSSStyleSheet): Generator<string> {
+  try {
+    for (const rule of sheet.cssRules) {
+      if (rule instanceof CSSImportRule) {
+        if (rule.styleSheet) yield* hiddenIn(rule.styleSheet);
+      } else if (!(rule instanceof CSSLayerStatementRule)) return;
+    }
+  } catch {
+    if (sheet.href) yield sheet.href;
+  }
 }

@@ -3,7 +3,7 @@
   "viewport": { "width": 900, "height": 500 },
   "probes": [
     { "name": "page around the frames", "sel": "#caption", "prop": "color", "is": "rgb(173, 184, 203)" },
-    { "name": "same origin, heading cell", "sel": "#samehead", "prop": "background-color", "is": "rgb(22, 28, 31)" },
+    { "name": "same origin, heading cell", "sel": "#samehead", "prop": "background-color", "is": "rgb(34, 41, 44)" },
     { "name": "same origin, line", "sel": "#samecell", "prop": "border-top-color", "is": "rgb(44, 53, 58)" },
     { "name": "another origin, text", "sel": "#otherby", "prop": "color", "is": "rgb(223, 152, 255)" },
     { "name": "another origin, field", "sel": "#otherarea", "prop": "background-color", "is": "rgb(18, 18, 18)" },

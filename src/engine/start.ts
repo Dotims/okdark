@@ -1,14 +1,16 @@
 import { decide, type Decision } from '../core/settings/decide.ts';
 import { DEFAULT_SETTINGS, type Verdicts } from '../core/settings/schema.ts';
+import { isCovering } from './curtain.ts';
 import { marks, onFlush, rest, smart, start } from './engine.ts';
-import { errors, guard, spent } from './guard.ts';
+import { errors, fail, guard, spent } from './guard.ts';
 import { openJobs } from './images.ts';
 import { INVERT } from './invert.ts';
 import type { Request, Status } from './messages.ts';
-import { groundKey, look, measure, NATIVE } from './native.ts';
+import { groundKey, isSurelyLight, look, measure, NATIVE } from './native.ts';
 import { ownSheet } from './own.ts';
-import { work } from './sheets.ts';
+import { currentMemo, currentRender, hasDarkCanvas, inUse, work } from './sheets.ts';
 import { counts } from './status.ts';
+import { freshStyle } from './style.ts';
 import { send } from './texts.ts';
 
 // The start-up gate (docs/RUNTIME.md sections 2, 4 and 10): should the engine run here, and how.
@@ -28,13 +30,17 @@ let isKnownDark = false;
 /** Chrome's own viewers of pictures, films and PDF files are left alone. */
 const isPicture = () => /^(?:image|video|audio)\/|\/pdf$/.test(document.contentType);
 
-/** Chrome's "Auto Dark Mode for Web Contents" paints pages dark by itself. */
+/**
+ * Chrome's "Auto Dark Mode for Web Contents" paints pages dark by itself. Asked by the top frame
+ * for all: in a frame inside, a question about style has the whole page laid out first.
+ */
 function hasChromeFlag(): boolean {
   const root = document.documentElement;
   if (!root) return false;
   const before = [...document.adoptedStyleSheets];
   const probe = ':root{background-color:canvas!important;color-scheme:light!important}';
   document.adoptedStyleSheets = [...before, ownSheet(probe)];
+  freshStyle();
   const color = getComputedStyle(root).backgroundColor;
   document.adoptedStyleSheets = before;
   return color !== 'rgb(255, 255, 255)';
@@ -57,8 +63,10 @@ function apply(native: boolean) {
 }
 
 async function readSettings() {
-  const stored = await chrome.storage.local.get(['settings', 'verdicts']);
+  const stored = await chrome.storage.local.get(['settings', 'verdicts', 'chromeFlag']);
   if (__PROBE__) marks.gate ??= performance.now();
+  if (!isTop) chromeFlag = !!stored.chromeFlag;
+  else if (!!stored.chromeFlag !== chromeFlag) chrome.storage.local.set({ chromeFlag }).catch(fail);
   const settings = { ...DEFAULT_SETTINGS, ...(stored.settings as object) };
   // a stored verdict speaks for the page of the top frame, a frame inside looks for itself
   const verdicts = (isTop ? (stored.verdicts ?? {}) : {}) as Verdicts;
@@ -72,12 +80,22 @@ async function readSettings() {
 
 // ---- pages that are dark by themselves ----
 
+/** Do the mirrors tell that the page is light? */
+function isClear(): boolean {
+  if (decision?.mode !== 'smart' || isNative) return false;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme" i]');
+  const own = `${meta?.content} ${document.documentElement.style.colorScheme}`;
+  const sheets = [...inUse(document.styleSheets), ...document.adoptedStyleSheets];
+  const mayBeDark = systemDark.matches || /dark/i.test(own) || hasDarkCanvas(sheets);
+  return isSurelyLight(currentRender(), currentMemo().names.keys(), mayBeDark);
+}
+
 /** Looks at the page without us, and steps back or comes back. */
 function check() {
-  if (!decision?.detect || chromeFlag || !document.body || document.readyState === 'loading') {
-    return;
-  }
-  verdict = measure();
+  // while the cover is down the page is not complete, and its colours are not to be seen
+  const isEarly = !document.body || document.readyState === 'loading' || isCovering();
+  if (!decision?.detect || chromeFlag || isEarly) return;
+  verdict = isClear() ? 'light' : measure();
   const native = verdict === 'dark';
   if (native !== isNative) apply(native);
   ground = groundKey();
@@ -196,8 +214,11 @@ export function run() {
   });
 
   if (__PROBE__) marks.start = performance.now();
-  chromeFlag = hasChromeFlag();
-  onFlush(report);
+  chromeFlag = isTop && hasChromeFlag();
+  onFlush(() => {
+    if (verdict === null) check();
+    report();
+  });
   start(!chromeFlag && document.readyState === 'loading');
   again();
   watchTheme();

@@ -66,7 +66,8 @@ export type FileOptions = {
 };
 
 export type FileReply =
-  { ok: true; bytes: Uint8Array<ArrayBuffer>; type: string } | { ok: false; reason: string };
+  | { ok: true; bytes: Uint8Array<ArrayBuffer>; type: string; isOpen: boolean }
+  | { ok: false; reason: string };
 
 /** A file for a document that may not read it itself (docs/ARCHITECTURE.md section 8). */
 export async function fetchFile(
@@ -95,7 +96,9 @@ export async function fetchFile(
     if (!accept.test(type)) return no('type');
     if (Number(response.headers.get('content-length')) > limit) return no('too large');
     const bytes = await read(response.body, limit);
-    return bytes ? { ok: true, bytes, type } : no('too large');
+    // any page may read such a file
+    const isOpen = response.headers.get('access-control-allow-origin') === '*';
+    return bytes ? { ok: true, bytes, type, isOpen } : no('too large');
   } catch (error) {
     return no(error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network');
   } finally {

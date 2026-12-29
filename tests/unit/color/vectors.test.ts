@@ -3,19 +3,23 @@ import { cssForm } from '../../../src/core/color/css-form.ts';
 import { DEFAULTS, literalOut, type Role } from '../../../src/core/color/roles.ts';
 import vectors from './vectors.json' with { type: 'json' };
 
-const ROLES: Role[] = ['bg', 'fg', 'bd'];
+/** The same for each role, by its name. */
+const byRole = <T>(make: (role: Role) => T) => ({
+  bg: make('bg'),
+  fg: make('fg'),
+  bd: make('bd'),
+});
 
-describe('test vectors of the spike', () => {
-  it('has the default parameters', () => {
-    expect(vectors.params).toEqual(DEFAULTS);
-    expect(vectors.rows).toHaveLength(41);
-  });
-
-  it.each(vectors.rows)('$input', (row) => {
-    for (const role of ROLES) expect(literalOut(row.input, role, DEFAULTS)).toBe(row[role]);
-  });
-
-  it('prints the same relative colour forms', () => {
-    for (const role of ROLES) expect(cssForm(role, 'X', DEFAULTS)).toBe(vectors.css[role]);
+describe('test vectors', () => {
+  it('are what the code makes of them (vitest -u writes them again)', async () => {
+    const css = byRole((role) => cssForm(role, 'X', DEFAULTS));
+    const rows = vectors.rows.map(({ input }) => ({
+      input,
+      ...byRole((role) => literalOut(input, role, DEFAULTS)),
+    }));
+    expect(rows).toHaveLength(41);
+    await expect(
+      `${JSON.stringify({ params: DEFAULTS, css, rows }, null, 2)}\n`,
+    ).toMatchFileSnapshot('vectors.json');
   });
 });

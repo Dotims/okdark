@@ -1,4 +1,5 @@
 import type { Reply, Request, MessageType } from './messages.ts';
+import { mayAsk, untilKnown } from './origins.ts';
 
 // Texts of style sheets whose rules the page may not read (docs/RUNTIME.md section 6).
 
@@ -25,15 +26,26 @@ async function ask(entry: SheetText, url: string, how: RequestInit): Promise<boo
   return true;
 }
 
-async function load(entry: SheetText, url: string) {
+/** The worker has no such sheet for us, and the browser has not either. */
+const isNothing = (reason: string) => /^(?:type|http 404|http 410)$/.test(reason);
+
+async function load(entry: SheetText, url: string, isNested: boolean) {
   try {
     const isOwn = new URL(url).origin === self.origin;
     if (isOwn && (await ask(entry, url, { credentials: 'same-origin' }))) return;
+    // nothing tells whether the browser has loaded what the sheet of another site imports
+    if (!(isNested ? mayAsk(url) : await untilKnown(url))) {
+      entry.text = '';
+      // the page can try again
+      if (!isNested) texts.delete(url);
+      return;
+    }
     const reply = await send<'css.fetch'>({ t: 'css.fetch', url });
     if (reply.ok) {
       entry.text = reply.text;
       entry.url = reply.finalUrl;
-    } else if (reply.reason === 'redirect') {
+    } else if (isNothing(reply.reason)) entry.text = '';
+    else if (reply.reason === 'redirect') {
       // the worker follows no redirect: only the page's own rules say where it may lead
       await ask(entry, url, { credentials: 'omit' });
     }
@@ -42,12 +54,15 @@ async function load(entry: SheetText, url: string) {
   }
 }
 
-/** The text of a style sheet by its absolute URL. Fetched once per document. */
-export function textOf(url: string): SheetText {
+/**
+ * The text of a style sheet by its absolute URL. Fetched once per document. `isNested`: the address
+ * stands in another text of this kind.
+ */
+export function textOf(url: string, isNested = false): SheetText {
   let entry = texts.get(url);
   if (!entry) {
     const fresh: SheetText = { url, text: null, done: false, ready: Promise.resolve() };
-    fresh.ready = load(fresh, url).then(() => void (fresh.done = true));
+    fresh.ready = load(fresh, url, isNested).then(() => void (fresh.done = true));
     texts.set(url, (entry = fresh));
   }
   return entry;

@@ -11,7 +11,7 @@ import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
 declare const chrome: typeof import('wxt/browser').browser;
 
 const FIXTURES = path.resolve('tests/fixtures');
-const [INK, GROUND] = ['F61-dark-ink', 'F62-light-bg-image'];
+const [INK, GROUND, PHOTOS] = ['F61-dark-ink', 'F62-light-bg-image', 'F60-text-over-image'];
 const TYPES = { html: 'text/html', png: 'image/png', svg: 'image/svg+xml', jpg: 'image/jpeg' };
 
 let server: http.Server;
@@ -22,23 +22,68 @@ const at = (host: string, file = '') =>
   `http://${host}:${(server.address() as AddressInfo).port}/${file}`;
 
 /** Every site has a second host for some of its files, and no test finds files of another one. */
-const page = (host: string) => `<!doctype html><title>t</title>
+const page = (host: string) => {
+  const [cdn, open] = [at(`cdn.${host}`), at(`cdn.${host}`, 'open/')];
+  const icon = `background: url(${cdn}${INK}/search.svg) no-repeat`;
+  return `<!doctype html><title>t</title>
 <style>
-  body { background: url(/${GROUND}/linen.png) } p { background: url(${at(`cdn.${host}`)}${GROUND}/dots.png) }
+  body { background: url(/${GROUND}/linen.png) }
+  p { background: url(${cdn}${GROUND}/dots.png) }
+  h2 { background: url(${cdn}${INK}/partner-plate.png); width: 400px; height: 96px }
+</style>
+<style id="icons">
+  i { display: inline-block; height: 40px }
+  .icon { ${icon}; width: 40px }
+  .mark::before { ${icon}; content: ""; display: inline-block; width: 40px; height: 40px }
+  .word { ${icon}; padding-left: 40px }
+  .away { ${icon}; width: 40px; overflow: hidden; text-indent: -999px }
+  .bar .icon { filter: invert(1) opacity(0.9) }
+  .bar .grey { ${icon}; width: 40px; filter: brightness(0) invert(1) }
 </style>
 <img id="own" width="200" src="/${INK}/wordmark.png">
-<img id="other" width="200" src="${at(`cdn.${host}`)}${INK}/partner-plate.png">
-<img id="drawn" width="80" src="${at(`cdn.${host}`)}${INK}/search.svg">
-<img id="gone" width="80" height="20" src="${at(`cdn.${host}`)}logo-that-is-gone.png">
-<img id="moved" width="80" height="20" src="${at(`cdn.${host}`)}moved.png">
-<p>Text on a tile</p>`;
+<img id="other" width="200" src="${cdn}${INK}/partner-plate.png">
+<img id="drawn" width="80" src="${cdn}${INK}/search.svg">
+<img id="open" width="200" src="${open}${INK}/wordmark-small.png">
+<img id="gone" width="80" height="20" src="${cdn}logo-that-is-gone.png">
+<img id="moved" width="80" height="20" src="${cdn}moved.png">
+<p>Text on a tile</p><h2>Text on a plate</h2>
+<i class="icon"></i><i class="mark">Text</i><i class="word">Text</i><i class="away">Text</i>
+<div class="bar"><i class="icon"></i><i class="grey"></i></div>`;
+};
 
-const STRICT = `<!doctype html><title>t</title>
+/** A light plate as a background, and in an <img>. */
+const PLATES = `<!doctype html><title>t</title>
 <style>
-  b { display: inline-block; width: 48px; height: 48px } .a, .b { background: url(/${GROUND}/badge.png) }
+  b, img { display: inline-block; width: 48px; height: 48px } .a, .b { background: url(/${GROUND}/badge.png) }
   .c { background: url(/${GROUND}/badge.png) 0 0 no-repeat }
 </style>
-<b class="a"></b>`;
+<b class="a"></b><img src="/${GROUND}/badge.png" alt="logo">`;
+
+/** Photos under text, with text elsewhere, and with something between them. */
+const OVER = `<!doctype html><title>t</title>
+<style>
+  section { position: relative; width: 600px; height: 160px; color: #222 }
+  img, .back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+  .back { background: url(/${PHOTOS}/morning.jpg) center / cover }
+  p { position: relative; margin: 0; padding: 30px } .plate { background: #fff }
+</style>
+<section><img id="under" src="/${PHOTOS}/morning.jpg?1"><div><p>Dark text</p></div></section>
+<section><img id="plate" src="/${PHOTOS}/morning.jpg?2"><p class="plate">With a plate</p></section>
+<section><img id="alone" src="/${PHOTOS}/morning.jpg?3"></section><p>Below the picture</p>
+<section style="color: #fff"><img id="white" src="/${PHOTOS}/morning.jpg?4"><p>White text</p></section>
+<section style="color: #ddd"><img id="night" src="/${PHOTOS}/night.jpg"><p>Light text</p></section>
+<section><div class="back" id="back"></div><p>Dark text</p></section>`;
+
+/** 400 rules for one icon, most of them in use, and script that adds an element all the time. */
+const busy = (host: string) => {
+  const icon = `${at(`cdn.${host}`)}${INK}/search.svg`;
+  const rules = Array.from({ length: 400 }, (_, i) => `.i${i} { background: url(${icon}) }`);
+  const icons = Array.from({ length: 1500 }, (_, i) => `<b class="i${i % 300}"></b>`);
+  return `<!doctype html><title>t</title>
+<style>b { display: inline-block; width: 20px; height: 20px } ${rules.join('\n')}</style>
+<img src="${icon}" alt=""><script>setInterval(() => document.body.append(document.createElement('p')), 20)</script>
+${icons.join('')}`;
+};
 
 test.beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -47,22 +92,30 @@ test.beforeAll(async () => {
     if (url.pathname === '/') {
       return void res.writeHead(200, { 'content-type': 'text/html' }).end(page(url.hostname));
     }
-    if (url.pathname === '/strict') {
-      const policy = "img-src 'self'; style-src 'self' 'unsafe-inline'";
+    if (url.pathname === '/busy') {
+      return void res.writeHead(200, { 'content-type': 'text/html' }).end(busy(url.hostname));
+    }
+    if (url.pathname === '/over') {
+      return void res.writeHead(200, { 'content-type': 'text/html' }).end(OVER);
+    }
+    if (url.pathname === '/plates') {
+      const policy = `img-src 'self' ${url.search.slice(1)}; style-src 'self' 'unsafe-inline'`;
       const headers = { 'content-type': 'text/html', 'content-security-policy': policy };
-      return void res.writeHead(200, headers).end(STRICT);
+      return void res.writeHead(200, headers).end(PLATES);
     }
     requests.push({ host: url.hostname, url: url.pathname, headers: req.headers });
     if (url.pathname === '/moved.png') {
       return void res.writeHead(302, { location: `/${INK}/wordmark.png` }).end();
     }
-    const file = path.join(FIXTURES, url.pathname);
+    const isOpen = url.pathname.startsWith('/open/');
+    const file = path.join(FIXTURES, url.pathname.replace('/open/', '/'));
     if (!fs.existsSync(file)) return void res.writeHead(404).end();
     const type = TYPES[path.extname(file).slice(1) as keyof typeof TYPES];
     res.writeHead(200, {
       'content-type': type,
       'cache-control': 'max-age=3600',
       'set-cookie': `${req.headers.referer ? 'page' : 'worker'}=1; path=/`,
+      ...(isOpen ? { 'access-control-allow-origin': '*' } : {}),
     });
     res.end(fs.readFileSync(file));
   });
@@ -100,26 +153,43 @@ async function visit(host: string, file = '') {
   return page;
 }
 
-/** Which pictures of the page are shown as they are, and which as another one. */
+/** Which pictures are shown as they are, as another one, turned by a filter or under black. */
 const shown = (page: Page) =>
   page.evaluate(() => {
-    const kind = (text: string) => (text.includes('blob:') ? 'ours' : 'own');
-    const image = (id: string) => kind(getComputedStyle(document.getElementById(id)!).content);
-    const ground = (name: string) =>
-      kind(getComputedStyle(document.querySelector(name)!).backgroundImage);
+    const kind = (picture: string, filter: string) => {
+      if (filter !== 'none') return 'turned';
+      if (picture.includes('cross-fade')) return 'dimmed';
+      return /blob:|data:/.test(picture) ? 'ours' : 'own';
+    };
+    const image = (id: string) => {
+      const { content, filter } = getComputedStyle(document.getElementById(id)!);
+      return kind(content, filter);
+    };
+    const ground = (name: string, part?: string) => {
+      const style = getComputedStyle(document.querySelector(name)!, part);
+      return kind(style.backgroundImage, style.filter);
+    };
     return {
       own: image('own'),
       other: image('other'),
       drawn: image('drawn'),
+      open: image('open'),
       gone: image('gone'),
       moved: image('moved'),
       body: ground('body'),
       p: ground('p'),
+      h2: ground('h2'),
+      icon: ground('.icon'),
+      mark: ground('.mark', '::before'),
+      word: ground('.word'),
+      away: ground('.away'),
     };
   });
+/** The page gets a copy only of files that it may read. A filter would turn the text as well. */
 const OURS = {
-  ...{ own: 'ours', other: 'ours', drawn: 'ours', body: 'ours', p: 'ours' },
-  ...{ gone: 'own', moved: 'own' },
+  ...{ own: 'ours', other: 'turned', drawn: 'turned', open: 'ours', gone: 'own', moved: 'own' },
+  ...{ body: 'ours', p: 'dimmed', h2: 'dimmed' },
+  ...{ icon: 'turned', mark: 'turned', word: 'own', away: 'turned' },
 };
 const count = (host: string) => {
   const counts: Record<string, number> = {};
@@ -204,7 +274,7 @@ test('pictures that come later, and one that the page changes', async () => {
   const contents = () =>
     page.evaluate(() =>
       ['late', 'own'].map((id) =>
-        /blob:[^"]+/.exec(getComputedStyle(document.getElementById(id)!).content)?.at(0),
+        /data:[^"]+/.exec(getComputedStyle(document.getElementById(id)!).content)?.at(0),
       ),
     );
   await expect.poll(async () => (await contents()).filter(Boolean)).toHaveLength(2);
@@ -214,31 +284,120 @@ test('pictures that come later, and one that the page changes', async () => {
   expect(count('five.test')).toMatchObject({ 'wordmark-small.png': 1 });
 });
 
-test('a page that names the hosts of its pictures: later elements get them as well', async () => {
-  const page = await visit('six.test', 'strict');
-  const reports: string[] = [];
-  page.on('console', (message) => reports.push(message.text()));
-  /** The colour in the corner of each picture, where the plate was. */
-  const corners = async () => {
-    const boxes = await page.evaluate(() =>
-      [...document.querySelectorAll('b')].map((b) => b.getBoundingClientRect().toJSON()),
+test('the page gets no copy of a file that it may not read', async () => {
+  const page = await visit('seven.test');
+  const copies = await page.evaluate(() => {
+    const texts = document.adoptedStyleSheets.flatMap((sheet) =>
+      [...sheet.cssRules].map((rule) => rule.cssText),
     );
-    const colors = [];
-    for (const { x, y } of boxes) {
-      const png = await page.screenshot({ clip: { x: x + 2, y: y + 2, width: 1, height: 1 } });
-      colors.push(pixelAt(decode(png), { x: 0, y: 0, width: 1, height: 1 }, [0, 0]).text);
-    }
-    return colors;
-  };
-  const DARK = 'rgb(18, 18, 18)';
-  expect(await corners()).toEqual([DARK]);
-  for (const name of ['a', 'b', 'c']) {
-    await page.evaluate((name) => {
-      document.body.append(Object.assign(document.createElement('b'), { className: name }));
-    }, name);
-    await page.waitForTimeout(300);
-    await expect.poll(async () => new Set(await corners())).toEqual(new Set([DARK]));
-  }
-  // the policy counts for a rule that had no element before, until the rule is written again
-  expect(reports).toHaveLength(1);
+    return new Set(texts.join().match(/(?:data:image|blob:)[^"]+/g)).size;
+  });
+  // a logo and the texture of its own server, and a file for everybody
+  expect(copies).toBe(3);
 });
+
+test('a light photo gets darker where the page has dark text on it', async () => {
+  const page = await visit('over.test', 'over');
+  const looks = () =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll('section > [id]')].map((element) => {
+          const { filter, backgroundImage } = getComputedStyle(element);
+          const share = /[\d.]+\)$/.exec(backgroundImage)?.[0];
+          return [element.id, share ? 1 - parseFloat(share) : filter];
+        }),
+      ),
+    );
+  await expect.poll(async () => (await looks()).under).toMatch(/^brightness\(0\.3\d*\)$/);
+  const { under, back, ...others } = await looks();
+  expect(others).toEqual({ plate: 'none', alone: 'none', white: 'none', night: 'none' });
+  expect(back).toBeCloseTo(parseFloat(under!.toString().slice(11)), 2);
+  expect(count('over.test')).toEqual({ 'morning.jpg': 5, 'night.jpg': 1 });
+});
+
+test('an icon that the page itself has turned for a dark bar stays light', async () => {
+  const page = await visit('ten.test');
+  const filters = await page.evaluate(() =>
+    ['.bar .icon', '.bar .grey', ':not(.bar) > .icon'].map(
+      (name) => getComputedStyle(document.querySelector(name)!).filter,
+    ),
+  );
+  const ours = 'invert(0.93) hue-rotate(180deg)';
+  expect(filters).toEqual(['invert(1) opacity(0.9)', 'brightness(0) invert(1)', ours]);
+});
+
+test('a filter for a background comes with its elements and goes with its rule', async () => {
+  const page = await visit('eight.test');
+  const filter = () =>
+    page.evaluate(() => getComputedStyle(document.querySelector('.late')!).filter);
+  await page.evaluate(
+    (url) => {
+      const style = document.createElement('style');
+      style.textContent = `.late { width: 40px; height: 40px; background: url(${url}) }`;
+      document.head.append(style);
+    },
+    `${at('cdn.eight.test')}${INK}/search.svg`,
+  );
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    document.body.append(Object.assign(document.createElement('div'), { className: 'late' }));
+  });
+  await expect.poll(filter).toContain('invert');
+  await page.evaluate(() => document.head.lastElementChild!.remove());
+  await expect.poll(filter).toBe('none');
+  expect((await shown(page)).icon).toBe('turned');
+  await page.evaluate(() => document.getElementById('icons')!.remove());
+  await expect.poll(async () => (await shown(page)).icon).toBe('own');
+});
+
+test('a page with many icons that never rests gets them too', async () => {
+  const page = await visit('nine.test', 'busy');
+  const all = await page.evaluate(() => document.querySelectorAll('b').length);
+  const turned = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('b')].filter((b) => getComputedStyle(b).filter !== 'none')
+          .length,
+    );
+  await expect.poll(turned, { timeout: 5000 }).toBe(all);
+});
+
+// Another picture has an address that the page may refuse: data: is tried first, then blob:.
+for (const [allowed, isDark, refused] of [
+  ['data:', true, 0],
+  ['blob:', true, 1],
+  ['', false, 2],
+] as const) {
+  test(`a page that allows ${allowed || 'nothing but its own files'}`, async () => {
+    const page = await ext.context.newPage();
+    const reports: string[] = [];
+    page.on('console', (message) => reports.push(message.text()));
+    await page.goto(at('six.test', `plates?${allowed}`));
+    await engineSettled(page);
+    /** The colour in the corner of each picture, where the plate was. */
+    const corners = async (selector: string) => {
+      const boxes = await page.evaluate(
+        (selector) =>
+          [...document.querySelectorAll(selector)].map((b) => b.getBoundingClientRect().toJSON()),
+        selector,
+      );
+      const colors = [];
+      for (const { x, y } of boxes) {
+        const png = await page.screenshot({ clip: { x: x + 2, y: y + 2, width: 1, height: 1 } });
+        colors.push(pixelAt(decode(png), { x: 0, y: 0, width: 1, height: 1 }, [0, 0]).text);
+      }
+      return colors;
+    };
+    // without another picture a filter turns the one of the page
+    const plate = isDark ? 'rgb(18, 18, 18)' : 'rgb(31, 31, 31)';
+    expect(await corners('b, img')).toEqual([plate, plate]);
+    // elements that come later, with the same rule, with another one, and with more than one
+    for (const name of ['a', 'b', 'c', 'a other']) {
+      await page.evaluate((name) => {
+        document.body.append(Object.assign(document.createElement('b'), { className: name }));
+      }, name);
+    }
+    await expect.poll(() => corners('b')).toEqual(Array(5).fill(plate));
+    expect(reports).toHaveLength(refused);
+  });
+}
