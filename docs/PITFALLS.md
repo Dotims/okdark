@@ -1131,6 +1131,17 @@ seen on a page.
 **P160. A rule for exactly these classes is gone with the first click.**
 You see: the yellow button of a shop turns brown when it is pressed. Why: the rule that keeps it is
 for `a[class="btn yellow"]`, and script adds a class for the press. Do: note which names stand in
-such rules, and look at an element whose class was one of them before the next paint (`pin()` in
-`src/engine/keep.ts`). Test: "a button or a line that script gives one more class" in
-`tests/e2e/keep.spec.ts`.
+such rules, and look at an element whose class was one of them, before the next paint if no such
+look was just made (`pin()` in `src/engine/keep.ts`). Test: "a button or a line that script gives
+one more class" in `tests/e2e/keep.spec.ts`.
+
+**P161. A look right after our own sheets reads the start of a fade.**
+You see: the white button on a dark header stays dark, on some loads and not on others. Why: our
+sheets set off every transition of a page. When the curtain goes, a header with a `transition` moves
+from the colour of the curtain to its own, and `getComputedStyle()` gives `#121212` in that frame.
+The look finds a ground that is ours, chooses no rule, and nothing asks again. Do: ask
+`getAnimations()` once for each root and read the last keyframe of what is running (`readFades()`
+and `styleOf()` in `src/engine/style.ts`), again in every turn of a look. Never end the transitions
+with `finish()`: the page would hear its `transitionend` too early, and a fade of its own that has
+just begun would jump. Tests: "a white button on a dark part that shows its changes slowly" and "a
+fade of the page goes on while everything is looked at" in `tests/e2e/keep.spec.ts`.

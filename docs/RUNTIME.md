@@ -1277,16 +1277,40 @@ What is written: REWRITE-RULES.md, section 19. This section says which elements 
 and within which limits. Tests: `tests/e2e/keep.spec.ts`, fixtures F12 and F63. Code, with
 `src/core/color/contrast.ts`:
 
-| File                    | What it does                                                              |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `src/engine/keep.ts`    | when there is a look, which buttons keep their colours, and all the rules |
-| `src/engine/drawn.ts`   | which lines, rings, dots, labels, drawings and pictures do                |
-| `src/engine/grounds.ts` | the walk over the page, and what an element lies on                       |
-| `src/engine/places.ts`  | the selectors (R75)                                                       |
+| File                    | What it does                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `src/engine/keep.ts`    | when there is a look, which buttons keep their colours, and all the rules         |
+| `src/engine/drawn.ts`   | which lines, rings, dots, labels, drawings and pictures do                        |
+| `src/engine/grounds.ts` | the walk over the page, and what an element lies on                               |
+| `src/engine/places.ts`  | the selectors (R75)                                                               |
+| `src/engine/style.ts`   | the style of an element, with the colours that it has when nothing fades any more |
 
 **One look for all of it.** The look walks over the page once, then takes the buttons, then what is
 drawn. All new rules are written together, so the browser works out the styles of the page once more
 and not once for each.
+
+**In turns** (`go()` and `goOn()`). A look is a generator. After 8 ms (`TURN`) it stops at the next
+place where it can, the page has its turn, and it goes on with `scheduler.postTask()` and the
+priority `user-blocking`. It can stop after every 50 elements of the walk, after each kind of button
+and each kind of shape, and before the new rules are shown. A step in between is not cut, so a turn
+can take longer: up to 18 ms on ikea.com. What the look knows waits with it (`Memo`), and the page
+can change in the meantime:
+
+- What comes while a look waits is for the next one.
+- A ground is asked again before a rule for what is on it is written. When it paints something else
+  by now the rule is not written (`isStill()`).
+- When the page was scrolled the boxes are read again.
+- After a look at everything the styles are compared with those from its start. When they are
+  others, everything is looked at again.
+- When the curtain is down again the look is given up. Everything is looked at when it is gone.
+
+**Colours at the end of their fade** (`readFades()` and `styleOf()`). Our own sheets set off every
+transition of a page: when the curtain goes or a mirror comes, a header with a `transition` moves
+from the colour of the curtain to its own. A look in the same frame would read the start of that
+(PITFALLS.md P161). So in every turn each root is asked once for its running transitions, and in
+place of the value of the moment the last keyframe counts. A text colour that is inherited follows
+the element that fades, and so do lines and drawings in `currentcolor`. The fades themselves are not
+touched. Section 10 reads the same way (`settled()`).
 
 **The walk** (`walk()`). Elements in the same place, with the same name, `class`, `id` and `style`,
 look alike: they are one kind. "In the same place" means that their parents are of one kind too.
@@ -1356,16 +1380,17 @@ the walk has met and that its selector matches: none of it may lie on a ground t
 What is not known does not count against it. A look at new elements has met only those. So before it
 keeps a new rule it asks the root for everything that the selector matches, 60 visible ones at most
 (`isAllKept()`). When one of them is not in view and its ground is not known, the rule waits for a
-look at everything, which is asked for then. A rule that fails this is refused and not tried again.
-The rules that are there are tried again in every look: when what they are for lies on a ground that
-has changed by now, they are taken back (`review()`). Which rules there are and which were refused
-is known for each root apart (`knownOf()`): components often have the same selectors on other
-grounds.
+look at everything, which is asked for then. A rule that fails this is left out (`unfit`) and tried
+again at the next look at everything: the photo under another label can have come later. The rules
+that are there are tried again in every look: when what they are for lies on a ground that has
+changed by now, they are taken back (`review()`). Which rules there are and which were left out or
+refused is known for each root apart (`knownOf()`): components often have the same selectors on
+other grounds.
 
 **The text in it.** When a new rule is there, the first text in a button or label that it is for is
 read again. If its contrast is below 2.5, it mostly has its colour from outside of the button, where
 it is light now. Then it gets the colour that it had on the page. If that does not help, the rule is
-taken back and refused.
+taken back and refused: it is not tried again.
 
 **What would be harder to see.** A dark tick on a strong blue is not a shape that was made for a
 dark ground, and the blue is a little darker with us. So a new rule for a shape is taken back and
@@ -1379,9 +1404,15 @@ never while the curtain is down.
 - **Everything** is looked at when the engine starts, when something has changed that can change a
   ground (a mirror that was written, an edit by script, the parameters, a new picture, the number of
   sheets in a root), and when an attribute of `html` or `body` other than `style` has changed. After
-  such a look the page has rest for 20 times as long as it took. A mirror counts and not a walk: one
-  from the cache needs no walk, and one that is walked in slices comes later (PITFALLS.md P108).
-- **Some of it** in between:
+  such a look the page has rest for 20 times as long as it took. When the next one finds the same
+  styles as the last, the rest doubles, up to 1 s: some pages change a class of `html` all the time.
+  A mirror counts and not a walk: one from the cache needs no walk, and one that is walked in slices
+  comes later (PITFALLS.md P108).
+- **Everything** too when a photo or a dark part that had no opacity gets it: its ground is one only
+  from then on. The end of the transition or of the animation tells (`waitForLight()`).
+- **Some of it** in between. After such a look other classes, and changes around a ground, lead to
+  the next one only after a rest of 20 times as long as it took. A dark part that script gives
+  another colour in every frame would stop the page without that:
   - new elements, unless the page has removed them again;
   - what is in a part whose class has changed. These parts are watched (`watch()`): the ground of a
     rule of ours, where only another colour counts and not every new class; parts that are `fixed`
@@ -1389,8 +1420,8 @@ never while the curtain is down.
     its own;
   - an element that gets another class, when a rule asks for exactly the classes that it had (R72
     for a strong colour, R73, R77 to R79). Such names are noted (`pin()`), and when the element is
-    in a button the button is looked at. It happens before the next paint, so nobody sees the
-    colours in between (PITFALLS.md P160);
+    in a button the button is looked at. When there is no rest it happens before the next paint, so
+    nobody sees the colours in between (PITFALLS.md P160);
   - a ground with rules for what is on it, when it paints something else than before, with all that
     is in it, components too (`reviewGrounds()`). What changes it can be far away: a class, a
     `data-theme` or a variable in a `style`. So all attributes of the ground and of everything that
@@ -1408,21 +1439,23 @@ P103).
 
 **Limits.**
 
-| What                                        | Limit                                                                                                                                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| elements that one look walks over           | 10 000                                                                                                                                                                                            |
-| elements of one kind that are looked at     | 12, of buttons among the first 60                                                                                                                                                                 |
-| elements that a new rule is tried on        | 60 that are visible, in a look at new elements                                                                                                                                                    |
-| hidden ones of a kind that are waited for   | 3                                                                                                                                                                                                 |
-| what is waited for at a time                | 300 elements out of view and 100 parts that are not shown                                                                                                                                         |
-| names with their classes that are noted     | 5000. Above that they are forgotten, and the list begins again                                                                                                                                    |
-| the box of a button                         | 8 to 100 px high, up to 520 px wide                                                                                                                                                               |
-| elements in a button that keeps its colours | 30                                                                                                                                                                                                |
-| a label or a dot                            | up to 72 px high and 19 200 square px large, or up to 4 px thin, with at most 8 elements in it                                                                                                    |
-| parts of a drawing that are asked           | 12 that are not written alike                                                                                                                                                                     |
-| names in a selector                         | 4 steps up, 8 classes for each                                                                                                                                                                    |
-| the class text that a selector may hold     | 2000 characters                                                                                                                                                                                   |
-| rules in one root                           | 500. Above that a look takes out those whose elements the page has removed (`dropOld()`), and searches for 50 at most. When that is done the limit is twice the number that is left, at least 500 |
+| What                                                      | Limit                                                                                                                                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| elements that one look walks over                         | 10 000                                                                                                                                                                                            |
+| the time after which the page has its turn                | 8 ms                                                                                                                                                                                              |
+| elements of one kind that are looked at                   | 12, of buttons among the first 60                                                                                                                                                                 |
+| elements that a new rule is tried on                      | 60 that are visible, in a look at new elements                                                                                                                                                    |
+| hidden ones of a kind that are waited for                 | 3                                                                                                                                                                                                 |
+| what is waited for at a time                              | 300 elements out of view and 100 parts that are not shown                                                                                                                                         |
+| photos and dark parts without opacity that are waited for | 50, each of them once                                                                                                                                                                             |
+| names with their classes that are noted                   | 5000. Above that they are forgotten, and the list begins again                                                                                                                                    |
+| the box of a button                                       | 8 to 100 px high, up to 520 px wide                                                                                                                                                               |
+| elements in a button that keeps its colours               | 30                                                                                                                                                                                                |
+| a label or a dot                                          | up to 72 px high and 19 200 square px large, or up to 4 px thin, with at most 8 elements in it                                                                                                    |
+| parts of a drawing that are asked                         | 12 that are not written alike                                                                                                                                                                     |
+| names in a selector                                       | 4 steps up, 8 classes for each                                                                                                                                                                    |
+| the class text that a selector may hold                   | 2000 characters                                                                                                                                                                                   |
+| rules in one root                                         | 500. Above that a look takes out those whose elements the page has removed (`dropOld()`), and searches for 50 at most. When that is done the limit is twice the number that is left, at least 500 |
 
 In a test build `looks` in the probe counts the looks and how long they took (TESTING.md, section
 5). What they cost on real pages: STATUS.md, "Cost".
