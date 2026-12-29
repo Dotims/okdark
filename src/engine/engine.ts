@@ -505,7 +505,7 @@ export const onFrame = (listener: typeof frameLoaded) => (frameLoaded = listener
 const onLoad = guard(({ target, type, isTrusted }: Event) => {
   const isLoaded = type === 'load';
   if (isTrusted) heard(target, isLoaded);
-  if (target instanceof HTMLIFrameElement) frameLoaded(target);
+  if (isTrusted && target instanceof HTMLIFrameElement) frameLoaded(target);
   if (target instanceof HTMLImageElement && isLoaded) imageLoaded(target);
   if (state !== 'smart' || !(target instanceof HTMLLinkElement || isStyle(target as Node))) return;
   loading.delete(target as Owner);

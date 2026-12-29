@@ -306,7 +306,8 @@ function keyframes(rule: CSSKeyframesRule, env: Env): string {
     const suffix = `-${i}`;
     const all = mirrorBlock(style, { ...env, isFrame: true, suffix });
     if (all.length) hasColor = true;
-    const isHelper = (text: string) => text.startsWith('--dm--') && text.includes(`${suffix}:`);
+    const isHelper = (text: string) =>
+      text.startsWith('--dm--') && text.slice(0, text.indexOf(':')).endsWith(suffix);
     helpers.push(...all.filter(isHelper));
     const mirrored = all.filter((text) => !isHelper(text));
     const own = declList(style.cssText).filter((text) => {
