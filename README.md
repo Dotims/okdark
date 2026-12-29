@@ -101,21 +101,21 @@ Pages that are open get dark at once.
 
 Before the first test in a browser: `pnpm exec playwright install chromium`.
 
-| Command             | What it does                                                                                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`        | builds the extension into `.output/chrome-mv3`                                                                                                                                            |
-| `pnpm live`         | builds it and puts it into the Chrome that is open, see below                                                                                                                             |
-| `pnpm test`         | the unit tests, about 10 seconds                                                                                                                                                          |
-| `pnpm quick`        | after a small change, about a minute: types, unit tests and one short test in a browser                                                                                                   |
-| `pnpm check`        | before every commit: types, linter, formatting, unit tests, build, size. The size fails today: the engine is larger than planned ([`docs/STATUS.md`](docs/STATUS.md), open question 1)    |
-| `pnpm e2e`          | before every merge: loads the extension into a browser without a window, tests it and scores 57 test pages. About 4 minutes. The report with pictures is `harness/out/latest/report.html` |
-| `pnpm test:browser` | the parts that need real style sheets, half a minute. It needs a fresh `pnpm build`                                                                                                       |
-| `pnpm test:gate`    | the long safety test, 2 minutes: can text of a page get into our style sheets as a rule?                                                                                                  |
-| `pnpm bench`        | measures every budget of [`docs/PLAN.md`](docs/PLAN.md), section 9: 5 to 8 minutes, and nothing else should run then. It fails today: STATUS.md, "Bench"                                  |
-| `pnpm release`      | makes the package for the store, looks at what is in it and tries it in a new browser. Nothing is sent anywhere                                                                           |
-| `pnpm format`       | formats all files                                                                                                                                                                         |
-| `pnpm sites <page>` | pictures and numbers of a real page, without and with okdark. It takes the build of the last `pnpm e2e`                                                                                   |
-| `pnpm tune <page>`  | compares sets of colour parameters on one page                                                                                                                                            |
+| Command             | What it does                                                                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm build`        | builds the extension into `.output/chrome-mv3`                                                                                                                                             |
+| `pnpm live`         | builds it and puts it into the Chrome that is open, see below                                                                                                                              |
+| `pnpm test`         | the unit tests, about 10 seconds                                                                                                                                                           |
+| `pnpm quick`        | after a small change, about a minute: types, unit tests and one short test in a browser                                                                                                    |
+| `pnpm check`        | before every commit: types, linter, formatting, unit tests, build, size. The size fails today: the engine is larger than planned ([`docs/STATUS.md`](docs/STATUS.md), open question 1)     |
+| `pnpm e2e`          | before every merge: loads the extension into a browser without a window, tests it and scores 57 test pages. About 10 minutes. The report with pictures is `harness/out/latest/report.html` |
+| `pnpm test:browser` | the parts that need real style sheets, half a minute. It needs a fresh `pnpm build`                                                                                                        |
+| `pnpm test:gate`    | the long safety test, 2 minutes: can text of a page get into our style sheets as a rule?                                                                                                   |
+| `pnpm bench`        | measures every budget of [`docs/PLAN.md`](docs/PLAN.md), section 9: 5 to 8 minutes, and nothing else should run then. It fails today: STATUS.md, "Bench"                                   |
+| `pnpm release`      | makes the package for the store, looks at what is in it and tries it in a new browser. Nothing is sent anywhere                                                                            |
+| `pnpm format`       | formats all files                                                                                                                                                                          |
+| `pnpm sites <page>` | pictures and numbers of a real page, without and with okdark. It takes the build of the last `pnpm e2e`                                                                                    |
+| `pnpm tune <page>`  | compares sets of colour parameters on one page                                                                                                                                             |
 
 **A new version in the open Chrome.** Run `pnpm live` once and load the folder that it names,
 `~/.local/share/okdark`, instead of `.output/chrome-mv3`. From then on every `pnpm live` is enough:
@@ -137,10 +137,10 @@ open". Take the others when you need them.
 | [`docs/milestones/`](docs/milestones)            | the tasks of each step, M0 to M9, and when it is done                                                    |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)   | the parts, the folders, the settings, the messages between the parts, and who is trusted                 |
 | [`docs/COLOR.md`](docs/COLOR.md)                 | how one colour becomes another: formulas, parameters, presets                                            |
-| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R79), and what is not covered (limits L1 to L51)           |
+| [`docs/REWRITE-RULES.md`](docs/REWRITE-RULES.md) | what happens to each kind of CSS (rules R1 to R79), and what is not covered (limits L1 to L52)           |
 | [`docs/RUNTIME.md`](docs/RUNTIME.md)             | what the engine does in a page, from the first moment on                                                 |
 | [`docs/TESTING.md`](docs/TESTING.md)             | how it is tested and measured: test pages, limits, tools                                                 |
-| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P161)                        |
+| [`docs/PITFALLS.md`](docs/PITFALLS.md)           | traps that were hit, what they look like and how to stay out of them (P1 to P163)                        |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md)         | why it is done this way, with the evidence and what was rejected (D1 to D76)                             |
 | [`docs/STORE.md`](docs/STORE.md)                 | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
 | [`research/README.md`](research/README.md)       | the experiments from before the product: a first engine, measurements, pictures                          |

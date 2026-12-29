@@ -585,9 +585,23 @@ Such a text needs no rule of its own (DECISIONS.md, D58). So a root has 2 lists:
   (`tests/e2e/odd-pages.spec.ts`, "an address in an inline style follows a <base> that comes
   later"). A text that was there before the `<base>` keeps its rule, with the old address.
 - `body[link]`, `body[vlink]`, `body[alink]` map to `:where(body[link="..."] a:link)` and so on.
-- Known limits: inline `!important` (L3). An element whose inline colour itself changes in every
-  frame still gets a rule for each text until the lists are built again. A part is found as text, so
-  it is found inside of a string too (L41).
+- **Colours that script moves, in a page where every rule is dear** (`src/engine/moving.ts`). When
+  the document has the same sheet with a cascade layer in it twice, each new rule has the whole page
+  styled again (PITFALLS.md P163, `isTwice()`). There an element whose texts have made 2 rules gets
+  the colours of the third and of all later ones from an animation of ours:
+  `element.animate(frames, { duration: 0, fill: 'forwards' })`. That stands above `style=""` and
+  changes no sheet. 20 colours in 20 frames cost 20 passes over the page before, and at most 2 now
+  (`tests/e2e/passes.spec.ts`). The declarations go through the output gate like those of a rule.
+  - It adds no node and no attribute. But a page can see it in `getAnimations()`. It has ended at
+    once, so nobody waits for it.
+  - A rule as before gets: a text with `!important` or a picture, one that has a property twice,
+    what is in a shadow root, and every other page.
+  - It goes when the text has no colour any more, when the element leaves the page or loses its
+    `style`, and when the engine stops. With new settings it is written anew.
+  - A page that cancels all animations shows its own colour until the next change (limit L52).
+- Known limits: inline `!important` (L3). In every other page an element whose inline colour itself
+  changes in every frame gets a rule for each text until the lists are built again. A part is found
+  as text, so it is found inside of a string too (L41).
 
 ## 8. Coverage and status
 
@@ -1383,9 +1397,10 @@ keeps a new rule it asks the root for everything that the selector matches, 60 v
 look at everything, which is asked for then. A rule that fails this is left out (`unfit`) and tried
 again at the next look at everything: the photo under another label can have come later. The rules
 that are there are tried again in every look: when what they are for lies on a ground that has
-changed by now, they are taken back (`review()`). Which rules there are and which were left out or
-refused is known for each root apart (`knownOf()`): components often have the same selectors on
-other grounds.
+changed by now, they are taken back (`review()`). A rule for a ground that was as on the page also
+goes when that ground shows another picture now (`isDimmed()`), because the pictures of a page
+change one after another. Which rules there are and which were left out or refused is known for each
+root apart (`knownOf()`): components often have the same selectors on other grounds.
 
 **The text in it.** When a new rule is there, the first text in a button or label that it is for is
 read again. If its contrast is below 2.5, it mostly has its colour from outside of the button, where
@@ -1441,10 +1456,12 @@ never while the curtain is down.
     not shown at all, a closed menu or the next slide, as soon as something of them is.
 
 **No fading.** Without help a button with a transition would fade from our colours to those of the
-page. So new rules come together with a sheet that switches the transitions of these buttons off. It
-is taken away 1 s later (4 s while the page is loading), by `scheduler.postTask()` with the priority
-`background`: an idle callback would never come on a page that animates all the time (PITFALLS.md
-P103).
+page. So new rules come together with a sheet that switches the transitions of these buttons off. To
+take it away is one more change of a sheet, which can cost a pass over the whole page (PITFALLS.md
+P163). So it goes together with our next change of a sheet in a later frame (`letMoveToo()`). If
+there is none it goes when the page is idle, 1 s later at the earliest (4 s while the page is
+loading), and after 4 s more in any case, because a page that animates all the time is never idle
+(PITFALLS.md P103).
 
 **Limits.**
 

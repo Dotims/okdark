@@ -737,10 +737,10 @@ element, `element.getRootNode().elementsFromPoint()` (`src/engine/grounds.ts`).
 **P102. A page that loads a sheet with `@layer` more than once pays for every change of any sheet.**
 You see: every sheet that comes, goes or gets a rule costs a full pass of all styles and all text,
 also one without a layer, and also without the extension. The start page of GitHub loads one file
-with layers 4 times: a pass takes 60 ms there, and 150 to 155 ms with us (2091 elements). Why: the
-reason inside of Chrome was not looked for. It is more than the table of P97 says, which holds for
-sheets that stand once. Do: fewer changes. Copies share one mirror (DECISIONS.md, D56), and the list
-is not written again for a sheet of ours that goes by itself (`isQuiet()` in `src/engine/keep.ts`).
+with layers 4 times: a pass takes 60 ms there, and 150 to 155 ms with us (2091 elements). Why: P163.
+It is more than the table of P97 says, which holds for sheets that stand once. Do: fewer changes.
+Copies share one mirror (DECISIONS.md, D56), and the list is not written again for a sheet of ours
+that goes by itself (`isQuiet()` in `src/engine/keep.ts`).
 
 **P103. `requestIdleCallback()` never comes on a page that animates all the time.**
 You see: nothing was stored for the start page of GitHub, painted without a graphics card. Why: each
@@ -1147,3 +1147,21 @@ and `styleOf()` in `src/engine/style.ts`), again in every turn of a look. Never 
 with `finish()`: the page would hear its `transitionend` too early, and a fade of its own that has
 just begun would jump. Tests: "a white button on a dark part that shows its changes slowly" and "a
 fade of the page goes on while everything is looked at" in `tests/e2e/keep.spec.ts`.
+
+**P162. A recorded page does not answer the worker of the extension.**
+You see: on a recording of the start page of GitHub 11 043 rules are walked on every visit, also on
+the second. Why: `context.route()` of Playwright does not see the requests of a service worker. So
+the texts that the worker fetches never come: 6 large sheets that lose shorthands stay incomplete,
+and what is incomplete is not kept. Do: set `PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1` and
+`serviceWorkers: 'allow'`. With that the second visit walks 2046.
+
+**P163. The same layered style sheet twice in a page: every change of any sheet styles all of it again.**
+You see: on the start page of GitHub each new rule of ours costs about 190 ms, whatever is in it. In
+a trace every style pass has all 2091 elements and every layout all boxes. Why: a fault of Chrome
+(seen in 161). When a document has the same CSS twice, 2 `<link>` with one address or 2 `<style>`
+with equal text, and there is a `@layer` in it, the browser takes the layers for changed after every
+change. A new sheet, one rule, one declaration, `disabled`: it is all the same, and a rule that fits
+nothing is enough. The same sheet at 2 addresses does not do it, nor does a copy without a layer. A
+change in a shadow root costs the document nothing. Do: count the passes and not only the time
+(`RecalcStyleCount`, or `elementCount` of `UpdateLayoutTree` in a trace). Put the changes of one
+moment together, and take nothing away by a timer of its own. Test: `tests/e2e/passes.spec.ts`.
