@@ -141,6 +141,23 @@ const everywhere = (popup: Page, name: 'on' | 'off') =>
 const WHITE = 'rgb(255, 255, 255)';
 const DARK = literalOut('#fff', 'bg', PRESETS.default)!;
 
+test('the pen writes its sign also when the engine has to start first', async () => {
+  await ext.worker.evaluate((settings) => chrome.storage.local.set({ settings }), {
+    ...DEFAULT_SETTINGS,
+    sites: { 'pen.test': { mode: 'off' } },
+  } as unknown as Record<string, unknown>);
+  const { popup } = await open('pen');
+  const pen = popup.locator('.words .pen');
+  await expect(pen).toBeVisible();
+  await expect(pen).not.toHaveAttribute('data-fresh');
+  for (const word of ['dark', 'light'] as const) {
+    await pick(popup, word);
+    await expect(pen).toHaveAttribute('data-fresh', 'true');
+    // the next word starts from a pen that has written this one
+    await popup.waitForTimeout(500);
+  }
+});
+
 test('every control of the popup changes the open page without a reload', async () => {
   const { site, popup } = await open('one');
   await site.evaluate(() => (document.title = 'same document'));

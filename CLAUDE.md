@@ -3,8 +3,9 @@
 okdark is a Chrome extension (Manifest V3) that turns light websites dark by mirroring the page's
 style sheets with transformed colours. It never writes to the page DOM.
 
-The plan is complete and lives in `docs/`. Your job is to build it milestone by milestone. Do not
-redesign it. If something in the plan is wrong, follow "When the plan is wrong" below.
+The plan is complete and lives in `docs/`, and most of it is built. Your job is what `docs/STATUS.md`
+names as open, milestone by milestone. Do not redesign the plan. If something in it is wrong, follow
+"When the plan is wrong" below.
 
 ## Start of every session
 
@@ -22,11 +23,11 @@ redesign it. If something in the plan is wrong, follow "When the plan is wrong" 
 | `docs/STATUS.md`        | current state, numbers, open questions, plan corrections                      |
 | `docs/ARCHITECTURE.md`  | parts, manifest, settings, messages, trust model                              |
 | `docs/COLOR.md`         | colour maths, parameters, invariants, vectors                                 |
-| `docs/REWRITE-RULES.md` | rule by rule: how CSS is mirrored (ids R1 to R75, limits L1 to L44)           |
+| `docs/REWRITE-RULES.md` | rule by rule: how CSS is mirrored (ids R1 to R79, limits L1 to L52)           |
 | `docs/RUNTIME.md`       | what the engine does in a page, in time order                                 |
 | `docs/TESTING.md`       | test layers, fixtures, metrics, thresholds, machine rules                     |
-| `docs/PITFALLS.md`      | traps already hit, with the fix (ids P1 to P122)                              |
-| `docs/DECISIONS.md`     | why things are the way they are, with measurements (ids D1 to D65)            |
+| `docs/PITFALLS.md`      | traps already hit, with the fix (ids P1 to P169)                              |
+| `docs/DECISIONS.md`     | why things are the way they are, with measurements (ids D1 to D77)            |
 | `docs/STORE.md`         | texts for the Chrome Web Store: listing, permissions, privacy policy          |
 | `docs/milestones/`      | M0 to M9: tasks and acceptance checks                                         |
 | `research/`             | the spike: reference engine, experiments, evidence. Read-only history         |
@@ -106,8 +107,8 @@ on a decision that is his.
 
 ## Commands
 
-All of them run except `pnpm bench`: M6 builds it, and until then it only says "not yet". The spike
-scripts are described in `research/README.md`.
+Two of them are red today: `pnpm check` in its last step, the size, and `pnpm bench` in some of its
+rows (`docs/STATUS.md`). The spike scripts are described in `research/README.md`.
 
 | Command                  | Does                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------- |

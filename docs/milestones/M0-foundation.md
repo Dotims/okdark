@@ -44,8 +44,7 @@ engine code yet. The harness must already be able to tell a good page from a bad
      69 samples, 15 below 4.5, 5 below 3.
    - `lightShare` of F01 without extension is high, with the `flag` variant low.
 10. **Baseline table.** Run the harness on the 5 fixtures for `none`, `flag`, and `darkreader` if
-    the owner provides an unpacked copy (ask him for the path; in a Chrome profile it sits under
-    `Extensions/eimadpbcbfnmbkopoojfekhnkhdbieeh/<version>/`; copy it to a temporary directory,
+    the owner provides an unpacked copy (ask for its path, and copy it to a temporary directory,
     never into the repository). Put the table into `docs/STATUS.md`.
 11. **CI (small).** One GitHub Actions workflow that runs `pnpm check` on push. No e2e in CI yet.
     The owner gets no e-mail from Actions, so look at the run yourself after the first push.

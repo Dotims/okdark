@@ -1423,7 +1423,7 @@ okdark is at work and thin and grey where it is not.
 - **The band at the edge has every dark side by side.** A press takes one of 3 names, a pull any of
   the 35 greys of D64. "contrast" has the ground of "dark", so for who has set it on the options page
   it stands in that place.
-- **The dark comes down over the page like a blind,** in 300 ms, and goes up again. For somebody who
+- **The dark comes down over the page like a blind,** in 340 ms, and goes up again. For somebody who
   asked for less motion the colours just change. At rest there is no frame.
 - **The options page** has the same words, larger, for every site. A site is one line that says only
   how it is, and offers the rest to a hand or to the keys. What D70 says of the search field, of the

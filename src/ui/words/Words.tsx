@@ -47,7 +47,7 @@ export function Words({ label, dark, sign, mark, own, disabled, onDark }: Props)
           {text}
         </label>
       ))}
-      {sign && sign !== 'void' && <Pen sign={sign} at={dark ? 'dark' : 'light'} />}
+      <Pen sign={sign === 'void' ? null : sign} at={dark ? 'dark' : 'light'} />
     </div>
   );
 }

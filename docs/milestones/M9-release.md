@@ -4,21 +4,21 @@
 
 **Read first.** `docs/PLAN.md`, the current `docs/STATUS.md`.
 
-**Branch.** `feature/m9-release`. The first piece is on `feature/next` already.
+**Branch.** `feature/m9-release`. The first pieces are in `main` already.
 
 ## State
 
-On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is open".
+On 30.12.2026, in the code of `98f180f`. What is left to do: STATUS.md, "What is open".
 
 | Task                    | State                                                                                                                                                                                           | Code and tests                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | 1 name                  | waits for the owner (STATUS.md, open question 3)                                                                                                                                                |                                                                  |
-| 2 icon                  | built in the first of the 4 looks of open question 4 (`ee5ed6f`). The one of 128 px has the clear space that the store asks for (`3344379`)                                                     | `public/icon`, `harness/icons.mjs`                               |
+| 2 icon                  | built anew with the look of D77: the "ok" of the pen (`98f180f`). The one of 128 px has the clear space that the store asks for                                                                 | `public/icon`, `harness/icons.mjs`                               |
 | 3 full run              | `bb324bf`, 29.12.2026, on the laptop: red in F47, in one page test that is repaired since, and in 14 rows of the bench. A clean clone was left out for this version (STATUS.md, "What is open") |                                                                  |
-| 4 README                | written. Its picture shows the product                                                                                                                                                          | `README.md`, `harness/readme.mjs`                                |
-| 5 store material        | the texts are written, with the way through the dashboard and what each sentence rests on. The pictures are in work on `feature/new-look`, and STORE.md, section 8, waits for the owner         | [`docs/STORE.md`](../STORE.md)                                   |
+| 4 README                | written, and made anew for the public repository. Its pictures show the product                                                                                                                 | `README.md`, `harness/film.mjs`, `harness/readme.mjs`            |
+| 5 store material        | the texts are written, with the way through the dashboard and what each sentence rests on. The pictures are not made in the new look yet, and STORE.md, section 8, waits for the owner          | [`docs/STORE.md`](../STORE.md)                                   |
 | 6 version, package, tag | the check of the package is built (`9946f1a`). The version is 1.0.0 (`f3b680a`), merged into `main` and tagged `v1.0.0` on 30.12.2026                                                           | `pnpm release`: `harness/release.mjs`, `tests/e2e/smoke.spec.ts` |
-| 7 going public          | waits for the owner                                                                                                                                                                             |                                                                  |
+| 7 going public          | done on 30.12.2026, on the owner's word: this repository, with its history. See task 7                                                                                                          |                                                                  |
 
 ## Tasks
 
@@ -32,9 +32,11 @@ On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is
    and the mutants. 0 texts broke a sheet, every mutant caught.
 4. **README.** What it is, how it differs (the table of PLAN.md section 5 with current numbers from
    the harness), install from source, how it works in one screen, limits (REWRITE-RULES.md section
-   14 in plain words), privacy statement, licence. Comparison pictures from the harness: the one at
-   the top, `docs/before-after.jpg`, is 3 fixtures as they are and with okdark. To make it again
-   when colours have changed: `OKDARK_PROBE=1 pnpm exec wxt build`, then `node harness/readme.mjs`.
+   14 in plain words), privacy statement, licence. At the top is a film of the popup at work,
+   `docs/popup.webp`, with a still for who asked for less motion, and below it
+   `docs/before-after.jpg`, 3 fixtures as they are and with okdark. To make them again when the popup
+   or colours have changed:
+   `OKDARK_PROBE=1 pnpm exec wxt build`, then `node harness/film.mjs` and `node harness/readme.mjs`.
    The privacy statement says what ARCHITECTURE.md section 8 says: no data is collected. The only
    requests are for style sheets a page already uses: cross-origin ones by the service worker
    without credentials, and a same-origin sheet once more from inside the page when it has lost
@@ -47,14 +49,14 @@ On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is
 5. **Store material** (texts only, the owner submits): short and long description, the reason for
    each permission, privacy answers, the privacy policy. All of it is in STORE.md.
 6. **Version** 1.0.0, `pnpm release` (makes the zip and tries it, TESTING.md section 2), tag.
-7. **Going public** is the owner's decision. The repository holds owner context today:
-   `CLAUDE.md` (the machine rules, the laptop note, "talk to the owner in Polish"), `docs/PLAN.md`
-   section 2 (his pain points), the Dark Reader profile path in M0, mentions in
-   `docs/DECISIONS.md` and `docs/PITFALLS.md`, and the university site in `research/README.md` and
-   `research/evidence/usosweb-4way.jpg`. All of it is in the history from the first commit. So
-   going public means publishing from a fresh history (a squashed copy in a new repository),
-   unless the owner decides otherwise. Before that, check the tree once more for anything private
-   (paths, the owner's site list, real site snapshots).
+7. **Going public** was the owner's decision, made on 30.12.2026: this repository, with its whole
+   history. This plan had proposed a squashed copy in a new one. With the history the commits that
+   these docs name can be looked up.
+   - Checked before that, in the changes and the messages of all commits: passwords, keys, tokens,
+     paths of a home folder, names of people. There are none, apart from the author of the commits.
+   - Checked too: the pictures. They show public pages without a login, and pages that were made for
+     the tests.
+   - `CLAUDE.md` with its machine rules stays, and so do the words "the owner" in these docs.
 
 ## Acceptance
 
@@ -64,4 +66,4 @@ On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is
 
 ## Not the agent's job
 
-Publishing to the Chrome Web Store, making the repository public, announcing it.
+Publishing to the Chrome Web Store, and announcing it.

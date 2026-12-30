@@ -13,6 +13,9 @@ harness/har/
 playwright-report/
 test-results/
 
+# the code graph of a local tool
+graphify-out/
+
 # never commit other people's extensions or browser profiles
 dr-ext/
 **/profile-*/

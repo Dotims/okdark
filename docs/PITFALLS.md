@@ -1193,3 +1193,17 @@ You see: the other choices of a row never come out under the hand. Why: the rule
 an `:is()` with an attribute and a pseudo class in one of its places, so it weighed more than the one
 for `:hover`, whichever of them fitted. Do: say in the hiding rule when it does not hold,
 `li:not(:hover, :focus-within)`, and there is only one rule (`src/ui/words/options/sites.css`).
+
+**P168. With the fake engine of `ui.spec.ts` an answer is there at once, with the real one it is not.**
+You see: the pen writes its "ok" in every UI test, and in a real browser it stands there finished. Why:
+where a site was off, the engine has to start first. The popup shows no sign for that moment, the pen
+was unmounted, and the next one took itself for the one that is there when the popup opens. Do: `Pen`
+stays mounted and gets `null` for "no sign yet". What can only be seen while the popup waits for the
+page is tested with the real engine: "the pen writes its sign also when the engine has to start first"
+in `tests/e2e/whole.spec.ts`.
+
+**P169. A rule for `:active-view-transition` is easily too light.**
+You see: the words fade into their colours on the new paper, although a rule stops every transition
+while the blind moves. Why: `:active-view-transition label` weighs as much as `.words label`, and the
+sheet of the words comes later. Do: `:root:active-view-transition *` (`src/ui/words/tokens.css`).
+Test: "has the words in their colours as soon as the new paper is there" in `tests/e2e/ui.spec.ts`.

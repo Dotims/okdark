@@ -214,7 +214,8 @@ test('a page is not covered until a slow sheet comes whose mirror is known', asy
   await page.waitForTimeout(600);
   expect(await isCovered(page)).toBe(false);
   await expect.poll(() => colorOf(page)).toBe(WHITE);
-  expect(await workOf(page)).toMatchObject({ walks: 0, recalls: 1 });
+  // the report comes 250 ms after the colour
+  await expect.poll(() => workOf(page)).toMatchObject({ walks: 0, recalls: 1 });
 });
 
 test('a hidden sheet that has changed is walked when its text is there', async () => {

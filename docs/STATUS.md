@@ -7,56 +7,51 @@ Read this first in every session. Update it last, in the same branch as the work
 - **Phase:** M0 to M5 and M8 are built, and most of M6 and M7. Of M6 the bench is there, and it says
   which budgets are missed (section "Bench"). Of M7 every task has its code or a decision. What is
   open there are single limits (section "What is open"). M9 has begun with the check of the package
-  and the texts for the store.
-- **Next:** M9. What was left out of this version on the owner's word is listed in "What is open".
-- **Branch state:** `feature/next` is the line of the product. These docs describe its code at
-  `f3b680a`.
+  and the texts for the store, and the repository is public.
+- **Next:** M9. What was left out of 1.0.0 on the owner's word is listed in "What is open".
+- **Branch state:** `main` is the product since 30.12.2026, tag `v1.0.0`. `feature/words` has the new
+  look of the popup, the options page and the icons on top of it (`98f180f`, DECISIONS.md D77). What
+  these docs say of the engine and the worker is their code at `f3b680a`: it is the same on both.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
-  new build there (TESTING.md, section 2). From `e71430a` on they come from `feature/next`. Since
-  29.12.2026, 23:31, it is `f3b680a` (version 1.0.1229.2331), with everything that is described here.
+  new build there (TESTING.md, section 2). Since 30.12.2026, 01:49, it has the new look (version
+  1.0.1230.149, from `feature/words`).
+- **Public:** since 30.12.2026, with the whole history. Before that all commits were searched for
+  passwords, keys, paths of a home folder and names of people, and none were found (M9, task 7).
 - **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 129 136 bytes at
-  `f3b680a` (52 180 gzipped), the budget is 30 720. The page F47 takes 134 ms of engine time, its limit is 50. One
-  page test of 286 failed in the full run of `bb324bf`, by a real fault that `c80119b` repairs
-  (section "Test runs"). `pnpm bench` misses 14 of its 38 rows (section "Bench").
-- **Waits for the owner:** which size budget holds (open question 1), and if the new look shall stay
-  (4). Questions 2, 3 and 5 to 9 block nothing.
+  `f3b680a` (52 180 gzipped), the budget is 30 720. The page F47 takes 134 ms of engine time, its
+  limit is 50. `pnpm bench` misses 14 of its 38 rows (section "Bench").
+- **Waits for the owner:** which size budget holds (open question 1), and the merge of the new look
+  into `main` (4). Questions 2, 3 and 5 to 9 block nothing.
 
 ### Branches
 
-State of 29.12.2026, 23:35. Each piece of work has a branch of its own. It is merged into
-`feature/next` when it is finished and tested. "In work" is what is not merged yet, and these docs
-do not describe it. Working branches are pushed as the work goes on. `main` and pull requests wait
-for the owner.
+State of 30.12.2026. Each piece of work has a branch of its own. It is merged into `feature/next`
+when it is finished and tested. Working branches are pushed as the work goes on. `main` and pull
+requests wait for the owner.
 
-| Branch                                                                  | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `main`                                                                  | the whole product: `feature/next` was merged on 30.12.2026, tag `v1.0.0`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `feature/next`                                                          | the product, and the builds for the owner's Chrome come from it. Repairs that touch several parts are made on it itself: `09b92f9`, `9b79707`, `d7e86b7`, `7ce50b0`, `3ecef3c`, `7efd19a`, `5c6060b`, `7dca00c`, `8ef56ce`, `e8559cb`                                                                                                                                                                                                                                                                                                                                                                                    |
-| `docs/m6`                                                               | these docs, merged like the others                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `feature/m6-bench`, `feature/m6-quick-steps`, `feature/m6-fewer-passes` | merged: F54 and F55 (`cbb49ac`), the bench (`48da85c`), the proof that every bench can fail (`569bc1b`), the 2 page ratios in `pnpm sites` (`cf3268b`), a style time that does not follow the load of the machine (`0d0aed3`), a faster walk of the rules that a script adds (`8f85e0b`, `6aa820f`, `7b09e46`), and of a sheet that has lost shorthands (`2dc5c21`), `pnpm quick` (`8f4ce49`), colours that script moves in a page where every rule is dear (`eb019b3`)                                                                                                                                                  |
-| `feature/m7-robustness`                                                 | merged: F13, F53 and when a page is judged (`e32c013`), pages with a `light-dark()` of their own (`910a5f4`), the presets (`2ac701d`), a faster colour (`22882b8`), grey lines (`24e5c9a`), an engine that fails (`477b863`, `fedf545`), one whose extension is gone (`31c9a17`), and one that comes into a page that is open already (`8a283a1`)                                                                                                                                                                                                                                                                        |
-| `feature/m7-pictures-presets`                                           | merged: pictures follow the preset and the darkness (`1624413`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `feature/keep-lines`                                                    | merged: 2 faults of the kept buttons (`28a9c93`), lines, dots, labels and logos on grounds that were dark already (`974f7f0`), pictures there (`106ed99`), the whole root is asked before a rule is kept (`39dec70`), what the page turns with a filter and what would be harder to see is left alone (`323d423`), a kept element that gets other classes and a ground that turns light (`28eb4db`), colours at the end of a fade (`59776e2`), looks in turns of 8 ms (`81e90cb`), a class that goes away (`bed7626`), a light part that turns dark (`1361e02`), pictures that are switched off and on again (`c80119b`) |
-| `fix/open-findings`                                                     | merged: a dark page with a light edge (`55d85a5`), frames and the mark on the icon (`59dd60b`), errors in the first look at a page (`0c86af9`), paints in keyframes and a late `<base>` (`8ce05c0`), parts that the browser skips (`aa80bad`), who may ask for the scripts of a frame (`c2850d9`), light cards on a dark page (`56a80b3`)                                                                                                                                                                                                                                                                                |
-| `fix/turned-pages`                                                      | merged: pages that turn all their colours around (`5fcc6bf`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `feature/new-look`                                                      | in work: pictures for the store. Merged: the first of the 4 looks of open question 4, its logo and toolbar icons (`ee5ed6f`), the popup (`cd20e5d`), the options page (`3344379`), the ring around what has the focus (`fe93dbe`), what is kept, with a button that deletes it (`ae6e14f`), the picture of the README (`d7b7d8e`)                                                                                                                                                                                                                                                                                        |
-| the other `feature/*` and `fix/*`                                       | earlier steps, all in `feature/next`. `feature/m0-harness`, `feature/m2-browser-checks`, `feature/m3-worker` and `feature/m5-ui` are first versions that were taken over commit by commit                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `docs/as-built`, `docs/m8`                                              | earlier states of these docs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Branch          | What it holds                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `main`          | the product: version 1.0.0, tag `v1.0.0`                                                        |
+| `feature/next`  | the line that finished branches are merged into                                                 |
+| `feature/words` | the new look of the popup, the options page and the toolbar icons (`98f180f`, DECISIONS.md D77) |
+
+The other branches from before 1.0.0 are all in `main`, and they were deleted on 30.12.2026. The log
+at the end of this file names what came from them.
 
 ## Milestones
 
 | #   | Name                | State       | Notes                                                                                                                                                                                                                                                                                                                                                         |
 | --- | ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0  | Foundation          | built       | no run from a clean clone. GitHub has not run the CI workflow once, though the branches are there                                                                                                                                                                                                                                                             |
+| M0  | Foundation          | built       | no run from a clean clone, and none of the CI workflow ("What is open")                                                                                                                                                                                                                                                                                       |
 | M1  | Colour core         | built       | its size alone is not measured                                                                                                                                                                                                                                                                                                                                |
 | M2  | Rewriter and walker | built       | its size alone is not measured                                                                                                                                                                                                                                                                                                                                |
 | M3  | Runtime v1          | built       | engine over its size budget                                                                                                                                                                                                                                                                                                                                   |
 | M4  | Full coverage       | built       | engine over its size budget, F47 at 134 ms, its limit is 50                                                                                                                                                                                                                                                                                                   |
-| M5  | Product shell       | built       | not tried with the owner's own export file, pictures not approved                                                                                                                                                                                                                                                                                             |
+| M5  | Product shell       | built       | not tried with the owner's own export file, the look of D77 not approved                                                                                                                                                                                                                                                                                      |
 | M6  | Performance         | in progress | built: faster walk, also of rules that a script adds and of sheets that have lost shorthands, no layouts for our own sheets, copies of a sheet, the cache, inline styles that share a rule, the bench, the page ratios in `pnpm sites`. Open: the budgets that the bench misses                                                                               |
 | M7  | Robustness          | in progress | built: native dark detection, also for what lies outside of the window, "Check this page", giving up when the engine fails, "Copy report", buttons, lines, labels, logos and pictures on dark grounds, the presets, grey lines, also those that are drawn with a shadow. Measured and not built: the pair rule. Open: the owner's reports, limits L46 and L49 |
 | M8  | Images              | built       | changed on 29.12.2026: after a security review, for photos beside a text, and for the presets. Engine over its size budget                                                                                                                                                                                                                                    |
-| M9  | Release             | in progress | built: the check of the package (`pnpm release`), the texts for the store ([STORE.md](STORE.md))                                                                                                                                                                                                                                                              |
+| M9  | Release             | in progress | built: the check of the package (`pnpm release`), the texts for the store ([STORE.md](STORE.md)). The repository is public                                                                                                                                                                                                                                    |
 
 States: not started, in progress, built (every task has its code, the note says which acceptance
 check is open), done (all acceptance checks pass), blocked (say on what).
@@ -78,12 +73,11 @@ check is open), done (all acceptance checks pass), blocked (say on what).
   `pnpm live`, which puts a build into a browser that is open.
 - **M5.** Settings with their migration, popup, options page, invert mode, Dark Reader import,
   shortcuts, badge, toolbar icon. The start-up gate takes only numbers in their range as colour
-  parameters (`2f865ad`, ARCHITECTURE.md section 5). The logo is new: a dial with its scale, which
-  falls down when okdark is off (`ee5ed6f`). So are the popup, the front of a small device with that
-  dial on it (`cd20e5d`, `src/ui/dimmer`, DECISIONS.md D64), and the options page, the switchboard
-  of the same device (`3344379`, D70). It says what is kept on the computer, and a button deletes
-  that (`ae6e14f`). A frame has the state of the page that it is in, also when its own site is off
-  (`59dd60b`, D63).
+  parameters (`2f865ad`, ARCHITECTURE.md section 5). The popup and the options page are a printed
+  sheet that is marked by hand: the words "dark" and "light", and a pen that writes "ok" beside the
+  one that is so (`98f180f`, `src/ui/words`, DECISIONS.md D77). That "ok" is the toolbar icon too.
+  The options page says what is kept on the computer, and a button deletes it (`ae6e14f`). A frame
+  has the state of the page that it is in, also when its own site is off (`59dd60b`, D63).
 - **M6 so far.** A memo of declarations, slots that are filled by cutting, facts of a rule that are
   read only when a rule needs them (`9bee8b0`). Our sheets no longer have the text of a page laid
   out again (`3bcfcc7`, DECISIONS.md D54). Copies of a sheet share one mirror (`de4917d`, D56). What
@@ -132,9 +126,10 @@ check is open), done (all acceptance checks pass), blocked (say on what).
 **Left out of this version, on the owner's word (29.12.2026).** He wanted it finished, with fewer
 tests:
 
-- No full run after `bb324bf`. For `c80119b` and `eb019b3` only the specs `keep`, `images`,
-  `passes`, `inline` and `smoke` were run, on the merge of both (`74132c7`): 108 of 108. The package
-  of 1.0.0 passes the smoke test in a fresh browser (`pnpm release`).
+- 1.0.0 itself had no full run, the last one before it is that of `bb324bf`. For `c80119b` and
+  `eb019b3` only the specs `keep`, `images`, `passes`, `inline` and `smoke` were run, on the merge of
+  both (`74132c7`): 108 of 108. The package of 1.0.0 passes the smoke test in a fresh browser
+  (`pnpm release`). The first full run after it is that of the new look (section "Test runs").
 - `pnpm test:gate` was not run after `760fe32`, which lets the gate write one more kind of block.
 - The run on a clean clone.
 - F47 is over its limit, and where the time goes is not known.
@@ -142,18 +137,19 @@ tests:
   known.
 - The times on GitHub with all texts there (section "Cost").
 - A second reader for the cache and the worker (`src/engine/cache.ts`, `src/background/cache-db.ts`,
-  `src/engine/inline.ts`). This one has to come before the extension goes public.
+  `src/engine/inline.ts`). This one has to come before the extension goes into the store.
 
 By milestone:
 
 - **M0.** A run from a clean clone. All pages have been run with the columns `flag` and `darkreader`
-  (29.12.2026, TESTING.md section 6). A run of the CI workflow: it is on GitHub since the branches
-  are pushed (`on: push`), Actions are switched on, and there is no run (`gh run list`, 29.12.2026).
-  The cause is not known.
+  (29.12.2026, TESTING.md section 6). A run of the CI workflow: GitHub did not start its jobs while
+  the repository was private. The workflow runs `pnpm check`, so it will be red in the last step
+  until the size is settled (open question 1).
 - **M4.** F47 needs 134 ms of engine time, the limit is 50, and it was 53 at `a60fa38` (sections
   "Test runs" and "Cost").
 - **M5.** The import with a real Dark Reader file: the tests use a made-up one
-  (`tests/unit/settings/dark-reader-export.json`). The owner's approval of the pictures.
+  (`tests/unit/settings/dark-reader-export.json`). The owner's approval of the look (open question
+  4).
 - **M6.** The budgets that the bench misses (section "Bench"): the first walk, a later visit, the
   mirror text of F04, the style of `nested`, and the tasks of F54 and of many new inline colours at
   once. What cannot be won back is a question for the owner, because a budget moves only with him.
@@ -171,16 +167,16 @@ By milestone:
 - **M8.** All limits of REWRITE-RULES.md for pictures are accepted. L26 is small since `1624413`:
   pictures follow the preset. The 3 points that were open here after the security review are solved
   in `3bcfcc7`, each with a test.
-- **M9.** The name and the look wait for the owner. The version is 1.0.0, merged into
-  `main` and tagged `v1.0.0` on 30.12.2026. Also open: a full run on a clean clone, the pictures for the
-  store, and what STORE.md, section 8, leaves to the owner: where the privacy text stands, and a
-  notice at the first start. The keys of the cache hold the address of a style sheet, and for a
-  `<style>` the site or a folder of it (`idOf()` in `src/engine/sheets.ts`): a hash would do as
-  well, and the privacy text would be shorter. A page for the first start is not built (STORE.md,
-  section 8). For its security part: the last review by a second reader was about the pictures and
-  what came before them. The cache (`src/engine/cache.ts`, `src/background/cache-db.ts`) and the
-  rules for parts of a `style` text (`src/engine/inline.ts`) are newer and still need one before a
-  release.
+- **M9.** The name and the look wait for the owner. The version is 1.0.0, merged into `main` and
+  tagged `v1.0.0` on 30.12.2026, and the repository is public since that day. Also open: a full run
+  on a clean clone, the pictures for the store, and what STORE.md, section 8, leaves to the owner:
+  where the privacy text stands, and a notice at the first start. The keys of the cache hold the
+  address of a style sheet, and for a `<style>` the site or a folder of it (`idOf()` in
+  `src/engine/sheets.ts`): a hash would do as well, and the privacy text would be shorter. A page
+  for the first start is not built (STORE.md, section 8). For its security part: the last review by
+  a second reader was about the pictures and what came before them. The cache
+  (`src/engine/cache.ts`, `src/background/cache-db.ts`) and the rules for parts of a `style` text
+  (`src/engine/inline.ts`) are newer and still need one before a release.
 - **Never tested, in any milestone:** a page that Chrome really prerenders, the look of the toolbar
   icon, and a real key press for the shortcuts.
   One white frame that was seen in some runs of F12 is most probably explained and gone with
@@ -200,6 +196,17 @@ pngjs 7.0.0, jpeg-js 0.4.4, `@axe-core/playwright` 4.14.1. Test sheets: Bootstra
 Of 28 and 29.12.2026. The machine was busy (load up to 40), so times are upper limits.
 
 ### Test runs
+
+The new look on the PC, `feature/words`, 30.12.2026, 1:47 to 1:57: `pnpm e2e` 303 of 306 tests and 56
+of 57 pages (F47 needs 137 ms of engine time, its limit is 50). All tests of the popup and the options
+page are green. The 3 red ones are about the engine, which is that of 1.0.0:
+
+- `cache.spec.ts`, "a page is not covered until a slow sheet comes whose mirror is known", read the
+  report of the engine before it was written. It waits for it now: 8 of 8.
+- `native.spec.ts`, "a dark page is not judged before its style sheet is there": 14 of 14 when it was
+  run again. What it was that once is not known.
+- `passes.spec.ts`, "a new rule in a page with the same sheet with a layer twice": 13 of 14 when it was
+  run again. Not known either.
 
 The full run of `bb324bf`, 29.12.2026, 23:00 to 23:10, where nothing else is said.
 
@@ -607,8 +614,8 @@ contrast of such shapes to their ground, one load each (29.12.2026):
   recalculation. Without them it is 36.5 ms, with plain attribute rules 34.4 ms (DECISIONS.md D34).
 - **Cache store:** an answer takes 27 to 43 ms for 1 MB, 112 to 146 ms for 5 MB and 240 to 297 ms
   for 16 MB. That is why the templates are packed.
-- **Popup and options page:** 262 KB and 265 KB of script with React, 9 KB and 19 KB of styles, and
-  a font of 12 KB. axe finds nothing serious in either.
+- **Popup and options page** (`98f180f`): 249 KB and 257 KB of script with React, 6 KB and 13 KB of
+  styles, and a font of 17 KB. axe finds nothing serious in either.
 - **Main thread on notion.com**, without and with okdark (29.12.2026, medians of 3, a busy laptop,
   before `3bcfcc7`): style 614 and 900 ms, layout 567 and 1471 ms, first paint after 696 and 1388
   ms. A second round: 532 and 720, 494 and 1682, 584 and 1316 ms. The extra layout came from our
@@ -768,8 +775,8 @@ limit L24). The filters of 38 sites were read for R58.
 
 ## Open questions for the owner
 
-1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 127 834 bytes
-   (51 640 gzipped). The rules that the test pages and the real pages asked for take the space, and
+1. **Size of the engine.** The budget is 30 KB (PLAN.md section 9), `engine.js` has 129 136 bytes
+   (52 180 gzipped). The rules that the test pages and the real pages asked for take the space, and
    the cache. No library is in it. What it costs: 0.02 to 0.1 ms per frame of a page for 45 KB
    (section "Cost"). Which budget should hold? Until there is an answer the check stays red.
 2. **Black see-through films.** A black background with an alpha of up to about 0.15 marks a row
@@ -778,9 +785,9 @@ limit L24). The filters of 38 sites were read for R58.
    is not built.
 3. **Name.** Is "okdark" final? (By M9 at the latest.)
 4. **Logo and look.** The first logo and the colours of the popup were too plain for the owner
-   (28.12.2026). 4 finished directions for both were shown on 29.12.2026, and parts of them can be
-   mixed. The first one is built, so that it can be tried: its logo and toolbar icons (`ee5ed6f`),
-   its popup (`cd20e5d`) and its options page (`3344379`). Shall it stay?
+   (28.12.2026). Of 4 finished directions the first one was built, a device with a dial and a lever
+   (`ee5ed6f`, `cd20e5d`, `3344379`), and on 30.12.2026 he turned it down as overcomplicated. Now
+   there are 2 words and a pen (`98f180f`, DECISIONS.md D77). Shall they stay, and go into `main`?
 5. **Hotkeys.** The manifest suggests Dark Reader's `Alt+Shift+A` and `Alt+Shift+D`. Chromium 161 on
    Linux assigns neither of them, `Alt+Shift+K` works. The user can always set them on
    `chrome://extensions/shortcuts`. Other keys?
@@ -1254,7 +1261,7 @@ evidence (command and output), and which doc was fixed.
   - _The mark on the icon is for a page that is degraded._ While Chrome's own dark mode is on it was
     missing, although the engine had said so. Evidence: `tests/e2e/chrome-dark.spec.ts`.
   - _A slider for the darkness with 251 places_ (M5, task 4). A white page has only 35 different
-    greys on that way. The dial of the new popup has one mark for each (D64).
+    greys on that way. The band of the popup has one step for each (D64, D77).
   - _2600 new inline colours are a matter of slices_ (M6, task 3). Most of that time is style that
     the browser works out for our rules, and no slice of our own work makes it shorter (P118).
     Evidence: the row in "Bench".
@@ -1488,3 +1495,11 @@ evidence (command and output), and which doc was fixed.
   where every rule is dear, `eb019b3`. `pnpm quick`, `8f4ce49`. The owner wants it finished with
   fewer tests: what was left out is in "What is open". The version is 1.0.0, `f3b680a`. All docs
   brought in line with the code of `f3b680a`.
+- 30.12.2026. `feature/next` merged into `main`, tag `v1.0.0`. The popup, the options page and the
+  toolbar icons made anew, `98f180f` on `feature/words`: 2 words and a pen in place of the device
+  with its dial and its lever (DECISIONS.md D77, PITFALLS.md P164 to P169). On a page that is dark by
+  itself the 2 words decide alone. The repository is public since this day, with its history. The
+  branches that were merged before are deleted.
+- 30.12.2026. Found while the film for the README was made (`harness/film.mjs`), because it uses the
+  real engine: the pen did not write where the engine had to start first, and the words faded in on
+  the new paper (P168, P169). The blind is slower at first, so that it can be seen on its way.

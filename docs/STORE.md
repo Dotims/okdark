@@ -37,15 +37,15 @@ A new version later: a higher number in `package.json`, `pnpm release`, and the 
 
 ## 2. Store listing
 
-| Field             | What to enter                                                                  |
-| ----------------- | ------------------------------------------------------------------------------ |
-| Name              | okdark. It comes from the manifest, at most 75 characters                      |
-| Summary           | comes from the manifest too, at most 132 characters. See below                 |
-| Description       | the box below                                                                  |
-| Category          | Accessibility. The docs of the store name dark mode tools as an example for it |
-| Language          | English                                                                        |
-| Homepage, support | the address of the repository and of its issues, when it is public             |
-| Video             | none                                                                           |
+| Field             | What to enter                                                                    |
+| ----------------- | -------------------------------------------------------------------------------- |
+| Name              | okdark. It comes from the manifest, at most 75 characters                        |
+| Summary           | comes from the manifest too, at most 132 characters. See below                   |
+| Description       | the box below                                                                    |
+| Category          | Accessibility. The docs of the store name dark mode tools as an example for it   |
+| Language          | English                                                                          |
+| Homepage, support | `https://github.com/Dotims/okdark` and `https://github.com/Dotims/okdark/issues` |
+| Video             | none                                                                             |
 
 **The summary** is `description` in `wxt.config.ts`. Today that is "Dark mode for every website.
 Small, fast, and it never touches the page." The numbers of today do not carry "small, fast"
@@ -157,7 +157,7 @@ reads it.
 ## 6. Privacy policy
 
 This text has to stand on a page with a public address. It begins below the line and ends with this
-section. Its last line needs the repository to be public.
+section. The issues that its last line names are open to everybody: the repository is public.
 
 ---
 
@@ -221,12 +221,12 @@ Policy of the Chrome Web Store, including the Limited Use requirements.
 
 ## 7. Pictures
 
-| Picture     | Size                    | Needed    | State                                                                                                                             |
-| ----------- | ----------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Icon        | 128 x 128, PNG          | yes       | done, in the package: `public/icon/128.png`. The drawing has 96 x 94 pixels, the store asks for 96 x 96 with free space around it |
-| Screenshots | 1280 x 800, 1 to 5      | 1 of them | in work on `feature/new-look`, not in the repository yet                                                                          |
-| Small tile  | 440 x 280, PNG or JPEG  | no        | not made                                                                                                                          |
-| Large tile  | 1400 x 560, PNG or JPEG | no        | not made                                                                                                                          |
+| Picture     | Size                    | Needed    | State                                                                                                                                                  |
+| ----------- | ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Icon        | 128 x 128, PNG          | yes       | done, in the package: `public/icon/128.png`, the "ok" of the pen. The drawing has 96 x 94 pixels, the store asks for 96 x 96 with free space around it |
+| Screenshots | 1280 x 800, 1 to 5      | 1 of them | not made yet in the look of `98f180f`                                                                                                                  |
+| Small tile  | 440 x 280, PNG or JPEG  | no        | not made                                                                                                                                               |
+| Large tile  | 1400 x 560, PNG or JPEG | no        | not made                                                                                                                                               |
 
 Screenshots have square corners and no margin. The store shows them at 640 x 400, so letters have to
 be large. They come from test pages (`tests/fixtures`) and not from real websites, because those show
@@ -236,8 +236,9 @@ that is left alone.
 
 ## 8. What waits for the owner
 
-1. **Where the privacy text stands.** The store wants its public address. A file in the public
-   repository would do. As long as the repository is not public (M9, task 7) there is no such place.
+1. **Where the privacy text stands.** The store wants its public address. The repository is public
+   since 30.12.2026, so a file in it would do. Proposal: section 6 in a file of its own. It is not
+   made yet.
 2. **A notice at the first start.** From everything that handles user data the store wants more than
    a privacy policy: the user sees inside the product what is handled, and agrees with a click
    before it begins. A text in the store is not enough ("Disclosures in the Chrome Web Store
@@ -251,7 +252,7 @@ that is left alone.
 3. **The name and the address that everybody sees** (section 1, step 2).
 4. **"Unlisted" first or "Public" at once.** Proposal: unlisted, until a few people have used it.
 5. **The summary** of section 2 in place of the one in the manifest. Proposal: yes.
-6. The name and the look, as before (STATUS.md, open questions 3 and 4), and the pictures.
+6. The name and the look (STATUS.md, open questions 3 and 4). The pictures come after that.
 
 ## 9. What the sentences rest on
 

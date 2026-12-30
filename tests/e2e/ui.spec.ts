@@ -248,6 +248,27 @@ test.describe('popup', () => {
     await expect(third.locator(':root')).toHaveCSS('color-scheme', 'dark');
   });
 
+  test('has the words in their colours as soon as the new paper is there', async () => {
+    const { popup } = await openPopup('https://paper.test/');
+    for (const word of ['light', 'dark']) {
+      const fading = await popup.evaluate(async (name) => {
+        document.querySelector<HTMLInputElement>(`.words input[aria-label=${name}]`)!.click();
+        const names = () =>
+          document
+            .getAnimations()
+            .map((a) => (a instanceof CSSTransition ? a.transitionProperty : 'a keyframe'));
+        const blind = () =>
+          document.getAnimations().some(({ effect }) => (effect as KeyframeEffect).pseudoElement);
+        while (!blind()) await new Promise(requestAnimationFrame);
+        const running = names();
+        while (blind()) await new Promise(requestAnimationFrame);
+        return running;
+      }, word);
+      expect(fading, word).toContain('a keyframe');
+      expect(fading, word).not.toContain('color');
+    }
+  });
+
   test('sets the global switch, and dark is a way back from it', async () => {
     const { popup } = await openPopup('https://github.com/');
     await power(popup, 'off').click();

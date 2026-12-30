@@ -124,9 +124,17 @@ Files that belong together share a line, and what is said about them has the sam
 
 ## How to
 
-**Install, build, load it into Chrome:** `pnpm install`, `pnpm build`, then "Load unpacked" with
-`.output/chrome-mv3`. **Into the Chrome that is open:** `pnpm live`. Both step by step in the
-[README of the repository](../README.md). **What each test proves:**
+**Install, build, load it into Chrome:** step by step in the
+[README of the repository](../README.md). Before the first test in a browser:
+`pnpm exec playwright install chromium`.
+
+**A new version in the open Chrome.** Run `pnpm live` once and load the folder that it names,
+`~/.local/share/okdark`, instead of `.output/chrome-mv3`. From then on every `pnpm live` is enough:
+the extension sees the new version in its folder and reloads itself at the next change of a tab.
+Developer mode has to stay on. The version tells when it was built: `1.0.1230.23` is 30 December,
+0:23. `OKDARK_LIVE` names another folder, `--no-build` takes the build that is there.
+
+**What each test proves:**
 
 | Command             | A pass means                                                                                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -183,18 +191,29 @@ to the browser go into `src/ui/api.ts` only. `pnpm e2e ui.spec` tests both pages
 `node tests/e2e/ui-shots.mjs <folder>` takes a picture of each state. After a change of the icon
 (`words/pen.ts`) `node harness/icons.mjs` makes the pictures for the toolbar from it.
 
-## Why, which branch, what is open
+**The pictures of the README are old.** `node harness/film.mjs` makes the film of the popup and its
+still, `node harness/readme.mjs` the pages without and with okdark. Both take the build for tests
+(`OKDARK_PROBE=1 pnpm exec wxt build`), and the film needs `ffmpeg`.
 
-- **Why it is like this:** [DECISIONS.md](DECISIONS.md) (ids D), each with its evidence and what was
-  rejected. **Traps:** PITFALLS.md (ids P). **Rules and limits:** REWRITE-RULES.md (ids R and L). An
-  id is never used twice.
-- **What was planned:** [PLAN.md](PLAN.md), and the tasks of M0 to M9 in [milestones/](milestones).
-- **For the store:** [STORE.md](STORE.md) has the description, the reason for each permission, the
-  privacy policy, and what the owner has to decide.
-- **Branches:** `main` has the plan and the experiments. The product is `feature/next`: each piece
-  of work has a branch of its own and is merged into it when it is ready. What is in work:
-  STATUS.md, "Branches".
-- **What is open:** STATUS.md, "What is open", "Known defects" and "Open questions for the owner".
+## Where to read what
+
+| File                                          | What it answers                                                                                          |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [STATUS.md](STATUS.md)                        | where the work stands: built, open, measured, known to be wrong, and what waits for the owner            |
+| [PLAN.md](PLAN.md), [milestones/](milestones) | what is built, why, in which order and within which limits, and the tasks of M0 to M9. With a glossary   |
+| [ARCHITECTURE.md](ARCHITECTURE.md)            | the parts, the folders, the settings, the messages between the parts, and who is trusted                 |
+| [COLOR.md](COLOR.md)                          | how one colour becomes another: formulas, parameters, presets                                            |
+| [REWRITE-RULES.md](REWRITE-RULES.md)          | what happens to each kind of CSS (rules R1 to R79), and what is not covered (limits L1 to L52)           |
+| [RUNTIME.md](RUNTIME.md)                      | what the engine does in a page, from the first moment on                                                 |
+| [TESTING.md](TESTING.md)                      | how it is tested and measured: test pages, limits, tools                                                 |
+| [PITFALLS.md](PITFALLS.md)                    | traps that were hit, what they look like and how to stay out of them (P1 to P169)                        |
+| [DECISIONS.md](DECISIONS.md)                  | why it is done this way, with the evidence and what was rejected (D1 to D77)                             |
+| [STORE.md](STORE.md)                          | the texts for the Chrome Web Store, among them the privacy policy: what is kept, where, and for how long |
+| [research/README.md](../research/README.md)   | the experiments from before the product: a first engine, measurements, pictures                          |
+| [CLAUDE.md](../CLAUDE.md)                     | the working rules for coding agents                                                                      |
+
+An id (R, L, P, D) is never used twice. `main` has the product. Each piece of work has a branch of its
+own, `feature/*` or `fix/*`, until it is ready.
 
 ## Our own words
 

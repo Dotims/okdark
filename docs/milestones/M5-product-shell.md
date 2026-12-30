@@ -7,23 +7,24 @@ options page, his site list imported, hotkeys.
 `docs/COLOR.md` section 10.
 
 **Branches.** `feature/m5-settings`, `feature/m5-invert`, `feature/m5-popup`, `feature/m5-options`,
-`feature/m5-import`. The new look comes from `feature/new-look`.
+`feature/m5-import`, all merged. The look of today comes from `feature/words`.
 
 ## State
 
-On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is open".
+On 30.12.2026, popup and options page in the code of `98f180f`, the rest in that of `f3b680a`. What
+is left to do: STATUS.md, "What is open".
 
-| Task                   | State                                                                                                                                       | Code and tests                                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 1 settings             | built                                                                                                                                       | `src/core/settings`, `tests/unit/settings`. The gate takes only numbers in their range as parameters since `2f865ad`         |
-| 2 registration         | built. A frame of a site that is off, in a page that is on, gets the scripts too (`59dd60b`, DECISIONS.md D63)                              | `src/background/registration.ts`, `sync.ts`, `inject.ts`. "500 sites register quickly" in `tests/e2e/worker.spec.ts`         |
-| 3 invert mode          | built. F02 passes in it, F12 does not: the mode itself turns dark parts light (RUNTIME.md section 11)                                       | `src/engine/invert.ts`, `tests/e2e/whole.spec.ts`, `node harness/score.mjs --as=invert`                                      |
-| 4 popup                | built anew in the first of the 4 looks of open question 4 (`cd20e5d`, DECISIONS.md D64), see the note under task 4                          | `src/ui/popup.ts`, `src/ui/dimmer`, `entrypoints/popup/main.tsx`, `tests/e2e/ui.spec.ts`, `tests/unit/ui`                    |
-| 5 options page         | built anew in the same look (`3344379`, DECISIONS.md D70), see the note under task 5. It also says what is kept, and deletes it (`ae6e14f`) | `src/ui/site-list.ts`, `settings-notice.ts`, `src/ui/dimmer/options`, `entrypoints/options/main.tsx`, `tests/e2e/ui.spec.ts` |
-| 6 Dark Reader import   | built, not tried with a real file                                                                                                           | `src/core/settings/dark-reader.ts`, `tests/unit/settings/dark-reader.test.ts`                                                |
-| 7 hotkeys              | built, the keys are open question 5                                                                                                         | `src/background/commands.ts`                                                                                                 |
-| 8 badge                | built. It is also shown while Chrome's own dark mode is on (`59dd60b`) or Dark Reader (`a60fa38`), and never where okdark is off            | `isMarked()` in `src/engine/messages.ts`, `src/background/status.ts`, `tests/e2e/chrome-dark.spec.ts`                        |
-| 9 `onlyWhenSystemDark` | built                                                                                                                                       | `src/core/settings/decide.ts`                                                                                                |
+| Task                   | State                                                                                                                                                 | Code and tests                                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 1 settings             | built                                                                                                                                                 | `src/core/settings`, `tests/unit/settings`. The gate takes only numbers in their range as parameters since `2f865ad`        |
+| 2 registration         | built. A frame of a site that is off, in a page that is on, gets the scripts too (`59dd60b`, DECISIONS.md D63)                                        | `src/background/registration.ts`, `sync.ts`, `inject.ts`. "500 sites register quickly" in `tests/e2e/worker.spec.ts`        |
+| 3 invert mode          | built. F02 passes in it, F12 does not: the mode itself turns dark parts light (RUNTIME.md section 11)                                                 | `src/engine/invert.ts`, `tests/e2e/whole.spec.ts`, `node harness/score.mjs --as=invert`                                     |
+| 4 popup                | built, and made anew on 30.12.2026: 2 words and a pen (`98f180f`, DECISIONS.md D77), see the note under task 4                                        | `src/ui/popup.ts`, `src/ui/words`, `entrypoints/popup/main.tsx`, `tests/e2e/ui.spec.ts`, `tests/unit/ui`                    |
+| 5 options page         | built, and made anew in the same look (`98f180f`, DECISIONS.md D77), see the note under task 5. It also says what is kept, and deletes it (`ae6e14f`) | `src/ui/site-list.ts`, `settings-notice.ts`, `src/ui/words/options`, `entrypoints/options/main.tsx`, `tests/e2e/ui.spec.ts` |
+| 6 Dark Reader import   | built, not tried with a real file                                                                                                                     | `src/core/settings/dark-reader.ts`, `tests/unit/settings/dark-reader.test.ts`                                               |
+| 7 hotkeys              | built, the keys are open question 5                                                                                                                   | `src/background/commands.ts`                                                                                                |
+| 8 badge                | built. It is also shown while Chrome's own dark mode is on (`59dd60b`) or Dark Reader (`a60fa38`), and never where okdark is off                      | `isMarked()` in `src/engine/messages.ts`, `src/background/status.ts`, `tests/e2e/chrome-dark.spec.ts`                       |
+| 9 `onlyWhenSystemDark` | built                                                                                                                                                 | `src/core/settings/decide.ts`                                                                                               |
 
 ## UI rules (from the owner)
 
@@ -58,10 +59,14 @@ On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is
    Changes apply to the open tab immediately. That includes Off to Smart or Invert on a tab that
    was loaded while the site was off: the worker injects the scripts (RUNTIME.md section 4).
 
-   **Since `cd20e5d` it has another form**, 360 by 557 px: a dial for the darkness in place of the
-   slider, a lever for the mode in place of the segmented control, one key that shows the other
-   choice in place of "leave it" and "darken anyway" side by side, and a display with the name, the
-   state and the ground of the page. It does the same things as before.
+   **Since `98f180f` it has another form**, 340 px wide. The 2 large words "dark" and "light" are in
+   place of the segmented control, and a pen writes "ok" beside the one that is so. On a page that is
+   dark by itself they are "dark" and "as is", which is "darken anyway" and "leave it". "invert"
+   stands with "check" and "copy report" behind "looks wrong?". A band with every dark side by side
+   and the names of 3 presets on it is in place of the slider and of the choice of presets. The
+   fourth one, "contrast", is chosen on the options page only: that is the one thing that the popup
+   of 1.0.0 did and this one does not. The popup has the colour of the page. So it is light where
+   okdark leaves a light page as it is, against the third rule above.
 
    The popup works on the active tab of the last focused window, or on the tab named by
    `?tab=<id>` in its URL. The e2e tests use that: they open the popup as a normal tab
@@ -71,10 +76,11 @@ On 29.12.2026, in the code of `f3b680a`. What is left to do: STATUS.md, "What is
    advanced parameters with a live preview (a built-in sample page); import and export of settings
    as a JSON file; reset.
 
-   **Since `3344379` it has another form**: a plate at the left with what a hand uses, and a display
-   beside it with what there is to read. 3 views, `#sites`, `#look` and `#general`. The parameters
-   are faders that catch on the value of the preset, "Reset" asks first and can be taken back, and
-   it works in windows from 400 to 1600 px. It does the same things as before.
+   **Since `98f180f` it has another form**: the same 2 words at the left, larger, for every site, and
+   below them the names of the 3 views, `#sites`, `#look` and `#general`. A site is one line that
+   says only how it is, and offers the rest to a hand or to the keys. The parameters are faders that
+   catch on the value of the preset, "reset" asks first and can be taken back, and it works in
+   windows from 400 to 1600 px. It does the same things as before.
 
 6. **Dark Reader import.** Ask the owner to export his Dark Reader settings to a file and give its
    path. Build the importer against that real file: enabled and disabled site lists, and whether

@@ -14,16 +14,17 @@ Do not present a designed part as working until its test passes.
 A Chrome extension (Manifest V3) that turns light websites dark. It is small, it never writes to the
 page DOM, it leaves already dark pages alone, and it gets form controls, CSS variables, shadow DOM and
 unusual colour palettes right without a per-site fix database. The owner uses it daily in place of
-Dark Reader. Later it goes public as an open source project.
+Dark Reader. It is an open source project.
 
 ## 2. The problems we are solving
 
-The owner's complaints about Dark Reader 4.9.138 (he has it disabled on 145 sites):
+What gets in the way with Dark Reader 4.9.138 in daily use:
 
 1. Form controls (inputs, checkboxes, selects) often look wrong.
 2. Sites with unusual colour schemes come out wrong, sometimes completely.
 3. It is heavy: 377 KB of script in every frame, plus an 865 KB file of hand written per-site fixes.
-4. It writes attributes and style nodes into the page, which breaks or annoys on his own React projects.
+4. It writes attributes and style nodes into the page, which can break pages that are built with
+   React.
 
 Known Dark Reader pain from its issue tracker (1430 open issues): white flash and delay on page load,
 sites with their own dark theme get darkened twice, "Access Denied" on some sites after its fetches.
