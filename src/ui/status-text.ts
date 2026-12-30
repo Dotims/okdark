@@ -4,7 +4,14 @@ import type { Page } from './hosts.ts';
 
 /** ok: nothing to do. idle: nothing runs. busy: on its way. alert: needs a look. */
 export type Tone = 'ok' | 'idle' | 'busy' | 'alert';
-export type Line = { tone: Tone; text: string; action?: 'reload' | 'flag' };
+export type Line = {
+  tone: Tone;
+  text: string;
+  /** What can be done about it. */
+  action?: 'reload' | 'flag' | 'anytime';
+  /** All is as it was asked for: whoever sees the page knows it. */
+  plain?: true;
+};
 
 export const num = (n: number) => n.toLocaleString('en-US');
 
@@ -22,20 +29,23 @@ type Input = {
   systemDark: boolean;
   /** undefined: no answer yet. null: nothing in the tab answers. */
   status: Status | null | undefined;
+  /** It is dark by itself, and the settings leave it so. */
+  isLeft?: boolean;
   /** The page was asked for long enough and still has the old mode. */
   stuck?: boolean;
 };
 
 /** The state of the page in one line of words. */
-export function statusLine({ page, settings, mode, systemDark, status, stuck }: Input): Line {
-  if (!settings.enabled) return { tone: 'idle', text: 'Off on every site' };
+export function statusLine(input: Input): Line {
+  const { page, settings, mode, systemDark, status, isLeft, stuck } = input;
+  if (!settings.enabled) return { tone: 'idle', text: 'Off on every site', plain: true };
   if (page.kind === 'closed') {
     return { tone: 'idle', text: 'Chrome runs no extensions on this page' };
   }
   if (settings.onlyWhenSystemDark && !systemDark) {
-    return { tone: 'idle', text: 'Off while the system is light' };
+    return { tone: 'idle', text: 'Off while the system is light', action: 'anytime' };
   }
-  if (mode === 'off') return { tone: 'idle', text: 'The page keeps its own colours' };
+  if (mode === 'off') return { tone: 'idle', text: 'The page keeps its own colours', plain: true };
   if (status === undefined) return { tone: 'busy', text: 'Asking the page' };
   if (status === null) {
     return { tone: 'alert', text: 'Not running in this tab yet', action: 'reload' };
@@ -44,7 +54,7 @@ export function statusLine({ page, settings, mode, systemDark, status, stuck }: 
     return { tone: 'alert', text: 'Chrome darkens this page, okdark waits', action: 'flag' };
   }
   if (status.rival) {
-    return { tone: 'alert', text: 'Dark Reader is on here too, use only one of them' };
+    return { tone: 'alert', text: 'Dark Reader is on too, use only one' };
   }
   if (status.gaveUp) {
     return { tone: 'alert', text: 'Stopped after errors, the page has its own colours back' };
@@ -54,8 +64,8 @@ export function statusLine({ page, settings, mode, systemDark, status, stuck }: 
       ? { tone: 'alert', text: 'The page has not changed', action: 'reload' }
       : { tone: 'busy', text: 'Switching over' };
   }
-  if (mode === 'invert') return { tone: 'ok', text: 'The whole page is inverted' };
-  if (status.native) return { tone: 'ok', text: 'Dark by itself, left as it is' };
+  if (mode === 'invert') return { tone: 'ok', text: 'The whole page is inverted', plain: true };
+  if (isLeft) return { tone: 'ok', text: 'This page is dark by itself' };
   return coverage(status);
 }
 
@@ -75,10 +85,11 @@ function coverage(status: Status): Line {
   if (pending > 0) {
     return { tone: 'busy', text: `Reading ${num(pending)} of ${count(total, 'style sheet')}` };
   }
-  if (total === 0) return { tone: 'ok', text: 'No style sheets on this page' };
+  if (total === 0) return { tone: 'ok', text: 'No style sheets on this page', plain: true };
   return {
     tone: 'ok',
     text: `${count(total, 'style sheet')}, ${total === 1 ? 'fine' : 'all fine'}`,
+    plain: true,
   };
 }
 

@@ -97,6 +97,35 @@ export async function runAudit(tab: number): Promise<AuditReply | null> {
   }
 }
 
+/** Runs in the page, so it can use nothing from here: the ground that most of what is in view has. */
+function groundInView(): string | null {
+  const seen = new Map<string, number>();
+  // a body that is lower than the window still paints all of it
+  const canvas = [document.documentElement, document.body].filter(Boolean);
+  for (const x of [0.1, 0.5, 0.9]) {
+    for (const y of [0.1, 0.5, 0.9]) {
+      const colors = [
+        ...document.elementsFromPoint(innerWidth * x, innerHeight * y),
+        ...canvas,
+      ].map((element) => getComputedStyle(element).backgroundColor);
+      const color = colors.find((color) => !/^rgba|\//.test(color)) ?? '';
+      seen.set(color, (seen.get(color) ?? 0) + 1);
+    }
+  }
+  return [...seen].sort(([, a], [, b]) => b - a)[0]![0] || null;
+}
+
+/** null: the page may not be asked, or it paints nothing of its own. */
+export async function readGround(tab: number): Promise<string | null> {
+  try {
+    const target = { tabId: tab };
+    const [top] = await browser.scripting.executeScript({ target, func: groundInView });
+    return top?.result ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** The engine reports every change of its status to the worker, and an open popup hears it too. */
 export function watchStatus(tab: number, listener: (status: Status) => void) {
   const onMessage = (

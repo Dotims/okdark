@@ -878,10 +878,10 @@ depends on it, so this is no reading of the kind that P46 warns of. Test:
 `tests/browser/patch.spec.ts`, 1500 random pairs of sheets.
 
 **P121. The accessibility check does not see a drawing that is hidden from it.**
-You see: axe finds nothing in the popup, whatever the words on the plate look like. Why: the drawing
-is `aria-hidden`, because the controls above it speak. Do: test the contrast of its words by
-themselves, for each material (`tests/unit/ui/materials.test.ts`). And while a new material runs
-over the old one the drawing is there twice: a test looks at `.skin:last-child`.
+You see: axe finds nothing in the popup, whatever the words in it look like. Why: they stood in a
+drawing that was `aria-hidden`, because the controls above it spoke. Do: letters that can be seen are
+text of the control itself, as they are since D77. What has to stay a drawing needs a test of its own
+for its contrast (`tests/unit/ui/inks.test.ts`).
 
 **P122. `pnpm` installs again in a copy with a linked `node_modules`.**
 You see: `pnpm exec` or `pnpm run` in a copy of the repository replaces the packages of the worktree
@@ -927,13 +927,12 @@ compare the keys that were stored with those that were asked for, before a reaso
 **P128. `matrix()` with a zero in it cannot be mixed.**
 You see: the stem of a small lever jumps on its way to the middle. Why: at the middle its length is
 0, such a matrix has no inverse, and the browser gives up the transition. Do: a list of the same
-functions on both sides, `rotate() scaleX()`. That goes through 0 (`toggle.css` in
-`src/ui/dimmer/options`).
+functions on both sides, `rotate() scaleX()`. That goes through 0. The lever is gone since D77.
 
 **P129. A press takes the focus away again.**
-You see: a hand turns the dial, and the arrow keys do nothing afterwards. Why: `pointerdown` gave
-the focus to the input, and then `mousedown` on a part that cannot have it took it from everything.
-Do: the parts of the drawing cancel `mousedown` (`keepKeys` in `src/ui/dimmer/hooks.ts`).
+You see: a hand pulls on the band of darkness, and the arrow keys do nothing afterwards. Why:
+`pointerdown` gave the focus to the input, and then `mousedown` on a part that cannot have it took it
+from everything. Do: that part cancels `mousedown` (`src/ui/words/Band.tsx`).
 
 **P130. The accessibility check does not see the ground that a pseudo element paints.**
 You see: axe reports words that are easy to read. Why: it looks for the ground of a text with
@@ -1165,3 +1164,32 @@ nothing is enough. The same sheet at 2 addresses does not do it, nor does a copy
 change in a shadow root costs the document nothing. Do: count the passes and not only the time
 (`RecalcStyleCount`, or `elementCount` of `UpdateLayoutTree` in a trace). Put the changes of one
 moment together, and take nothing away by a timer of its own. Test: `tests/e2e/passes.spec.ts`.
+
+## Found with the words and the pen
+
+30.12.2026, Chromium 161.
+
+**P164. A low `<body>` paints the whole window, and `elementsFromPoint()` does not name it.**
+You see: the popup is white over a page that is beige down to the last pixel. Why: the background of
+`body` goes to the canvas, but its box ends where its content ends. A point below it has only `html`,
+which is clear. Do: after the elements at a point ask `html` and `body` as well (`groundInView()` in
+`src/ui/api.ts`). Test: "the popup has the colour that the page has, on the way there and back" in
+`tests/e2e/whole.spec.ts`.
+
+**P165. After `focus({ focusVisible: false })` no key brings the ring back.**
+You see: a hand sets the darkness, the arrow keys go on from there, and nothing shows what has the
+focus. Why: the browser has been told not to show it, and that holds until the focus goes away. On a
+native control the first key brings it. Do: at the first key `blur()` and
+`focus({ focusVisible: true })` (`giveKeys()` in `src/ui/words/Band.tsx`).
+
+**P166. With a view transition a press has no effect until the next frame.**
+You see: `check()` of Playwright fails with "Clicking the checkbox did not change its state". Why: the
+browser takes a picture of the old state first and calls the update after it. Do: in a test
+`click()`, then wait for the state. In the page `flushSync()` in the update, or else the new state is
+not in the second picture (`sweep()` in `src/ui/words/paper.ts`).
+
+**P167. `:is()` is as heavy as the heaviest thing in it.**
+You see: the other choices of a row never come out under the hand. Why: the rule that hides them had
+an `:is()` with an attribute and a pseudo class in one of its places, so it weighed more than the one
+for `:hover`, whichever of them fitted. Do: say in the hiding rule when it does not hold,
+`li:not(:hover, :focus-within)`, and there is only one rule (`src/ui/words/options/sites.css`).

@@ -66,7 +66,7 @@ What it does
 - A page that is dark by itself is left alone, and so is a dark header on a light page.
 - You switch it on or off for one site or everywhere, pick one of 4 looks, and set how black the ground gets.
 - A second mode, Invert, is for pages where the first one does not work well.
-- "Check this page" counts the texts that are hard to read.
+- "check" in the popup counts the texts that are hard to read.
 - Your settings can be saved to a file and read again.
 
 What it does not do
@@ -175,14 +175,14 @@ What they say is not kept and not sent.
 
 | What                                                                                                                                                                                                                                                                                           | For how long                                                                                                                                                                                                         |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Your settings: on or off, the look, and the sites that you have switched off or given a mode of their own                                                                                                                                                                                      | until you change them, press "Reset" on the options page, or remove okdark                                                                                                                                           |
-| The names of sites that are dark by themselves, or were, each with a time, at most 500                                                                                                                                                                                                         | until you press "Delete what is kept" on the options page, or remove okdark. Over 500 the oldest ones go                                                                                                             |
+| Your settings: on or off, the look, and the sites that you have switched off or given a mode of their own                                                                                                                                                                                      | until you change them, press "reset" on the options page, or remove okdark                                                                                                                                           |
+| The names of sites that are dark by themselves, or were, each with a time, at most 500                                                                                                                                                                                                         | until you press "delete what is kept" on the options page, or remove okdark. Over 500 the oldest ones go                                                                                                             |
 | If Chrome's own dark mode is on: yes or no                                                                                                                                                                                                                                                     | until okdark is removed                                                                                                                                                                                              |
-| For each site: the addresses of its style sheets and the colours that were worked out for them. For styles that stand in a page itself: a number that is made from their text, and the address of the site. When such styles name a picture by a short address, the folder of the page as well | until you press "Delete what is kept", or until okdark or Chrome is updated. At most 2 MB for a site and 64 MB in all: what was not used for the longest time goes first. Chrome can delete it when space gets short |
+| For each site: the addresses of its style sheets and the colours that were worked out for them. For styles that stand in a page itself: a number that is made from their text, and the address of the site. When such styles name a picture by a short address, the folder of the page as well | until you press "delete what is kept", or until okdark or Chrome is updated. At most 2 MB for a site and 64 MB in all: what was not used for the longest time goes first. Chrome can delete it when space gets short |
 | In memory: pictures with new colours and their addresses, how many style sheets of each tab were changed, and which mode a site had before you switched it off with the shortcut                                                                                                               | until Chrome is closed                                                                                                                                                                                               |
 
-**How to delete it.** One site: remove it from the list on the options page. All settings: "Reset"
-on the same page. What okdark has worked out about sites: "Delete what is kept", on that page too. A
+**How to delete it.** One site: remove it from the list on the options page. All settings: "reset"
+on the same page. What okdark has worked out about sites: "delete what is kept", on that page too. A
 page that is still open can store its part once more. Everything: remove okdark from Chrome.
 
 **Private windows.** Chrome runs okdark there only if you allow it. Nothing is stored of the pages
@@ -210,8 +210,8 @@ at work. About you it learns nothing new.
 **What a website can see.** The style sheets of okdark can be seen by the scripts of the page. So a
 website can find out that you use okdark. Nothing in them is about you.
 
-**What you give away yourself.** "Copy report" puts the name of the site, versions and numbers on
-your clipboard, and "Export" writes your settings with your list of sites into a file. Both happen
+**What you give away yourself.** "copy report" puts the name of the site, versions and numbers on
+your clipboard, and "export" writes your settings with your list of sites into a file. Both happen
 only when you press them, and nothing is sent.
 
 **The rules of the store.** The use of the data that okdark handles complies with the User Data
@@ -246,7 +246,7 @@ that is left alone.
    for it as well is not said. By the letter okdark does not do it: it begins as soon as it is
    installed. And what it keeps about the sites that were visited has to be described in its own
    pages as well (policy "Limited Use"). The options page does that since `ae6e14f`: the section
-   "Your data", with a button that deletes what is kept. Proposal for the first start: a page with
+   "your data", with a button that deletes what is kept. Proposal for the first start: a page with
    the same paragraph and one button. It is not built.
 3. **The name and the address that everybody sees** (section 1, step 2).
 4. **"Unlisted" first or "Public" at once.** Proposal: unlisted, until a few people have used it.
@@ -265,7 +265,7 @@ these changes, the sentence changes.
 | a blue button stays blue                                     | `#0d6efd`, the button of fixture F04, becomes `rgb(4, 101, 239)`                                                                                                                                 |
 | logos, icons and charts, photos                              | fixtures F60 to F62, REWRITE-RULES.md section 18                                                                                                                                                 |
 | dark by itself is left alone, and so is a dark header        | fixtures F11 (no pixel is another one) and F12                                                                                                                                                   |
-| 4 looks, how black the ground gets                           | `PRESETS` in `src/core/color/roles.ts`. The dial has 35 greys, from `#222222` to `#000000`                                                                                                       |
+| 4 looks, how black the ground gets                           | `PRESETS` in `src/core/color/roles.ts`. The band in the popup has 35 greys, from `#222222` to `#000000`                                                                                          |
 | films, maps, games and documents that a page draws by itself | limit L7                                                                                                                                                                                         |
 | longer on the first visit, quicker later                     | the start page of GitHub: the first paint comes after 320 ms without okdark, after 800 to 872 on the first visit and after 428 to 468 on the second (STATUS.md, "Cost")                          |
 | what is kept, and for how long                               | ARCHITECTURE.md sections 5 and 6, RUNTIME.md section 12: `src/core/settings/schema.ts`, `src/background/verdicts.ts`, `src/background/start.ts` (the limits), `idOf()` in `src/engine/sheets.ts` |

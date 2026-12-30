@@ -6,10 +6,10 @@ export type ParamName = keyof Params;
 
 /** From the lightest ground to the darkest. */
 export const PRESET_ORDER: readonly { value: PresetName; label: string }[] = [
-  { value: 'soft', label: 'Soft' },
-  { value: 'default', label: 'Default' },
-  { value: 'contrast', label: 'Contrast' },
-  { value: 'oled', label: 'OLED' },
+  { value: 'soft', label: 'soft' },
+  { value: 'default', label: 'dark' },
+  { value: 'contrast', label: 'contrast' },
+  { value: 'oled', label: 'black' },
 ];
 
 /** The lightest ground that can be set here. */
@@ -50,28 +50,28 @@ export type Dial = { name: ParamName; label: string; min: number; max: number; s
 /** Every parameter of docs/COLOR.md section 3 but A, by the role it belongs to. */
 export const DIALS: readonly { title: string; dials: readonly Dial[] }[] = [
   {
-    title: 'Backgrounds',
+    title: 'backgrounds',
     dials: [
-      { name: 'K', label: 'Grey surfaces', min: 0, max: 1, step: 0.01 },
-      { name: 'M', label: 'Vivid surfaces', min: 0, max: 1, step: 0.01 },
-      { name: 'BC', label: 'Colour kept', min: 0, max: 1, step: 0.01 },
+      { name: 'K', label: 'grey surfaces', min: 0, max: 1, step: 0.01 },
+      { name: 'M', label: 'vivid surfaces', min: 0, max: 1, step: 0.01 },
+      { name: 'BC', label: 'colour kept', min: 0, max: 1, step: 0.01 },
     ],
   },
   {
-    title: 'Text',
+    title: 'text',
     dials: [
-      { name: 'T', label: 'Brightness', min: 0.75, max: 1, step: 0.005 },
-      { name: 'S', label: 'Grey text dimmer', min: 0, max: 0.5, step: 0.01 },
-      { name: 'FC', label: 'Colour limit', min: 0, max: 0.4, step: 0.005 },
-      { name: 'FU', label: 'Limit release', min: 0, max: 20, step: 0.5 },
+      { name: 'T', label: 'brightness', min: 0.75, max: 1, step: 0.005 },
+      { name: 'S', label: 'grey text dimmer', min: 0, max: 0.5, step: 0.01 },
+      { name: 'FC', label: 'colour limit', min: 0, max: 0.4, step: 0.005 },
+      { name: 'FU', label: 'limit release', min: 0, max: 20, step: 0.5 },
     ],
   },
   {
-    title: 'Borders',
+    title: 'lines',
     dials: [
-      { name: 'B0', label: 'Dark lines', min: 0.4, max: 1, step: 0.01 },
-      { name: 'B3', label: 'Grey lines', min: 0.4, max: 1.5, step: 0.01 },
-      { name: 'B2', label: 'White lines', min: 0, max: 0.4, step: 0.01 },
+      { name: 'B0', label: 'dark lines', min: 0.4, max: 1, step: 0.01 },
+      { name: 'B3', label: 'grey lines', min: 0.4, max: 1.5, step: 0.01 },
+      { name: 'B2', label: 'white lines', min: 0, max: 0.4, step: 0.01 },
     ],
   },
 ];

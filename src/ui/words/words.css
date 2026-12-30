@@ -1,0 +1,70 @@
+/* Everything in em, so that the options page has the same words larger. */
+.words {
+  position: relative;
+  display: grid;
+  justify-content: start;
+  padding-left: 1em;
+  font-size: 94px;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  user-select: none;
+}
+
+.words label {
+  position: relative;
+  height: round(0.9em, 1px);
+  color: var(--faint);
+  font-weight: 200;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+/* The darker the page, the heavier the word. */
+.words label[data-dark] {
+  font-weight: calc(720 + 180 * var(--dark));
+}
+
+.words label:has(:checked) {
+  color: var(--ink);
+}
+
+.words label:has(:disabled) {
+  cursor: default;
+}
+
+/* Nothing is so, where there is nothing to say it about. */
+.words[data-void] label {
+  color: var(--faint);
+}
+
+.words label:has(:focus-visible) {
+  outline-offset: -1px;
+}
+
+.words input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.words .pen {
+  position: absolute;
+  top: 0.135em;
+  left: 0;
+  width: 0.9em;
+}
+
+.words label:nth-child(2):has(:checked) ~ .pen {
+  top: calc(0.135em + round(0.9em, 1px));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .words label:not(:has(:checked, :disabled)):hover {
+    color: var(--dim);
+  }
+}

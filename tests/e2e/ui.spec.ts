@@ -6,6 +6,7 @@ import { PRESETS, literalOut } from '../../src/core/color/roles.ts';
 import { DEFAULT_SETTINGS } from '../../src/core/settings/schema.ts';
 import type { Settings } from '../../src/core/settings/schema.ts';
 import { DIALS } from '../../src/ui/look.ts';
+import { SIGNS } from '../../src/ui/words/pen.ts';
 import { COUNTS, STATUS, launchUi } from './ui-kit.mjs';
 
 declare const chrome: typeof browser;
@@ -47,8 +48,9 @@ async function openPopup(
   url: string,
   answers: Record<string, unknown> | null = { status: STATUS },
   on = kit,
+  ground = '',
 ) {
-  const { page: site, tab } = await on.site(url);
+  const { page: site, tab } = await on.site(url, ground);
   if (answers) await on.engine(tab, answers);
   return { site, popup: await on.popup(tab), tab };
 }
@@ -58,30 +60,41 @@ async function reload(page: Page) {
   await page.locator('main').waitFor();
 }
 
-const mode = (page: Page, name: string) =>
-  page.getByRole('radiogroup', { name: /^Mode for/ }).getByRole('radio', { name });
+/** One of the two large words. */
+const word = (page: Page, name: 'dark' | 'light' | 'as is') =>
+  page.locator('.words').getByRole('radio', { name, exact: true });
+const power = (popup: Page, name: 'on' | 'off') =>
+  popup
+    .getByRole('radiogroup', { name: 'okdark on every site' })
+    .getByRole('radio', { name, exact: true });
+/** A name on the band of darkness. */
+const named = (popup: Page, name: string) =>
+  popup.locator('.band').getByText(name, { exact: true });
+const slider = (page: Page) => page.getByRole('slider', { name: 'Background darkness' });
+const act = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const row = (page: Page, host: string) => page.locator(`li[data-host="${host}"]`);
-/** What a section of the options page says about the key that was pressed in it. */
+/** What a section of the options page says about the button that was pressed in it. */
 const told = (page: Page, section: string) =>
   page
     .locator('section', { has: page.getByRole('heading', { name: section }) })
     .getByRole('status');
 
-/** The grey on the dial of the popup. Two faceplates are there while one runs over the other. */
-const readout = (popup: Page) => popup.locator('.skin:last-child .value');
+/** The colour that a page of ours is printed on. */
+const paper = (page: Page) => () =>
+  page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
-/** The ground of the page that the display of the popup shows. */
-const ground = (popup: Page) =>
-  popup.locator('.words').evaluate((words) => getComputedStyle(words).backgroundColor);
+/** What the pen has written beside the words, or nothing. */
+const sign = (page: Page) => async () => {
+  const strokes = await page
+    .locator('.words .pen path')
+    .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+  return Object.entries(SIGNS).find(([, sign]) => sign.join() === strokes.join())?.[0] ?? null;
+};
 
-/** A point on the dial, as an angle from the top and a distance from the axis. */
-async function onDial(popup: Page, angle: number, far = 80): Promise<[x: number, y: number]> {
-  const box = (await popup.locator('.grip').boundingBox())!;
-  const turn = (angle * Math.PI) / 180;
-  return [
-    box.x + box.width / 2 + far * Math.sin(turn),
-    box.y + box.height / 2 - far * Math.cos(turn),
-  ];
+/** A point on the band, from 0 where it is lightest to 1 where it is black. */
+async function onBand(page: Page, place: number): Promise<[x: number, y: number]> {
+  const box = (await page.locator('.band').boundingBox())!;
+  return [box.x + box.width * place, box.y + box.height / 2];
 }
 
 /** Whether what has the keys shows it, as a native control does: not after a press, but after a key. */
@@ -111,7 +124,11 @@ const badTexts = (page: Page) =>
         const text = range.getBoundingClientRect();
         const name = `${element.className}: ${node.textContent}`;
         if (parseFloat(getComputedStyle(element).fontSize) < 14) bad.push(`small ${name}`);
-        if (text.top < box.top - 2 || text.bottom > box.bottom + 2) bad.push(`too tall ${name}`);
+        // the two large words stand closer than their font is high, as a headline does
+        const isHeadline = element.closest('.words');
+        if (!isHeadline && (text.top < box.top - 2 || text.bottom > box.bottom + 2)) {
+          bad.push(`too tall ${name}`);
+        }
         if (
           (text.left < box.left - 1 || text.right > box.right + 1) &&
           textOverflow !== 'ellipsis'
@@ -132,75 +149,222 @@ async function tabStops(page: Page) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(() => {
       const at = document.activeElement as HTMLInputElement | null;
-      if (!at || at === document.body) return null;
+      const seen = ((globalThis as { stops?: Set<Element> }).stops ??= new Set());
+      if (!at || at === document.body || seen.has(at)) return null;
+      seen.add(at);
       const ring = (element: Element | null, pseudo?: string) => {
         const style = element && getComputedStyle(element, pseudo);
         const drawn = style?.outlineStyle === 'solid' && parseFloat(style.outlineWidth) >= 2;
-        return drawn && style.opacity !== '0';
+        // a field has its caret, and the line that it is written on gets strong
+        const lined =
+          style?.borderBottomColor === style?.color && style?.borderBottomWidth === '2px';
+        return (drawn || lined) && style?.opacity !== '0';
       };
-      let seen = ring(at);
-      for (let up = at.parentElement; up && !seen; up = up.parentElement) seen = ring(up);
+      let ringed = ring(at);
+      for (let up = at.parentElement; up && !ringed; up = up.parentElement) ringed = ring(up);
       const text = (at.labels?.[0] ?? at).cloneNode(true) as HTMLElement;
       for (const hidden of text.querySelectorAll('[aria-hidden=true]')) hidden.remove();
       const name = at.ariaLabel || text.textContent || at.tagName;
-      return `${seen ? '' : 'NO RING '}${name}`;
+      return `${ringed ? '' : 'NO RING '}${name}`;
     });
-    if (stop === null || stops[0] === stop) break;
+    if (stop === null) break;
     stops.push(stop);
   }
   return stops;
 }
 
 test.describe('popup', () => {
-  test('sets the mode of the site, and the page status follows', async () => {
+  test('turns the site dark and light, and the pen says what is so', async () => {
     const { popup } = await openPopup('https://github.com/');
     await expect(popup.getByRole('heading', { level: 1 })).toHaveText('github.com');
-    await expect(mode(popup, 'Smart')).toBeChecked();
+    await expect(word(popup, 'dark')).toBeChecked();
     await expect(popup.getByRole('status')).toHaveText('12 style sheets, all fine');
+    await expect.poll(sign(popup)).toBe('ok');
 
-    await mode(popup, 'Invert').check();
-    await willStore('sites', { 'github.com': { mode: 'invert' } });
-    await expect(popup.getByRole('status')).toHaveText('The whole page is inverted');
-    await mode(popup, 'Off').check();
-    await willStore('sites', { 'github.com': { mode: 'off' } });
+    await word(popup, 'light').click();
+    await willStore('sites', off('github.com'));
+    await expect(word(popup, 'light')).toBeChecked();
     await expect(popup.getByRole('status')).toHaveText('The page keeps its own colours');
-    await mode(popup, 'Smart').check();
+    await expect.poll(sign(popup)).toBe('ok');
+    await word(popup, 'dark').click();
     await willStore('sites', {});
     await expect(popup.getByRole('status')).toHaveText('12 style sheets, all fine');
   });
 
-  test('sets the global switch', async () => {
+  test('inverts a page that came out wrong, and takes that back', async () => {
     const { popup } = await openPopup('https://github.com/');
-    const power = popup.getByRole('switch', { name: 'okdark on every site' });
-    await power.uncheck();
+    const invert = act(popup, 'invert');
+    await invert.click();
+    await willStore('sites', { 'github.com': { mode: 'invert' } });
+    await expect(invert).toHaveAttribute('aria-pressed', 'true');
+    await expect(word(popup, 'dark')).toBeChecked();
+    await expect(popup.getByRole('status')).toHaveText('The whole page is inverted');
+    await invert.click();
+    await willStore('sites', {});
+    await expect(invert).toHaveAttribute('aria-pressed', 'false');
+
+    // from an inverted page the light one is one press away too
+    await invert.click();
+    await word(popup, 'light').click();
+    await willStore('sites', off('github.com'));
+    await expect(invert).toBeHidden();
+  });
+
+  test('is printed on the colour of the page, from the first moment', async () => {
+    /** Runs before the popup: notes every colour that it was ever printed on. */
+    const watch = () => {
+      const papers: string[] = [];
+      Object.assign(globalThis, { papers });
+      new MutationObserver(() => {
+        papers.push(document.documentElement.style.getPropertyValue('--ground'));
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
+    };
+    const papers = async (popup: Page) => {
+      // longer than the last look at the page
+      await popup.waitForTimeout(1000);
+      return popup.evaluate(() => [
+        ...new Set((globalThis as unknown as { papers: string[] }).papers),
+      ]);
+    };
+    const beige = 'rgb(246, 246, 239)';
+    const night = 'rgb(15, 20, 36)';
+
+    const { tab } = await kit.site('https://news.ycombinator.com/', beige);
+    await kit.engine(tab, { status: STATUS });
+    const first = await kit.popup(tab, watch);
+    expect(await papers(first)).toEqual(['#121212']);
+    await word(first, 'light').click();
+    await expect.poll(paper(first)).toBe(beige);
+    await expect(first.locator(':root')).toHaveCSS('color-scheme', 'light');
+    const second = await kit.popup(tab, watch);
+    expect(await papers(second)).toEqual([beige]);
+    await word(second, 'dark').click();
+    await expect.poll(paper(second)).toBe('rgb(18, 18, 18)');
+
+    const dark = await kit.site('https://linear.app/', night);
+    await kit.engine(dark.tab, { status: { ...STATUS, native: true, verdict: 'dark' } });
+    const third = await kit.popup(dark.tab, watch);
+    expect(await papers(third)).toEqual([night]);
+    await expect(third.locator(':root')).toHaveCSS('color-scheme', 'dark');
+  });
+
+  test('sets the global switch, and dark is a way back from it', async () => {
+    const { popup } = await openPopup('https://github.com/');
+    await power(popup, 'off').click();
     await willStore('enabled', false);
     await expect(popup.getByRole('status')).toHaveText('Off on every site');
-    await expect(popup.locator('main')).toHaveAttribute('inert');
-    await power.check();
+    await expect(word(popup, 'light')).toBeChecked();
+    await expect.poll(paper(popup)).toBe('rgb(255, 255, 255)');
+    await power(popup, 'on').click();
     await willStore('enabled', true);
-    await expect(popup.locator('main')).not.toHaveAttribute('inert');
+    await expect(word(popup, 'dark')).toBeChecked();
     await expect(popup.getByRole('status')).toHaveText('12 style sheets, all fine');
+
+    for (const sites of [{}, { 'github.com': { mode: 'invert' } }]) {
+      await set({ sites, enabled: false });
+      await expect(word(popup, 'light')).toBeChecked();
+      await word(popup, 'dark').click();
+      await willStore('enabled', true);
+      await expect(power(popup, 'on')).toBeChecked();
+      expect(await stored('sites')).toEqual(sites);
+    }
+  });
+
+  test('says that only chosen sites go dark where that is so', async () => {
+    await set({ listMode: 'on-list' });
+    const { popup } = await openPopup('https://github.com/');
+    await expect(popup.getByRole('radiogroup', { name: 'okdark on chosen sites' })).toBeVisible();
+    await expect(word(popup, 'light')).toBeChecked();
+    await word(popup, 'dark').click();
+    await willStore('sites', { 'github.com': { mode: 'smart' } });
+    await word(popup, 'light').click();
+    await willStore('sites', off('github.com'));
   });
 
   test('sets the preset, and its own ground goes with it', async () => {
     const { popup } = await openPopup('https://github.com/');
-    await popup.getByRole('slider').press('ArrowRight');
+    await slider(popup).press('ArrowRight');
     await willStore('params', { A: 0.177 });
-    await popup.getByRole('radio', { name: 'OLED' }).check();
+    await named(popup, 'black').click();
     await willStore('preset', 'oled');
     await willStore('params', {});
-    await expect.poll(() => ground(popup)).toBe('rgb(0, 0, 0)');
-    await expect(readout(popup)).toHaveText('#000000');
+    await expect.poll(paper(popup)).toBe('rgb(0, 0, 0)');
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#000000, black');
   });
 
   test('takes a darkness back when the current preset is picked again', async () => {
     await set({ params: { A: 0.05, T: 0.9 } });
     const { popup } = await openPopup('https://github.com/');
-    await popup.getByRole('radio', { name: 'Default' }).click();
+    await named(popup, 'dark').click();
     await willStore('params', { T: 0.9 });
   });
 
-  test('writes a dragged darkness at most every 100 ms and ends on the last value', async () => {
+  test('has contrast in the place of dark for who has set it', async () => {
+    await set({ preset: 'contrast', params: { A: 0.1 } });
+    const { popup } = await openPopup('https://github.com/');
+    await expect(named(popup, 'dark')).toHaveCount(0);
+    await named(popup, 'contrast').click();
+    await willStore('params', {});
+    expect(await stored('preset')).toBe('contrast');
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#121212, contrast');
+  });
+
+  test('takes a name by a press and any dark between them by a pull', async () => {
+    const { popup } = await openPopup('https://github.com/');
+    // every place of the band belongs to a name
+    await popup.mouse.click(...(await onBand(popup, 0.3)));
+    await willStore('preset', 'soft');
+    await popup.mouse.click(...(await onBand(popup, 0.98)));
+    await willStore('preset', 'oled');
+    // a hand that trembles has not pulled
+    const [x, y] = await onBand(popup, 0.6);
+    await popup.mouse.move(x, y);
+    await popup.mouse.down();
+    await popup.mouse.move(x + 2, y);
+    await popup.mouse.up();
+    await willStore('preset', 'default');
+    expect(await stored('params')).toEqual({});
+
+    await popup.mouse.down();
+    await popup.mouse.move(...(await onBand(popup, 0.65)), { steps: 8 });
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#0a0a0a');
+    // the popup shows what the page gets, while the hand is still on it
+    await expect.poll(paper(popup)).toBe('rgb(10, 10, 10)');
+    // it catches on a name, and stops at the ends however far the hand goes
+    await popup.mouse.move(...(await onBand(popup, 0.515)), { steps: 4 });
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#121212, dark');
+    await popup.mouse.move(...(await onBand(popup, 3)), { steps: 4 });
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#000000, black');
+    await popup.mouse.move(...(await onBand(popup, -2)), { steps: 4 });
+    await popup.mouse.up();
+    await willStore('params', { A: 0.25 });
+    // it was let go: nothing follows the hand any more
+    await popup.mouse.move(...(await onBand(popup, 0.8)), { steps: 4 });
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#222222');
+
+    // the keys go on where the hand has stopped
+    expect(await hasRing(popup)).toBe(false);
+    await popup.keyboard.press('End');
+    await willStore('params', { A: 0 });
+    expect(await hasRing(popup)).toBe(true);
+  });
+
+  test('goes from name to name with the big steps of the keyboard', async () => {
+    const { popup } = await openPopup('https://github.com/');
+    for (const [key, words] of [
+      ['PageUp', '#000000, black'],
+      ['PageDown', '#121212, dark'],
+      ['PageDown', '#1b1b1b, soft'],
+      ['Home', '#222222'],
+      ['PageUp', '#1b1b1b, soft'],
+      ['ArrowRight', '#1a1a1a'],
+    ] as const) {
+      await slider(popup).press(key);
+      await expect(slider(popup)).toHaveAttribute('aria-valuetext', words);
+    }
+  });
+
+  test('writes a pulled darkness at most every 100 ms and ends on the last value', async () => {
     const { tab } = await kit.site('https://github.com/');
     await kit.engine(tab, { status: STATUS });
     const popup = await kit.popup(tab, () => {
@@ -215,60 +379,60 @@ test.describe('popup', () => {
         },
       });
     });
-    await popup.mouse.move(...(await onDial(popup, 0)));
+    await popup.mouse.move(...(await onBand(popup, 0.02)));
     await popup.mouse.down();
     for (let i = 0; i <= 60; i++) {
-      await popup.mouse.move(...(await onDial(popup, (i / 60) * 128)));
+      await popup.mouse.move(...(await onBand(popup, 0.02 + (i / 60) * 0.96)));
       await popup.waitForTimeout(8);
     }
-    // on a busy machine the dial is behind the hand for longer
-    await expect(readout(popup)).toHaveText('#000000');
     await popup.mouse.up();
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#000000, black');
+    // the last write is on its way for as long as the disk takes
+    await willStore('params', { A: 0 });
     await popup.waitForTimeout(400);
     const times = await popup.evaluate(() => (globalThis as unknown as { times: number[] }).times);
     const gaps = times.slice(1).map((time, i) => time - times[i]!);
     expect(gaps.length).toBeGreaterThan(2);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(99);
-    expect(await readout(popup).textContent()).toBe('#000000');
-    // the last write is on its way for as long as the disk takes
-    const storedGrey = async () => {
-      const { A } = await stored('params');
-      const [grey] = literalOut('#fff', 'bg', { ...PRESETS.default, A: A! })!.match(/\d+/)!;
-      return `#${Number(grey).toString(16).padStart(2, '0').repeat(3)}`;
-    };
-    await expect.poll(storedGrey).toBe('#000000');
   });
 
   test('names the parent domain a rule belongs to and can set one host apart', async () => {
     await set({ sites: off('google.com') });
     const { popup } = await openPopup('https://docs.google.com/');
-    await expect(popup.locator('.words .scope')).toHaveText('Rule of google.com');
+    await expect(popup.getByText('Set for all of google.com')).toBeVisible();
     await expect(popup.locator('h1 [data-sub]')).toHaveText('docs.');
-    await popup.getByRole('button', { name: 'Only this host' }).click();
+    await act(popup, 'only here').click();
     await willStore('sites', off('google.com', 'docs.google.com'));
     await expect(popup.locator('h1 [data-sub]')).toHaveCount(0);
-    await mode(popup, 'Smart').check();
+    await word(popup, 'dark').click();
     await willStore('sites', { ...off('google.com'), 'docs.google.com': { mode: 'smart' } });
-    await expect(popup.locator('.words .scope')).toHaveText('Own rule instead of google.com');
-    await popup.getByRole('button', { name: 'Remove' }).click();
+    await expect(popup.getByText('Set for this host only')).toBeVisible();
+    await act(popup, 'like google.com').click();
     await willStore('sites', off('google.com'));
-    await expect(mode(popup, 'Off')).toBeChecked();
+    await expect(word(popup, 'light')).toBeChecked();
     // Without setting it apart the change is one for the whole domain.
-    await mode(popup, 'Invert').check();
-    await willStore('sites', { 'google.com': { mode: 'invert' } });
+    await word(popup, 'dark').click();
+    await willStore('sites', {});
   });
 
-  test('offers to darken a site that is dark by itself, and to leave it', async () => {
+  test('has the page as it is for the other word where it is dark by itself', async () => {
     const native = { ...STATUS, native: true, verdict: 'dark' };
-    const { popup } = await openPopup('https://linear.app/', { status: native });
-    const leave = popup.getByRole('button', { name: 'Leave as it is' });
-    await expect(popup.getByRole('status')).toHaveText('Dark by itself, left as it is');
-    await expect(leave).toHaveCount(0);
-    await popup.getByRole('button', { name: 'Darken anyway' }).click();
+    const { popup } = await openPopup('https://linear.app/', { status: native }, kit, '#0f1424');
+    const height = () => popup.locator('.popup').evaluate((element) => element.clientHeight);
+    await expect(popup.getByRole('status')).toHaveText('This page is dark by itself');
+    // without okdark this page is not a light one
+    await expect(word(popup, 'light')).toHaveCount(0);
+    await expect(word(popup, 'as is')).toBeChecked();
+    await expect(act(popup, 'check')).toBeHidden();
+    const before = await height();
+    await word(popup, 'dark').click();
     await willStore('sites', { 'linear.app': { mode: 'smart', forceSmart: true } });
-    await leave.click();
+    await expect(word(popup, 'dark')).toBeChecked();
+    await expect(act(popup, 'check')).toBeVisible();
+    expect(await height()).toBe(before);
+    await word(popup, 'as is').click();
     await willStore('sites', { 'linear.app': { mode: 'smart', leaveNative: true } });
-    await expect(popup.getByRole('button', { name: 'Darken anyway' })).toBeVisible();
+    await expect(word(popup, 'as is')).toBeChecked();
   });
 
   test('knows that dark sites are darkened when detection is off', async () => {
@@ -276,32 +440,67 @@ test.describe('popup', () => {
     const { popup } = await openPopup('https://linear.app/', {
       status: { ...STATUS, verdict: 'dark' },
     });
-    await expect(popup.getByRole('button', { name: 'Leave as it is' })).toBeVisible();
-    await expect(popup.getByRole('button', { name: 'Darken anyway' })).toHaveCount(0);
+    await expect(word(popup, 'dark')).toBeChecked();
+    await word(popup, 'as is').click();
+    await willStore('sites', { 'linear.app': { mode: 'smart', leaveNative: true } });
+  });
+
+  test('darkens a dark page also when it was switched off here or everywhere', async () => {
+    for (const change of [{ sites: off('linear.app') }, { enabled: false }]) {
+      await set(change);
+      const { popup } = await openPopup('https://linear.app/', null, kit, '#0f1424');
+      await expect(word(popup, 'as is')).toBeChecked();
+      await word(popup, 'dark').click();
+      await willStore('sites', { 'linear.app': { mode: 'smart', forceSmart: true } });
+      await willStore('enabled', true);
+      await expect(word(popup, 'dark')).toBeChecked();
+    }
+  });
+
+  test('lets go of a site that was left as it is and has turned light', async () => {
+    await set({ sites: { 'linear.app': { mode: 'smart', leaveNative: true } } });
+    const status = { ...STATUS, native: true };
+    const { popup } = await openPopup('https://linear.app/', { status }, kit, '#ffffff');
+    await expect(word(popup, 'light')).toBeChecked();
+    await word(popup, 'dark').click();
+    await willStore('sites', {});
+    await expect(word(popup, 'as is')).toHaveCount(0);
   });
 
   test('has a clear state for a page where no extension runs', async () => {
     const { popup } = await openPopup('chrome://version/', null);
-    await expect(popup.getByRole('heading', { level: 1 })).toHaveText('Not on this page');
+    await expect(popup.getByRole('heading', { level: 1 })).toHaveText('not here');
     await expect(popup.getByRole('status')).toHaveText('Chrome runs no extensions on this page');
-    await expect(popup.getByRole('radiogroup', { name: /^Mode for/ })).toHaveCount(0);
-    await expect(popup.getByRole('button', { name: 'Check this page' })).toBeDisabled();
+    for (const name of ['dark', 'light'] as const) await expect(word(popup, name)).toBeDisabled();
+    expect(await sign(popup)()).toBeNull();
+    await expect(act(popup, 'check')).toBeHidden();
+  });
+
+  test('says why a page stays light while the system is light, and can change it', async () => {
+    await set({ onlyWhenSystemDark: true });
+    const { popup } = await openPopup('https://github.com/');
+    await expect(popup.getByRole('status')).toHaveText('Off while the system is light');
+    await expect(word(popup, 'dark')).toBeDisabled();
+    await act(popup, 'dark anyway').click();
+    await willStore('onlyWhenSystemDark', false);
+    await expect(word(popup, 'dark')).toBeChecked();
   });
 
   test('offers a reload when nothing in the tab answers', async () => {
     const { popup, site } = await openPopup('https://github.com/', null);
-    await expect(popup.getByRole('status')).toContainText('Not running in this tab yet');
+    await expect(popup.getByRole('status')).toHaveText('Not running in this tab yet');
+    await expect.poll(sign(popup)).toBe('doubt');
     const loaded = site.waitForEvent('load');
-    await popup.getByRole('button', { name: 'Reload' }).click();
+    await act(popup, 'reload the page').click();
     await loaded;
   });
 
   test('offers a reload when the page does not follow a change', async () => {
     const { popup } = await openPopup('https://github.com/', { status: STATUS, stays: 'smart' });
-    await mode(popup, 'Invert').check();
-    await expect(popup.getByRole('status')).toContainText('The page has not changed');
-    await expect(popup.getByRole('button', { name: 'Reload' })).toBeVisible();
-    await mode(popup, 'Smart').check();
+    await act(popup, 'invert').click();
+    await expect(popup.getByRole('status')).toHaveText('The page has not changed');
+    await expect(act(popup, 'reload the page')).toBeVisible();
+    await act(popup, 'invert').click();
     await expect(popup.getByRole('status')).toHaveText('12 style sheets, all fine');
   });
 
@@ -310,43 +509,49 @@ test.describe('popup', () => {
     const { popup, tab } = await openPopup('https://github.com/', null);
     await expect(popup.getByRole('status')).toHaveText('The page keeps its own colours');
     await kit.engine(tab, { status: STATUS });
-    await mode(popup, 'Smart').check();
+    await word(popup, 'dark').click();
     await expect(popup.getByRole('status')).toHaveText('12 style sheets, all fine');
   });
 
   test('warns about a degraded page and about the dark mode of Chrome', async () => {
     const degraded = { ...STATUS, degraded: true, counts: { ...COUNTS, failed: 2 } };
     const first = await openPopup('https://github.com/', { status: degraded });
-    await expect(first.popup.getByRole('status')).toHaveText(
-      '2 of 14 style sheets could not be read',
-    );
-    await expect(first.popup.locator('.words .status')).toHaveAttribute('data-tone', 'alert');
+    await expect(first.popup.getByText('2 of 14 style sheets could not be read')).toBeVisible();
+    await expect.poll(sign(first.popup)).toBe('doubt');
     const second = await openPopup('https://github.com/', {
       status: { ...STATUS, chromeFlag: true },
     });
     await expect(second.popup.getByRole('status')).toContainText('Chrome darkens this page');
     const opened = kit.context.waitForEvent('page');
-    await second.popup.getByRole('button', { name: 'Open flag' }).click();
+    await act(second.popup, 'open the flag').click();
     await expect.poll(async () => (await opened).url()).toContain('#enable-force-dark');
+  });
+
+  test('leaves a page to Dark Reader where that is on too', async () => {
+    const status = { ...STATUS, rival: true, native: true, verdict: 'dark' };
+    const { popup } = await openPopup('https://github.com/', { status });
+    await expect(popup.getByRole('status')).toHaveText('Dark Reader is on too, use only one');
+    await expect.poll(sign(popup)).toBe('doubt');
+    await expect(word(popup, 'as is')).toBeChecked();
+    await expect(word(popup, 'dark')).toBeDisabled();
   });
 
   test('checks the page on demand and shows both numbers', async () => {
     const { popup } = await openPopup('https://github.com/', { status: STATUS, audit: AUDIT });
-    await expect(popup.getByText('hard to read')).toBeHidden();
-    await popup.getByRole('button', { name: 'Check this page' }).click();
-    await expect(popup.getByRole('status')).toContainText(
-      '4 of 212 texts hard to read, 1 worse than before',
-    );
-    // In another mode the page looks different, so these numbers say nothing about it.
-    await mode(popup, 'Invert').check();
-    await expect(popup.getByText('The whole page is inverted')).toBeVisible();
     await expect(popup.getByText('hard to read')).toHaveCount(0);
+    await act(popup, 'check').click();
+    await expect(popup.getByText('4 of 212 texts hard to read, 1 worse than before')).toBeVisible();
+    // In another mode the page looks different, so these numbers say nothing about it.
+    await act(popup, 'invert').click();
+    await expect(popup.getByRole('status')).toHaveText('The whole page is inverted');
+    await expect(popup.getByText('hard to read')).toHaveCount(0);
+    await expect(act(popup, 'check')).toBeDisabled();
   });
 
   test('copies a report without the address of the page', async () => {
     const { popup } = await openPopup('https://github.com/acme/secret-plan?token=1');
-    await popup.getByRole('button', { name: 'Copy report' }).click();
-    await expect(popup.getByRole('button', { name: 'Copied' })).toBeVisible();
+    await act(popup, 'copy report').click();
+    await expect(act(popup, 'copied')).toBeVisible();
     const options = await kit.options('#sites');
     await options.getByRole('searchbox').focus();
     await options.keyboard.press('Control+V');
@@ -373,34 +578,41 @@ test.describe('popup', () => {
   test('follows a change that is made elsewhere', async () => {
     const { popup } = await openPopup('https://github.com/');
     await set({ sites: off('github.com'), preset: 'soft' });
-    await expect(mode(popup, 'Off')).toBeChecked();
-    await expect(popup.getByRole('radio', { name: 'Soft' })).toBeChecked();
-    await expect(readout(popup)).toHaveText('#1b1b1b');
+    await expect(word(popup, 'light')).toBeChecked();
+    await expect(slider(popup)).toHaveAttribute('aria-valuetext', '#1b1b1b, soft');
   });
 
-  test('fits with a long host, every row open and a minimum font of 14 px', async () => {
-    await set({ sites: { 'example.com': { mode: 'smart', leaveNative: true } } });
+  test('fits with a long host, every line there is and a minimum font of 14 px', async () => {
+    await set({ sites: { 'example.com': { mode: 'smart', forceSmart: true } } });
     const { popup } = await openPopup(`https://${LONG}/`, {
       status: { ...STATUS, degraded: true, counts: { ...COUNTS, failed: 2, lost: 1200 } },
       audit: AUDIT,
     });
-    await popup.getByRole('button', { name: 'Check this page' }).click();
+    await act(popup, 'check').click();
     await expect(popup.getByText('hard to read')).toBeVisible();
-    await expect(popup.getByRole('button', { name: 'Darken anyway' })).toBeVisible();
-    await expect(popup.getByRole('button', { name: 'Only this host' })).toBeVisible();
+    await expect(act(popup, 'only here')).toBeVisible();
     await popup.waitForTimeout(350);
     expect(await badTexts(popup)).toEqual([]);
-    const at = (part: string) =>
-      popup.locator(part).evaluate((element) => element.getBoundingClientRect().toJSON());
-    const [head, foot] = [await at('.words .head'), await at('.words .foot')];
-    const [display, keys] = [await at('.display'), await at('.strip:has-text("Darken")')];
-    expect(head.top).toBeGreaterThanOrEqual(display.top);
-    expect(head.bottom).toBeLessThanOrEqual(foot.top);
-    expect(foot.bottom).toBeLessThanOrEqual(keys.top);
-    const { width, height } = await at('.popup');
-    expect([width, height]).toEqual([360, expect.any(Number)]);
+    const { width, height } = await popup
+      .locator('.popup')
+      .evaluate((element) => element.getBoundingClientRect().toJSON());
+    expect(width).toBe(340);
+    // Chrome gives a popup no more than 600 px
     expect(height).toBeLessThanOrEqual(560);
     expect(await popup.locator('.popup').evaluate((e) => e.scrollHeight)).toBe(height);
+  });
+
+  test('has the same height for a page that is dark and one that is not', async () => {
+    const { popup } = await openPopup('https://github.com/');
+    const height = () =>
+      popup.locator('.popup').evaluate((element) => element.getBoundingClientRect().height);
+    const dark = await height();
+    await word(popup, 'light').click();
+    await expect(word(popup, 'light')).toBeChecked();
+    expect(await height()).toBe(dark);
+    await power(popup, 'off').click();
+    await willStore('enabled', false);
+    expect(await height()).toBe(dark);
   });
 
   for (const [what, host] of [
@@ -417,231 +629,149 @@ test.describe('popup', () => {
   test('is operable by keyboard alone, with a visible focus', async () => {
     const { popup } = await openPopup('https://github.com/');
     expect(await tabStops(popup)).toEqual([
-      'Smart',
-      'Default',
+      'options',
+      'dark',
+      'invert',
+      'check',
+      'copy report',
+      'on',
       'Background darkness',
-      'okdark on every site',
-      'Check this page',
-      'Copy report',
-      'Options',
     ]);
     await reload(popup);
+    for (const key of ['Tab', 'Tab', 'ArrowDown']) await popup.keyboard.press(key);
+    await willStore('sites', off('github.com'));
+    await expect(word(popup, 'light')).toBeFocused();
+    // what helps with a page that came out wrong is not there for one that was left alone
     await popup.keyboard.press('Tab');
+    await expect(power(popup, 'on')).toBeFocused();
     await popup.keyboard.press('ArrowRight');
-    await willStore('sites', { 'github.com': { mode: 'invert' } });
-    await popup.keyboard.press('Tab');
+    await willStore('enabled', false);
     await popup.keyboard.press('ArrowLeft');
-    await willStore('preset', 'soft');
+    await willStore('enabled', true);
     await popup.keyboard.press('Tab');
     await popup.keyboard.press('End');
     await willStore('params', { A: 0 });
+    for (let i = 0; i < 2; i++) await popup.keyboard.press('Shift+Tab');
+    await popup.keyboard.press('ArrowUp');
+    await willStore('sites', {});
     await popup.keyboard.press('Tab');
     await popup.keyboard.press('Space');
-    await willStore('enabled', false);
-    await popup.keyboard.press('Space');
-    await willStore('enabled', true);
-    // no check of the page in invert mode: that button is left out
-    for (let i = 0; i < 2; i++) await popup.keyboard.press('Tab');
-    await expect(popup.getByRole('button', { name: 'Options' })).toBeFocused();
+    await willStore('sites', { 'github.com': { mode: 'invert' } });
+    for (let i = 0; i < 2; i++) await popup.keyboard.press('Shift+Tab');
     const opened = kit.context.waitForEvent('page');
     await popup.keyboard.press('Enter');
     await expect.poll(async () => (await opened).url()).toContain('/options.html');
   });
 
-  test('turns the dial by the wheel, by the marks and by the big steps of the keyboard', async () => {
-    const { popup } = await openPopup('https://github.com/');
-    const value = readout(popup);
-    await popup.mouse.move(...(await onDial(popup, 40)));
-    for (let i = 0; i < 3; i++) await popup.mouse.wheel(0, 100);
-    await willStore('params', { A: 0.168 });
-    await expect(value).toHaveText('#0f0f0f');
-    // two fingers on a touchpad send small steps: 32 px are one mark
-    for (let i = 0; i < 8; i++) await popup.mouse.wheel(0, -8);
-    await willStore('params', { A: 0.177 });
-    await expect(value).toHaveText('#111111');
-    // a mark of the scale, here the last but one
-    await popup.mouse.click(...(await onDial(popup, 127.5, 127)));
-    await expect(value).toHaveText('#010101');
-    const dial = popup.getByRole('slider', { name: 'Background darkness' });
-    for (const [key, hex, words] of [
-      ['PageUp', '#000000', '#000000, OLED'],
-      ['PageDown', '#121212', '#121212, Default'],
-      ['PageDown', '#1b1b1b', '#1b1b1b, Soft'],
-      ['Home', '#222222', '#222222'],
-    ] as const) {
-      await dial.press(key);
-      await expect(value).toHaveText(hex);
-      await expect(dial).toHaveAttribute('aria-valuetext', words);
-    }
-    await willStore('params', { A: 0.25 });
-  });
-
-  test('turns the dial by hand, which stops at the ends and rolls on after a swing', async () => {
-    const { popup } = await openPopup('https://github.com/');
-    const value = readout(popup);
-    const turn = async (from: number, to: number, steps: number, pause: number) => {
-      await popup.mouse.move(...(await onDial(popup, from)));
-      await popup.mouse.down();
-      for (let i = 1; i <= steps; i++) {
-        await popup.mouse.move(...(await onDial(popup, from + ((to - from) * i) / steps)));
-        await popup.waitForTimeout(pause);
-      }
-    };
-    // it does not matter where the dial is taken: only the way counts
-    await turn(200, 215, 8, 10);
-    await popup.waitForTimeout(150);
-    await expect(value).toHaveText('#101010');
-    await popup.mouse.up();
-    await willStore('params', { A: 0.173 });
-    // far past the lighter end, and back by 3 marks: it comes along at once
-    await turn(0, -170, 30, 5);
-    await expect(value).toHaveText('#222222');
-    await popup.mouse.move(...(await onDial(popup, -170 + 45)));
-    await popup.waitForTimeout(150);
-    await popup.mouse.up();
-    await expect(value).toHaveText('#1f1f1f');
-    await turn(0, 60, 4, 8);
-    const left = Number((await stored('params')).A);
-    await popup.mouse.up();
-    await expect.poll(async () => Number((await stored('params')).A)).toBeLessThan(left);
-    // the keys go on where the hand has stopped
-    expect(await hasRing(popup)).toBe(false);
-    await popup.keyboard.press('Home');
-    await willStore('params', { A: 0.25 });
-    expect(await hasRing(popup)).toBe(true);
-  });
-
-  test('moves the lever by hand and by a press beside it', async () => {
-    const { popup } = await openPopup('https://github.com/');
-    const box = (await popup.locator('.stick').boundingBox())!;
-    const [x, top] = [box.x + box.width / 2, box.y + box.height / 6];
-    const throwing = box.height / 3;
-    await popup.mouse.move(x, top);
-    await popup.mouse.down();
-    await popup.mouse.move(x, top + throwing, { steps: 6 });
-    // on the way nothing is set: the page would flash
-    await popup.waitForTimeout(200);
-    expect(await stored('sites')).toEqual({});
-    await popup.mouse.move(x, top + 2 * throwing, { steps: 6 });
-    await popup.mouse.up();
-    await willStore('sites', off('github.com'));
-    await expect(mode(popup, 'Off')).toBeChecked();
-    // the keys go on where the hand has stopped
-    expect(await hasRing(popup)).toBe(false);
-    await popup.keyboard.press('ArrowUp');
-    await willStore('sites', { 'github.com': { mode: 'invert' } });
-    expect(await hasRing(popup)).toBe(true);
-    await popup.mouse.click(x, top + 2 * throwing);
-    await willStore('sites', off('github.com'));
-    await popup.mouse.click(x, top);
-    await willStore('sites', {});
-  });
-
-  test('asks for no frame once everything rests', async () => {
+  test('asks for no frame, and rests once a change is done', async () => {
     const { tab } = await kit.site('https://github.com/');
     await kit.engine(tab, { status: STATUS });
     const popup = await kit.popup(tab, () => {
-      const next = globalThis.requestAnimationFrame.bind(globalThis);
       const count = { frames: 0 };
-      globalThis.requestAnimationFrame = (run) => {
-        count.frames++;
-        return next(run);
-      };
+      globalThis.requestAnimationFrame = () => ++count.frames;
       Object.assign(globalThis, { count });
     });
-    const frames = () =>
-      popup.evaluate(() => (globalThis as unknown as { count: { frames: number } }).count.frames);
-    const expectRest = async () => {
-      await popup.waitForTimeout(1500);
-      const before = await frames();
-      await popup.waitForTimeout(400);
-      expect(await frames()).toBe(before);
-      const moving = () => document.getAnimations().map((animation) => String(animation));
-      expect(await popup.evaluate(moving)).toEqual([]);
-      return before;
-    };
-    const opened = await expectRest();
-    expect(opened).toBeGreaterThan(5);
-    await popup.getByRole('radio', { name: 'OLED' }).check();
-    await mode(popup, 'Off').check();
-    const moved = await expectRest();
-    expect(moved).toBeGreaterThan(opened + 5);
-    // also while a hand holds the dial and does not move
-    await popup.mouse.move(...(await onDial(popup, 0)));
-    await popup.mouse.down();
-    await popup.mouse.move(...(await onDial(popup, -20)));
-    await expectRest();
-    await popup.mouse.up();
-    await expectRest();
-    // and with less motion there is no frame at all
-    await popup.emulateMedia({ reducedMotion: 'reduce' });
-    const calm = await frames();
-    await popup.getByRole('radio', { name: 'Soft' }).check();
-    await mode(popup, 'Smart').check();
-    await expect(readout(popup)).toHaveText('#1b1b1b');
-    expect(await frames()).toBe(calm);
+    const moving = () =>
+      popup.evaluate(() => document.getAnimations().map((animation) => String(animation)));
+    expect(await moving()).toEqual([]);
+    for (const change of [
+      () => named(popup, 'black').click(),
+      () => word(popup, 'light').click(),
+      () => power(popup, 'off').click(),
+      () => word(popup, 'dark').click(),
+      () => act(popup, 'invert').click(),
+    ]) {
+      await change();
+      await popup.waitForTimeout(900);
+      expect(await moving()).toEqual([]);
+    }
+    const { frames } = await popup.evaluate(
+      () => (globalThis as unknown as { count: { frames: number } }).count,
+    );
+    expect(frames).toBe(0);
   });
 
   test('has no serious accessibility finding in any state', async () => {
     test.slow();
-    for (const [url, settings, answers] of [
+    for (const [url, settings, answers, ground] of [
       ['https://github.com/', {}, { status: STATUS }],
       ['https://github.com/', { sites: off('github.com') }, { status: STATUS }],
+      ['https://github.com/', { sites: off('github.com') }, { status: STATUS }, '#f6f6ef'],
+      ['https://github.com/', { sites: off('github.com') }, { status: STATUS }, '#c0392b'],
       ['https://github.com/', { sites: { 'github.com': { mode: 'invert' } } }, { status: STATUS }],
       ['https://github.com/', {}, { status: { ...STATUS, chromeFlag: true } }],
       ['https://github.com/', { preset: 'oled' }, { status: STATUS }],
       ['https://github.com/', { params: { A: 0.25 } }, { status: STATUS }],
       ['https://docs.google.com/', { sites: off('google.com') }, { status: STATUS }],
-      ['https://linear.app/', {}, { status: { ...STATUS, native: true, verdict: 'dark' } }],
+      [
+        'https://linear.app/',
+        {},
+        { status: { ...STATUS, native: true, verdict: 'dark' } },
+        '#0f1424',
+      ],
       ['https://github.com/', { enabled: false }, null],
+      ['https://github.com/', { onlyWhenSystemDark: true }, null],
       ['chrome://version/', {}, null],
     ] as const) {
       await set(settings);
-      const { popup } = await openPopup(url, answers);
+      const { popup } = await openPopup(url, answers, kit, ground);
       await popup.waitForTimeout(300);
       await expectAccessible(popup);
     }
   });
 });
 
-/** The names of the keys in the navigation that do not look like the others. */
-const pressedKeys = (page: Page) =>
-  page.locator('nav .key').evaluateAll((keys) => {
-    const grounds = keys.map((key) => getComputedStyle(key.firstElementChild!).backgroundColor);
-    return keys
-      .filter((_, i) => grounds.filter((ground) => ground === grounds[i]).length === 1)
-      .map((key) => key.textContent);
-  });
+/** The links in the navigation that the pen has underlined. */
+const underlined = (page: Page) => () =>
+  page
+    .locator('nav a')
+    .evaluateAll((links) =>
+      links
+        .filter((link) => getComputedStyle(link, '::after').clipPath === 'inset(0px)')
+        .map((link) => link.textContent),
+    );
 
 test.describe('options', () => {
-  test('holds down the key of the open view and no other, at every width', async () => {
+  test('underlines the open view and no other, at every width', async () => {
     for (const width of [1280, 900, 640, 320]) {
       const page = await kit.options('#sites', { width, height: 760 });
-      for (const name of ['Look', 'General', 'Sites']) {
+      for (const name of ['look', 'general', 'sites']) {
         await page.getByRole('link', { name }).click();
         await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
-        await expect.poll(() => pressedKeys(page), `${name} at ${width} px`).toEqual([name]);
+        await expect.poll(underlined(page), `${name} at ${width} px`).toEqual([name]);
       }
       await page.close();
     }
   });
 
+  test('is the first page to follow the words', async () => {
+    const page = await kit.options('#sites');
+    await expect(word(page, 'dark')).toBeChecked();
+    expect(await paper(page)()).toBe('rgb(18, 18, 18)');
+    await word(page, 'light').click();
+    await willStore('enabled', false);
+    await expect.poll(paper(page)).toBe('rgb(255, 255, 255)');
+    await word(page, 'dark').click();
+    await willStore('enabled', true);
+    await expect.poll(paper(page)).toBe('rgb(18, 18, 18)');
+  });
+
   test('sets the list mode and keeps every rule', async () => {
     await set({ sites: off('a.com', 'b.com') });
     const page = await kit.options('#sites');
-    await page.getByRole('radio', { name: 'Dark only on the sites I turn on' }).check();
+    await page.getByRole('radio', { name: 'dark only on the sites I turn on' }).check();
     await willStore('listMode', 'on-list');
     await willStore('sites', off('a.com', 'b.com'));
-    await page.getByRole('radio', { name: 'Dark everywhere except the sites I turn off' }).check();
+    await page.getByRole('radio', { name: 'dark everywhere, except the sites I turn off' }).check();
     await willStore('listMode', 'off-list');
   });
 
   test('adds the host of a pasted address, finds sites and shows when none match', async () => {
     const page = await kit.options('#sites');
     const find = page.getByRole('searchbox', { name: 'Find or add a site' });
-    const add = page.getByRole('button', { name: 'Add' });
+    const add = act(page, 'add');
     await expect(page.getByText('No sites turned off yet')).toBeVisible();
-    await expect(add).toBeDisabled();
+    await expect(add).toBeHidden();
 
     await find.fill('https://Calendar.google.com/week?a=1');
     await expect(page.getByText('calendar.google.com is not on the list')).toBeVisible();
@@ -649,12 +779,12 @@ test.describe('options', () => {
     await willStore('sites', off('calendar.google.com'));
     await expect(row(page, 'calendar.google.com')).toBeVisible();
     await expect(find).toHaveValue('');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sites 1');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('sites 1');
 
     await find.fill('calendar');
     await expect(page.locator('li')).toHaveCount(1);
     await find.fill('calendar.google.com');
-    await expect(add).toBeDisabled();
+    await expect(add).toBeHidden();
     await find.fill('zzz');
     await expect(page.getByText('No site matches')).toBeVisible();
 
@@ -667,20 +797,53 @@ test.describe('options', () => {
   test('sets the mode of a site, and the row does not vanish under the pointer', async () => {
     await set({ sites: off('github.com') });
     const page = await kit.options('#sites');
-    await row(page, 'github.com').getByRole('radio', { name: 'Invert' }).check();
+    await row(page, 'github.com').getByRole('radio', { name: 'inverted' }).check();
     await willStore('sites', { 'github.com': { mode: 'invert' } });
-    await row(page, 'github.com').getByRole('radio', { name: 'Smart' }).check();
+    await row(page, 'github.com').getByRole('radio', { name: 'dark' }).check();
     await willStore('sites', {});
-    await expect(row(page, 'github.com').getByRole('radio', { name: 'Smart' })).toBeChecked();
-    await row(page, 'github.com').getByRole('radio', { name: 'Off' }).check();
+    await expect(row(page, 'github.com').getByRole('radio', { name: 'dark' })).toBeChecked();
+    await row(page, 'github.com').getByRole('radio', { name: 'off' }).check();
     await willStore('sites', off('github.com'));
+  });
+
+  test('says at rest only how a site is, and offers the rest to a hand and to the keys', async () => {
+    await set({ sites: off('a.com') });
+    const page = await kit.options('#sites');
+    const shown = () =>
+      row(page, 'a.com')
+        .locator('label, .remove')
+        .evaluateAll((all) =>
+          all.filter((one) => getComputedStyle(one).opacity === '1').map((one) => one.textContent),
+        );
+    const all = ['dark', 'inverted', 'off', 'remove'];
+    await expect.poll(shown).toEqual(['off']);
+    await row(page, 'a.com').hover();
+    await expect.poll(shown).toEqual(all);
+    await page.mouse.move(2, 2);
+    await expect.poll(shown).toEqual(['off']);
+    await row(page, 'a.com').getByRole('radio', { name: 'off' }).focus();
+    await expect.poll(shown).toEqual(all);
+    // where there is little room a finger may be all there is
+    await page.setViewportSize({ width: 600, height: 700 });
+    await page.getByRole('searchbox').focus();
+    await expect.poll(shown).toEqual(all);
+  });
+
+  test('tells what is dark by itself from what is darkened all the same', async () => {
+    const [left, forced] = [{ leaveNative: true }, { forceSmart: true }];
+    await set({
+      sites: { 'a.com': { mode: 'smart', ...left }, 'b.com': { mode: 'smart', ...forced } },
+    });
+    const page = await kit.options('#sites');
+    await expect(row(page, 'a.com')).toContainText('dark by itself');
+    await expect(row(page, 'b.com')).toContainText('darkened anyway');
   });
 
   test('removes a site and brings it back as it was, by keyboard', async () => {
     const mail = { mode: 'smart', forceSmart: true };
     await set({ sites: { ...off('a.com', 'z.com'), 'mail.com': mail } });
     const page = await kit.options('#sites');
-    await expect(row(page, 'mail.com')).toContainText('Darkened anyway');
+    await expect(row(page, 'mail.com')).toContainText('darkened anyway');
     await page.getByRole('button', { name: 'Remove mail.com' }).focus();
     await page.keyboard.press('Enter');
     await willStore('sites', off('a.com', 'z.com'));
@@ -695,13 +858,13 @@ test.describe('options', () => {
     await set({ sites: off(...hosts) });
     const page = await kit.options('#sites');
     await expect(page.locator('li')).toHaveCount(500);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sites 500');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('sites 500');
     const last = row(page, 'shop-99.example.com');
-    await last.getByRole('radio', { name: 'Invert' }).check();
+    await last.getByRole('radio', { name: 'inverted' }).check();
     await expect
       .poll(async () => (await stored('sites'))['shop-99.example.com']?.mode)
       .toBe('invert');
-    await expect(page.locator('.head')).toBeInViewport();
+    await expect(page.locator('.find')).toBeInViewport();
     await page.getByRole('searchbox').fill('shop-49');
     await expect(page.locator('li')).toHaveCount(11);
     await page.getByRole('searchbox').fill('new.example.com');
@@ -711,10 +874,14 @@ test.describe('options', () => {
   });
 
   test('breaks the name of a site only between its parts', async () => {
-    const hosts = ['news.ycombinator.com', LONG, '[2001:db8:85a3::8a2e:370:7334]'];
+    const hosts = [
+      '[2001:db8:85a3::8a2e:370:7334]',
+      'accounts.eu1.my-long-company-name.example.co.uk',
+      LONG,
+    ];
     await set({ sites: off(...hosts) });
-    // so low that it scrolls, because the scrollbar takes some of the room of the names
-    const page = await kit.options('#sites', { width: 400, height: 300 });
+    // so narrow that every one of them has to break
+    const page = await kit.options('#sites', { width: 260, height: 300 });
     const lines = await page.locator('.host').evaluateAll((all) =>
       all.map((host) => {
         const range = document.createRange();
@@ -735,8 +902,8 @@ test.describe('options', () => {
     await page.mouse.move(900, 300);
     await page.mouse.wheel(0, 1200);
     await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
-    await page.getByRole('link', { name: 'Look' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Look' })).toBeInViewport();
+    await page.getByRole('link', { name: 'look' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'look' })).toBeInViewport();
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 
@@ -745,22 +912,26 @@ test.describe('options', () => {
     const page = await kit.options('#sites');
     await expect(page.locator('li')).toHaveCount(1);
     await set({ sites: { ...off('a.com'), 'b.com': { mode: 'invert' } }, listMode: 'on-list' });
-    await expect(row(page, 'b.com').getByRole('radio', { name: 'Invert' })).toBeChecked();
-    await expect(page.getByRole('radio', { name: 'Dark only on' })).toBeChecked();
+    await expect(row(page, 'b.com').getByRole('radio', { name: 'inverted' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'dark only on' })).toBeChecked();
     await set({ sites: {} });
     await expect(page.locator('li')).toHaveCount(0);
   });
 
+  const preset = (page: Page, name: string) =>
+    page.getByRole('radiogroup', { name: 'How dark' }).getByRole('radio', { name, exact: true });
+
   test('sets every parameter, and gives each one back to the preset', async () => {
     const page = await kit.options('#look');
-    await page.getByRole('radio', { name: 'Contrast' }).check();
+    await preset(page, 'contrast').check();
     await willStore('preset', 'contrast');
-    await page.getByRole('slider', { name: 'Background darkness' }).press('ArrowLeft');
+    await slider(page).press('ArrowLeft');
     await willStore('params', { A: 0.187 });
-    await page.getByRole('radio', { name: 'Contrast' }).click();
+    await expect(preset(page, 'contrast')).not.toBeChecked();
+    await preset(page, 'contrast').check();
     await willStore('params', {});
 
-    await page.getByRole('button', { name: 'Advanced' }).click();
+    await act(page, 'fine tuning').click();
     for (const { name, step } of DIALS.flatMap(({ dials }) => dials)) {
       const fader = page.locator('.fader').filter({ has: page.getByText(name, { exact: true }) });
       const value = Number((PRESETS.contrast[name] - step).toFixed(3));
@@ -773,25 +944,30 @@ test.describe('options', () => {
     }
   });
 
-  test('leaves the wheel to a page that scrolls until the dial has been taken', async () => {
-    const page = await kit.options('#look', { width: 1280, height: 420 });
-    await page.mouse.move(...(await onDial(page, 40)));
+  test('takes the dark that a press meets, and shows its number', async () => {
+    const page = await kit.options('#look');
+    const number = page.locator('.band .value');
+    await expect(number).toHaveText('#121212');
+    await page.mouse.click(...(await onBand(page, 0.65)));
+    await expect(number).toHaveText('#0a0a0a');
+    await expect.poll(paper(page)).toBe('rgb(10, 10, 10)');
+    await page.mouse.click(...(await onBand(page, 0.99)));
+    await willStore('params', { A: 0 });
+    await expect(number).toHaveText('#000000');
+    // the wheel belongs to the page
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.mouse.move(...(await onBand(page, 0.2)));
     await page.mouse.wheel(0, 100);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
-    expect(await stored('params')).toEqual({});
-    await page.mouse.click(...(await onDial(page, 40)));
-    const before = await page.evaluate(() => scrollY);
-    await page.mouse.wheel(0, 100);
-    await willStore('params', { A: 0.177 });
-    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await expect(number).toHaveText('#000000');
   });
 
   test('catches a fader on the value of the preset while a hand moves it', async () => {
     await set({ params: { S: 0.1 } });
     const page = await kit.options('#look');
-    await page.getByRole('button', { name: 'Advanced' }).click();
-    const slider = page.getByRole('slider', { name: 'Grey text dimmer S' });
-    const box = (await slider.boundingBox())!;
+    await act(page, 'fine tuning').click();
+    const fader = page.getByRole('slider', { name: 'grey text dimmer S' });
+    const box = (await fader.boundingBox())!;
     const { min, max } = DIALS.flatMap(({ dials }) => dials).find(({ name }) => name === 'S')!;
     // the middle of a thumb of 16 px goes from 8 px after the left end to 8 px before the right one
     const at = (value: number) => ({
@@ -802,22 +978,22 @@ test.describe('options', () => {
     const pull = ({ x, y }: { x: number; y: number }) =>
       page.mouse.move(box.x + x, box.y + y, { steps: 8 });
     // hover waits until the faders have come out
-    await slider.hover({ position: at(0.1) });
+    await fader.hover({ position: at(0.1) });
     await page.mouse.down();
     await pull(at(own + 0.03));
     await willStore('params', { S: 0.33 });
     await pull(at(own + 0.01));
     await willStore('params', {});
     await page.mouse.up();
-    await expect(slider).toHaveValue(String(own));
+    await expect(fader).toHaveValue(String(own));
     // the keys take every step, this one too
-    await slider.press('ArrowRight');
+    await fader.press('ArrowRight');
     await expect.poll(async () => Number((await stored('params')).S)).toBeGreaterThan(own);
     // also after a touch that became a scroll of the page
-    await slider.dispatchEvent('pointerdown');
-    await slider.dispatchEvent('pointercancel');
-    await slider.press('ArrowLeft');
-    await slider.press('ArrowLeft');
+    await fader.dispatchEvent('pointerdown');
+    await fader.dispatchEvent('pointercancel');
+    await fader.press('ArrowLeft');
+    await fader.press('ArrowLeft');
     await expect.poll(async () => Number((await stored('params')).S)).toBeLessThan(own);
   });
 
@@ -836,20 +1012,15 @@ test.describe('options', () => {
     expect(await paint('[data-kind=danger]', 'background-color')).toBe(
       literalOut('#dc3545', 'bg', soft),
     );
-    await page.getByRole('radio', { name: 'OLED' }).check();
+    await preset(page, 'black').check();
     await expect.poll(() => paint('.sample', 'background-color')).toBe('rgb(0, 0, 0)');
     const before = page.locator('.shot:not(.after) .sample');
     await expect(before).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 
-    // the page around it is the same display: it takes the ground that the dial is turned to
-    await page.mouse.move(...(await onDial(page, 0)));
-    await page.mouse.wheel(0, -100);
+    // the page around it has the same ground
+    await slider(page).press('ArrowLeft');
     await expect.poll(() => paint('.sample', 'background-color')).toBe('rgb(1, 1, 1)');
-    expect(
-      await page
-        .locator('.options')
-        .evaluate((e) => getComputedStyle(e).getPropertyValue('--page')),
-    ).toBe('#010101');
+    expect(await paper(page)()).toBe('rgb(1, 1, 1)');
 
     const cut = page.getByRole('slider', { name: 'Part of the sample page shown before okdark' });
     await cut.press('Home');
@@ -859,17 +1030,17 @@ test.describe('options', () => {
   test('sets the switches', async () => {
     const page = await kit.options('#general');
     for (const [label, name] of [
-      ['Leave sites that are already dark', 'detectNativeDark'],
-      ['Images', 'processImages'],
-      ['Only when the system is dark', 'onlyWhenSystemDark'],
+      ['leave sites that are dark by themselves', 'detectNativeDark'],
+      ['pictures, icons and charts too', 'processImages'],
+      ['only when the system is dark', 'onlyWhenSystemDark'],
     ] as const) {
       const before = await stored(name);
-      await page.getByText(label, { exact: true }).click();
+      const choice = page.getByRole('radiogroup', { name: label });
+      await choice.getByRole('radio', { name: before ? 'off' : 'on', exact: true }).check();
       await willStore(name, !before);
-      await expect(page.getByRole('switch', { name: label })).toBeChecked({ checked: !before });
+      await choice.getByRole('radio', { name: before ? 'on' : 'off', exact: true }).check();
+      await willStore(name, before);
     }
-    await page.getByRole('switch', { name: 'okdark on every site' }).uncheck();
-    await willStore('enabled', false);
   });
 
   test('shows the current shortcuts and opens the page that changes them', async () => {
@@ -881,9 +1052,9 @@ test.describe('options', () => {
         );
     });
     await expect(page.getByText('Switch this site on or off')).toContainText('Alt+Shift+K');
-    await expect(page.getByText('Switch okdark on or off')).toContainText('Not set');
+    await expect(page.getByText('Switch okdark on or off')).toContainText('not set');
     const opened = kit.context.waitForEvent('page');
-    await page.getByRole('button', { name: 'Change in Chrome' }).click();
+    await act(page, 'change in Chrome').click();
     await expect.poll(async () => (await opened).url()).toBe('chrome://extensions/shortcuts');
   });
 
@@ -907,27 +1078,27 @@ test.describe('options', () => {
     await kit.settings(mine);
     const page = await kit.options('#general');
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export' }).click();
+    await act(page, 'export').click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('okdark-settings.json');
     const text = fs.readFileSync(await file.path(), 'utf8');
     expect(JSON.parse(text)).toEqual(mine);
 
     const ask = page.getByRole('group', { name: 'Reset' });
-    const reset = page.locator('.buttons').getByRole('button', { name: 'Reset' });
+    const reset = act(page, 'reset');
     await reset.click();
-    await ask.getByRole('button', { name: 'Keep' }).click();
+    await ask.getByRole('button', { name: 'keep them' }).click();
     await expect(reset).toBeFocused();
     expect(await kit.stored()).toEqual(mine);
     await reset.click();
-    await ask.getByRole('button', { name: 'Reset' }).click();
+    await ask.getByRole('button', { name: 'yes, reset' }).click();
     await expect.poll(() => kit.stored()).toEqual(DEFAULT_SETTINGS);
     await expect(reset).toBeFocused();
 
     await choose(page, 'okdark-settings.json', text);
     await expect.poll(() => kit.stored()).toEqual(mine);
-    await expect(told(page, 'Settings')).toContainText('Settings with 2 sites');
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(told(page, 'settings')).toContainText('Settings with 2 sites');
+    await act(page, 'undo').click();
     await expect.poll(() => kit.stored()).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -936,7 +1107,7 @@ test.describe('options', () => {
     const page = await kit.options('#general');
     const json = { enabledByDefault: true, enabledFor: [], disabledFor: ['github.com', '/^x.*/'] };
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Import from Dark Reader' }).click();
+    await act(page, 'import from Dark Reader').click();
     await (
       await chooser
     ).setFiles({
@@ -945,9 +1116,9 @@ test.describe('options', () => {
       buffer: Buffer.from(JSON.stringify(json)),
     });
     await willStore('sites', { 'old.com': { mode: 'invert' }, 'github.com': { mode: 'off' } });
-    await expect(told(page, 'Settings')).toContainText('1 site from Dark Reader, 1 skipped');
-    await expect(told(page, 'Settings').locator('li')).toContainText('/^x.*/');
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(told(page, 'settings')).toContainText('1 site from Dark Reader, 1 skipped');
+    await expect(told(page, 'settings').locator('li')).toContainText('/^x.*/');
+    await act(page, 'undo').click();
     await willStore('sites', { 'old.com': { mode: 'invert' } });
   });
 
@@ -955,23 +1126,23 @@ test.describe('options', () => {
     await set({ sites: off('a.com') });
     const page = await kit.options('#general');
     await choose(page, 'a.json', '{ not json');
-    await expect(told(page, 'Settings')).toHaveText('That file is not JSON');
-    await expect(told(page, 'Settings').locator('[data-bad]')).toBeVisible();
+    await expect(told(page, 'settings')).toHaveText('That file is not JSON');
+    await expect(told(page, 'settings').locator('[data-bad]')).toBeVisible();
     await choose(page, 'b.json', '{"v":7}');
-    await expect(told(page, 'Settings')).toHaveText('That file holds no settings');
+    await expect(told(page, 'settings')).toHaveText('That file holds no settings');
     await willStore('sites', off('a.com'));
   });
 
   test('says each time that what is kept was deleted, and when it was not', async () => {
     await set({ sites: off('a.com') });
     const page = await kit.options('#general');
-    const key = page.getByRole('button', { name: 'Delete what is kept' });
-    const says = told(page, 'Your data');
+    const key = act(page, 'delete what is kept');
+    const says = told(page, 'your data');
     await key.click();
     await expect(says).toHaveText(/^Deleted, your settings are as before\. Pages that are open/);
-    await says.locator('.notice').evaluate((notice) => notice.toggleAttribute('data-old'));
+    await says.locator('.told').evaluate((notice) => notice.toggleAttribute('data-old'));
     await key.click();
-    await expect(says.locator('.notice:not([data-old])')).toHaveText(/^Deleted/);
+    await expect(says.locator('.told:not([data-old])')).toHaveText(/^Deleted/);
     expect(await kit.stored()).toEqual({ ...DEFAULT_SETTINGS, sites: off('a.com') });
 
     await page.evaluate(() => {
@@ -984,37 +1155,37 @@ test.describe('options', () => {
   test('is operable by keyboard alone, with a visible focus', async () => {
     await set({ sites: off('a.com') });
     const page = await kit.options('#sites');
-    const frame = ['Sites', 'Look', 'General', 'okdark on every site'];
+    const frame = ['dark', 'sites', 'look', 'general'];
     expect(await tabStops(page)).toEqual([
       ...frame,
-      'Dark everywhere except the sites I turn off',
+      'dark everywhere, except the sites I turn off',
       'Find or add a site',
-      'Off',
+      'off',
       'Remove a.com',
     ]);
-    await page.getByRole('link', { name: 'Look' }).press('Enter');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Look');
+    await page.getByRole('link', { name: 'look' }).press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('look');
     await reload(page);
     expect(await tabStops(page)).toEqual([
       ...frame,
-      'Default',
+      'dark',
       'Background darkness',
-      'Advanced',
       'Part of the sample page shown before okdark',
+      'fine tuning',
     ]);
-    await page.getByRole('link', { name: 'General' }).press('Enter');
+    await page.getByRole('link', { name: 'general' }).press('Enter');
     await reload(page);
     expect(await tabStops(page)).toEqual([
       ...frame,
-      'Leave sites that are already dark',
-      'Images',
-      'Only when the system is dark',
-      'Change in Chrome',
-      'Export',
-      'Import',
-      'Import from Dark Reader',
-      'Reset',
-      'Delete what is kept',
+      'on',
+      'on',
+      'off',
+      'change in Chrome',
+      'export',
+      'import',
+      'import from Dark Reader',
+      'reset',
+      'delete what is kept',
     ]);
   });
 
@@ -1032,10 +1203,8 @@ test.describe('options', () => {
     ]) {
       for (const view of ['#sites', '#look', '#general']) {
         const page = await kit.options(view, size);
-        if (view === '#look') await page.getByRole('button', { name: 'Advanced' }).click();
-        if (view === '#general') {
-          await page.locator('.buttons').getByRole('button', { name: 'Reset' }).click();
-        }
+        if (view === '#look') await act(page, 'fine tuning').click();
+        if (view === '#general') await act(page, 'reset').click();
         await page.waitForTimeout(300);
         expect(await badTexts(page), `${view} at ${size.width}`).toEqual([]);
         await expectAccessible(page);
@@ -1052,7 +1221,7 @@ test('has no text below 14 px where Chrome sets no minimum', async () => {
     const { popup } = await openPopup('https://docs.google.com/', { status: STATUS }, plain);
     const pages = [popup];
     for (const view of ['#sites', '#look', '#general']) pages.push(await plain.options(view));
-    await pages[2]!.getByRole('button', { name: 'Advanced' }).click();
+    await act(pages[2]!, 'fine tuning').click();
     for (const page of pages) expect(await badTexts(page)).toEqual([]);
   } finally {
     await plain.close();
@@ -1084,5 +1253,14 @@ test('moves nothing when the user asked for less motion', async () => {
     expect((await moving(page)).length).toBeGreaterThan(0);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await moving(page)).toEqual([]);
+  }
+  // the change is there at once: no blind comes down, and the pen does not write
+  for (const page of [popup, options[0]!]) {
+    const dark = await word(page, 'dark').isChecked();
+    await word(page, dark ? 'light' : 'dark').click();
+    await expect(word(page, dark ? 'light' : 'dark')).toBeChecked();
+    const others = () =>
+      document.getAnimations().filter((animation) => !(animation instanceof CSSTransition)).length;
+    expect(await page.evaluate(others)).toBe(0);
   }
 });

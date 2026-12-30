@@ -43,7 +43,7 @@ const line = (change: Partial<Input>) =>
 
 describe('statusLine', () => {
   it('counts the style sheets when all is well', () => {
-    expect(line({})).toEqual({ tone: 'ok', text: '12 style sheets, all fine' });
+    expect(line({})).toEqual({ tone: 'ok', text: '12 style sheets, all fine', plain: true });
     expect(line({ status: status({}, { ok: 1, empty: 0 }) }).text).toBe('1 style sheet, fine');
     expect(line({ status: status({}, { ok: 0, empty: 0 }) }).text).toBe(
       'No style sheets on this page',
@@ -69,8 +69,8 @@ describe('statusLine', () => {
       tone: 'alert',
       action: 'flag',
     });
-    expect(line({ status: status({ rival: true, native: true }) }).text).toBe(
-      'Dark Reader is on here too, use only one of them',
+    expect(line({ status: status({ rival: true }), isLeft: true }).text).toBe(
+      'Dark Reader is on too, use only one',
     );
     expect(line({ status: status({ gaveUp: true }) }).tone).toBe('alert');
     expect(line({ status: null })).toMatchObject({ tone: 'alert', action: 'reload' });
@@ -92,13 +92,35 @@ describe('statusLine', () => {
     expect(line({ mode: 'invert', status: status({ mode: 'invert' }) }).text).toBe(
       'The whole page is inverted',
     );
-    expect(line({ status: status({ native: true, verdict: 'dark' }) }).text).toBe(
-      'Dark by itself, left as it is',
-    );
-    expect(line({ mode: 'off', status: null })).toEqual({
+    expect(line({ isLeft: true }).text).toBe('This page is dark by itself');
+    expect(line({ mode: 'off', status: null })).toMatchObject({
       tone: 'idle',
       text: 'The page keeps its own colours',
     });
+  });
+
+  it('is plain only where the page shows it, and never where something can be done', () => {
+    const settings = { ...DEFAULT_SETTINGS, onlyWhenSystemDark: true };
+    for (const change of [
+      {},
+      { mode: 'off', status: null },
+      { mode: 'invert', status: status({ mode: 'invert' }) },
+      { settings: { ...settings, enabled: false } },
+    ] as const) {
+      expect(line(change)).toMatchObject({ plain: true });
+      expect(line(change)).not.toHaveProperty('action');
+    }
+    for (const [change, action] of [
+      [{ mode: 'off', status: null, systemDark: false, settings }, 'anytime'],
+      [{ status: null }, 'reload'],
+      [{ status: status({ chromeFlag: true }) }, 'flag'],
+    ] as const) {
+      expect(line(change)).toMatchObject({ action });
+      expect(line(change)).not.toHaveProperty('plain');
+    }
+    expect(line({ isLeft: true })).not.toHaveProperty('plain');
+    expect(line({ page: { kind: 'closed' } })).not.toHaveProperty('plain');
+    expect(line({ status: status({ degraded: true }) })).not.toHaveProperty('plain');
   });
 
   it('names the first reason why nothing runs', () => {

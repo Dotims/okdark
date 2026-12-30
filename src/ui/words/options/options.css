@@ -1,0 +1,121 @@
+.options {
+  display: grid;
+  grid-template-columns: 412px minmax(0, 760px);
+  gap: 0 88px;
+  min-height: 100vh;
+  padding: 0 56px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.options > header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  height: 100vh;
+  padding: 56px 0 44px;
+}
+
+.options > header > p {
+  color: var(--dim);
+}
+
+.options .words {
+  margin: 4px 0 40px;
+  font-size: 128px;
+}
+
+.options nav {
+  display: grid;
+  justify-items: start;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.options nav a {
+  text-decoration: none;
+}
+
+#version {
+  margin-top: auto;
+}
+
+.options main {
+  padding: 50px 0 96px;
+}
+
+/* The first view is simply there, the others come. */
+.options main[data-turned] {
+  transition: opacity 200ms ease;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.options h1 {
+  margin-bottom: 26px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 48px;
+  letter-spacing: -0.03em;
+}
+
+.options h1 small {
+  font-size: inherit;
+  font-weight: 200;
+}
+
+.options h2 {
+  margin-bottom: 6px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 1120px) {
+  .options {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 0 56px;
+    padding: 0 36px;
+  }
+
+  .options .words {
+    font-size: 94px;
+  }
+}
+
+@media (max-width: 820px) {
+  .options {
+    display: block;
+    padding: 0 22px;
+  }
+
+  .options > header {
+    position: static;
+    height: auto;
+    padding: 26px 0 0;
+  }
+
+  .options .words {
+    margin-bottom: 22px;
+  }
+
+  .options nav {
+    display: flex;
+    gap: 24px;
+  }
+
+  .options main {
+    padding-top: 30px;
+  }
+
+  #version {
+    position: absolute;
+    top: 26px;
+    right: 22px;
+  }
+}

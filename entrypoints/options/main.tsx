@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
-import '../../src/ui/dimmer/tokens.css';
+import '../../src/ui/words/tokens.css';
 import * as api from '../../src/ui/api.ts';
-import { Options } from '../../src/ui/dimmer/options/Options.tsx';
 import { createStore } from '../../src/ui/store.ts';
+import { Options } from '../../src/ui/words/options/Options.tsx';
 
 const store = createStore(api, await api.readSettings());
 

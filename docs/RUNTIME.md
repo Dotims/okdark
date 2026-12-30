@@ -855,8 +855,8 @@ its colours around, but not its pictures" (DECISIONS.md, D68).
 **Dark Reader in the same page.** It leaves a mark on `<html>` (`data-darkreader-mode`, `hasRival()`
 in `start.ts`). The page is measured as dark and left alone, but the verdict is not stored: without
 the other extension the page would be light. The status says `rival`, so the icon has its mark
-(section 8), and the popup says that only one of the two should be on and does not offer "Darken
-anyway". Test: "a page that Dark Reader has darkened does not count as dark by itself".
+(section 8), and the popup says that only one of the two should be on and does not offer to darken
+the page. Test: "a page that Dark Reader has darkened does not count as dark by itself".
 
 **Act.**
 
@@ -1087,7 +1087,7 @@ parameters change only numbers inside our own text (REWRITE-RULES.md, section 13
   count;
 - dropping costs only time: a sheet without an entry is walked again.
 
-**Deleting by hand.** "Delete what is kept" on the options page (message `data.clear`) empties the
+**Deleting by hand.** "delete what is kept" on the options page (message `data.clear`) empties the
 store and the list of hosts that are dark by themselves (section 10). A verdict that is being
 written is waited for, so it cannot come back. The settings stay. A page that is open keeps what it
 has in memory and can store it again. Test: "the options page deletes what is kept about the pages,
@@ -1142,7 +1142,7 @@ and no setting" in `tests/e2e/worker.spec.ts`.
 What a picture is and what it becomes: REWRITE-RULES.md, section 18. This section says when, where
 and within which limits. Code: `src/engine/images.ts` and `src/engine/written.ts` in the page,
 `src/background/images.ts` in the service worker, `src/core/images` for the pixels. It runs in smart
-mode only, and only with the setting `processImages` on ("Images" on the options page). Tests:
+mode only, and only with the setting `processImages` on ("pictures, icons and charts too" on the options page). Tests:
 `tests/e2e/images.spec.ts` and the fixtures F60, F61 and F62.
 
 **The order.**

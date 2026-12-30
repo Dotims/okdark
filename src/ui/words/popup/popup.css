@@ -1,0 +1,92 @@
+.popup {
+  width: 340px;
+  --side: 22px;
+}
+
+.popup header {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 12px var(--side) 10px;
+}
+
+.popup header button {
+  align-self: start;
+}
+
+.popup h1 {
+  min-width: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.popup h1 [data-sub] {
+  color: var(--dim);
+}
+
+.popup .words {
+  margin-inline: var(--side);
+}
+
+.notes {
+  padding: 14px var(--side) 0;
+  color: var(--dim);
+}
+
+.notes p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+
+.notes span:not(.hidden) {
+  padding: 6px 0;
+}
+
+.notes button {
+  color: var(--ink);
+}
+
+/* It keeps its room when there is nothing to help with, so that the popup keeps its height. */
+.help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding: 0 var(--side);
+  color: var(--dim);
+}
+
+.help[data-away] {
+  visibility: hidden;
+}
+
+/* A line about the page takes that room. */
+.notes:has([role='status']:not(.hidden)) + .help[data-away] {
+  display: none;
+}
+
+.help > p:first-child {
+  padding: 6px 0;
+}
+
+.help [aria-live]:not(:empty) {
+  width: 100%;
+  padding: 6px 0;
+  color: var(--ink);
+}
+
+.help button {
+  color: var(--ink);
+}
+
+.help button:disabled {
+  color: var(--faint);
+}
+
+.popup footer p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 4px var(--side) 12px;
+  color: var(--dim);
+}

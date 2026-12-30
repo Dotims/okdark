@@ -125,7 +125,18 @@ const ground = (page: Page) => () =>
 const filter = (page: Page) => () =>
   page.evaluate(() => getComputedStyle(document.documentElement).filter);
 const status = (popup: Page) => popup.getByRole('status');
-const pick = (popup: Page, name: string) => popup.getByRole('radio', { name, exact: true }).check();
+const pick = (popup: Page, name: 'dark' | 'light') =>
+  popup.locator('.words').getByRole('radio', { name, exact: true }).click();
+/** A name on the band of darkness. */
+const pickDark = (popup: Page, name: string) =>
+  popup.locator('.band').getByText(name, { exact: true }).click();
+const press = (popup: Page, name: string) =>
+  popup.getByRole('button', { name, exact: true }).click();
+const everywhere = (popup: Page, name: 'on' | 'off') =>
+  popup
+    .getByRole('radiogroup', { name: 'okdark on every site' })
+    .getByRole('radio', { name, exact: true })
+    .click();
 
 const WHITE = 'rgb(255, 255, 255)';
 const DARK = literalOut('#fff', 'bg', PRESETS.default)!;
@@ -137,34 +148,46 @@ test('every control of the popup changes the open page without a reload', async 
   await expect.poll(inRoots(site)).toEqual([DARK, DARK, DARK]);
   await expect(status(popup)).toContainText('all fine');
 
-  await pick(popup, 'OLED');
+  await pickDark(popup, 'black');
   await expect.poll(ground(site)).toBe('rgb(0, 0, 0)');
-  await pick(popup, 'Soft');
+  await pickDark(popup, 'soft');
   await expect.poll(ground(site)).toBe(literalOut('#fff', 'bg', PRESETS.soft)!);
   await popup.getByRole('slider', { name: 'Background darkness' }).press('End');
   await expect.poll(ground(site)).toBe('rgb(0, 0, 0)');
 
-  await pick(popup, 'Invert');
+  await press(popup, 'invert');
   await expect.poll(filter(site)).toContain('invert');
   await expect.poll(ground(site)).toBe(WHITE);
   await expect(status(popup)).toHaveText('The whole page is inverted');
-  await pick(popup, 'Off');
+  await pick(popup, 'light');
   await expect.poll(filter(site)).toBe('none');
   await expect.poll(ground(site)).toBe(WHITE);
-  await pick(popup, 'Smart');
+  await pick(popup, 'dark');
   await expect.poll(ground(site)).toBe('rgb(0, 0, 0)');
 
-  const everywhere = popup.getByRole('switch', { name: 'okdark on every site' });
-  await everywhere.uncheck();
+  await everywhere(popup, 'off');
   await expect.poll(ground(site)).toBe(WHITE);
-  await everywhere.check();
+  await everywhere(popup, 'on');
   await expect.poll(ground(site)).toBe('rgb(0, 0, 0)');
   expect(await site.title()).toBe('same document');
 });
 
+test('the popup has the colour that the page has, on the way there and back', async () => {
+  const { site, popup } = await open('one');
+  await site.evaluate(() => (document.body.style.background = '#f6f6ef'));
+  await expect.poll(ground(site)).not.toBe('rgb(246, 246, 239)');
+  const paper = () =>
+    popup.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  expect(await paper()).toBe(DARK);
+  await pick(popup, 'light');
+  await expect.poll(paper).toBe('rgb(246, 246, 239)');
+  await pick(popup, 'dark');
+  await expect.poll(paper).toBe(DARK);
+});
+
 test('a tab that was loaded while its site was off gets the engine at once', async () => {
   const first = await open('two');
-  await pick(first.popup, 'Off');
+  await pick(first.popup, 'light');
   await expect.poll(ground(first.site)).toBe(WHITE);
   await first.site.close();
   await first.popup.close();
@@ -173,7 +196,7 @@ test('a tab that was loaded while its site was off gets the engine at once', asy
   const reports = () => Object.keys(sessionStorage).filter((key) => key.startsWith('okdark'));
   expect(await site.evaluate(reports)).toEqual([]);
   await expect(status(popup)).toHaveText('The page keeps its own colours');
-  await pick(popup, 'Smart');
+  await pick(popup, 'dark');
   await expect.poll(ground(site)).toBe(DARK);
   await expect.poll(inRoots(site)).toEqual([DARK, DARK, DARK]);
   await expect(status(popup)).toContainText('all fine');
@@ -194,7 +217,7 @@ test('a page that is open for a long time: roots from the parser and from script
     ...['made, open', 'made, closed', 'made, custom'],
   ];
   expect(await inAllRoots(tab)()).toEqual(all(early, WHITE));
-  await popup.getByRole('switch', { name: 'okdark on every site' }).check();
+  await everywhere(popup, 'on');
   await expect.poll(inAllRoots(tab)).toEqual(all(early, DARK));
 
   // the look through the page is over: from now on the hook reports what comes
@@ -219,9 +242,9 @@ test('the check of a page counts what can be read, now and without okdark', asyn
   const { site, popup } = await open('three');
   await expect.poll(ground(site)).toBe(DARK);
   const before = await site.evaluate(() => document.adoptedStyleSheets.length);
-  await popup.getByRole('button', { name: 'Check this page' }).click();
+  await press(popup, 'check');
   // the faint one was at 1.9 on white
-  await expect(status(popup)).toContainText('0 of 6 texts hard to read, 0 worse than before');
+  await expect(popup.getByText('0 of 6 texts hard to read, 0 worse than before')).toBeVisible();
   expect(await site.evaluate(() => document.adoptedStyleSheets.length)).toBe(before);
   expect(await ground(site)()).toBe(DARK);
 
@@ -229,8 +252,8 @@ test('the check of a page counts what can be read, now and without okdark', asyn
   await site.locator('.card').evaluate((card) => {
     card.style.setProperty('color', '#222', 'important');
   });
-  await popup.getByRole('button', { name: 'Check this page' }).click();
-  await expect(status(popup)).toContainText('1 worse than before');
+  await press(popup, 'check');
+  await expect(popup.getByText('1 worse than before')).toBeVisible();
 });
 
 test('inline colours that are gone leave no rules behind', async () => {

@@ -7,6 +7,7 @@ import * as api from './api.ts';
 import { useSteady, useStore, useSystemDark } from './hooks.ts';
 import { coverOf, pageOf } from './hosts.ts';
 import type { Page } from './hosts.ts';
+import { darkPaper, isDark, ownPaper } from './inks.ts';
 import { withParam, withPreset } from './look.ts';
 import { defaultMode } from './modes.ts';
 import { reportText } from './report.ts';
@@ -16,15 +17,25 @@ import type { Store } from './store.ts';
 
 /** undefined: no answer yet. null: nothing in the tab answers. */
 export type Answer = Status | null | undefined;
-export type PopupProps = { store: Store; tab: api.Tab | null; status: Answer };
+export type PopupProps = {
+  store: Store;
+  tab: api.Tab | null;
+  status: Answer;
+  /** The ground of the page as it was when the popup opened. */
+  ground: string | null;
+};
 export type PopupState = ReturnType<typeof usePopup>;
 
 const FLAG_PAGE = 'chrome://flags/#enable-force-dark';
 
+/** A page that was dark needs a moment until it has its own colours back, and some fade to them. */
+const TURNING = [200, 600];
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Everything the popup knows and does. How it looks is not decided here. */
-export function usePopup({ store, tab: firstTab, status: firstStatus }: PopupProps) {
+export function usePopup(props: PopupProps) {
+  const { store, tab: firstTab, status: firstStatus, ground: firstGround } = props;
   const settings = useStore(store);
   const systemDark = useSystemDark();
   const [tab, setTab] = useState(firstTab);
@@ -32,6 +43,13 @@ export function usePopup({ store, tab: firstTab, status: firstStatus }: PopupPro
   const page = pageOf(tab?.url);
   const host = page.kind === 'site' ? page.host : '';
   const { mode } = decide(settings, {}, host, systemDark);
+  const { owner, rule, parent } = coverOf(settings.sites, host);
+  const isKnownDark = Boolean(
+    status?.native || status?.verdict === 'dark' || rule?.forceSmart || rule?.leaveNative,
+  );
+  /** It is dark by itself, and that is enough. */
+  const isLeft =
+    isKnownDark && decide(settings, { [host]: { v: 'dark', at: 0 } }, host, systemDark).native;
   const tabId = tab?.id;
 
   useEffect(() => {
@@ -71,19 +89,30 @@ export function usePopup({ store, tab: firstTab, status: firstStatus }: PopupPro
     };
   }, [tabId, mode, waiting]);
 
-  const stuck = stuckIn === mode;
-  const now = statusLine({ page, settings, mode, systemDark, status, stuck });
+  const lineFor = (status: Answer) =>
+    statusLine({ page, settings, mode, systemDark, status, isLeft, stuck: stuckIn === mode });
+  const now = lineFor(status);
   const steady = useSteady(now);
+  // Most changes have arrived before a line about the wait could be read.
+  const isBrief = now.tone === 'busy' && steady.tone !== 'busy';
 
-  /** What the line says in another mode, if the page follows. */
-  const lineIn = (next: Mode, enabled = true) =>
-    statusLine({
-      page,
-      settings: { ...settings, enabled },
-      mode: next,
-      systemDark: true,
-      status: status && { ...status, mode: next },
-    });
+  /** The page shows its own colours, as far as it can be known here. */
+  const bare = mode === 'off' || status === null || Boolean(status?.gaveUp) || isLeft;
+  const [ownGround, setOwnGround] = useState(bare ? firstGround : null);
+  useEffect(() => {
+    if (tabId === undefined || !bare) return;
+    let live = true;
+    void (async () => {
+      for (const pause of TURNING) {
+        await sleep(pause);
+        const ground = live ? await api.readGround(tabId) : null;
+        if (live) setOwnGround(ground);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [tabId, bare, tab?.url]);
 
   // The engine may be started by this change, so "nothing answers" is open again.
   function expectAnswer() {
@@ -93,49 +122,70 @@ export function usePopup({ store, tab: firstTab, status: firstStatus }: PopupPro
 
   /** The rule that decides on this site, and what can be done with it. */
   function siteOf(host: string) {
-    const { owner, rule, parent } = coverOf(settings.sites, host);
     const mode = rule?.mode ?? defaultMode(settings.listMode);
-    const { leaveNative: _leave, forceSmart: _force, ...plain } = { mode, ...rule };
+    const { leaveNative: _leave, forceSmart: _force, ...plain } = { ...rule, mode };
     const put = (host: string, rule: SiteRule | null) => {
       expectAnswer();
       store.setSite(host, rule);
     };
-    const isDark =
-      mode === 'smart' &&
-      (status?.native || status?.verdict === 'dark' || rule?.forceSmart || rule?.leaveNative);
-    // What the settings do with this site if it is dark by itself.
-    const left = decide(settings, { [host]: { v: 'dark', at: 0 } }, host, true).native;
     return {
       host,
       owner,
       mode,
       parent: parent?.host ?? null,
-      /** null when the page is not dark by itself. */
-      native: isDark ? (left ? ('left' as const) : ('darkened' as const)) : null,
       setMode: (next: Mode) => put(owner, { ...rule, mode: next }),
-      darken: () => put(owner, { ...plain, forceSmart: true }),
-      leave: () => put(owner, { ...plain, leaveNative: true }),
+      /** `anyway`: also where it is dark by itself. */
+      darken: (anyway: boolean) =>
+        put(owner, { ...plain, mode: 'smart', ...(anyway && { forceSmart: true }) }),
+      leave: () => put(owner, { ...plain, mode: 'smart', leaveNative: true }),
       setApart: () => put(host, { ...rule, mode }),
       join: () => put(host, null),
     };
   }
 
+  function setPower(enabled: boolean) {
+    expectAnswer();
+    store.update((s) => ({ ...s, enabled }));
+  }
+
+  const params = paramsFor(settings);
+  const own = ownPaper(ownGround, isKnownDark);
+  const isOwnDark = isDark(own);
+  const site = page.kind === 'site' ? siteOf(page.host) : null;
+  const line = isBrief ? lineFor(status && { ...status, mode }) : steady;
   return {
     settings,
-    params: paramsFor(settings),
+    params,
     page,
+    /** What the page looks like now: the popup is printed on it. */
+    paper: bare && page.kind !== 'closed' ? own : darkPaper(params),
+    /** Without okdark this page is dark too. */
+    isOwnDark,
+    isLeft,
+    /** False where the system or Dark Reader decides first, and where no extension runs. */
+    canChoose: Boolean(site) && line.action !== 'anytime' && !(isLeft && status?.rival),
+    /** okdark makes this page dark, or would if it could. */
+    isDark: mode !== 'off' && !isLeft,
+    /** Dark by okdark, or as the page is without it. */
+    setDark(dark: boolean) {
+      if (!site) return;
+      if (dark && !settings.enabled) setPower(true);
+      // an inverted site is dark as soon as okdark is on
+      if (dark && site.mode !== 'invert') site.darken(isOwnDark);
+      if (!dark && isOwnDark) site.leave();
+      if (!dark && !isOwnDark) site.setMode('off');
+    },
     status,
     /** What the settings and the system ask for. The rule of the site can say something else. */
     mode,
-    stuck,
-    // Most changes have arrived before a line about the wait could be read.
-    line: now.tone === 'busy' && steady.tone !== 'busy' ? lineIn(mode) : steady,
-    lineIn,
-    site: page.kind === 'site' ? siteOf(page.host) : null,
+    line,
+    site,
     checks: useChecks(tab, page, mode, status),
-    setPower(enabled: boolean) {
+    setPower,
+    /** No longer only while the system is dark. */
+    setAnytime() {
       expectAnswer();
-      store.update((s) => ({ ...s, enabled }));
+      store.update((s) => ({ ...s, onlyWhenSystemDark: false }));
     },
     setPreset: (preset: PresetName) => store.update((s) => withPreset(s, preset)),
     setGround: (A: number) => store.update((s) => withParam(s, 'A', A), 'param:A'),

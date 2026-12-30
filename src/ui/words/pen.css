@@ -1,0 +1,38 @@
+.pen {
+  overflow: visible;
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.pen[data-fresh] path {
+  stroke-dasharray: 1 2;
+  animation: write 120ms cubic-bezier(0.4, 0, 0.4, 1) backwards;
+}
+
+/* The o takes longer than the 2 strokes of the k. */
+.pen[data-fresh] path:nth-child(2) {
+  animation-duration: 70ms;
+  animation-delay: 130ms;
+}
+
+.pen[data-fresh] path:nth-child(3) {
+  animation-duration: 90ms;
+  animation-delay: 205ms;
+}
+
+/* A little more than 1: the round end of an empty stroke would be a dot. */
+@keyframes write {
+  from {
+    stroke-dashoffset: 1.1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pen[data-fresh] path {
+    animation: none;
+  }
+}

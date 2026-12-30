@@ -1,0 +1,132 @@
+/* Archivo by Omnibus-Type in one width, basic Latin only. Its licence is OFL.txt beside it. */
+@font-face {
+  font-family: 'Archivo';
+  src: url('/font/archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+/* The paper comes from paper.ts: --ground, --ink, --dim, --faint and --pen. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A line drawn by hand, as a mask for whatever colour it has. */
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 8' preserveAspectRatio='none'%3E%3Cpath d='M1.5 5.6C9 3.4 24 1.7 38.5 2.9' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+
+  background: var(--ground);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Chrome gives the body of extension pages a font of its own at 75%, so it is set here, not above. */
+body {
+  margin: 0;
+  color: var(--ink);
+  font:
+    15px/20px 'Archivo',
+    sans-serif;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  list-style: none;
+}
+
+/* A word that does something. There are no boxes here: what can be pressed gets stronger under the hand. */
+button {
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+:focus-visible,
+label:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+label :focus-visible {
+  outline: none;
+}
+
+/* Read aloud, not shown. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The new paper comes down over the old one like a blind, and goes up again. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:active-view-transition-type(down)::view-transition-new(root) {
+  animation: blind 300ms var(--ease-out) both;
+}
+
+:active-view-transition-type(up)::view-transition-old(root) {
+  z-index: 1;
+  animation: lift 300ms var(--ease-out) both;
+}
+
+/* The new paper has its colours from the first moment. */
+:active-view-transition label {
+  transition: none;
+}
+
+@keyframes blind {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes lift {
+  from {
+    clip-path: inset(0);
+  }
+
+  to {
+    clip-path: inset(0 0 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color !important;
+  }
+}

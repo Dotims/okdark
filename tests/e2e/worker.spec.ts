@@ -541,7 +541,7 @@ test('the options page deletes what is kept about the pages, and no setting', as
 
   const options = await ext.context.newPage();
   await options.goto(`chrome-extension://${ext.id}/options.html#general`);
-  await options.getByRole('button', { name: 'Delete what is kept' }).click();
+  await options.getByRole('button', { name: 'delete what is kept' }).click();
   await expect(options.getByRole('status')).toHaveText([/^$/, /^Deleted/]);
   expect(await kept()).toEqual([false, false]);
   expect(await settings()).toEqual({ ...DEFAULT_SETTINGS, sites: rules('off.test') });

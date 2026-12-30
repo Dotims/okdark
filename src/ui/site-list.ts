@@ -45,7 +45,7 @@ export function useSiteList(store: Store, { sites, listMode }: Settings) {
     return {
       host,
       mode: rule?.mode ?? defaultMode(listMode),
-      note: rule?.forceSmart ? 'Darkened anyway' : rule?.leaveNative ? 'Left as it is' : '',
+      note: rule?.forceSmart ? 'darkened anyway' : rule?.leaveNative ? 'dark by itself' : '',
       was: rule ? null : (kept[host] ?? null),
       fresh: host === added,
     };

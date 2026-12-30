@@ -1396,6 +1396,51 @@ Price: each `url()` that can get another picture stands in the mirror twice, the
 the one that stands in for ours until it is there. The mirrors need `if()`, which Chrome has since
 version 137. The lowest version of okdark is 140.
 
+## D77. The popup is two words and a pen
+
+Supersedes the look of D64 and all of D70. The first half of D64 stays: what the pages do is one
+thing, how they look is another. The owner found the device with its dial, lever and keys
+overcomplicated. He asked for something clear and clean that is pleasant and easy to use, and not
+what every extension has (30.12.2026).
+
+Both pages are a printed sheet that somebody has marked by hand. "dark" and "light" are the 2 large
+words, one heavy and one thin, and they are the switch. A felt pen writes "ok" beside the one that is
+so. It writes "?" when something is wrong, and nothing while a change is on its way. Everything else
+that can be chosen is a word too, and what is chosen is underlined with the same pen. There are no
+boxes, no shadows and no pictures. The toolbar icon is that "ok", in the colour of the pen where
+okdark is at work and thin and grey where it is not.
+
+- **2 choices in place of 3.** "Invert" is for a page that came out wrong. It stands with "check" and
+  "copy report" behind "looks wrong?", and only while the page is dark.
+- **On a page that is dark by itself the second word is "as is",** and it is the chosen one until
+  somebody wants the page darkened. Before, the lever said "Smart" for such a page, and what could be
+  done about it was on a key. "dark" stores `forceSmart` there and "as is" `leaveNative`
+  (`setDark()` in `src/ui/popup.ts`).
+- **The popup is printed on the colour of the page:** on the ground that the settings give to a white
+  page, and where okdark does nothing on the page's own. That one is the ground that most of 9 points
+  in view have (`groundInView()` in `src/ui/api.ts`). Where the words could not be read on it at 9:1,
+  or the pen at 3:1, it is white or `#121212` (`ownPaper()` in `src/ui/inks.ts`).
+- **The band at the edge has every dark side by side.** A press takes one of 3 names, a pull any of
+  the 35 greys of D64. "contrast" has the ground of "dark", so for who has set it on the options page
+  it stands in that place.
+- **The dark comes down over the page like a blind,** in 300 ms, and goes up again. For somebody who
+  asked for less motion the colours just change. At rest there is no frame.
+- **The options page** has the same words, larger, for every site. A site is one line that says only
+  how it is, and offers the rest to a hand or to the keys. What D70 says of the search field, of the
+  faders and of "Reset" is as before.
+
+Rejected: a third large word for "invert", which few pages need. A picture for the state: the word
+says it. Tiles and switches with a round knob: every other extension has them.
+
+Evidence: `tests/e2e/ui.spec.ts`, with a check for accessibility in 13 states of the popup and at 4
+widths of the options page, "the popup has the colour that the page has, on the way there and back"
+in `tests/e2e/whole.spec.ts`, and `tests/unit/ui`. The look has about 2 400 lines in 29 files, the one
+before had 4 078 in 46.
+
+Price: 249 KB of script for the popup, of which React is most, and 17 KB for the font (Archivo, cut
+down to basic Latin). For one frame after a press the old state is still there, because the browser
+takes a picture of it for the blind.
+
 ## Later (not planned in detail)
 
 - **Firefox.** Shares `src/core`. Open points: attaching sheets from a content script (Xray

@@ -215,7 +215,7 @@ clear and does not glare. A white line on a white page stays unseen. Contrast to
 | `#000` | 21.00             | 5.15                | 5.77   | 4.73   | 5.15           |
 
 `5 A^3` is there because the same step in contrast needs more light on a lighter ground. It is
-fitted to grounds from 0 to 0.25, the range of the dial in the popup. With a fixed 0.2 the lines
+fitted to grounds from 0 to 0.25, the range of the band in the popup. With a fixed 0.2 the lines
 were 12% too clear on black and 5% too dim with "soft".
 
 **See-through lines.** `rgb(0 0 0 / .1)` is the usual hairline of today. The limit of 0.62 is worked
@@ -377,7 +377,7 @@ Measured on 400 000 random sRGB colours, 395 416 different ones. Unit tests:
 `tests/unit/color/invariants.test.ts`, with 20 000 colours. Number 8 is
 `tests/browser/colour.spec.ts`. All of them are about opaque colours, except number 12 and the end
 of number 10. Numbers 1, 3, 4, 5, 10 and 15 are tested with every preset and with `A = 0.25`, the
-lightest ground of the dial, numbers 8 and 13 with every preset, number 14 with "oled" and "soft",
+lightest ground of the popup, numbers 8 and 13 with every preset, number 14 with "oled" and "soft",
 the others with the default one. The numbers in brackets are for the default one.
 
 How far to trust the sample: until 29.12.2026 the random generator of these tests repeated itself
@@ -441,7 +441,7 @@ still does not see what one colour in 100 000 does, so the numbers below are fro
     (`#0d6efd`, `#ff9900`, `#dc3545`, `#505050`).
 15. Of the random pairs with a contrast of at least 4.5 at most 12% end below 4.5, with "contrast"
     at most 3%. None ends below 2.9, and at most 1 of 1000 below 3. No preset gives a pair that ends
-    below 4.5 less than the default one does. The lightest ground of the dial does (`A = 0.25`): for
+    below 4.5 less than the default one does. The lightest ground of the popup does (`A = 0.25`): for
     about 1 pair of 1200, by 0.24 at most. What a larger sample shows is in section 8.
 
 ## 8. Contrast behaviour (measured, not guaranteed)

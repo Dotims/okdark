@@ -94,10 +94,11 @@ export async function launchUi({ minimumFont = 0, scale = 1, ...options } = {}) 
       ),
     stored: () =>
       worker.evaluate(async () => (await chrome.storage.local.get('settings')).settings),
-    /** Opens a made-up site and gives its tab id. */
-    async site(url) {
+    /** Opens a made-up site, on this ground if there is one, and gives its tab id. */
+    async site(url, ground) {
       const page = await context.newPage();
       await page.goto(url);
+      if (ground) await page.addStyleTag({ content: `html { background: ${ground} }` });
       const tab = await worker.evaluate(async () => {
         const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
         return active.id;

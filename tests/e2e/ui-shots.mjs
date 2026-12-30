@@ -35,15 +35,23 @@ const WORST = {
   'x.y': { mode: 'smart', forceSmart: true },
   'xn--e1afmkfd.xn--p1ai': { mode: 'invert' },
 };
-const PARENT = { 'example.com': { mode: 'smart', leaveNative: true } };
+const PARENT = { 'example.com': { mode: 'smart', forceSmart: true } };
 const counts = (change) => ({ ...STATUS, degraded: true, counts: { ...COUNTS, ...change } });
 
-/** name: [url, settings, status or null, what to do before the picture, mode the page stays in] */
+/** name: [url, settings, status or null, what to do before the picture, mode the page stays in, its ground] */
 const POPUPS = {
   smart: ['https://github.com/', {}, STATUS],
   invert: ['https://www.rossmann.pl/', { sites: SITES }, STATUS],
   off: ['https://github.com/', { sites: SITES }, STATUS],
-  'dark-by-itself': ['https://linear.app/', {}, { ...STATUS, native: true, verdict: 'dark' }],
+  'dark-by-itself': [
+    'https://linear.app/',
+    {},
+    { ...STATUS, native: true, verdict: 'dark' },
+    null,
+    undefined,
+    '#0f1424',
+  ],
+  'dark-by-itself-off': ['https://linear.app/', { sites: SITES }, null, null, undefined, '#0f1424'],
   'darken-anyway': ['https://mail.google.com/', { sites: SITES }, { ...STATUS, verdict: 'dark' }],
   'rule-of-parent': ['https://docs.google.com/', { sites: off('google.com') }, STATUS],
   'own-rule': [
@@ -107,7 +115,7 @@ const OPTIONS = {
   'look-advanced': [
     '#look',
     { preset: 'soft', params: { S: 0.45, B0: 0.5 } },
-    (page) => page.getByRole('button', { name: 'Advanced' }).click(),
+    (page) => page.getByRole('button', { name: 'fine tuning' }).click(),
   ],
   'look-oled': ['#look', { preset: 'oled' }],
   general: ['#general', {}],
@@ -140,31 +148,31 @@ const OPTIONS = {
   'general-reset': [
     '#general',
     {},
-    (page) => page.locator('.buttons').getByRole('button', { name: 'Reset' }).click(),
+    (page) => page.locator('.acts').getByRole('button', { name: 'reset' }).click(),
   ],
   'general-deleted': [
     '#general',
     {},
-    (page) => page.getByRole('button', { name: 'Delete what is kept' }).click(),
+    (page) => page.getByRole('button', { name: 'delete what is kept' }).click(),
   ],
   'wide-look': ['#look', { preset: 'contrast' }, null, { width: 1600, height: 900 }],
   'half-window-look': [
     '#look',
     {},
-    (page) => page.getByRole('button', { name: 'Advanced' }).click(),
+    (page) => page.getByRole('button', { name: 'fine tuning' }).click(),
     { width: 960, height: 1000 },
   ],
   'narrow-sites': ['#sites', { sites: { ...SITES, ...WORST } }, null, { width: 400, height: 860 }],
   'narrow-look': [
     '#look',
     {},
-    (page) => page.getByRole('button', { name: 'Advanced' }).click(),
+    (page) => page.getByRole('button', { name: 'fine tuning' }).click(),
     { width: 400, height: 1400 },
   ],
   'narrow-general': [
     '#general',
     {},
-    (page) => page.locator('.buttons').getByRole('button', { name: 'Reset' }).click(),
+    (page) => page.locator('.acts').getByRole('button', { name: 'reset' }).click(),
     { width: 400, height: 860 },
   ],
 };
@@ -182,7 +190,7 @@ const withKeys = () => {
 };
 
 async function check(popup) {
-  await popup.getByRole('button', { name: 'Check this page' }).click();
+  await popup.getByRole('button', { name: 'check' }).click();
   await popup.getByText('hard to read').waitFor();
 }
 
@@ -190,10 +198,10 @@ async function shoot(folder, minimumFont) {
   const kit = await launchUi({ scale: 2, minimumFont, colorScheme: 'light' });
   fs.mkdirSync(folder, { recursive: true });
   try {
-    for (const [name, [url, settings, status, act, stays]] of Object.entries(POPUPS)) {
+    for (const [name, [url, settings, status, act, stays, ground]] of Object.entries(POPUPS)) {
       if (!`popup-${name}`.includes(only)) continue;
       await kit.settings({ ...BASE, ...settings });
-      const { page, tab } = await kit.site(url);
+      const { page, tab } = await kit.site(url, ground);
       const audit = { samples: 212, below3: 4, worse: 1 };
       if (status) await kit.engine(tab, { status, audit, stays });
       const popup = await kit.popup(tab);

@@ -60,7 +60,7 @@ declaration of a tracked property is mirrored, changed or not.
 | -------------- | ---------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | hook script    | MAIN                   | `document_start`, all frames                                                                | tell the engine about style changes that no observer can see                                                                                |
 | engine         | ISOLATED               | `document_start`, all frames                                                                | everything that touches the page                                                                                                            |
-| audit script   | ISOLATED               | when the user asks for "Check this page"                                                    | measures how well the text in view can be read, with okdark and without                                                                     |
+| audit script   | ISOLATED               | when the user presses "check" in the popup                                                  | measures how well the text in view can be read, with okdark and without                                                                     |
 | service worker | extension              | on demand                                                                                   | privileged work: registration and injection, fetch, cache, verdicts, commands, badge and icon. And the work with the pixels of pictures     |
 | popup, options | extension              | when open                                                                                   | settings UI                                                                                                                                 |
 | core library   | none (pure TypeScript) | bundled into the engine and, for pictures, into the service worker. Also runs in Node tests | colour maths, value rewriter, declaration rules, template renderer, the pure part of the output gate, what a picture is and its new colours |
@@ -80,7 +80,7 @@ src/
   engine/        in the page, in a world of its own
   hook/          in the world of the page
   background/    the service worker
-  ui/            what popup and options page know and do, dimmer/ with the look of both
+  ui/            what popup and options page know and do, words/ with the look of both
 public/          icon/ and icon-off/, font/ with the font of both pages and its licence
 tests/           unit/ (Node), browser/ and gate/ (Playwright pages), e2e/ (the built extension),
                  fixtures/ (test pages)
@@ -98,8 +98,8 @@ Who may use what:
   nothing.
 - `src/ui/api.ts` is the only file of the two pages that calls the browser.
 - What the two pages know and do is in the files of `src/ui` (`popup.ts`, `site-list.ts`,
-  `settings-notice.ts`), how they look is in `src/ui/dimmer/`, and nothing in the first knows the
-  second (DECISIONS.md, D64 and D70).
+  `settings-notice.ts`), how they look is in `src/ui/words/`, and nothing in the first knows the
+  second (DECISIONS.md, D64 and D77).
 
 The word "gate" has two meanings. The start-up gate reads settings and verdicts
 (`src/engine/start.ts`, RUNTIME.md section 4). The output gate is `sure()` and the writers that
@@ -312,7 +312,7 @@ Settings reach the engine through `chrome.storage.onChanged`, so a toggle applie
 without a reload. A tab whose site was off when it loaded has no engine in it: there the worker
 injects the scripts (RUNTIME.md, section 4).
 
-"Check this page": the popup starts `audit.js` in the top frame with
+"check" in the popup starts `audit.js` in the top frame with
 `chrome.scripting.executeScript`. What the script returns is the reply:
 `{ samples, below3, worse }`. It is offered in smart mode only.
 

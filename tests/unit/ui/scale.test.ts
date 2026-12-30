@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULTS, PRESETS } from '../../../src/core/color/roles.ts';
 import type { PresetName } from '../../../src/core/color/roles.ts';
-import { LAST, MARKS, NAMES, markOf, nameOf, nextName } from '../../../src/ui/dimmer/scale.ts';
+import { LAST, MARKS, NAMES, markOf, nameOf, nextName } from '../../../src/ui/scale.ts';
 import { groundHex } from '../../../src/ui/look.ts';
 
 const presets = Object.keys(PRESETS) as PresetName[];
 
-describe('the scale of the dial', () => {
+describe('the scale of darkness', () => {
   it('has one mark for every grey, from the lightest ground to black', () => {
     const greys = MARKS.map(({ hex }) => parseInt(hex.slice(1, 3), 16));
     expect(greys).toEqual([...new Set(greys)].sort((a, b) => b - a));
