@@ -9,19 +9,20 @@ Read this first in every session. Update it last, in the same branch as the work
   open there are single limits (section "What is open"). M9 has begun with the check of the package
   and the texts for the store, and the repository is public.
 - **Next:** M9. What was left out of 1.0.0 on the owner's word is listed in "What is open".
-- **Branch state:** `main` is the product since 30.12.2026, tag `v1.0.0`. `feature/words` has the new
-  look of the popup, the options page and the icons on top of it (`98f180f`, DECISIONS.md D77). What
-  these docs say of the engine and the worker is their code at `f3b680a`: it is the same on both.
+- **Branch state:** `main` is the product since 30.12.2026, and the new look
+  of the popup, the options page and the icons is in it (`98f180f`, DECISIONS.md D77). The tag `v1.0.0`
+  is from before that. What these docs say of the engine and the worker is their code at `f3b680a`:
+  it has not changed since.
 - **In use:** since 28.12.2026 the extension runs in the owner's own Chrome. `pnpm live` puts every
   new build there (TESTING.md, section 2). Since 30.12.2026, 01:49, it has the new look (version
-  1.0.1230.149, from `feature/words`).
+  1.0.1230.149).
 - **Public:** since 30.12.2026, with the whole history. Before that all commits were searched for
   passwords, keys, paths of a home folder and names of people, and none were found (M9, task 7).
 - **Not green:** `pnpm check` fails in its last step, `size`: `engine.js` has 129 136 bytes at
   `f3b680a` (52 180 gzipped), the budget is 30 720. The page F47 takes 134 ms of engine time, its
   limit is 50. `pnpm bench` misses 14 of its 38 rows (section "Bench").
-- **Waits for the owner:** which size budget holds (open question 1), and the merge of the new look
-  into `main` (4). Questions 2, 3 and 5 to 9 block nothing.
+- **Waits for the owner:** which size budget holds (open question 1), and nothing else that
+  blocks the work.
 
 ### Branches
 
@@ -29,13 +30,12 @@ State of 30.12.2026. Each piece of work has a branch of its own. It is merged in
 when it is finished and tested. Working branches are pushed as the work goes on. `main` and pull
 requests wait for the owner.
 
-| Branch          | What it holds                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------------- |
-| `main`          | the product: version 1.0.0, tag `v1.0.0`                                                        |
-| `feature/next`  | the line that finished branches are merged into                                                 |
-| `feature/words` | the new look of the popup, the options page and the toolbar icons (`98f180f`, DECISIONS.md D77) |
+| Branch         | What it holds                                                   |
+| -------------- | --------------------------------------------------------------- |
+| `main`         | the product: version 1.0.0 with the new look (DECISIONS.md D77) |
+| `feature/next` | the line that finished branches are merged into                 |
 
-The other branches from before 1.0.0 are all in `main`, and they were deleted on 30.12.2026. The log
+All other branches are in `main`, and they were deleted on 30.12.2026. The log
 at the end of this file names what came from them.
 
 ## Milestones
@@ -47,7 +47,7 @@ at the end of this file names what came from them.
 | M2  | Rewriter and walker | built       | its size alone is not measured                                                                                                                                                                                                                                                                                                                                |
 | M3  | Runtime v1          | built       | engine over its size budget                                                                                                                                                                                                                                                                                                                                   |
 | M4  | Full coverage       | built       | engine over its size budget, F47 at 134 ms, its limit is 50                                                                                                                                                                                                                                                                                                   |
-| M5  | Product shell       | built       | not tried with the owner's own export file, the look of D77 not approved                                                                                                                                                                                                                                                                                      |
+| M5  | Product shell       | built       | not tried with the owner's own export file, the look of D77 is in `main` since 30.12.2026                                                                                                                                                                                                                                                                     |
 | M6  | Performance         | in progress | built: faster walk, also of rules that a script adds and of sheets that have lost shorthands, no layouts for our own sheets, copies of a sheet, the cache, inline styles that share a rule, the bench, the page ratios in `pnpm sites`. Open: the budgets that the bench misses                                                                               |
 | M7  | Robustness          | in progress | built: native dark detection, also for what lies outside of the window, "Check this page", giving up when the engine fails, "Copy report", buttons, lines, labels, logos and pictures on dark grounds, the presets, grey lines, also those that are drawn with a shadow. Measured and not built: the pair rule. Open: the owner's reports, limits L46 and L49 |
 | M8  | Images              | built       | changed on 29.12.2026: after a security review, for photos beside a text, and for the presets. Engine over its size budget                                                                                                                                                                                                                                    |
@@ -142,14 +142,14 @@ tests:
 By milestone:
 
 - **M0.** A run from a clean clone. All pages have been run with the columns `flag` and `darkreader`
-  (29.12.2026, TESTING.md section 6). A run of the CI workflow: GitHub did not start its jobs while
-  the repository was private. The workflow runs `pnpm check`, so it will be red in the last step
-  until the size is settled (open question 1).
+  (29.12.2026, TESTING.md section 6). A run of the CI workflow to its end: GitHub starts
+  it since the repository is public, but on `9fb93af` `pnpm check` did not end there and was stopped
+  by the time limit (30.12.2026). On the PC it takes 10 seconds. The cause is not known. When it does
+  end, it will be red in its last step until the size is settled (open question 1).
 - **M4.** F47 needs 134 ms of engine time, the limit is 50, and it was 53 at `a60fa38` (sections
   "Test runs" and "Cost").
 - **M5.** The import with a real Dark Reader file: the tests use a made-up one
-  (`tests/unit/settings/dark-reader-export.json`). The owner's approval of the look (open question
-  4).
+  (`tests/unit/settings/dark-reader-export.json`).
 - **M6.** The budgets that the bench misses (section "Bench"): the first walk, a later visit, the
   mirror text of F04, the style of `nested`, and the tasks of F54 and of many new inline colours at
   once. What cannot be won back is a question for the owner, because a budget moves only with him.
@@ -787,7 +787,8 @@ limit L24). The filters of 38 sites were read for R58.
 4. **Logo and look.** The first logo and the colours of the popup were too plain for the owner
    (28.12.2026). Of 4 finished directions the first one was built, a device with a dial and a lever
    (`ee5ed6f`, `cd20e5d`, `3344379`), and on 30.12.2026 he turned it down as overcomplicated. Now
-   there are 2 words and a pen (`98f180f`, DECISIONS.md D77). Shall they stay, and go into `main`?
+   there are 2 words and a pen (`98f180f`, DECISIONS.md D77). He had them merged into
+   `main` on the same day. The logo is the "ok" of that pen.
 5. **Hotkeys.** The manifest suggests Dark Reader's `Alt+Shift+A` and `Alt+Shift+D`. Chromium 161 on
    Linux assigns neither of them, `Alt+Shift+K` works. The user can always set them on
    `chrome://extensions/shortcuts`. Other keys?
@@ -1503,3 +1504,4 @@ evidence (command and output), and which doc was fixed.
 - 30.12.2026. Found while the film for the README was made (`harness/film.mjs`), because it uses the
   real engine: the pen did not write where the engine had to start first, and the words faded in on
   the new paper (P168, P169). The blind is slower at first, so that it can be seen on its way.
+- 30.12.2026. `feature/words` merged into `main` on the owner's word.
